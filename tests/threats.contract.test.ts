@@ -52,3 +52,8 @@ it('여왕 재생이 화상에 의해 억제되고 시야를 잃으면 장식·�
   expect(dangerTiles(unseen)).toEqual([]);
   expect(warning(unseen, state.timeMs, 0)).toBeUndefined();
 });
+
+it('파수꾼과 고블린의 경고가 겹치면 먼저 표시한 공격 외의 위험도 센다', () => {
+  const view = observeExperimentalClock(advance(setup('guardian'), 4800), pack).observation;
+  expect(warning(view, 4800, 0)).toContain('납골당 파수꾼 · 근접 0.2초 · 추가 위험 1건');
+});
