@@ -18,7 +18,7 @@ import {
   settleEnemyConsequences,
   tickSingleEnemy,
 } from '../engine/step.ts';
-import { DIRECTIONS, offsetCoord, sameCoord, type Direction, type GameAction, type GameState, type GameEvent, type RejectionReason } from '../engine/types.ts';
+import { DIRECTIONS, offsetCoord, sameCoord, type Direction, type GameAction, type GameState, type ItemInstance, type GameEvent, type RejectionReason } from '../engine/types.ts';
 
 const ENEMY_READY_MS = 600;
 const ENEMY_WINDUP_MS = 200;
@@ -35,11 +35,17 @@ const meleeTimes = {
   heavy: { windup: 360, total: 900 },
 };
 
-function meleeStyle(game: GameState, content: ContentPack) {
-  const weapon = game.player.equippedWeapon;
+function meleeStyle(weapon: ItemInstance | null, content: ContentPack) {
   return (weapon && content.items.get(weapon.defId)?.meleeStyle) ??
     (weapon?.weaponType === 'dagger' ? 'dagger' : 'sword');
 }
+
+/** 기본 근접 공격 시작 기준 시간(ms)과 부채꼴 반각(rad). 장착 전후에 같은 판정표를 쓴다. */
+function meleeProfile(style: keyof typeof meleeTimes) {
+  const { windup, total } = meleeTimes[style];
+  return { style, ...arcs[style], impactMs: windup, cycleMs: total };
+}
+
 const PLAYER_TICK_MS = 600;
 
 type Windup = { readonly yaw: number; readonly ranged: boolean };
@@ -199,11 +205,12 @@ function enemyCenter(state: ExperimentalClockState, actor: GameState['player']) 
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content);
-  const previewIds = new Set([
+  const previewItems = [
     ...observation.player.inventory, ...observation.itemsHere,
     ...(observation.shopHere?.stock.map(entry => entry.item) ?? []),
     ...(observation.pendingBossReward?.choices ?? []),
-  ].map(item => item.id));
+  ];
+  const previewIds = new Set(previewItems.map(item => item.id));
   const active = !state.paused && !state.game.pendingBossReward && !state.pendingAction &&
     state.game.status === 'playing' && !isActorStunned(state.game.player, content);
   const canAct = active && state.timeMs >= state.playerReadyAt;
@@ -217,7 +224,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     ? seen.filter((enemy) => directionBetween(state.game.player.pos, enemy.pos) !== null).map((enemy) => enemy.id)
     : [];
   const pending = state.pendingAction;
-  const style = meleeStyle(state.game, content);
+  const style = meleeStyle(state.game.player.equippedWeapon, content);
   const weapon = state.game.player.equippedWeapon?.weaponType;
   const directMelee = pending?.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'melee';
   const attack = pending?.kind === 'melee'
@@ -279,6 +286,11 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       canSwapSkills: observation.canSwapSkills,
       wielded: weapon === 'bow' ? 'bow' as const : weapon === 'staff' ? 'spell' as const : style,
       meleeArc: arcs[style],
+      meleeProfiles: state.rules < 3 ? null : {
+        current: meleeProfile(style),
+        candidates: previewItems.flatMap(item => item.kind === 'weapon'
+          ? [{ itemId: item.id, ...meleeProfile(meleeStyle(item, content)) }] : []),
+      },
       shootRange: observation.shootRange,
       seed: observation.seed,
       turn: observation.turn,
@@ -402,7 +414,7 @@ export function submitExperimentalMelee(
   const preview = applyPlayerAction(state.game, { type: 'move', dir }, content);
   if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
   if (preview.kind !== 'turn') return { ok: false, reason: 'unsupported' };
-  const timing = meleeTimes[meleeStyle(state.game, content)];
+  const timing = meleeTimes[meleeStyle(state.game.player.equippedWeapon, content)];
   return {
     ok: true,
     state: {
@@ -416,7 +428,7 @@ export function submitExperimentalMelee(
 
 function directShape(state: ExperimentalClockState, intent: Direct, content: ContentPack) {
   const view = projectObservation(state.game, content);
-  if (intent.attack === 'melee') return arcs[meleeStyle(state.game, content)];
+  if (intent.attack === 'melee') return arcs[meleeStyle(state.game.player.equippedWeapon, content)];
   if (intent.attack === 'shoot') return view.shootRange ? { reach: view.shootRange, halfAngle: 0 } : undefined;
   if (intent.attack !== 'skill') return undefined;
   const skill = view.skills.find(sk => sk.id === intent.skillId && !sk.aoe && sk.target !== 'self');
@@ -464,7 +476,7 @@ export function submitClockIntent(
   if (intent.kind === 'aim') {
     if (state.rules < 3 || !Number.isFinite(intent.yaw) || isActorStunned(state.game.player, content) ||
       !directShape(state, intent, content)) return { ok: false, reason: 'unavailable' };
-    const timing = intent.attack === 'melee' ? meleeTimes[meleeStyle(state.game, content)]
+    const timing = intent.attack === 'melee' ? meleeTimes[meleeStyle(state.game.player.equippedWeapon, content)]
       : { windup: 300, total: intent.attack === 'shoot' ? 800 : 700 };
     return { ok: true, state: {
       ...state, playerReadyAt: state.timeMs + timing.total,

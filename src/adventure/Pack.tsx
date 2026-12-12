@@ -4,9 +4,27 @@ import { ItemPresentation } from '../ui/ItemPresentation.tsx';
 import type { connect, Hud } from './controller.ts';
 import type { View } from './crypt.ts';
 
+type Profile = NonNullable<View['meleeProfiles']>['current'];
+const styles = { dagger: '단검', sword: '표준', heavy: '중량' };
+
+function meleeSummary(profile: Profile) {
+  const degrees = Math.round(profile.halfAngle * 360 / Math.PI);
+  return `${styles[profile.style]} · 거리 ${profile.reach}칸 · 폭 ${degrees}° · 타격 ${profile.impactMs}ms · 주기 ${profile.cycleMs}ms`;
+}
+
 function Comparison({ view, item }: { view: View; item: ItemInstance }) {
-  return <ItemPresentation item={item} classId={view.classId}
-    preview={view.equipmentPreviews.find(preview => preview.itemId === item.id)}/>;
+  const profiles = view.meleeProfiles;
+  const next = profiles?.candidates.find(entry => entry.itemId === item.id);
+  return <>
+    <ItemPresentation item={item} classId={view.classId}
+      preview={view.equipmentPreviews.find(preview => preview.itemId === item.id)}/>
+    {profiles && next && <div className="melee-comparison">
+      {next.style === profiles.current.style ? '기본 근접 범위·시간 동일' : <>
+        <div>현재 근접 · {meleeSummary(profiles.current)}</div>
+        <b>교체 후 · {meleeSummary(next)}</b>
+      </>}
+    </div>}
+  </>;
 }
 
 /** 보상은 필수 선택이다. 나머지 창은 닫은 뒤에도 사용자가 직접 시계를 재개한다. */
@@ -33,6 +51,10 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
       <b>시간 정지 · {view.gold}G · Lv.{view.level}</b>
       <div role="status">{reward ? '보상 선택 · ' + hud.note : hud.note}</div>
     </div>
+    {view.meleeProfiles && <p className="melee-comparison">
+      기본 근접 · {meleeSummary(view.meleeProfiles.current)}<br/>
+      <small>거리는 몸체 반경을 제외한 값입니다. 주기는 다음 공격을 시작할 때까지의 시간입니다.</small>
+    </p>}
     {reward && full && <label>가방이 가득 찼습니다. 보상과 교환할 물건은 발밑에 놓입니다.
       <select value={dropId} onChange={event => selectDrop(event.target.value)}>
         <option value="">내려놓을 물건 선택</option>
