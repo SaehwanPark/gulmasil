@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { encodeAdventure } from '../src/application/adventureSave.ts';
+import { createExperimentalClock } from '../src/application/experimentalClock.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { createBaseItemInstance, createNewRun } from '../src/engine/index.ts';
 
 test('모험 가방에서 정지하고 물약을 예약해 재개 후 한 번만 사용한다', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
@@ -20,4 +24,22 @@ test('모험 가방에서 정지하고 물약을 예약해 재개 후 한 번만
   await expect(pack).toContainText('가방 0/');
   await page.keyboard.press('Escape');
   await expect(page.getByText('탐험 계속')).toBeFocused();
+});
+
+test('성기사의 철퇴는 기본 근접의 중량 범위와 주기를 표시한다', async ({ page }) => {
+  const content = getNodeContentPack();
+  const game = createNewRun('travel-1', content, undefined, 'deep_gauntlet', 'paladin');
+  const spear = content.items.get('steel_spear');
+  if (!spear) throw new Error('강철 창 정의 누락');
+  const inventory = [...game.player.inventory, createBaseItemInstance(spear, 'comparison')];
+  const clock = createExperimentalClock({ ...game, player: { ...game.player, inventory } });
+  await page.addInitScript(raw => localStorage.setItem('gulmasil:adventure:save:v1', raw), encodeAdventure(clock, 0, 0));
+  await page.goto('/?mode=adventure&resume=1');
+  await page.getByText('저장된 모험 · 일시 정지').waitFor();
+  await page.keyboard.press('i');
+  const pack = page.getByRole('dialog', { name: '가방과 성장' });
+  await expect(pack).toContainText('중량 · 거리 1.45칸 · 폭 120° · 타격 360ms · 주기 900ms');
+  await expect(pack.locator('article .melee-comparison')).toHaveCount(1);
+  await expect(pack.locator('article').filter({ hasText: '강철 창' })).toContainText(
+    '교체 후 · 표준 · 거리 1.2칸 · 폭 80° · 타격 200ms · 주기 600ms');
 });

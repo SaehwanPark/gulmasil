@@ -58,5 +58,8 @@ export function warning(view: View, now: number, facing: number) {
     const text = `${attack.danger ? '⚠ 위험' : '범위 밖'} ${direction} ${enemy.name} · ${label} ${(Math.ceil(ms / 100) / 10).toFixed(1)}초`;
     return [{ ms, danger: attack.danger, text }];
   });
-  return [...entries, ...direct].sort((a,b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms)[0]?.text;
+  const ordered = [...entries, ...direct].sort((a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);
+  const first = ordered[0];
+  const count = ordered.filter(entry => entry.danger).length;
+  return first && count > 1 ? `${first.text} · 추가 위험 ${count - 1}건` : first?.text;
 }

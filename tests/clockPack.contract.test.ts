@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { createBaseItemInstance } from '../src/engine/loot.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -90,4 +91,29 @@ it('가방 만석에서 보상과 교환한 물건은 같은 시각 발밑에 �
   expect(view.inventory).toContainEqual(item);
   expect(view.itemsHere).toContainEqual(inventory[2]);
   expect(result.state.timeMs).toBe(0);
+});
+
+it.each([
+  ['iron_mace', 1.45, 360, 900], ['steel_spear', 1.2, 200, 600], ['rusty_dagger', 0.9, 130, 400],
+] as const)('%s 비교 수치가 장착 후 실제 근접 준비와 주기에 일치한다', (id, reach, impactMs, cycleMs) => {
+  const definition = content.items.get(id);
+  if (!definition) throw new Error(id);
+  const candidate = createBaseItemInstance(definition, id);
+  const initial = createExperimentalClock({ ...game, player: { ...player, inventory: [potion, candidate] } });
+  const preview = observeExperimentalClock(initial, content).observation.meleeProfiles;
+  expect(preview?.candidates.map(entry => entry.itemId)).toEqual([id, item.id]);
+  expect(preview?.candidates[0]).toMatchObject({ reach, impactMs, cycleMs });
+  const result = replayClock(initial, clockTrace.parse([
+    { at: 0, command: 'submit', intent: { kind: 'field', action: { type: 'equip_item', itemId: id } } },
+    { at: 600, command: 'submit', intent: { kind: 'aim', attack: 'melee', yaw: 0 } },
+  ]), content);
+  if (!result.ok) throw new Error(result.reason);
+  const active = observeExperimentalClock(result.state, content);
+  expect(active.observation.meleeArc.reach).toBe(reach);
+  expect(active.attack?.impactAt).toBe(600 + impactMs);
+  expect(active.playerReadyAt).toBe(600 + cycleMs);
+});
+
+it('구형 타일 판정에는 방향 공격 비교를 제공하지 않는다', () => {
+  expect(observeExperimentalClock({ ...createExperimentalClock(game), rules: 2 }, content).observation.meleeProfiles).toBeNull();
 });
