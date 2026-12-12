@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { clearPath, contacts } from '../src/application/direct.ts';
 import { previewSkill } from '../src/application/skillPreview.ts';
 import { cell } from '../src/application/motion.ts';
+import type { Coord } from '../src/engine/types.ts';
 import { directionBetween } from '../src/engine/pathfinding.ts';
 import { createNewRun, formatDeathCause, offsetCoord, sameCoord, type GameAction } from '../src/engine/index.ts';
 import type { ContentPack } from '../src/content/schema.ts';
@@ -22,9 +23,40 @@ export interface Trial {
   overlap?: boolean;
 }
 
-/** 같은 정책의 첫 행동만 취한다. 무료 명령 뒤에도 새 관찰로 다시 판단한다. */
-interface Memory { plan: AutoPlan }
+interface Memory {
+  plan: AutoPlan;
+  corner?: { from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
+}
 
+/** 시야를 잃어 직전 칸으로 돌아서려 할 때만 마지막으로 본 적까지의 공개 경로를 한 칸씩 소진한다. */
+function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): Input[] {
+  const input = batch[0];
+  const corner = memory.corner;
+  delete memory.corner;
+  if (input?.command !== 'submit' || input.intent.kind !== 'move' || obs.visibleTelegraphs.length) return batch;
+  const from = obs.player.pos;
+  const via = offsetCoord(from, input.intent.dir);
+  if (obs.visibleEnemies.length) {
+    for (const enemy of obs.visibleEnemies) {
+      const path = findKnownPath(obs, enemy.pos);
+      if (path?.[0] && sameCoord(path[0], via) && path[1]) {
+        memory.corner = { from, via, remaining: path.slice(1), floor: obs.currentFloor };
+        break;
+      }
+    }
+  } else if (corner && corner.floor === obs.currentFloor && sameCoord(from, corner.via) && sameCoord(via, corner.from)) {
+    const [next, ...remaining] = corner.remaining;
+    const dir = next && directionBetween(from, next);
+    if (next && dir && findKnownPath(obs, next)?.length === 1) {
+      if (remaining.length) memory.corner = { from, via: next, remaining, floor: obs.currentFloor };
+      memory.plan = { mode: 'explore', steps: 0 };
+      return [{ ...input, intent: { kind: 'move', dir } }];
+    }
+  }
+  return batch;
+}
+
+/** 같은 정책의 첫 행동만 취한다. 무료 명령 뒤에도 새 관찰로 다시 판단한다. */
 function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
   let action: GameAction | undefined;
   const previous = memory.plan;
@@ -180,7 +212,8 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
       if (obs.status !== 'playing') break;
     }
     sawEnemy = obs.visibleEnemies.length > 0;
-    const batch = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs);
+    const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs);
+    const batch = state.rules >= 7 ? roundCorner(obs, spatial, memory) : spatial;
     const result = replayClock(state, batch, content);
     if (!batch.length || !result.ok) {
       if (++idle === 12 || obs.pendingBossReward) break;
