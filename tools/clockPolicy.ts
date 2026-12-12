@@ -25,7 +25,7 @@ export interface Trial {
 
 interface Memory {
   plan: AutoPlan;
-  corner?: { from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
+  corner?: { enemyId: string; from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
 }
 
 /** 시야를 잃어 직전 칸으로 돌아서려 할 때만 마지막으로 본 적까지의 공개 경로를 한 칸씩 소진한다. */
@@ -36,23 +36,26 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): In
   if (input?.command !== 'submit' || input.intent.kind !== 'move' || obs.visibleTelegraphs.length) return batch;
   const from = obs.player.pos;
   const via = offsetCoord(from, input.intent.dir);
-  if (obs.visibleEnemies.length) {
-    for (const enemy of obs.visibleEnemies) {
-      const path = findKnownPath(obs, enemy.pos);
-      if (path?.[0] && sameCoord(path[0], via) && path[1]) {
-        memory.corner = { from, via, remaining: path.slice(1), floor: obs.currentFloor };
-        break;
-      }
+  let approach: Memory['corner'];
+  for (const enemy of obs.visibleEnemies) {
+    const path = findKnownPath(obs, enemy.pos);
+    if (path?.[0] && sameCoord(path[0], via) && path[1]) {
+      approach = { enemyId: enemy.id, from, via, remaining: path.slice(1), floor: obs.currentFloor };
+      break;
     }
-  } else if (corner && corner.floor === obs.currentFloor && sameCoord(from, corner.via) && sameCoord(via, corner.from)) {
+  }
+  // 모퉁이 양쪽에서 서로 다른 적이 보이면 새 접근 경로도 직전 칸을 가리킬 수 있다.
+  if (corner && corner.floor === obs.currentFloor && sameCoord(from, corner.via) && sameCoord(via, corner.from) &&
+    (!obs.visibleEnemies.length || approach) && !obs.visibleEnemies.some(enemy => enemy.id === corner.enemyId)) {
     const [next, ...remaining] = corner.remaining;
     const dir = next && directionBetween(from, next);
-    if (next && dir && findKnownPath(obs, next)?.length === 1) {
-      if (remaining.length) memory.corner = { from, via: next, remaining, floor: obs.currentFloor };
+    if (next && dir && !obs.visibleEnemies.some(enemy => sameCoord(enemy.pos, next)) && findKnownPath(obs, next)?.length === 1) {
+      if (remaining.length) memory.corner = { ...corner, from, via: next, remaining };
       memory.plan = { mode: 'explore', steps: 0 };
       return [{ ...input, intent: { kind: 'move', dir } }];
     }
   }
+  if (approach) memory.corner = approach;
   return batch;
 }
 
