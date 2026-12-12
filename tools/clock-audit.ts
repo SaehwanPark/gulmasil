@@ -11,7 +11,7 @@ const { values } = parseArgs({ options: {
 } });
 const policies = ['aggressive', 'defensive', 'resource_conserving', 'exploration_focused'] as const;
 const delays = [0, 200, 450, 800];
-const rules = z.union([z.literal(1), z.literal(2), z.literal(6)]).parse(Number(values.rules ?? '6'));
+const rules = z.union([z.literal(1), z.literal(2), z.literal(6), z.literal(7)]).parse(Number(values.rules ?? '7'));
 const seeds = values.seed ? [values.seed] : ['audit-0', 'audit-1', 'audit-2'];
 const heroes = values.hero ? [values.hero] : Array.from(content.classes.keys());
 const scenarios = values.scenario ? [values.scenario] : Array.from(content.scenarios.values()).filter(s => s.adventure).map(s => s.id);

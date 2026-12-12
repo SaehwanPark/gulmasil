@@ -1,5 +1,5 @@
 import { previewSkill } from './skillPreview.ts';
-import { arcs, contacts, inBlast, type Direct } from './direct.ts';
+import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
 import { bodyRadius, cell, crossCell, follow, motionMs, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { projectObservation } from './session.ts';
@@ -43,7 +43,9 @@ function meleeStyle(game: GameState, content: ContentPack) {
 const PLAYER_TICK_MS = 600;
 
 type Windup = { readonly yaw: number; readonly ranged: boolean };
+type Sighting = { readonly at: number; readonly pos: GameState['player']['pos'] };
 type EnemySchedule = {
+  readonly sighting?: Sighting | undefined;
   readonly from?: GameState['player']['pos'] | undefined;
   readonly windup?: Windup | null | undefined;
   readonly id: string;
@@ -83,7 +85,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   readonly position?: GameState['player']['pos'] | undefined;
   readonly steering?: { readonly yaw: number; readonly at: number } | undefined;
   readonly frozen: readonly FrozenFloor[];
@@ -107,7 +109,7 @@ export interface ExperimentalClockState {
 export function createExperimentalClock(game: GameState): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game,
-    rules: 6,
+    rules: 7,
     frozen: [],
     publicEvents: publicExperimentalEvents(game, game, game.eventLog),
     timeMs: 0,
@@ -732,7 +734,10 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   return {
     ...state, game, frozen, queued: undefined, steering: undefined, position: undefined,
     respawnTickAt: shift(source.respawnTickAt),
-    enemies: source.enemies.map((entry) => ({ ...entry, at: entry.at + elapsed })),
+    enemies: source.enemies.map(entry => ({
+      ...entry, at: entry.at + elapsed,
+      sighting: entry.sighting && { ...entry.sighting, at: entry.sighting.at + elapsed },
+    })),
     enemyTimers: source.enemyTimers.map((timer) => ({
       id: timer.id, regenAt: shift(timer.regenAt), telegraphAt: shift(timer.telegraphAt),
       queenRegenAt: shift(timer.queenRegenAt), stunImmunityAt: shift(timer.stunImmunityAt),
@@ -843,6 +848,19 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   })));
 }
 
+/** 적의 준비·효과 시각에만 갱신한다. 가려진 동안에는 마지막으로 본 칸만 추적한다. */
+function observePrey(state: ExperimentalClockState, enemy: GameState['player'], last?: Sighting): Sighting | undefined {
+  if (state.rules < 7) return undefined;
+  const player = playerCenter(state);
+  const distance = Math.hypot(player.x - enemy.pos.x, player.y - enemy.pos.y);
+  if (distance <= enemy.fovRadius && clearPath(getCurrentFloorState(state.game).map.tiles, enemy.pos, player)) {
+    return { at: state.timeMs, pos: cell(player) };
+  }
+  if (!last || state.timeMs - last.at >= 2400 || distance > enemy.fovRadius + 1 ||
+    sameCoord(last.pos, enemy.pos)) return undefined;
+  return last;
+}
+
 /** null은 직접 공격을 준비하지 않았음을 뜻한다. 규칙 1~3의 일정에는 이 필드가 없다. */
 function prepareEnemy(state: ExperimentalClockState, id: string, content: ContentPack): Windup | null | undefined {
   if (state.rules < 4) return undefined;
@@ -870,7 +888,7 @@ function enemyConnects(state: ExperimentalClockState, enemy: GameState['player']
 }
 
 /** 경로 탐색은 거시 목적지만 정한다. 모서리와 먼저 출발한 몸체의 경로를 재검사한다. */
-function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal: GameState['player']['pos']) {
+function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal: GameState['player']['pos'], visible: boolean) {
   const floor = getCurrentFloorState(state.game);
   const occupied = floor.enemies.filter(e => e.hp > 0 && e.id !== actor.id);
   const path = findPath(actor.pos, goal, floor.map.width, floor.map.height, point => {
@@ -888,7 +906,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
   const to = path?.[0];
   if (to && clear(to)) return to;
   // 같은 인접 칸이라도 중심이 벽 쪽에 치우치면 거리가 길다. 실제로 가까워지는 옆 칸을 찾는다.
-  if (!to || !sameCoord(to, state.game.player.pos)) return undefined;
+  if (!visible || !to || !sameCoord(to, state.game.player.pos)) return undefined;
   const distance = (point: GameState['player']['pos']) => Math.hypot(player.x - point.x, player.y - point.y);
   if (distance(actor.pos) <= arcs.sword.reach + bodyRadius) return undefined;
   return DIRECTIONS.map(dir => offsetCoord(actor.pos, dir))
@@ -908,8 +926,12 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const areaHit = state.rules >= 5 && warning
     ? inBlast(getCurrentFloorState(state.game).map.tiles, warning.targetPos, warning.radius, playerCenter(state))
     : undefined;
-  const route = state.rules >= 6 ? (goal: GameState['player']['pos']) => pursuit(state, actor, goal) : undefined;
-  const result = runSingleEnemyTurn(state.game, phase, index, content, 'normal', 'external', direct, areaHit, route);
+  const seen = state.enemies.find(entry => entry.id === id)?.sighting;
+  const sight = state.rules >= 7 ? { visible: seen?.at === state.timeMs, target: seen?.pos } : undefined;
+  const navigation = state.rules >= 6 ? {
+    sight, route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
+  } : undefined;
+  const result = runSingleEnemyTurn(state.game, phase, index, content, 'normal', 'external', direct, areaHit, navigation);
   const walked = state.rules >= 6 && result.events.find(event => event.type === 'moved' && event.actorId === id);
   const settled = settleEnemyConsequences(state.game, result.state);
   const game = {
@@ -964,7 +986,7 @@ function applyTelegraphTick(state: ExperimentalClockState, id: string, content: 
       ? { ...timer, telegraphAt: pending ? state.timeMs + PLAYER_TICK_MS : undefined }
       : timer),
     enemies: pending ? after.enemies : after.enemies.map((schedule) => schedule.id === id
-      ? { id: schedule.id, phase: 'ready', at: state.timeMs + ENEMY_RECOVERY_MS }
+      ? { id: schedule.id, phase: 'ready', at: state.timeMs + ENEMY_RECOVERY_MS, sighting: schedule.sighting }
       : schedule),
   };
 }
@@ -1034,11 +1056,15 @@ export function advanceExperimentalClock(
     } else {
       const schedule = state.enemies.find((entry) => entry.id === next.id);
       if (!schedule) continue;
+      const actor = getCurrentFloorState(state.game).enemies.find(enemy => enemy.id === next.id);
+      // 고정된 광역 예고를 소화하는 동안에는 다음 추격 목표를 갱신하지 않는다.
+      const sighting = actor && !actor.pendingTelegraph
+        ? observePrey(state, actor, schedule.sighting) : schedule.sighting;
       const replacement: EnemySchedule = schedule.phase === 'ready'
-        ? { id: schedule.id, phase: 'impact', at: state.timeMs + ENEMY_WINDUP_MS, windup: prepareEnemy(state, next.id, content) }
-        : { id: schedule.id, phase: 'ready', at: state.timeMs + ENEMY_RECOVERY_MS };
+        ? { id: schedule.id, phase: 'impact', at: state.timeMs + ENEMY_WINDUP_MS, sighting,
+          windup: state.rules >= 7 && sighting?.at !== state.timeMs ? null : prepareEnemy(state, next.id, content) }
+        : { id: schedule.id, phase: 'ready', at: state.timeMs + ENEMY_RECOVERY_MS, sighting };
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
-      const actor = getCurrentFloorState(state.game).enemies.find((enemy) => enemy.id === next.id);
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
     }
     if (state.queued && (state.game.status !== 'playing' || state.game.pendingBossReward ||

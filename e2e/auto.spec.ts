@@ -16,7 +16,7 @@ test('자동 탐색은 수동 시점 입력으로 해제되고 새 적 발견 �
   await page.clock.fastForward(400);
   await expect(page.getByRole('img')).toHaveAttribute('aria-label', marker ?? '');
   await page.getByText('O 탐색').click();
-  await page.clock.fastForward(300);
+  await page.clock.fastForward(100);
   await expect(page.getByRole('img')).toHaveAttribute('aria-label', '지도 19, 6 · 북쪽');
   await page.clock.fastForward(300);
   await expect(page.getByRole('img')).toHaveAttribute('aria-label', '지도 20, 5 · 북동쪽');

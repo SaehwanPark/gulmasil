@@ -66,7 +66,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.6.0';
+export const ENGINE_VERSION = '2.7.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -1244,7 +1244,10 @@ export function runSingleEnemyTurn(
   timing: 'classic' | 'external' = 'classic',
   direct?: 'melee' | 'shoot' | 'miss' | 'approach',
   areaHit?: boolean,
-  route?: (goal: Coord) => Coord | undefined,
+  navigation?: {
+    route: (goal: Coord) => Coord | undefined;
+    sight: { visible: boolean; target: Coord | undefined } | undefined;
+  },
 ): { readonly state: EnemyTurnState; readonly events: readonly GameEvent[] } {
   const start = timing === 'classic'
     ? tickSingleEnemy(state, current, i, content, repeatWeighting, { kind: 'classic' })
@@ -1402,17 +1405,15 @@ export function runSingleEnemyTurn(
 
   if (direct === 'miss') return finish();
   const dist = chebyshevDistance(enemy.pos, player.pos);
-  const seesPlayer = direct === 'melee' || direct === 'shoot' ||
-    dist <= enemy.fovRadius &&
-    hasLineOfSight(floor.map, enemy.pos, player.pos);
-
-  let targetPos: Coord | undefined = enemy.lastSeenPlayerPos;
-  if (seesPlayer) {
-    targetPos = player.pos;
+  // 모험의 목격 정보가 있으면 클래식의 타일 시야나 기억으로 대체하지 않는다.
+  const sight = navigation?.sight;
+  const route = navigation?.route;
+  const seesPlayer = sight?.visible ?? (direct === 'melee' || direct === 'shoot' ||
+    dist <= enemy.fovRadius && hasLineOfSight(floor.map, enemy.pos, player.pos));
+  const targetPos = sight ? sight.target : seesPlayer ? player.pos : enemy.lastSeenPlayerPos;
+  if (!sight && seesPlayer) {
     enemy = { ...enemy, lastSeenPlayerPos: player.pos };
     enemies[i] = enemy;
-  } else if (!targetPos) {
-    return finish();
   }
 
   // 예고 공격 개시 (charger / area_control)
@@ -1602,6 +1603,7 @@ export function runSingleEnemyTurn(
     return finish();
   }
 
+  if (!targetPos) return finish();
   if (!seesPlayer && sameCoord(enemy.pos, targetPos)) {
     enemies[i] = { ...enemy, lastSeenPlayerPos: undefined };
     return finish();
