@@ -57,3 +57,15 @@ it('파수꾼과 고블린의 경고가 겹치면 먼저 표시한 공격 외의
   const view = observeExperimentalClock(advance(setup('guardian'), 4800), pack).observation;
   expect(warning(view, 4800, 0)).toContain('납골당 파수꾼 · 근접 0.2초 · 추가 위험 1건');
 });
+
+it('광역과 직접 공격 중 현재 위치를 위협하는 예고만 합산한다', () => {
+  const view = observeExperimentalClock(advance(setup('queen'), 800), pack).observation;
+  const enemy = view.visibleEnemies[0];
+  if (!enemy) throw new Error('공개 적 누락');
+  for (const danger of [true, false]) {
+    const attack = { ranged: true, yaw: Math.PI, impactAt: 2100, danger };
+    const mixed = { ...view, visibleEnemies: [{ ...enemy, warning: attack }] };
+    const suffix = danger ? ' · 추가 위험 1건' : '';
+    expect(warning(mixed, 800, 0)).toBe('⚠ 위험 · 독성 포자 폭발 · 최단 1.2초' + suffix);
+  }
+});

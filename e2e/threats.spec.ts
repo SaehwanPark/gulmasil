@@ -78,3 +78,18 @@ test('장비로 확장된 경계와 벽 차단, 다중 사격 취소와 확정',
   await page.clock.fastForward(300);
   await expect(page.locator('aside')).toContainText('ST 3');
 });
+
+test('작은 화면에서 파수꾼과 고블린의 동시 위험을 알리고 충돌 후 갱신한다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 540 });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&signals=guardian');
+  await page.getByText('탐험 시작').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  for (let i = 0; i < 12; i++) await page.clock.fastForward(400);
+  const alarm = page.locator('.warning');
+  await expect(alarm).toContainText('납골당 파수꾼 · 근접 0.2초 · 추가 위험 1건');
+  await expect(alarm).toBeInViewport({ ratio: 1 });
+  await page.clock.fastForward(200);
+  await expect(page.getByText(/추가 위험/)).toHaveCount(0);
+});
