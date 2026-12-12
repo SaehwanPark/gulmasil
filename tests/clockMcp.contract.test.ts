@@ -103,3 +103,14 @@ it('공개 위치로 조준한 정책 입력을 MCP에서 정지 복원해도 CL
       '--seed', seed, '--scenario', scenario, '--trace', JSON.stringify(inputs), '--advance', String(metrics.ms)], { encoding: 'utf8' });
     expect(victory).toEqual(JSON.parse(cli));
   }));
+
+it.each([
+  ['arpg-12', 'rogue', 200, 2],
+  ['arpg-12', 'paladin', 200, 2],
+  ['audit-0', 'pyromancer', 0, 3],
+] as const)('%s %s 방어 정책은 적이 가려지거나 바뀌는 모퉁이를 통과한다', (seed, hero, delay, floor) => {
+  const { metrics } = simulateAdventure({
+    seed, scenario: 'deep_campaign', hero, policy: 'defensive', delay, rules: 7,
+  }, getNodeContentPack(), 750);
+  expect(metrics.floor).toBeGreaterThan(floor);
+});
