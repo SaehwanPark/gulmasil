@@ -4,7 +4,7 @@
 
 ## 재현
 
-이 기록은 엔진 1.30.0, 팩 1.1.4.2.3.1 기준이다. 현재 기본값은 [규칙 6](adventure-space.md)이므로 옛 비교에는 규칙을 명시한다. 각 명령은 JSON Lines를 출력한다. 원시 결과는 저장소 밖에 둔다.
+이 기록은 엔진 1.30.0, 팩 1.1.4.2.3.1 기준이다. 기본값이 바뀌었으므로 옛 비교에는 규칙을 명시한다. 각 명령은 JSON Lines를 출력한다. 원시 결과는 저장소 밖에 둔다.
 
 ```sh
 npm run --silent audit:clock -- --rules 1
@@ -59,5 +59,5 @@ npm run --silent audit:clock -- --rules 2 --seed audit-2 --scenario deep_campaig
 
 - 가상 투기장에서 0ms 후퇴로 800ms 첫 타를 피하지만 추격은 유지돼 1400ms에 맞는다. 거리를 벌리면 시간을 벌 수 있고 활 800ms는 추격보다 길다. 같은 자리에서 맞은 경우에만 규칙 2의 다음 직접 공격은 2600ms다. 무한히 열린 지형에서의 모든 이동 정책을 증명하지 않았다.
 - 보스 기절 면역 1200ms와 기절 지연·예고 취소를 독립 시계로 검사했다. 행동을 연타하거나 정지해도 재사용 대기와 상태 틱이 당겨지지 않는다. 적이 보일 때 휴식은 거부되고 한 번의 휴식은 600ms와 HP 1이다. 활성 층 재출현은 36초 단위이고 수량 상한과 층 동결이 적용된다. 경과 시간 비용 없이 휴식을 반복해 재생하거나 층 왕복으로 재출현을 초기화하는 경로는 확인되지 않았다.
-- 실제 MCP SDK 인메모리 전송으로 travel-1 전사 78행동 25000ms 승리와 crypt-1728 화염 술사 무입력 14600ms 사망, 이동 중 복원·버전 거부·원자적 배치 실패를 검사했다. 전사 명령열은 [공유 fixture](../../tests/fixtures/clock-travel.json)에 있다. 장기 정책은 Node 시계에서 실행했으며 MCP의 단일 세션 10분 상한을 넘는다.
+- 실제 MCP SDK 인메모리 전송으로 travel-1 전사 78행동 25000ms 승리와 crypt-1728 화염 술사 무입력 14600ms 사망, 이동 중 복원·버전 거부·원자적 배치 실패를 검사했다. 전사 명령열은 [당시 명령 파일](https://github.com/SaehwanPark/gulmasil/blob/9a03e00/tests/fixtures/clock-travel.json)에 있다. 장기 정책은 Node 시계에서 실행했으며 MCP의 단일 세션 10분 상한을 넘는다.
 - [시계 계약](../../tests/experimentalClock.contract.test.ts), [저장 왕복](../../tests/adventureSave.contract.test.ts), [MCP](../../tests/clockMcp.contract.test.ts) 및 클래식 회귀를 함께 실행한다. 브라우저 감상과 성능은 #147에서 분리한다.

@@ -4,6 +4,8 @@
 
 ## 같은 입력을 다시 실행하기
 
+v2.6.0 결과는 [당시 버전](https://github.com/SaehwanPark/gulmasil/tree/9a03e00)에서 재현한다. [규칙 7](../v2/ENGINE.md)부터 travel-1의 첫 궁수가 이전처럼 접근하지 않아 공유 파일의 근접 공격 여섯 번을 브라우저와 같은 방향 입력으로 바꿨다. 이동 경로와 입력 시각은 유지했다.
+
 ```sh
 .agents/check.sh replay classic --seed abyss-0 --commands 'e,e,wait'
 .agents/check.sh replay adventure --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace "$(cat tests/fixtures/clock-travel.json)"
@@ -24,7 +26,7 @@ npm run --silent audit:clock -- --rules 6 --scenario deep_campaign --delay 0
 npm run --silent audit:clock -- --rules 6 --scenario crypt_relic --seed audit-0 --hero warrior --policy aggressive --delay 0
 ```
 
-[정책](../../tools/clockPolicy.ts)은 칸 단위 경로와 자원 판단에 기존 공개 관찰을 사용한다. 기본값인 규칙 6에서는 보이는 적의 현재 중심을 기준으로 방향을 정하고, 직접 공격이 닿지 않으면 근접각을 바꾸거나 120ms 접근한다. 광역기는 가까운 바닥의 실제 프리뷰를 검사한다. 이동·공격 입력은 GUI와 같은 시계에 제출한다. 카메라를 돌리는 시간이나 조준 오차는 없고, 전투 시 행동 가능 시각부터 매번 지연을 더한다. 내부 사건 합계는 실행 후 집계에만 쓴다.
+[정책](../../tools/clockPolicy.ts)은 칸 단위 경로와 자원 판단에 기존 공개 관찰을 사용한다. 당시 기본값인 규칙 6에서는 보이는 적의 현재 중심을 기준으로 방향을 정하고, 직접 공격이 닿지 않으면 근접각을 바꾸거나 120ms 접근한다. 광역기는 가까운 바닥의 실제 프리뷰를 검사한다. 이동·공격 입력은 GUI와 같은 시계에 제출한다. 카메라를 돌리는 시간이나 조준 오차는 없고, 전투 시 행동 가능 시각부터 매번 지연을 더한다. 내부 사건 합계는 실행 후 집계에만 쓴다.
 
 deep_gauntlet에서 audit-0/1/2 × 5직업 × 4정책 × 4지연을 짝지었다. 각 규칙의 JSON Lines는 반복 실행에서 일치했다. 아래는 각 조건의 승리 횟수다.
 
