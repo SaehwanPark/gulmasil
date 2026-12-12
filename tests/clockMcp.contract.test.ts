@@ -83,7 +83,7 @@ it('공개 위치로 조준한 정책 입력을 MCP에서 정지 복원해도 CL
     const seed = 'audit-0';
     const scenario = 'deep_gauntlet';
     const { inputs, metrics } = simulateAdventure({
-      seed, scenario, hero: 'warrior', policy: 'aggressive', delay: 0, rules: 6,
+      seed, scenario, hero: 'warrior', policy: 'aggressive', delay: 0, rules: 7,
     }, getNodeContentPack(), 650);
     expect(metrics.status).toBe('victory');
     expect(inputs.some(input => input.command === 'steer')).toBe(true);

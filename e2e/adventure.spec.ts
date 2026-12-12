@@ -48,8 +48,10 @@ test('travel-1 키 입력으로 전투와 층 이동, 지연 정지, 유물 획�
       await page.clock.fastForward(elapsed);
       time += elapsed;
     }
-    if (input.intent.kind === 'melee') await page.keyboard.press('f');
-    else if (input.intent.kind === 'move') {
+    if (input.intent.kind === 'aim') {
+      expect(input.intent).toEqual({ kind: 'aim', attack: 'melee', yaw: heading * Math.PI / 4 });
+      await page.keyboard.press('f');
+    } else if (input.intent.kind === 'move') {
       const next = directions.indexOf(input.intent.dir);
       const turns = (next - heading + 12) % 8 - 4;
       for (let i = 0; i < Math.abs(turns); i++) await page.keyboard.press(turns > 0 ? 'ArrowRight' : 'ArrowLeft');

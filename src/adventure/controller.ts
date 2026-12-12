@@ -27,6 +27,7 @@ import { createCrypt, type View } from './crypt.ts';
 
 const headings = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
 const step = Math.PI / 4;
+const defaultPitch = -0.11;
 const heading = (yaw: number) => (Math.round(yaw / step) % 8 + 8) % 8;
 const roles = { melee: '근접', ranged: '원거리', charger: '돌진', summoner: '소환', support: '지원', area_control: '범위 공격' };
 const moves = new Map([['KeyW', 0], ['KeyD', 2], ['KeyS', 4], ['KeyA', 6]]);
@@ -82,7 +83,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let snapshot = observeExperimentalClock(state, pack);
   let view = snapshot.observation;
   let yaw = restored?.yaw ?? (fixture || demo && !lab ? 0 : -step);
-  let pitch = restored?.pitch ?? (fixture ? -0.28 : -0.11);
+  let pitch = restored?.pitch ?? (fixture ? -0.28 : defaultPitch);
   let reactions: Reactions = new Map();
   let walks: Walks = new Map();
   let damage = '', damageUntil = 0;
@@ -273,6 +274,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const result = submitClockIntent(state, decision.intent, pack);
     if (!result.ok) return pause('자동 행동 불가');
     state = result.state;
+    if (decision.intent.kind === 'move' && decision.plan.destination) {
+      const { x, y } = decision.plan.destination;
+      yaw = Math.atan2(x - view.position.x, view.position.y - y);
+      pitch = defaultPitch;
+    }
     auto = decision.plan;
     note = (auto.mode === 'rest' ? '자동 휴식' : '자동 탐색') + ' · Esc 중단';
     refresh();
@@ -574,7 +580,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     reactions = new Map();
     damageUntil = 0;
     yaw = -step;
-    pitch = -0.11;
+    pitch = defaultPitch;
     const ready = advanceExperimentalClock(createExperimentalClock(run), 2600, pack);
     if (!ready.ok) return;
     state = ready.state;

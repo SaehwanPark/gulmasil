@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { contacts } from '../src/application/direct.ts';
+import { clearPath, contacts } from '../src/application/direct.ts';
 import { previewSkill } from '../src/application/skillPreview.ts';
 import { cell } from '../src/application/motion.ts';
+import { directionBetween } from '../src/engine/pathfinding.ts';
 import { createNewRun, formatDeathCause, offsetCoord, sameCoord, type GameAction } from '../src/engine/index.ts';
 import type { ContentPack } from '../src/content/schema.ts';
-import { projectObservation, type PlayerObservation } from '../src/application/session.ts';
+import { findKnownPath, projectObservation, type PlayerObservation } from '../src/application/session.ts';
 import { advanceExperimentalClock, createExperimentalClock, observeExperimentalClock, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { decideAuto, type AutoPlan } from '../src/application/clockAuto.ts';
@@ -17,7 +18,7 @@ export interface Trial {
   seed: string;
   policy: PolicyName;
   delay: number;
-  rules: 1 | 2 | 6;
+  rules: 1 | 2 | 6 | 7;
   overlap?: boolean;
 }
 
@@ -110,7 +111,7 @@ function policyObservation(state: ExperimentalClockState, content: ContentPack):
 }
 
 /** 공개된 현재 좌표만 사용해 기존 정책의 희망 대상을 방향 입력으로 바꾼다. */
-function spatialCommands(batch: Input[], state: ExperimentalClockState, content: ContentPack): Input[] {
+function spatialCommands(batch: Input[], state: ExperimentalClockState, content: ContentPack, obs: PlayerObservation): Input[] {
   if (state.rules < 6) return batch;
   const input = batch[0];
   if (input?.command !== 'submit' || !('targetId' in input.intent || input.intent.kind === 'cast')) return batch;
@@ -142,6 +143,13 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   const angle = [yaw, yaw - view.meleeArc.halfAngle - 0.1, yaw + view.meleeArc.halfAngle + 0.1]
     .find(candidate => hit(candidate, view.meleeArc));
   if (angle !== undefined) return [{ ...input, intent: { kind: 'aim', attack: 'melee', yaw: angle } }];
+  // 적이 벽 너머에서 기다리는 경우 같은 벽을 향해 계속 걷지 않는다.
+  if (state.rules >= 7 && !clearPath(view.tiles, view.position, enemy.pos)) {
+    const goal = cell(enemy.pos);
+    const next = findKnownPath(obs, goal)?.[0];
+    const dir = next && !sameCoord(next, goal) && directionBetween(obs.player.pos, next);
+    if (dir) return [{ ...input, intent: { kind: 'move', dir } }];
+  }
   return [{ command: 'steer', at: input.at, yaw }, { command: 'steer', at: input.at + 120, yaw: null }];
 }
 
@@ -172,7 +180,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
       if (obs.status !== 'playing') break;
     }
     sawEnemy = obs.visibleEnemies.length > 0;
-    const batch = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content);
+    const batch = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs);
     const result = replayClock(state, batch, content);
     if (!batch.length || !result.ok) {
       if (++idle === 12 || obs.pendingBossReward) break;

@@ -22,7 +22,10 @@ it('층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효
     if (!result.ok) throw new Error(result.reason);
     return result.state;
   }
-  const down = submitClockIntent(initial, { kind: 'descend' }, content);
+  const pursuing = { ...initial, enemies: initial.enemies.map(entry => ({
+    ...entry, sighting: { pos: stairs, at: 0 },
+  })) };
+  const down = submitClockIntent(pursuing, { kind: 'descend' }, content);
   if (!down.ok) throw new Error(down.reason);
   expect(advance(down.state, 99).game.currentFloor).toBe(1);
   const away = advance(down.state, 1500);
@@ -33,6 +36,7 @@ it('층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효
   const back = advance(up.state, 2099);
   expect(back.game.currentFloor).toBe(1);
   expect(back.enemies[0]?.at).toBe(2100);
+  expect(back.enemies[0]?.sighting).toEqual({ pos: stairs, at: 1500 });
   expect(back.respawnTickAt).toBe(2100);
   expect(getCurrentFloorState(back.game).enemies[0]?.hp).toBe(20);
   const tick = advance(back, 2100);
