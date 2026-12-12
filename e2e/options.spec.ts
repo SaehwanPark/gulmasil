@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('설정은 정지 중에만 적용하며 물리 키 교환과 저자극 설정을 새로고침 뒤에도 유지한다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure');
   const open = page.getByRole('button', { name: '도움말·설정' });
   await page.getByText('시작 화면').focus();
@@ -26,9 +27,12 @@ test('설정은 정지 중에만 적용하며 물리 키 교환과 저자극 설
   await dialog.getByLabel('전진').selectOption('KeyG');
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
+  // 한 틱보다 짧은 키 입력과 누르고 이동하는 입력을 구분한다.
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('q');
   await expect(page.getByText('F 전진')).toBeVisible();
   await page.keyboard.press('f');
+  await page.clock.fastForward(300);
   await expect(page.getByRole('img')).toHaveAccessibleName('지도 19, 7 · 북서쪽');
   await page.keyboard.press('q');
   await expect(page.getByText('탐험 계속')).toBeVisible();
