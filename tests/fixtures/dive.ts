@@ -5,7 +5,7 @@ import { createNewRun, getCurrentFloorState } from '../../src/engine/step.ts';
 import { visit } from './expedition.ts';
 
 /** 권한 있는 조우 진단. 외곽의 기존 비행 적 하나를 평탄한 능선에 분리한다. */
-export function dive(hero = 'warrior') {
+export function dive(hero = 'warrior', withArcher = false) {
   const pack = getNodeContentPack();
   const start = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', hero), pack);
   const { game } = visit(start, 'sc_storm_1');
@@ -14,7 +14,16 @@ export function dive(hero = 'warrior') {
   if (!enemy) throw new Error('급강하 망령 누락');
   const pos = { x: 14, y: 21 };
   const visible = computeFov(floor.map, pos, game.player.fovRadius);
-  const arena = { ...floor, explored: visible, enemies: [{ ...enemy, pos: { x: 14, y: 18 } }] };
-  return createExperimentalClock({ ...game, player: { ...game.player, pos }, visible,
+  const enemies = [{ ...enemy, pos: { x: 14, y: 18 } }];
+  if (withArcher) {
+    const archer = floor.enemies.find(e => e.rangedRange && e.id !== enemy.id);
+    if (!archer) throw new Error('궁수 누락');
+    enemies.push({ ...archer, pos: { x: 13, y: 18 } });
+  }
+  const arena = { ...floor, explored: visible, enemies };
+  const clock = createExperimentalClock({ ...game, player: { ...game.player, pos }, visible,
     floors: game.floors.map(f => f === floor ? arena : f) });
+  // 궁수의 첫 준비를 100ms 늦춰 800ms 저장 시점에 두 예고를 겹친다.
+  return withArcher ? { ...clock, enemies: clock.enemies.map(e =>
+    e.id === enemy.id ? e : { ...e, at: e.at + 100 }) } : clock;
 }
