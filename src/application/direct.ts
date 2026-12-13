@@ -2,8 +2,8 @@ import type { Coord } from '../engine/types.ts';
 import { bodyRadius, cell } from './motion.ts';
 
 export type Direct =
-  | { readonly kind: 'aim'; readonly attack: 'melee' | 'shoot'; readonly yaw: number }
-  | { readonly kind: 'aim'; readonly attack: 'skill'; readonly skillId: string; readonly yaw: number };
+  | { readonly kind: 'aim'; readonly attack: 'melee' | 'shoot'; readonly yaw: number; readonly pitch?: number | undefined }
+  | { readonly kind: 'aim'; readonly attack: 'skill'; readonly skillId: string; readonly yaw: number; readonly pitch?: number | undefined };
 
 export const arcs = {
   dagger: { reach: 0.9, halfAngle: Math.PI / 8 },
@@ -14,6 +14,11 @@ export const arcs = {
 type Tiles = readonly (readonly string[])[];
 /** 선분이 모서리에 닿으면 두 벽 모두 검사한다. 공개되지 않은 지형 너머로 조준하지 않는다. */
 export function clearPath(tiles: Tiles, from: Coord, to: Coord) {
+  return obstruction(tiles, from, to) === undefined;
+}
+
+/** 선분에서 첫 차단 경계까지의 비율. 비공개 칸은 투사체의 시야 끝이다. */
+export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: readonly (readonly boolean[])[]) {
   let { x, y } = cell(from);
   const dx = to.x - from.x, dy = to.y - from.y;
   const sx = Math.sign(dx), sy = Math.sign(dy);
@@ -21,17 +26,18 @@ export function clearPath(tiles: Tiles, from: Coord, to: Coord) {
   let ty = dy ? (y + sy / 2 - from.y) / dy : Infinity;
   const blocked = (i: number, j: number) => {
     const tile = tiles[j]?.[i];
-    return !tile || tile === 'unknown' || tile === 'wall';
+    return (visible && !visible[j]?.[i]) || !tile || tile === 'unknown' || tile === 'wall';
   };
   while (Math.min(tx, ty) <= 1) {
+    const fraction = Math.min(tx, ty);
     const horizontal = tx <= ty + 1e-9;
     const vertical = ty <= tx + 1e-9;
-    if (horizontal && vertical && (blocked(x + sx, y) || blocked(x, y + sy))) return false;
+    if (horizontal && vertical && (blocked(x + sx, y) || blocked(x, y + sy))) return fraction;
     if (horizontal) { x += sx; tx += 1 / Math.abs(dx); }
     if (vertical) { y += sy; ty += 1 / Math.abs(dy); }
-    if (blocked(x, y)) return false;
+    if (blocked(x, y)) return fraction;
   }
-  return true;
+  return undefined;
 }
 
 interface Target { readonly pos: Coord; readonly id: string }

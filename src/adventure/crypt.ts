@@ -58,6 +58,33 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     group.setMatrixAt(group.count, matrix);
     group.setColorAt(group.count++, color.setHex(tint).lerp(impactColor, local ? highlight : 0));
   }
+  /** 논리 준비 시간 안에만 공개 궤적을 그린다. 시점을 돌려도 월드 방향은 유지한다. */
+  function drawShot(strike: Strike, time: number, mix: Mix) {
+    const path = strike.path;
+    if (!path || time >= strike.impactAt) return;
+    const progress = (time - strike.start) / (strike.impactAt - strike.start);
+    const head = path.distance * progress;
+    const bolt = strike.cue?.[0] === 'bolt' || strike.cue?.[0] === 'lance';
+    const tint = strike.cue?.[1] ?? 0xffdf96;
+    if (bolt && mix.level > .35) {
+      magic.position.set(path.origin.x + path.dx * head, eyeHeight + path.slope * head, path.origin.y + path.dy * head);
+      magic.intensity = Math.min(1.5, mix.level) * 2.2;
+    }
+    for (let i = 0; i < 12; i++) {
+      const d = head - i * .036;
+      if (d < .24) break;
+      const size = Math.min(1, d) * (i === 0 ? (bolt ? .14 : .062) : (bolt ? .08 : .028) * (1 - i / 16));
+      if (i > 0 && mix.level > .35 && !mix.off.includes('sparks')) {
+        const angle = i * 2.4 + progress * 4;
+        const offset = Math.min(1, d) * (bolt ? .09 : .04) * Math.sin(angle);
+        const spark = size * .48;
+        box(path.origin.x + path.dx * d - path.dy * offset, eyeHeight + path.slope * d + .07 * Math.cos(angle),
+          path.origin.y + path.dy * d + path.dx * offset, spark, spark, spark, tint, true);
+      }
+      box(path.origin.x + path.dx * d, eyeHeight + path.slope * d, path.origin.y + path.dy * d,
+        size, size, size, i === 0 ? 0xfff7dc : tint, true);
+    }
+  }
   function illuminate(strike: Strike | undefined, time: number, mix: Mix) {
     const cue = strike && castLight(strike, time, mix);
     magic.intensity = cue?.intensity ?? 0;
@@ -65,6 +92,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     const { center, t, tint, radius, charge } = cue;
     const action = strike.cue?.[0];
     magic.color.setHex(tint);
+    if (strike.path && charge) return;
     // 모델 속에 빛이 묻히지 않도록 시전자 쪽 면을 비춘다.
     const dx = strike.origin.x - center.x, dz = strike.origin.y - center.y;
     const offset = 0.78 / Math.max(1, Math.hypot(dx, dz));
@@ -111,6 +139,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     dirty = true;
     blocks.count = lights.count = 0;
     illuminate(strike, time, mix);
+    if (strike) drawShot(strike, time, mix);
     const flames: THREE.Vector3[] = [];
     const p = view.player.pos;
     view.tiles.forEach((row, z) => row.forEach((tile, x) => {
@@ -305,7 +334,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         Math.atan2(-dx, -dy) + thrust * 0.24, recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
-      ornaments(box, enemy, time, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
+      ornaments(box, enemy, mix.level <= 0.35 ? 0 : time, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
       if (area?.targets.includes(enemy.id)) box(x, Math.min(1.73, 1.42 * scale), y, 0.18, 0.1, 0.18, 0xffcd4f, true);
       if (creature(box, enemy.silhouette, thrust, swing)) continue;
       const skin = enemy.material === 'organic' ? 0x91a361 : 0xd3c9b4;
@@ -396,7 +425,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       });
       const dynamic = reactions.size > 0 || Boolean(motion) || moving || animated || walking;
       if (dynamic || dirty) {
-        update(view, walks, reactions, now, mix, strike, motion?.flinch, mix.level <= 0.35 ? 0 : time);
+        update(view, walks, reactions, now, mix, strike, motion?.flinch, time);
         rig.particles(strike, motion);
       }
       moving = Boolean(motion) || walking || reactions.size > 0;

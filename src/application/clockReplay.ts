@@ -21,10 +21,11 @@ const management = z.discriminatedUnion('type', [
 export const direction = z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']);
 export const portal = z.strictObject({ type: z.literal('travel_portal'), portalId: id, confirmOneWay: z.boolean().optional() });
 export const travel = z.enum(['ascend', 'descend', 'pickup', 'use_exit']);
+const pitch = z.number().min(-1.25).max(1.25);
 export const ranged = z.discriminatedUnion('kind', [
   z.discriminatedUnion('attack', [
-    z.strictObject({ kind: z.literal('aim'), attack: z.enum(['melee', 'shoot']), yaw: z.number().finite() }),
-    z.strictObject({ kind: z.literal('aim'), attack: z.literal('skill'), skillId: id, yaw: z.number().finite() }),
+    z.strictObject({ kind: z.literal('aim'), attack: z.enum(['melee', 'shoot']), yaw: z.number().finite(), pitch: pitch.optional() }),
+    z.strictObject({ kind: z.literal('aim'), attack: z.literal('skill'), skillId: id, yaw: z.number().finite(), pitch: pitch.optional() }),
   ]),
   z.strictObject({ kind: z.literal('shoot'), targetId: id }),
   z.strictObject({ kind: z.literal('cast'), skillId: z.string().min(1).max(128),

@@ -1,3 +1,5 @@
+import { eyeHeight } from '../application/projectile.ts';
+export { eyeHeight };
 import { clearPath } from '../application/direct.ts';
 import type { View } from './crypt.ts';
 
@@ -19,8 +21,6 @@ export function rayTile(view: View, dx: number, dy: number) {
   }
   return { x, y };
 }
-
-export const eyeHeight = 0.86;
 
 /** 바닥보다 벽에 먼저 닿거나 카메라 원경을 넘어가면 선택하지 않는다. */
 export function aimFloor(view: View, yaw: number, pitch: number) {

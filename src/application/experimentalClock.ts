@@ -1,4 +1,5 @@
 import { previewSkill } from './skillPreview.ts';
+import { projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
 import { bodyRadius, cell, crossCell, follow, motionMs, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
@@ -96,7 +97,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
@@ -122,7 +123,7 @@ export interface ExperimentalClockState {
 export function createExperimentalClock(game: GameState): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game,
-    rules: 8,
+    rules: 9,
     frozen: [],
     publicEvents: publicExperimentalEvents(game, game, game.eventLog),
     timeMs: 0,
@@ -388,7 +389,13 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         : null,
       recentEvents: state.publicEvents.slice(-14),
       meleeTargets,
-      skills: observation.skills.map(sk => ({ ...sk, requiresLos: content.skills.get(sk.id)?.requiresLos ?? true })),
+      skills: observation.skills.map(sk => {
+        const definition = content.skills.get(sk.id);
+        const straight = state.rules >= 9 && sk.target === 'ranged_enemy' &&
+          (definition?.delivery === 'spell' || definition?.delivery === 'ranged') &&
+          (!sk.aoe || sk.aoe.shape === 'line_pierce');
+        return { ...sk, straight, requiresLos: definition?.requiresLos ?? true };
+      }),
       rangedChoices: canAim ? rangedChoices(observation).filter(choice => known.has(choice.targetId)) : [],
       legalActions: canAct
         ? observation.legalActions.filter((entry) => ['move', 'ascend', 'descend', 'pickup', 'use_exit', 'travel_portal'].includes(entry.kind)).map(({ action, kind }) => ({ action, kind }))
@@ -474,7 +481,7 @@ function directShape(state: ExperimentalClockState, intent: Direct, content: Con
   if (intent.attack === 'melee') return arcs[meleeStyle(state.game.player.equippedWeapon, content)];
   if (intent.attack === 'shoot') return view.shootRange ? { reach: view.shootRange, halfAngle: 0 } : undefined;
   if (intent.attack !== 'skill') return undefined;
-  const skill = view.skills.find(sk => sk.id === intent.skillId && !sk.aoe && sk.target !== 'self');
+  const skill = view.skills.find(sk => sk.id === intent.skillId && (!sk.aoe || state.rules >= 9 && sk.aoe.shape === 'line_pierce') && sk.target !== 'self');
   return skill?.usableNow ? { reach: skill.range, halfAngle: 0 } : undefined;
 }
 
@@ -482,10 +489,11 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   const shape = directShape(state, intent, content);
   if (!shape || isActorStunned(state.game.player, content)) return undefined;
   const view = observeExperimentalClock(state, content).observation;
-  const targets = contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies);
+  const path = projectilePath(view, intent);
+  const targets = path?.targets ?? contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies);
   const first = targets[0];
   if (!first) return undefined;
-  const count = intent.attack === 'shoot' ? 1 + (state.game.player.equippedWeapon?.shootPierceCount ?? 0) : 1;
+  const count = path?.targets.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : 1);
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
     targets.slice(0, count).map(target => target.id), cell(first.pos));
 }
@@ -517,7 +525,9 @@ export function submitClockIntent(
   if (state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.queued || state.pendingAction || state.timeMs < state.playerReadyAt) return { ok: false, reason: 'busy' };
   if (intent.kind === 'aim') {
-    if (state.rules < 3 || !Number.isFinite(intent.yaw) || isActorStunned(state.game.player, content) ||
+    if (state.rules < 3 || !Number.isFinite(intent.yaw) ||
+      (intent.pitch !== undefined && (!Number.isFinite(intent.pitch) || Math.abs(intent.pitch) > 1.25)) ||
+      isActorStunned(state.game.player, content) ||
       !directShape(state, intent, content)) return { ok: false, reason: 'unavailable' };
     const timing = intent.attack === 'melee' ? meleeTimes[meleeStyle(state.game.player.equippedWeapon, content)]
       : { windup: 300, total: intent.attack === 'shoot' ? 800 : 700 };
