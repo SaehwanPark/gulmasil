@@ -1,4 +1,5 @@
 import { flightMs, type Flight } from './stairs.ts';
+import { projectilePath } from '../application/projectile.ts';
 import { contacts, type Direct } from '../application/direct.ts';
 import { cell, motionMs } from '../application/motion.ts';
 import { relativeArrow } from './threats.ts';
@@ -130,12 +131,14 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }
   function aim(code: string): Direct | undefined {
     if (code === 'KeyF') return { kind: 'aim', attack: 'melee', yaw };
-    if (code === 'KeyT') return { kind: 'aim', attack: 'shoot', yaw };
+    if (code === 'KeyT') return { kind: 'aim', attack: 'shoot', yaw, pitch };
     const skill = view.skills[Number(code.slice(5)) - 1];
-    if (skill && !skill.aoe && skill.target !== 'self') return { kind: 'aim', attack: 'skill', skillId: skill.id, yaw };
+    if (skill && (!skill.aoe || skill.straight) && skill.target !== 'self') return { kind: 'aim', attack: 'skill', skillId: skill.id, yaw, pitch };
     return undefined;
   }
   function predicted(intent: Direct) {
+    const path = projectilePath(view, intent);
+    if (path) return path.targets[0];
     const reach = intent.attack === 'skill' ? view.skills.find(s => s.id === intent.skillId)?.range : view.shootRange;
     const shape = intent.attack === 'melee' ? view.meleeArc : { reach: reach ?? 0, halfAngle: 0 };
     return contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies)[0];
@@ -434,8 +437,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       note = skill.cooldownRemaining ? '재사용 대기 중' : '자원 부족';
       return show();
     }
-    if (selection && skill && !skill.aoe) clearSelection();
-    if (skill && (skill.target === 'self' || skill.aoe)) {
+    if (selection && skill && (!skill.aoe || skill.straight)) clearSelection();
+    if (skill && (skill.target === 'self' || skill.aoe && (!skill.straight || lab))) {
       if (skill.target === 'self' && skill.aoe?.shape !== 'visible_multi') return submit({ kind: 'self', skillId: skill.id });
       selection = skill.id;
       tactical = state.paused;

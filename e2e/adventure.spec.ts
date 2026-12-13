@@ -217,3 +217,22 @@ test('철벽 방어가 확정되면 강화 이름과 잔여 틱을 표시한다'
   for (let i = 0; i < 10; i++) await page.clock.fastForward(400);
   await expect(effects).toHaveCount(0);
 });
+
+for (const hero of ['ranger', 'pyromancer']) {
+  test(`arrow-46 ${hero} 7칸 앞 조준과 발사 후 시점 변경`, async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.goto('/?mode=adventure&seed=arrow-46&hero=' + hero);
+    await page.getByText('탐험 시작').waitFor();
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await page.keyboard.press('p');
+    await expect(page.locator('.aim')).toContainText('고블린 궁수');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.aim')).toHaveCount(0);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press(hero === 'ranger' ? 't' : '1');
+    await page.clock.fastForward(150);
+    await page.keyboard.press('ArrowRight');
+    await page.clock.fastForward(150);
+    await expect(page.locator('footer p')).toContainText('피해');
+  });
+}

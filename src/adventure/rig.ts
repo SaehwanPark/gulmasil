@@ -112,12 +112,12 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     if (action === 'hammer') {
       part(0, .21, 0, .05, .42, .05, 0x814c28);
       part(0, .4, 0, .32, .15, .15, tint);
-    } else if (archery) {
+    } else if (archery || motion?.flying && family === 'bow') {
       const bow = weapon?.weaponType === 'bow' ? weapon
         : { kind: 'weapon', weaponType: 'bow', defId: 'hunting_bow' } as const;
       weaponModel(part, bow, reach === 0);
     } else if (weapon && action !== 'flask' && action !== 'dart') weaponModel(part, weapon);
-    if (motion?.cue && reach > 0 && motion.seconds === 0) projectile(motion, side);
+    if (motion?.cue && !motion.flying && reach > 0 && motion.seconds === 0) projectile(motion, side);
     equipment.instanceMatrix.needsUpdate = true;
     if (equipment.instanceColor) equipment.instanceColor.needsUpdate = true;
   }

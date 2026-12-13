@@ -7,7 +7,7 @@ import { clockTrace, replayClock, replayLimit } from './clockReplay.ts';
 export const clockSave = z.strictObject({
   schema: z.literal(1),
   mode: z.literal('adventure'),
-  version: z.union([z.literal(ENGINE_VERSION), z.literal('2.8.5')]),
+  version: z.union([z.literal(ENGINE_VERSION), z.literal('2.9.0'), z.literal('2.8.5')]),
   contentVersion: z.string(),
   seed: z.string().min(1).max(256),
   scenarioId: z.string(),
@@ -37,13 +37,14 @@ export function runClockBatch(session: ClockSession, inputs: Save['inputs'], tar
 export function openClockSession(raw: unknown, content: ContentPack, restore: boolean): ClockSession | undefined {
   const parsed = clockSave.safeParse(raw);
   if (!parsed.success) return undefined;
-  if (parsed.data.version !== ENGINE_VERSION && parsed.data.contentVersion !== '1.1.4.2.3.1') return undefined;
+  if (parsed.data.version === '2.8.5' && parsed.data.contentVersion !== '1.1.4.2.3.1') return undefined;
   const save: Save = parsed.data.contentVersion === '1.1.4.2.3.1' && content.version === '1.1.5.2.4.1'
-    ? { ...parsed.data, version: ENGINE_VERSION, contentVersion: content.version } : parsed.data;
+    ? { ...parsed.data, version: '2.9.0' as const, contentVersion: content.version } : parsed.data;
   if (save.contentVersion !== content.version || !content.classes.has(save.classId) ||
     !content.scenarios.get(save.scenarioId)?.adventure || save.inputs.some((input) => input.at > save.timeMs)) return undefined;
   const game = createNewRun(save.seed, content, undefined, save.scenarioId, save.classId);
-  const replay = replayClock(createExperimentalClock(game), save.inputs, content);
+  const initial = createExperimentalClock(game);
+  const replay = replayClock(save.version === ENGINE_VERSION ? initial : { ...initial, rules: 8 }, save.inputs, content);
   if (!replay.ok || replay.state.timeMs !== save.timeMs) return undefined;
   if (!restore || replay.state.paused) return { state: replay.state, save };
   if (save.inputs.length >= replayLimit.entries) return undefined;

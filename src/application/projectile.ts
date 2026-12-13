@@ -1,0 +1,40 @@
+import { obstruction, type Direct } from './direct.ts';
+import type { observeExperimentalClock } from './experimentalClock.ts';
+import { bodyRadius } from './motion.ts';
+
+type View = ReturnType<typeof observeExperimentalClock>['observation'];
+export const eyeHeight = 0.86;
+
+/** 평상시 모델 크기와 조준 몸체가 공유하는 배율이다. */
+export function enemyScale(enemy: View['visibleEnemies'][number]) {
+  return enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
+}
+
+/** 수평 거리 단위로 공개 공간과 몸체 원기둥의 교차 구간을 구한다. 관통 한도에서 비행도 끝난다. */
+export function projectilePath(view: View, intent: Direct) {
+  if (view.rules < 9 || intent.attack === 'melee' || (intent.attack === 'shoot' && !view.shootRange)) return undefined;
+  const skill = intent.attack === 'skill' ? view.skills.find(s => s.id === intent.skillId) : undefined;
+  if (intent.attack === 'skill' && !skill?.straight) return undefined;
+  const limit = skill?.aoe?.shape === 'line_pierce' ? skill.aoe.maxTargets ?? Infinity
+    : skill ? 1 : 1 + (view.weapon?.shootPierceCount ?? 0);
+  const origin = view.position;
+  const dx = Math.sin(intent.yaw), dy = -Math.cos(intent.yaw);
+  const slope = Math.tan(intent.pitch ?? 0);
+  const plane = slope > 0 ? (1.79 - eyeHeight) / slope : slope < 0 ? -eyeHeight / slope : Infinity;
+  const length = Math.min(plane, view.tiles.length + (view.tiles[0]?.length ?? 0));
+  const end = { x: origin.x + length * dx, y: origin.y + length * dy };
+  const reach = length * (obstruction(view.tiles, origin, end, view.visible) ?? 1);
+  const hits = view.visibleEnemies.flatMap(enemy => {
+    const x = enemy.pos.x - origin.x, y = enemy.pos.y - origin.y;
+    const scale = enemyScale(enemy);
+    const radius = bodyRadius * scale + 0.12;
+    const along = dx * x + dy * y;
+    const chord = radius ** 2 - (dy * x - dx * y) ** 2;
+    if (chord < -1e-9 || along <= 0) return [];
+    const half = Math.sqrt(Math.max(0, chord));
+    const distance = Math.max(0, along - half);
+    if (distance >= reach || eyeHeight + slope * distance > 1.3 * scale) return [];
+    return [{ enemy, distance }];
+  }).sort((a, b) => a.distance - b.distance || (a.enemy.id < b.enemy.id ? -1 : 1)).slice(0, limit);
+  return { origin, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, targets: hits.map(h => h.enemy) };
+}

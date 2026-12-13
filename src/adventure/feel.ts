@@ -1,3 +1,4 @@
+import { projectilePath } from '../application/projectile.ts';
 import { position, type Walks } from './walk.ts';
 import { skillCue, type Cue } from './skillLight.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
@@ -21,6 +22,7 @@ export function labMix(reduced: boolean): Mix {
 
 export type Strike = Attack & {
   readonly cue?: Cue | undefined;
+  readonly path?: ReturnType<typeof projectilePath>;
   readonly casting: boolean;
   readonly burst?: { readonly center: Enemy['pos']; readonly tint: number };
   readonly ready: number;
@@ -35,7 +37,9 @@ export const frequencies = { bone: 760, metal: 1280, organic: 220, stone: 410, s
 /** 공개된 시전과 피해 사건만 연출한다. 사망한 적은 직전 공개 위치를 사용한다. */
 export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: Walks): Strike | undefined {
   const { attack, observation: view } = after;
-  if (attack) return { ...attack, cue: after.pendingSkill ? skillCue(after.pendingSkill) : undefined,
+  if (attack) return { ...attack,
+    path: 'aim' in attack && attack.aim ? projectilePath(view, attack.aim) : undefined,
+    cue: after.pendingSkill ? skillCue(after.pendingSkill) : undefined,
     casting: after.pendingSkill !== undefined,
     ready: after.playerReadyAt, hits: [], origin: view.position };
   if (!active || after.timeMs >= active.ready || before.observation.currentFloor !== view.currentFloor) return undefined;
@@ -96,6 +100,7 @@ export function pose(strike: Strike, now: number, mix: Mix) {
   const impulse = hit ? Math.max(0, 1 - Math.max(0, impact - stop) / 170) ** 2 : 0;
   const reach = wind < 1 ? Math.max(0, (wind - .25) / .75) : 1 - recovery;
   return {
+    flying: Boolean(strike.path),
     cue: strike.cue,
     reach: Math.sin(reach * Math.PI / 2) * Math.min(1, mix.level),
     spin: mix.level > .35 ? Math.min(wind, 1) + recovery : 0,

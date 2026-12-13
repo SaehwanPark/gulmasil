@@ -1,5 +1,8 @@
+import { eyeHeight } from '../application/projectile.ts';
 import { clearPath } from '../application/direct.ts';
 import type { View } from './crypt.ts';
+
+export { eyeHeight };
 
 /** 타일 경계를 순서대로 검사한다. 두 축 경계가 겹치면 양쪽 벽 모두 검사한다. */
 export function rayTile(view: View, dx: number, dy: number) {
@@ -19,8 +22,6 @@ export function rayTile(view: View, dx: number, dy: number) {
   }
   return { x, y };
 }
-
-export const eyeHeight = 0.86;
 
 /** 바닥보다 벽에 먼저 닿거나 카메라 원경을 넘어가면 선택하지 않는다. */
 export function aimFloor(view: View, yaw: number, pitch: number) {
