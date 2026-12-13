@@ -70,7 +70,7 @@ it('모험 MCP는 진행 중인 이동을 정지 복원하고 CLI와 같은 시�
     const trace = readFileSync('tests/fixtures/clock-travel.json', 'utf8');
     const run = session.parse(await call('new_run', { mode: 'adventure', seed: 'travel-1', scenarioId: 'deep_gauntlet' }));
     const victory = await call('advance_time', { sessionId: run.sessionId, inputs: JSON.parse(trace), targetMs: 26000 });
-    expect(victory).toMatchObject({ timeMs: 25000, observation: {
+    expect(victory).toMatchObject({ timeMs: 25400, observation: {
       status: 'victory', currentFloor: 2, relicCollected: true, turn: 78,
     } });
     const cliVictory = execFileSync(process.execPath, ['--import', 'tsx', 'tools/virtual-clock.ts',

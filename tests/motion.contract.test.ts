@@ -78,14 +78,16 @@ it('한 걸음은 열린 모서리로 우회하고 양쪽이 막힌 대각선은
 it('추격 중 표시된 몸체와 효과 시점 판정은 같은 위치를 사용한다', () => {
   const chasing = createExperimentalClock(makeOpenArena(game, center, [makeEnemy('near', 5, 2)]));
   const frame = advance(chasing, 900);
-  expect(observeExperimentalClock(frame, content).observation.visibleEnemies[0]?.pos.y).toBe(2.5);
+  expect(observeExperimentalClock(frame, content).observation.visibleEnemies[0]?.pos.y).toBeCloseTo(2 + 1 / 6);
+  const legacy = advance({ ...chasing, rules: 7 }, 900);
+  expect(observeExperimentalClock(legacy, content).observation.visibleEnemies[0]?.pos.y).toBe(2.5);
   const attack = replayClock(advance(chasing, 700), clockTrace.parse([
     { at: 700, command: 'submit', intent: { kind: 'aim', attack: 'melee', yaw: 0 } },
     { at: 900, command: 'advance' },
   ]), content);
   if (!attack.ok) throw new Error(attack.reason);
   expect(attack.state.lastMeleeOutcome?.outcome).toBe('miss');
-  expect(observeExperimentalClock(advance(frame, 1200), content).observation.visibleEnemies[0]?.pos.y).toBe(3);
+  expect(observeExperimentalClock(advance(frame, 1400), content).observation.visibleEnemies[0]?.pos.y).toBe(3);
 });
 
 it('복도 끝의 플레이어가 대각선 적의 실제 사거리 밖이라면 옆으로 접근한다', () => {
@@ -103,7 +105,8 @@ it('추격 중 준비 경계를 지나 다음 걸음까지 100ms마다 전진하
     const view = observeExperimentalClock(advance(start, t), content).observation;
     expect(view.visibleEnemies[0]?.pos.y).toBeCloseTo(1 + (t - 800) / 600);
   }
-  const saved = decodeAdventure(encodeAdventure(advance(start, 1300), 0, 0), content);
+  const run = createExperimentalClock(createNewRun('crypt-370', content, undefined, 'deep_gauntlet', 'warrior'));
+  const saved = decodeAdventure(encodeAdventure(advance(run, 1900), 0, 0), content);
   if (!saved) throw new Error('추격 준비 중 저장 복원 실패');
-  expect(advance({ ...saved.state, paused: false }, 1500)).toEqual(advance(start, 1500));
+  expect(advance({ ...saved.state, paused: false }, 2100)).toEqual(advance(run, 2100));
 });

@@ -341,6 +341,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const motion = strike && time < strike.ready ? pose(strike, time, mix) : undefined;
       const animated = mix.level > 0.35 && view.visibleEnemies.some(e => e.eliteTrait || e.regeneration === 'active');
       const walking = view.visibleEnemies.some(enemy => {
+        if (enemy.stepProgress !== undefined && enemy.stepProgress < 1) return true;
         const walk = walks.get(enemy.id);
         return walk && now < walk.start + walk.duration;
       });

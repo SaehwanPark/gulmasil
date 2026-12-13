@@ -19,7 +19,7 @@ export interface Trial {
   seed: string;
   policy: PolicyName;
   delay: number;
-  rules: 1 | 2 | 6 | 7;
+  rules: 1 | 2 | 6 | 7 | 8;
   overlap?: boolean;
 }
 
