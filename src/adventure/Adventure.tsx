@@ -131,7 +131,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
       <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId ? view.zoneName : biome + '　' + view.currentFloor + '층'}
         {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
         <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s
-          {view.verticalSpeed !== undefined && (view.verticalSpeed > 0 ? ' · 상승' : ' · 낙하')}</small>
+          {view.grip === 'hanging' ? ' · 턱 잡음' : view.grip === 'pulling' ? ' · 올라가는 중'
+            : view.verticalSpeed !== undefined && (view.verticalSpeed > 0 ? ' · 상승' : ' · 낙하')}</small>
       </header>
       {hud.fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
       <MapPanel {...hud}/>
@@ -151,6 +152,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         <p>{hud.note}</p>
+        {view.grip && <p>재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.</p>}
         <dl className="shortcuts">
           {[
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],

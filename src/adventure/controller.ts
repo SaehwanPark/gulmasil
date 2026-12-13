@@ -194,6 +194,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (!view.skills[slot]) slot = 0;
     strike = strikeAt(before, snapshot, strike, walks);
     walks = settings.reduced || state.rules >= 3 ? new Map() : trackWalks(old, view, walks, state.timeMs);
+    if (view.grip && !old.grip) sound.step(view.biome, mix);
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     const warning = view.visibleTelegraphs.find(t => !old.visibleTelegraphs.some(prior => prior.actorId === t.actorId));
     if (warning) {
