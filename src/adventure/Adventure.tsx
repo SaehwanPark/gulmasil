@@ -139,13 +139,13 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{view.scenarioName} · {view.currentNodeId ? '방문 ' + view.visitedNodeIds.length + '곳' : view.currentFloor + '/' + view.totalFloors + '층'} · 시드 {view.seed}<br/>{objective(view)}</p>
         {hud.timeMs > 0 && <div>{view.skills.map((skill, index) => skill.aoe &&
           <button key={skill.id} onClick={() => driver.current?.command('Digit' + (index + 1))}>{skill.name} 예약</button>)}</div>}
-        {view.rules >= 10 && <label>
-          <input type="checkbox" checked={!view.unlimitedInventory} disabled={view.inventory.length > MAX_INVENTORY_SIZE}
-            onChange={event => driver.current?.limitBag(event.target.checked)}/>
-          가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
-        </label>}
         <div className="pause-actions">
           <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방·기술{view.currentNodeId && '·관문'}</button>
+          {view.rules >= 10 && <label>
+            <input type="checkbox" checked={!view.unlimitedInventory} disabled={view.inventory.length > MAX_INVENTORY_SIZE}
+              onChange={event => driver.current?.limitBag(event.target.checked)}/>
+            가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
+          </label>}
           <Settings initial={hud.settings} apply={value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={() => driver.current?.save()}>모험 저장</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
