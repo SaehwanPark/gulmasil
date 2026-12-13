@@ -1,3 +1,4 @@
+import { safeReturns } from './settlements.ts';
 import type {
   ContentPack,
   ScenarioDefinition,
@@ -66,7 +67,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.22.0';
+export const ENGINE_VERSION = '2.23.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -2387,6 +2388,13 @@ function resolvePlayerAction(
     if (!graph) {
       return reject('invalid_command', '비선형 그래프 시나리오가 아닙니다.');
     }
+    if (graph.clues && action.portalId.startsWith('return:')) {
+      const route = safeReturns(state, graph).find(r => r.id === action.portalId);
+      const index = state.floors.findIndex(f => f.nodeId === route?.destination);
+      const destination = state.floors[index];
+      if (!route || !destination) return reject('no_stairs', '지정한 연결 통로를 찾을 수 없습니다.');
+      return transitionFloor(state, index + 1, destination.map.startPos);
+    }
     const portal = floor.portals?.find((p) => p.id === action.portalId);
     if (!portal || graph.clues && !floor.explored[portal.pos.y]?.[portal.pos.x]) {
       return reject('no_stairs', '지정한 연결 통로를 찾을 수 없습니다.');
@@ -2565,6 +2573,10 @@ function resolvePlayerAction(
         : encDef.choices[0];
       if (!choice) {
         return reject('invalid_command', '유효하지 않은 선택지입니다.');
+      }
+      if (content.scenarios.get(state.scenarioId)?.graph?.clues && !state.unlimitedInventory &&
+        player.inventory.length + (choice.grantItemIds?.length ?? 0) > MAX_INVENTORY_SIZE) {
+        return reject('inventory_full', '교환할 물품을 받을 공간이 부족합니다.');
       }
       if (choice.setEnhancedChallenge && !enemies.some(enemy => enemy.isBoss && enemy.hp > 0)) {
         return reject('invalid_command', '이미 쓰러진 보스는 강화할 수 없습니다.');

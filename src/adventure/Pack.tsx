@@ -143,15 +143,18 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
         </article>)}
       </>}
       <MarchMap view={view}/>
+      {view.campaign?.returns.map(r => <button key={r.id} onClick={() => driver.revisit(r.id)}>
+        {r.name} · 안전 이동 예약
+      </button>)}
       {view.currentNodeId && <Routes view={view} driver={driver}/>}
       {encounter && <>
         <h2>{encounter.name}</h2>
         <p>{encounter.description} {encounter.riskHint} {encounter.rewardCategory && ' · ' + encounter.rewardCategory}</p>
         {view.encounterChoicesHere.map(choice => <button key={choice.id}
-          disabled={choice.unavailable || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina}
+          disabled={choice.unavailable || (full && !!choice.slots) || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina}
           onClick={() => driver.field({ type: 'interact', choiceId: choice.id })}>
           {choice.label}{choice.hpCost > 0 && ' · HP −' + choice.hpCost}{choice.staminaCost > 0 && ' · ST −' + choice.staminaCost}
-          {choice.unavailable ? ' · 보스 처치 완료' : ' 예약'}</button>)}
+          {full && choice.slots ? ' · 가방 가득 참' : choice.unavailable ? ' · 보스 처치 완료' : ' 예약'}</button>)}
       </>}
       {tier && <>
         <h2>Lv.{tier.level} 기술 학습</h2>

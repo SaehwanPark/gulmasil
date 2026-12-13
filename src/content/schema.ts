@@ -270,6 +270,7 @@ export const ScenarioZoneSchema = z.object({
 
 const room = z.enum(['hall', 'workshop', 'camp']);
 export const ScenarioNodeSchema = z.object({
+  settlement: z.boolean().optional(),
   sideEntry: z.string().min(1).optional(),
   rooms: z.tuple([room, room]).optional(),
   adventureFlight: z.string().min(1).optional(),
@@ -940,6 +941,11 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
           sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '성소는 21×22 이상, 군주와 귀환로 및 양방향 입구 하나씩이 필요합니다.');
+        }
+        if (node.settlement && (!node.rooms || node.enemyBudget !== 0 || node.hazardBudget !== 0 || node.bossEnemyId ||
+          node.isExit || !sc.graph.clues)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].settlement`,
+            '정착지는 적과 위험이 없는 조합형 일반 지역이어야 합니다.');
         }
         if (node.sideEntry && (!node.rooms || !sc.graph.clues?.sites.some(site => site.destination === node.sideEntry))) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].sideEntry`,

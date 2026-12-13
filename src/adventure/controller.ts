@@ -669,6 +669,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     refresh();
   }
   return { command, save, configure, manage, limitBag, loot, field(action: FieldAction) { reserve({ kind: 'field', action }); },
+    revisit(portalId: string) {
+      reserve({ kind: 'portal', action: { type: 'travel_portal', portalId } });
+    },
     travel(portal: View['visiblePortals'][number]) {
       reserve({ kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: !portal.bidirectional } });
     },

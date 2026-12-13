@@ -364,7 +364,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       gold: observation.gold,
       shopHere: observation.shopHere,
       encounterHere: observation.encounterHere,
-      encounterChoicesHere: observation.encounterChoicesHere.map(({ id, label, hpCost, staminaCost, setEnhancedChallenge }) => ({
+      encounterChoicesHere: observation.encounterChoicesHere.map(({ id, label, hpCost, staminaCost, setEnhancedChallenge, grantItemIds }) => ({
+        ...(scenario?.graph?.clues && { slots: grantItemIds?.length ?? 0 }),
         id, label, hpCost, staminaCost, unavailable: Boolean(setEnhancedChallenge && node?.gateSealedUntilBossDefeated && !observation.gateSealed),
       })),
       itemsHere: observation.itemsHere,

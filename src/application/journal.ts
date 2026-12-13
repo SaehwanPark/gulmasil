@@ -1,3 +1,4 @@
+import { safeReturns } from '../engine/settlements.ts';
 import type { ScenarioGraphDefinition } from '../content/schema.ts';
 import { createRng, pick } from '../engine/rng.ts';
 import type { GameState } from '../engine/types.ts';
@@ -36,5 +37,5 @@ export function campaignMap(game: GameState, graph: ScenarioGraphDefinition) {
   }));
   const locals = game.floors[game.currentFloor - 1]?.nodeId === graph.startNodeId ? briefing : [];
   const guide = locals.find(n => Math.hypot(n.x - game.player.pos.x, n.y - game.player.pos.y) <= 1);
-  return { regions, briefing, guide, locals };
+  return { regions, briefing, guide, locals, returns: safeReturns(game, graph) };
 }
