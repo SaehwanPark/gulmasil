@@ -34,6 +34,7 @@ test('원경의 문 전환과 폭풍 고개 후퇴·회전을 같은 렌더러�
   const report = await page.evaluate(({ closed, open, storm }) => distanceProbe.measure(closed, open, storm),
     { closed, open, storm });
   console.log('원경 프레임 ms', process.platform, browser.version(), JSON.stringify(report.timings));
+  expect(report.lamps).toEqual(Array.from({ length: 2 }, () => [true, true, true, true]));
   expect(report.changed).toBe(true);
   expect(report.restored).toBe(true);
 });
