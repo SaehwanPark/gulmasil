@@ -1,3 +1,4 @@
+import { walkingPose } from '../src/adventure/walk.ts';
 import { bearing } from '../src/adventure/sound.ts';
 import { expect, it } from 'vitest';
 import { makeOpenArena } from './fixtures/openArena.ts';
@@ -82,4 +83,11 @@ it.each([
   [0, 1, 0, 0.82], [Math.PI / 2, 0, -1, -0.82], [Math.PI, 0, 1, 0], [0, 0, 0, 0],
 ])('시점 %s에서 공개된 상대 위치 (%s,%s)의 좌우 음향', (yaw, x, y, pan) => {
   expect(bearing({ x: 0, y: 0 }, { x, y }, yaw)).toBeCloseTo(pan);
+});
+
+it('추격 중 양발을 교대로 내딛고 정지·동작 감소 시 기본 자세를 유지한다', () => {
+  expect(walkingPose(0.25, false)).toEqual({ swing: 1, bounce: 1 });
+  expect(walkingPose(0.75, false)).toEqual({ swing: -1, bounce: 1 });
+  expect(walkingPose(0.25, true)).toEqual(walkingPose(1, false));
+  expect(walkingPose(1, false)).toEqual({ swing: 0, bounce: 0 });
 });

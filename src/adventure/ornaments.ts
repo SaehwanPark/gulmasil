@@ -61,7 +61,7 @@ export function ornaments(box: Block, enemy: View['visibleEnemies'][number], tim
 }
 
 /** 비인간형은 독립된 몸체를 그린다. 직업 장식과 수호자는 공통 몸체를 이어서 그린다. */
-export function creature(box: Block, shape: View['visibleEnemies'][number]['silhouette'], thrust = 0): boolean {
+export function creature(box: Block, shape: View['visibleEnemies'][number]['silhouette'], thrust = 0, swing = 0): boolean {
   const part = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, glow = false) =>
     box(x, y, z, w, h, d, tint, glow, true);
   const eyes = (y: number, z: number, tint: number) => {
@@ -74,9 +74,10 @@ export function creature(box: Block, shape: View['visibleEnemies'][number]['silh
       part(0, .26, .18, .32, .24, .25, 0x362838);
       for (const side of [-1, 1]) {
         for (let i = 0; i < 4; i++) {
-          const z = i * .16 - .25;
+          const step = side * swing * (i % 2 ? 1 : -1);
+          const z = i * .16 - .25 + step * .055;
           part(side * .26, .28, z, .23, .07, .07, 0x693957);
-          part(side * .38, .14, z, .065, .28, .07, 0x412c46);
+          part(side * .38, .14 + step * .05, z, .065, .28, .07, 0x412c46);
         }
         part(side * .07, .16, .32, .04, .13, .05, 0xeedcbb);
       }
@@ -101,7 +102,10 @@ export function creature(box: Block, shape: View['visibleEnemies'][number]['silh
       part(0, .46, 0, .53, .4, .69, 0x513a69);
       part(0, .58, .3, .36, .29, .25, 0x74508d);
       for (const side of [-1, 1]) {
-        for (const z of [-.21, .21]) part(side * .19, .17, z, .14, .35, .15, 0x453355);
+        for (const z of [-.21, .21]) {
+          const step = side * Math.sign(z) * swing;
+          part(side * .19, .17 + step * .05, z + step * .1, .14, .35, .15, 0x453355);
+        }
         part(side * .16, .8, -.14, .22, .3, .32, 0x76c786);
         part(side * .19, .93, -.1, .1, .12, .13, 0xb9fe8b, true);
         part(side * .16, .52, .43, .055, .19, .05, 0xeee6c0);
@@ -170,8 +174,8 @@ export function creature(box: Block, shape: View['visibleEnemies'][number]['silh
         part(side * .31, .86, 0, .21, .13, .34, 0xc57a39);
         part(side * .32, .55, 0, .145, .32, .21, 0x692634);
         part(side * .32, .45, .02, .17, .08, .23, 0xff8227, true);
-        part(side * .13, .22, 0, .18, .45, .24, 0x373349);
-        part(side * .13, .09, .035, .21, .18, .32, 0x794344);
+        part(side * .13, .22, side * swing * .07, .18, .45, .24, 0x373349);
+        part(side * .13, .09 + side * swing * .05, .035 + side * swing * .14, .21, .18, .32, 0x794344);
         for (let i = 0; i < 3; i++) {
           part(side * (.1 + .032 * i), .56 + i * .107, .17, .15, .055, .05, 0xd99248);
         }

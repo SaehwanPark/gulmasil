@@ -1,6 +1,6 @@
 import { floorModel, weaponShape } from './models.ts';
 import { stoneMap } from './stone.ts';
-import { position, reactionPose, type Reactions, type Walks } from './walk.ts';
+import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
 import { eyeHeight } from './aim.ts';
@@ -261,15 +261,17 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       // 표식보다 낮게 두어 경고선이 끊기지 않게 한다.
       box(x, 0.003, y, 0.57 * scale * opacity, 0.004, 0.39 * scale, 0x382e3c);
       box(x, 0.006, y, 0.43 * scale * opacity, 0.004, 0.49 * scale, 0x382e3c);
-      actor.scale.setScalar(scale);
-      const stride = pos.t < 1 ? Math.sin(pos.t * Math.PI) : 0;
-      actor.position.set(x, 0.036 * stride, y);
+      const { swing, bounce } = walkingPose(enemy.stepProgress ?? pos.t, mix.level <= 0.35);
+      const squash = enemy.silhouette === 'ooze' || enemy.silhouette === 'cap' ? bounce * 0.17 : 0;
+      actor.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5).multiplyScalar(scale);
+      const floating = enemy.silhouette === 'spirit' || enemy.silhouette === 'flame';
+      actor.position.set(x, (floating ? 0.13 : 0.045) * bounce * scale, y);
       actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
-        Math.atan2(-dx, -dy) + thrust * 0.24, recoil - thrust * 0.08, 'YXZ');
+        Math.atan2(-dx, -dy) + thrust * 0.24, recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
       ornaments(box, enemy, time, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
       if (area?.targets.includes(enemy.id)) box(x, Math.min(1.73, 1.42 * scale), y, 0.18, 0.1, 0.18, 0xffcd4f, true);
-      if (creature(box, enemy.silhouette, thrust)) continue;
+      if (creature(box, enemy.silhouette, thrust, swing)) continue;
       const skin = enemy.material === 'organic' ? 0x91a361 : 0xd3c9b4;
       const cloth = enemy.isBoss ? 0x5a2564 : enemy.eliteTrait ? 0x8954af : 0x754343;
       const helmet = enemy.material === 'metal' ? 0x848898 : 0x50444b;
@@ -281,9 +283,10 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       box(0, 1.27, 0, 0.29, 0.065, 0.31, helmet, false, true);
       box(0, 0.95, 0.18, 0.19, 0.045, 0.02, 0x332334, false, true);
       for (const side of [-1, 1]) {
-        const reach = side * stride * 0.105;
-        box(side * 0.11, 0.2, reach * 0.5, 0.14, 0.4, 0.17, 0x463941, false, true);
-        box(side * 0.11, 0.08, 0.023 + reach, 0.17, 0.16, 0.23, 0x332631, false, true);
+        const reach = side * swing * 0.15;
+        const lift = Math.max(0, side * swing) * 0.12 - bounce * 0.045;
+        box(side * 0.11, 0.2 + lift / 2, reach * 0.5, 0.14, 0.4 - lift, 0.17, 0x463941, false, true);
+        box(side * 0.11, 0.08 + lift, 0.023 + reach, 0.17, 0.16, 0.23, 0x332631, false, true);
         const extension = side > 0 ? thrust : 0;
         box(side * 0.25, 0.64 + extension * 0.14, 0.03 - reach + extension * 0.17,
           0.11, 0.4 - extension * 0.25, 0.14 + extension * 0.29, skin, false, true);
