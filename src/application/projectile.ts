@@ -37,7 +37,7 @@ export function projectilePath(view: View, intent: Direct) {
     if (chord < -1e-9 || along <= 0) return [];
     const half = Math.sqrt(Math.max(0, chord));
     let distance = Math.max(0, along - half);
-    const foot = groundHeight(view.ground, enemy.pos);
+    const foot = groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0);
     if (view.ground && slope) {
       // 수평 원 안에 먼저 들어간 뒤 머리나 발을 통과할 수도 있다.
       const entry = ((slope > 0 ? foot : foot + 1.3 * scale) - height) / slope;

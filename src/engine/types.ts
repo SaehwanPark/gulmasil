@@ -273,6 +273,7 @@ export interface PendingSkillChoice {
 
 /** 액터 상태 */
 export interface Actor {
+  readonly flight?: 'hover' | 'dive' | undefined;
   readonly id: string;
   readonly kind: ActorKind;
   readonly name: string;

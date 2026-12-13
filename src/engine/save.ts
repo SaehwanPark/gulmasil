@@ -95,6 +95,7 @@ const ActiveStatusSchema = z.object({
 });
 
 const ActorSchema = z.object({
+  flight: z.enum(['hover', 'dive']).optional(),
   id: z.string(),
   kind: z.string().min(1),
   name: z.string(),

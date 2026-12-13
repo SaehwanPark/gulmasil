@@ -33,7 +33,7 @@ function pass(x: number, y: number, bend: number) {
 }
 
 /** 공통 생성에서 고른 적과 보상은 유지하고 최초 진입 때만 새 위치에 놓는다. */
-function buildField(floor: FloorState, bend?: number): FloorState {
+function buildField(floor: FloorState, bend?: number, ledge = false): FloorState {
   const { width, height } = floor.map;
   const tiles: TileKind[][] = [];
   const ground: Surface[][] = [];
@@ -48,7 +48,7 @@ function buildField(floor: FloorState, bend?: number): FloorState {
     for (let x = 0; x < width; x++) {
       const { open, surface } = outside ? pass(x, y, bend) : sanctuary(x, y);
       row.push(open ? 'floor' : 'wall');
-      surfaces.push(surface);
+      surfaces.push(ledge && y === 14 && x === 15 ? { ...surface, level: surface.level + .6 } : surface);
       const spawn = outside ? y < 18 && y > 5 && (x !== 14 || y !== 16)
         : y < 15 && (x !== throne.x || y !== throne.y);
       if (open && spawn) free.push({ x, y });
@@ -92,7 +92,14 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
   const layout = node?.adventureLayout;
   if (!layout || layout === 'village' || floor.map.ground || layout === 'pass' && rules < 12) return game;
   const bend = layout === 'pass' ? nextInt(createRng(game.seed + '::pass'), -1, 1).value : undefined;
-  const next = buildField(floor, bend);
+  const kind = rules >= 14 && node.adventureFlight;
+  const field = buildField(floor, bend, Boolean(kind));
+  const first = kind && field.enemies.find(e => e.kind === kind);
+  const next = first ? { ...field, enemies: field.enemies.map(e => {
+    if (e.kind !== kind) return e;
+    const flight = e === first ? 'dive' as const : 'hover' as const;
+    return { ...e, flight, name: (e === first ? '급강하 ' : '부유 ') + e.name };
+  }) } : field;
   const player = { ...game.player, pos: next.map.startPos };
   const visible = computeFov(next.map, player.pos, player.fovRadius);
   return { ...game, player, visible, floors: game.floors.map(f => f === floor ? { ...next, explored: visible } : f) };

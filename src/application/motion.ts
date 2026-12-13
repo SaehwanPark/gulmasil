@@ -66,14 +66,14 @@ export function crossCell(game: GameState, to: Coord): GameState {
 }
 
 /** 한 걸음도 직선이 벽 모서리를 스치면 열린 옆 칸을 경유한다. 양쪽이 막히면 거부한다. */
-export function waypoint(game: GameState, start: Coord, end: Coord): Coord | undefined {
+export function waypoint(game: GameState, start: Coord, end: Coord, lift = 0): Coord | undefined {
   const { tiles, ground } = getCurrentFloorState(game).map;
-  return groundWaypoint(tiles, ground, start, end);
+  return groundWaypoint(tiles, ground, start, end, lift);
 }
 
 /** 논리 시간 비율만 사용한다. 표시와 충돌·명중에서 동일한 경로를 평가한다. */
-export function follow(game: GameState, from: Coord, to: Coord, fraction: number): Coord {
-  const middle = waypoint(game, cell(from), to);
+export function follow(game: GameState, from: Coord, to: Coord, fraction: number, lift = 0): Coord {
+  const middle = waypoint(game, cell(from), to, lift);
   if (!middle || fraction <= 0) return from;
   if (fraction >= 1) return to;
   const a = fraction < 0.5 ? from : middle;
