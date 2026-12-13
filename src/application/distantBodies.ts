@@ -10,10 +10,10 @@ export interface Outline {
 }
 
 /** 원경은 고정된 논리 시야각을 사용한다. 화면 설정으로 관찰 범위가 바뀌지 않는다. */
-export function seesOutline(map: DungeonMap, origin: Coord, gaze: { yaw: number; pitch: number }, body: Outline) {
+export function seesOutline(map: DungeonMap, origin: Coord, gaze: { yaw: number; pitch: number }, body: Outline, foot = groundHeight(map.ground, origin)) {
   const dx = body.pos.x - origin.x, dy = body.pos.y - origin.y;
   const distance = Math.hypot(dx, dy);
-  const eye = groundHeight(map.ground, origin) + eyeHeight;
+  const eye = foot + eyeHeight;
   if (!distance || dx * Math.sin(gaze.yaw) - dy * Math.cos(gaze.yaw) < distance * Math.cos(Math.PI / 3)) return false;
   const edge = bodyRadius * body.scale / distance;
   for (const offset of [0, edge, -edge]) {
@@ -29,7 +29,7 @@ export function seesOutline(map: DungeonMap, origin: Coord, gaze: { yaw: number;
 }
 
 /** 공개 윤곽까지의 좁은 통로만 직선 미리보기에 제공한다. 지형 효과와 통행 속성은 제외한다. */
-export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outline[]) {
+export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outline[], foot = groundHeight(map.ground, origin)) {
   const cells = new Set<number>();
   for (const { pos } of bodies) {
     const dx = pos.x - origin.x, dy = pos.y - origin.y;
@@ -50,7 +50,7 @@ export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outli
     const surface = map.ground?.[y]?.[x];
     if (!surface || !map.ground) return [{ x, y, surface: undefined }];
     const { level, riseX, riseY, ceiling } = surface;
-    if (surfaceHit(map.ground, origin, point, groundHeight(map.ground, origin) + eyeHeight, level + eyeHeight)) return [];
+    if (surfaceHit(map.ground, origin, point, foot + eyeHeight, level + eyeHeight)) return [];
     return [{ x, y, surface: { level, riseX, riseY, ceiling } }];
   });
 }

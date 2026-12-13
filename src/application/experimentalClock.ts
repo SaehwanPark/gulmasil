@@ -285,7 +285,7 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
     const pos = enemyCenter(state, enemy);
     const foot = groundHeight(floor.map.ground, pos) + liftOf(enemy);
     const outline = { pos, foot, scale: enemyScale(enemy) };
-    return seesOutline(floor.map, origin, gaze, outline) ? [{ id: enemy.id, outline }] : [];
+    return seesOutline(floor.map, origin, gaze, outline, state.air?.foot) ? [{ id: enemy.id, outline }] : [];
   });
 }
 
@@ -318,21 +318,22 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const canAim = canAct || active && canBufferAttack(state);
   const origin = playerCenter(state);
   const keep = visibleKeep(state);
+  const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(observation.ground, origin) : 0);
   const seen = observation.visibleEnemies.filter(enemy => {
     const tile = cell(enemyCenter(state, enemy));
-    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eyeHeight, 1.29 + liftOf(enemy));
+    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eye, 1.29 + liftOf(enemy));
   });
   const known = new Set(seen.map(e => e.id));
   const outlines = distantActors(state, origin, known).map(entry => entry.outline);
   const floor = getCurrentFloorState(state.game);
-  const sight = outlines.length ? sightLane(floor.map, origin, outlines) : [];
+  const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
   const meleeTargets = canAim
     ? seen.filter(enemy => {
       if (!observation.ground) return directionBetween(state.game.player.pos, enemy.pos) !== null;
       const pos = enemyCenter(state, enemy);
       const yaw = Math.atan2(pos.x - origin.x, origin.y - pos.y);
-      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, lift: liftOf(enemy) }], observation.ground).length;
+      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, lift: liftOf(enemy) }], observation.ground, state.air?.foot).length;
     }).map(enemy => enemy.id)
     : [];
   const pending = state.pendingAction;
@@ -610,7 +611,7 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
     if ('id' in hit) return [{ id: hit.id, pos: hit.pos }];
     const actor = distant[hit.index];
     return actor ? [{ id: actor.id, pos: actor.outline.pos }] : [];
-  }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground);
+  }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground, view.foot);
   const first = targets[0];
   if (!first) return undefined;
   const count = path?.impacts.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : 1);
@@ -1095,7 +1096,9 @@ function observePrey(state: ExperimentalClockState, enemy: GameState['player'], 
   const center = enemyCenter(state, enemy);
   const distance = Math.hypot(player.x - center.x, player.y - center.y);
   const { tiles, ground } = getCurrentFloorState(state.game).map;
-  if (distance <= enemy.fovRadius && clearPath(tiles, center, player) && exposed(ground, center, player, eyeHeight + liftOf(enemy))) {
+  const lift = state.air ? state.air.foot - groundHeight(ground, player) : 0;
+  if (distance <= enemy.fovRadius && clearPath(tiles, center, player) &&
+    exposed(ground, center, player, eyeHeight + liftOf(enemy), 1.29 + lift)) {
     return { at: state.timeMs, pos: cell(player) };
   }
   if (last?.impact) return state.timeMs - last.at < searchMs && !sameCoord(last.pos, center) ? last : undefined;
@@ -1130,12 +1133,13 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
 function enemyConnects(state: ExperimentalClockState, enemy: GameState['player'], aim: Windup) {
   const floor = getCurrentFloorState(state.game);
   const shape = aim.ranged ? { reach: enemy.rangedRange ?? 0, halfAngle: 0 } : arcs.sword;
-  const target = { id: state.game.player.id, pos: playerCenter(state) };
   const { tiles, ground } = floor.map;
+  const pos = playerCenter(state);
+  const lift = state.air ? state.air.foot - groundHeight(ground, pos) : 0;
+  const target = { id: state.game.player.id, pos, lift };
   if (ground && aim.ranged && aim.slope !== undefined) {
     const distance = Math.hypot(target.pos.x - enemy.pos.x, target.pos.y - enemy.pos.y);
     const height = groundHeight(ground, enemy.pos) + eyeHeight + distance * aim.slope - groundHeight(ground, target.pos);
-    const lift = state.air ? state.air.foot - groundHeight(ground, target.pos) : 0;
     if (height < lift || height > lift + 1.3 || !exposed(ground, enemy.pos, target.pos, eyeHeight, height)) return false;
   }
   return contacts(tiles, enemy.pos, aim.yaw, shape, [target], ground).length !== 0;

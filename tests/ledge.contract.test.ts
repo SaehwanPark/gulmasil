@@ -2,11 +2,12 @@ import { expect, it } from 'vitest';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import {
-  advanceExperimentalClock, setExperimentalPaused, startAdventure, steer, turnView, type ExperimentalClockState,
+  advanceExperimentalClock, createExperimentalClock, setExperimentalPaused, startAdventure, steer, turnView, type ExperimentalClockState,
 } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { withAdventureProbe } from '../src/content/probe.ts';
 import { createNewRun } from '../src/engine/step.ts';
+import { makeEnemy } from './fixtures/openArena.ts';
 
 const pack = withAdventureProbe(getNodeContentPack());
 const start = startAdventure(createNewRun('ledge-1', pack, undefined, 'ledge_probe'), pack);
@@ -54,4 +55,32 @@ it('북쪽 인장을 회수한 뒤 동쪽 계단으로 걸어서 돌아와 탈�
   ], pack);
   if (!run.ok) throw new Error(run.reason);
   expect(run.state.game.status).toBe('victory');
+});
+
+it('840ms의 착지와 동시에 준비된 적 공격이 들어와도 저장 전후 사건 순서와 체력이 같다', () => {
+  const guard = { ...makeEnemy('guard', 6, 6), attack: 12 };
+  const arena = createExperimentalClock({ ...start.game,
+    floors: start.game.floors.map(floor => ({ ...floor, enemies: [guard] })) });
+  const ready = { ...arena, enemies: [{ id: guard.id, phase: 'impact' as const, at: 840,
+    windup: { yaw: -Math.PI / 2, ranged: false } }] };
+  const edge = steer(advance(steer(ready, 0), 460), null);
+  const before = advance(edge, 839);
+  const restored = decodeAdventure(encodeAdventure(before), pack);
+  if (!restored) throw new Error('동시 착지 복원 실패');
+  expect(before.air?.foot).toBeGreaterThan(0);
+  const after = advance(edge, 840);
+  expect(after.air).toBeUndefined();
+  expect(after.game.player.hp).toBeLessThan(start.game.player.hp - 4);
+  expect(advance(setExperimentalPaused(restored.state, false), 840)).toEqual(after);
+});
+
+it('낙하 중 지면 조작을 거절하고 이전 팩 또는 과거 시각의 낙하 저장은 열지 않는다', () => {
+  const air = advance(steer(start, 0), 507);
+  for (const kind of ['pickup', 'use_exit'] as const) {
+    expect(replayClock(air, [{ command: 'submit', at: 507, intent: { kind } }], pack))
+      .toMatchObject({ ok: false, reason: 'unavailable' });
+  }
+  const raw = encodeAdventure(air);
+  expect(decodeAdventure(raw.replace('-probe.2', '-probe.1'), pack)).toBeUndefined();
+  expect(decodeAdventure(raw.replace('"at":510', '"at":507'), pack)).toBeUndefined();
 });
