@@ -4,7 +4,7 @@
 
 ## 모험 지원 기준
 
-시나리오의 `adventure: true`는 모험 모드 선택을 허용한다. 기본 팩의 여섯 시나리오가 모두 지원한다. 그래프의 관문과 인장, 대장간은 두 모드가 같은 정의를 쓴다. 모험 적에는 silhouette과 material을 지정한다. `adventureAttackRecoveryMs`는 규칙 2부터 적의 직접 공격 뒤 회복에 적용하는 정수 ms(400–2400, 기본 400)다. [엔진 계약](v2/ENGINE.md)과 [시드 감사](audit/v2-clock.md)를 함께 확인한다.
+시나리오의 `adventure: true`는 모험 모드 선택을 허용한다. 모험 전용은 여기에 `classic: false`를 함께 지정한다. 클래식은 생략하면 허용하며 두 모드를 모두 끌 수 없다. 검증 중인 시나리오는 별도 테스트 팩에 둔다. 기본 팩의 여섯 시나리오가 모두 지원한다. 그래프의 관문과 인장, 대장간은 두 모드가 같은 정의를 쓴다. 모험 적에는 silhouette과 material을 지정한다. `adventureAttackRecoveryMs`는 규칙 2부터 적의 직접 공격 뒤 회복에 적용하는 정수 ms(400–2400, 기본 400)다. [엔진 계약](v2/ENGINE.md)과 [시드 감사](audit/v2-clock.md)를 함께 확인한다.
 
 적의 `material`과 `silhouette`, 장비의 `meleeStyle`은 [스키마](../src/content/schema.ts)에 맞춘다. 시각·음향 표식은 공개 관찰에서만 만든다. 새 범위와 장비 보너스는 [판정](../tests/clockArea.contract.test.ts) 및 [브라우저 프리뷰](../e2e/threats.spec.ts)에서 대조한다.
 

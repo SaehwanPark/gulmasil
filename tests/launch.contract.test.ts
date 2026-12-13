@@ -1,3 +1,6 @@
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { GameSession } from '../src/application/session.ts';
+import { serializeSave } from '../src/engine/save.ts';
 import { expect, it } from 'vitest';
 import { openClockSession } from '../src/application/clockSession.ts';
 import { parseLaunch } from '../src/application/launch.ts';
@@ -23,4 +26,55 @@ it('두 모드의 주소와 모험 세션이 다섯 직업에 같은 시나리�
       expect(session?.state.game.scenarioId).toBe(supported ? scenario : undefined);
     }
   }
+});
+
+const record = {
+  schema: 1, mode: 'adventure', version: '2.18.1', contentVersion: '1.1.5.2.4.1',
+  seed: 'arrow-46', scenarioId: 'deep_gauntlet', classId: 'ranger', timeMs: 300,
+  inputs: [
+    { command: 'submit', at: 0, intent: { kind: 'aim', attack: 'shoot', yaw: 0, pitch: -.11 } },
+    { command: 'advance', at: 300 },
+  ],
+};
+
+it('검증 팩의 모험 전용 시나리오는 클래식 시작·재시작·복원과 이전 팩에서 거부한다', () => {
+  const original = content.scenarios.get(record.scenarioId);
+  if (!original) throw new Error('시련 정의 누락');
+  const scenario = { ...original, id: 'probe', classic: false };
+  const pack = { ...content, scenarios: new Map(content.scenarios).set(scenario.id, scenario) };
+  const query = new URLSearchParams({ scenario: scenario.id, mode: 'classic' });
+  expect(parseLaunch(query, pack)).toBeUndefined();
+  query.set('mode', 'adventure');
+  expect(parseLaunch(query, pack)?.scenarioId).toBe(scenario.id);
+  const probe = { ...record, scenarioId: scenario.id };
+  expect(openClockSession(probe, pack, false)).toBeUndefined();
+  const session = openClockSession({ ...probe, version: ENGINE_VERSION, contentVersion: pack.version }, pack, false);
+  if (!session) throw new Error('검증 모험 시작 실패');
+  expect(() => new GameSession('probe', pack, undefined, scenario.id)).toThrow('클래식');
+  const classic = new GameSession('keep', pack);
+  const before = classic.observe();
+  expect(() => classic.reset('probe', undefined, scenario.id)).toThrow('클래식');
+  expect(classic.loadSave(serializeSave(session.state.game)).ok).toBe(false);
+  expect(classic.observe()).toEqual(before);
+});
+
+it.each([
+  ['2.18.1', '1.1.5.2.4.1', 14],
+  ['2.8.5', '1.1.4.2.3.1', 8],
+] as const)('%s 기록과 저장은 같은 시각의 전투와 규칙을 복원한다', (version, contentVersion, rules) => {
+  const session = openClockSession({ ...record, version, contentVersion }, content, false);
+  if (!session) throw new Error('이전 기록 복원 실패');
+  const { state, save } = session;
+  expect(state.rules).toBe(rules);
+  expect(openClockSession(save, content, false)?.state).toEqual(state);
+  const raw = encodeAdventure({ ...state, game: { ...state.game, version, contentVersion } }, 0, 0);
+  const restored = decodeAdventure(raw, content);
+  expect(restored?.state).toMatchObject({ rules, paused: true, timeMs: 300, publicEvents: state.publicEvents });
+  expect(restored?.state.game.player).toEqual(state.game.player);
+  expect(decodeAdventure(raw.replace(contentVersion, 'unknown'), content)).toBeUndefined();
+});
+
+it('미지원 입력 버전과 팩을 거부한다', () => {
+  expect(openClockSession({ ...record, version: '9.9.9' }, content, false)).toBeUndefined();
+  expect(openClockSession({ ...record, contentVersion: 'unknown' }, content, false)).toBeUndefined();
 });

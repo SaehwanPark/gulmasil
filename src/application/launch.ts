@@ -1,3 +1,4 @@
+import { supportsMode } from './scenarioAccess.ts';
 import type { ContentPack } from '../content/schema.ts';
 
 export interface Launch {
@@ -15,7 +16,7 @@ export function parseLaunch(query: URLSearchParams, content: ContentPack): Launc
   const demo = mode === 'adventure' && !query.has('scenario');
   const scenarioId = query.get('scenario') ?? (demo ? 'deep_gauntlet' : 'deep_campaign');
   const scenario = content.scenarios.get(scenarioId);
-  if (!scenario || !content.classes.has(classId) || (mode === 'adventure' && !scenario.adventure)) return undefined;
+  if (!supportsMode(scenario, mode) || !content.classes.has(classId)) return undefined;
   const ranged = classId === 'ranger' || classId === 'pyromancer';
   const seed = query.get('seed')?.trim() ?? (demo ? ranged ? 'crypt-1728' : 'travel-1' : 'abyss-0');
   if (!seed || seed.length > 256) return undefined;

@@ -316,6 +316,7 @@ export const ScenarioGraphSchema = z.object({
 });
 
 export const ScenarioDefinitionSchema = z.object({
+  classic: z.boolean().optional(),
   adventure: z.boolean().optional(),
   adventureAttackRecoveryMs: z.number().int().min(400).max(2400).optional(),
   id: z.string().min(1),
@@ -803,6 +804,9 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
 
   for (let i = 0; i < scenariosDoc.scenarios.length; i += 1) {
     const sc = scenariosDoc.scenarios[i]!;
+    if (sc.classic === false && !sc.adventure) {
+      throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].classic`, '지원하는 모드가 없습니다.');
+    }
     if (sc.relicFloor > sc.totalFloors) {
       throw new ContentValidationError(
         'scenarios.yaml',
