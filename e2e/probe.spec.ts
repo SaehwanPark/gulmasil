@@ -201,8 +201,7 @@ for (const [scenario, hero, goal] of [
       await page.keyboard.press('e');
       await page.clock.fastForward(100);
       if (scenario === 'stroll_depths' && (index === 4 || index === 5 || index === 9)) {
-        await page.getByRole('button', { name: index === 9 ? /손잡이 돌리기/ : /빗장 풀기/ }).click();
-        await page.getByRole('button', { name: '탐험 계속' }).press('Space');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
         await page.clock.fastForward(350);
         await page.clock.fastForward(300);
       }
