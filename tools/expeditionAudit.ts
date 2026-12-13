@@ -1,3 +1,4 @@
+import { groundHeight } from '../src/engine/elevation.ts';
 import { z } from 'zod';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock, startAdventure, type ClockIntent } from '../src/application/experimentalClock.ts';
@@ -30,9 +31,30 @@ function action(view: View, valley: boolean): ClockIntent | undefined {
   return { kind: 'move', dir };
 }
 
+function firstShot(view: View): ClockIntent | undefined {
+  if (!view.ground || view.sealPending) return undefined;
+  const bolt = view.skills.find(skill => skill.id === 'firebolt' && skill.usableNow);
+  const range = bolt?.range ?? view.shootRange;
+  for (const enemy of view.visibleEnemies) {
+    const dx = enemy.pos.x - view.position.x;
+    const dy = enemy.pos.y - view.position.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > range || distance <= 1) continue;
+    const rise = groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0) - groundHeight(view.ground, view.position);
+    const angles = { yaw: Math.atan2(dx, -dy), pitch: Math.atan2(rise, distance) };
+    return bolt ? { kind: 'aim', attack: 'skill', skillId: bolt.id, ...angles }
+      : { kind: 'aim', attack: 'shoot', ...angles };
+  }
+  return undefined;
+}
+
 /** 50ms마다 공개 관찰을 읽는다. 노출은 적이 한 명 이상 보이는 표본 구간의 합이다. */
 function trial(seed: string, hero: string, valley: boolean) {
-  let state = startAdventure(createNewRun(seed, pack, undefined, 'seven_citadels', hero), pack);
+  const game = createNewRun(seed, pack, undefined, 'seven_citadels', hero);
+  // 후반 진단만 인장 세 개를 주입한다. 레벨과 장비, 조우 소진은 시작 때와 같다.
+  const late = process.argv.includes('--late');
+  let state = startAdventure(late ? { ...game, collectedSeals: ['seal_bone', 'seal_steel', 'seal_viper'] } : game, pack);
+  let firedAt: number | undefined;
   const inputs: z.infer<typeof clockInput>[] = [];
   const seen = new Map<string, string>();
   let exposure = 0, waiting = 0, damage = 0, steps = 0, cursor = 0, potions = 0, air = 0, counter = 0;
@@ -59,7 +81,9 @@ function trial(seed: string, hero: string, valley: boolean) {
       if (!seen.has(e.id)) seen.set(e.id, e.name + '@' + view.player.pos.x + ',' + view.player.pos.y);
     }
     if (at < clock.playerReadyAt + 50) continue;
-    const intent = action(view, valley);
+    const shot = process.argv.includes('--shoot') && firedAt === undefined ? firstShot(view) : undefined;
+    if (shot) firedAt = at;
+    const intent = shot ?? action(view, valley);
     if (!intent) { waiting += 50; continue; }
     const input = { command: 'submit', at, intent } as const;
     inputs.push(input);
@@ -67,7 +91,7 @@ function trial(seed: string, hero: string, valley: boolean) {
     if (!result.ok) { stop = result.reason; break; }
     state = result.state;
   }
-  return { seed, hero, valley, stop, ms: state.timeMs, steps, damage, exposure, waiting, potions, air, counter,
+  return { seed, hero, valley, ...(late && { stage: 4 }), firedAt, stop, ms: state.timeMs, steps, damage, exposure, waiting, potions, air, counter,
     encounters: [...seen.values()], inputs };
 }
 
