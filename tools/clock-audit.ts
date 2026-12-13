@@ -19,7 +19,7 @@ for (const seed of seeds) for (const scenario of scenarios) for (const hero of h
   for (const policy of values.policy ? [z.enum(policies).parse(values.policy)] : policies) {
     for (const delay of values.delay ? [z.coerce.number().int().min(0).max(800).parse(values.delay)] : delays) {
       const trial = { seed, scenario, hero, policy, delay, rules, overlap: Boolean(values.overlap) } as const;
-      const result = simulateAdventure(trial, content, scenario === 'deep_campaign' ? 3200 : 650);
+      const result = simulateAdventure(trial, content, content.scenarios.get(scenario)?.reforgeEnabled ? 6000 : scenario === 'deep_campaign' ? 3200 : 650);
       console.log(JSON.stringify({ version: ENGINE_VERSION, content: content.version, ...result.metrics,
         ...(values.trace ? { inputs: result.inputs } : {}) }));
     }

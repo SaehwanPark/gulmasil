@@ -11,8 +11,8 @@ test('모드 선택 전에는 렌더러를 불러오지 않고 모험에 직업�
   await page.getByText('클래식', { exact: true }).click();
   await page.getByLabel('시나리오').selectOption('golden_abyss');
   await page.getByText('모험', { exact: true }).click();
-  await expect(page.getByLabel('시나리오')).toHaveValue('deep_campaign');
-  await expect(page.locator('option:disabled')).toHaveCount(3);
+  await expect(page.getByLabel('시나리오')).toHaveValue('golden_abyss');
+  await expect(page.locator('option:disabled')).toHaveCount(0);
   await page.getByLabel('시나리오').selectOption('crypt_relic');
   await page.getByText('성기사', { exact: true }).click();
   await page.getByLabel('시드').fill('choice');
@@ -24,10 +24,34 @@ test('모드 선택 전에는 렌더러를 불러오지 않고 모험에 직업�
 });
 
 test('지원하지 않는 모험 주소에서 설정을 다시 고르고 클래식에 진입한다', async ({ page }) => {
-  await page.goto('/?mode=adventure&scenario=seven_citadels');
+  await page.goto('/?mode=adventure&scenario=unknown');
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByText('클래식', { exact: true }).click();
   await page.getByText('독살자', { exact: true }).click();
   await page.getByText('클래식 시작').click();
   await expect(page.getByText(/독살자 Lv/)).toBeVisible();
+});
+
+test('모험 거점에서 인장 잠금을 확인하고 성채 이동 예약을 저장·복원한다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=seven_citadels');
+  await expect(page.locator('header')).toContainText('인장 0/4');
+  await page.keyboard.press('e');
+  const routes = page.getByRole('article');
+  await expect(routes.filter({ hasText: '마왕의 성으로' }).getByRole('button')).toBeDisabled();
+  await routes.filter({ hasText: '뼈의 성채로' }).getByRole('button').click();
+  await expect(page.getByText(/한 행동 예약됨/)).toBeVisible();
+  await page.getByText('모험 저장', { exact: true }).click();
+  await expect(page.getByText('모험 저장 완료')).toBeVisible();
+  await page.goto('/?mode=adventure&resume=1');
+  await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await page.clock.fastForward(350);
+  await expect(page.locator('header')).toContainText('뼈의 성채 외곽');
+  await page.keyboard.press('e');
+  await page.getByRole('article').filter({ hasText: '결사대 거점' }).getByRole('button').click();
+  await page.keyboard.press('p');
+  await page.clock.fastForward(350);
+  await expect(page.locator('header')).toContainText('결사대 거점');
 });

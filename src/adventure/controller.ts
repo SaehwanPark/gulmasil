@@ -7,7 +7,7 @@ import { trapDialogTab } from '../ui/dialogFocus.ts';
 import { defaults, effectMix, inputCode, keyName, loadOptions, storeOptions, type Options } from './options.ts';
 import { encodeAdventure, decodeAdventure } from '../application/adventureSave.ts';
 import { adventureSlot, finishAdventure, storeAdventure } from '../platform/adventureStorage.ts';
-import { formatDeathCause } from '../engine/records.ts';
+import { buildRunRecord, formatDeathCause } from '../engine/records.ts';
 import { decideAuto, type AutoPlan } from '../application/clockAuto.ts';
 import { didPlayerTakeDamage, projectObservation } from '../application/session.ts';
 import type { Launch } from '../application/launch.ts';
@@ -217,12 +217,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       stopWalking();
       clearSelection();
       const down = view.currentFloor > old.currentFloor;
-      flight = settings.reduced ? undefined : { down, start: state.timeMs };
-      note = down ? '아래층으로 내려옴' : '위층으로 올라옴';
+      flight = settings.reduced || view.currentNodeId ? undefined : { down, start: state.timeMs };
+      note = view.currentNodeId ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, mix);
       const key = keyName(settings, 'KeyE') + ' ';
       note = view.relicHere ? key + '유물 회수' : view.encounterHere ? key + view.encounterHere.name
+        : view.forgeHere ? key + '대장간' : view.portalHere ? key + view.portalHere.label
         : view.shopHere ? key + view.shopHere.name : view.itemsHere.length ? key + '줍기 · ' + view.itemsHere[0]?.name : '';
     }
     if (flight && (state.paused || view.pendingBossReward || view.status !== 'playing' || received ||
@@ -236,13 +237,17 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       completed = true;
       const game = state.game;
       const victory = view.status === 'victory';
-      const result = victory ? '탈출 성공' : formatDeathCause(game.deathCause);
+      const tier = victory && view.requiredSeals ? buildRunRecord(game, pack)?.conquestTier : undefined;
+      const achievement = tier === 'enhanced_conquest' ? ' · 강화 마왕 격파' : tier === 'full_conquest' ? ' · 완전 정복' : '';
+      const seals = view.requiredSeals ? ' · 인장 ' + view.collectedSeals.length + '개' : '';
+      const result = (victory ? '탈출 성공' : formatDeathCause(game.deathCause)) + seals + achievement;
       const recorded = finishAdventure({
         mode: 'adventure', rules: state.rules, runId: game.runId, scenario: game.scenarioName,
+        regions: view.currentNodeId ? view.visitedNodeIds.length : undefined,
         hero: game.className, seed: game.seed, floor: game.maxFloorReached, timeMs: state.timeMs,
         actions: game.turn, victory, result,
       }, ownSlot);
-      note = (victory ? '' : result + ' · ') + game.turn + '회 · ' + (recorded ? '기록 저장됨' : '기록 저장 실패');
+      note = (victory && !seals ? '' : result + ' · ') + game.turn + '회 · ' + (recorded ? '기록 저장됨' : '기록 저장 실패');
     }
     sound.environment(view.biome, mix, !lab && !state.paused && !view.pendingBossReward && view.status === 'playing');
     if (redraw) scene.invalidate();
@@ -305,11 +310,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
   }
   function manage(action: Management) {
-    if (!packOpen) return;
+    if (!packOpen && !view.pendingBossReward) return;
     const result = manageClock(state, action, pack);
     if (result.ok) {
       saved = false;
       state = result.state;
+      if (action.type === 'claim_boss_reward_shards') return pause('재련 조각 획득');
       note = '변경 완료 · 시간 정지';
     } else note = result.reason === 'busy' ? '행동 또는 예약을 먼저 마치세요' : '현재 조건에서는 변경할 수 없습니다';
     refresh();
@@ -387,7 +393,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       }
       return;
     }
-    if (!selection && !lab && (code === 'KeyI' || (code === 'KeyE' && !view.relicHere && (view.shopHere || view.encounterHere)))) {
+    const inspect = view.shopHere || view.encounterHere || view.forgeHere || view.portalHere || view.isHub;
+    if (!selection && !lab && (code === 'KeyI' || (code === 'KeyE' && !view.relicHere && inspect))) {
       packOpen = true;
       return pause('한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');
     }
@@ -630,6 +637,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     show();
   }
   return { command, save, configure, manage, field(action: FieldAction) { reserve({ kind: 'field', action }); },
+    travel(portal: View['visiblePortals'][number]) {
+      reserve({ kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: !portal.bidirectional } });
+    },
     pickup() { reserve({ kind: 'pickup' }); }, selectTile, replay, setMix(value: Mix) { mix = value; }, dispose() {
     sound.dispose();
     abort.abort();

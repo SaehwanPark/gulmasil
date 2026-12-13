@@ -5,6 +5,7 @@ const historyKey = 'gulmasil:adventure:history:v1';
 const entry = z.strictObject({
   mode: z.literal('adventure'), rules: z.number().int().positive(), runId: z.string().min(1),
   scenario: z.string(), hero: z.string(), seed: z.string(), floor: z.number().int().positive(),
+  regions: z.number().int().positive().optional(),
   timeMs: z.number().int().nonnegative(), actions: z.number().int().nonnegative(),
   victory: z.boolean(), result: z.string(),
 });

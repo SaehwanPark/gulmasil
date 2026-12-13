@@ -12,11 +12,14 @@ export const field = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('rest_turn') }),
 ]);
 const management = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.enum(['buy_item', 'sell_item']), itemId: id }),
+  z.strictObject({ type: z.enum(['buy_item', 'sell_item', 'salvage_item']), itemId: id }),
+  z.strictObject({ type: z.literal('claim_boss_reward_shards') }),
+  z.strictObject({ type: z.literal('craft_forge_item'), forgeId: id, tier: z.enum(['magic', 'rare', 'unique']), itemId: id }),
   z.strictObject({ type: z.literal('learn_skill'), skillId: id }),
   z.strictObject({ type: z.literal('equip_skill'), skillId: id, slotIndex: z.number().int().min(0).max(3) }),
 ]);
 export const direction = z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']);
+export const portal = z.strictObject({ type: z.literal('travel_portal'), portalId: id, confirmOneWay: z.boolean().optional() });
 export const travel = z.enum(['ascend', 'descend', 'pickup', 'use_exit']);
 export const ranged = z.discriminatedUnion('kind', [
   z.discriminatedUnion('attack', [
@@ -33,6 +36,7 @@ export const intent = z.discriminatedUnion('kind', [
   ...ranged.options,
   z.strictObject({ kind: z.literal('field'), action: field }),
   z.strictObject({ kind: travel }),
+  z.strictObject({ kind: z.literal('portal'), action: portal }),
   z.strictObject({ kind: z.literal('move'), dir: direction }),
   z.strictObject({ kind: z.literal('melee'), targetId: id }),
 ]);
@@ -45,7 +49,9 @@ export const clockInput = z.discriminatedUnion('command', [
   z.strictObject({ at, command: z.literal('claim'), index: z.number().int().nonnegative(), dropId: id.optional() }),
   z.strictObject({ at, command: z.enum(['pause', 'resume', 'cancel', 'advance']) }),
 ]);
-export const clockTrace = z.array(clockInput).max(4096);
+// 장기 캠페인과 매 행동 직후의 MCP 관찰을 포함한다. 한 번의 시간 전진은 여전히 최대 60초다.
+export const replayLimit = { entries: 16_384, timeMs: 3_600_000 } as const;
+export const clockTrace = z.array(clockInput).max(replayLimit.entries);
 
 /** 입력 순서가 동률을 결정한다. 정지된 시각을 건너뛴 명령은 앞당겨 실행하지 않는다. */
 export function replayClock(initial: ExperimentalClockState, inputs: readonly z.infer<typeof clockInput>[], content: ContentPack) {

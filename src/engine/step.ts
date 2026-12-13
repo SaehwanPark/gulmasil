@@ -66,7 +66,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.8.5';
+export const ENGINE_VERSION = '2.9.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -2566,6 +2566,9 @@ function resolvePlayerAction(
       if (!choice) {
         return reject('invalid_command', '유효하지 않은 선택지입니다.');
       }
+      if (choice.setEnhancedChallenge && !enemies.some(enemy => enemy.isBoss && enemy.hp > 0)) {
+        return reject('invalid_command', '이미 쓰러진 보스는 강화할 수 없습니다.');
+      }
       if (choice.hpCost > 0 && player.hp <= choice.hpCost) {
         return reject(
           'insufficient_resource',
@@ -3373,7 +3376,8 @@ export function settleEnemyConsequences(
   let collectedSeals = state.collectedSeals;
   if (
     floor.grantsSealId &&
-    (!floor.gateBossId || current.defeatedBossIds.includes(floor.gateBossId)) &&
+    // 퇴각이 허용된 성소도 군주를 격파해야 인장을 준다.
+    (floor.gateBossId ? current.defeatedBossIds.includes(floor.gateBossId) : !enemies.some(isBossActor)) &&
     collectedSeals &&
     !collectedSeals.includes(floor.grantsSealId)
   ) {

@@ -1,4 +1,5 @@
-import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
+import { readFileSync } from 'node:fs';
+import { clockTrace, replayClock, replayLimit } from '../src/application/clockReplay.ts';
 import { z } from 'zod';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
@@ -16,7 +17,7 @@ const schema = z.object({
   class: z.string().min(1).default('warrior'),
   trace: z.string().optional(),
   seed: z.string().min(1).default('clock-demo'),
-  advance: z.coerce.number().int().min(0).max(60_000).default(1200),
+  advance: z.coerce.number().int().min(0).max(replayLimit.timeMs).default(1200),
   move: z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']).optional(),
   target: z.string().min(1).optional(),
   claim: z.coerce.number().int().min(0).optional(),
@@ -48,7 +49,8 @@ if (options.trace !== undefined) {
   if (options.move || options.target || options.claim !== undefined || raw.before !== undefined) {
     throw new Error('--trace와 개별 명령을 함께 사용할 수 없습니다');
   }
-  const replay = replayClock(state, clockTrace.parse(JSON.parse(options.trace)), content);
+  const trace = options.trace === '-' ? readFileSync(0, 'utf8') : options.trace;
+  const replay = replayClock(state, clockTrace.parse(JSON.parse(trace)), content);
   if (!replay.ok) throw new Error(`입력 ${replay.index} 거부 — ${replay.reason}`);
   state = replay.state;
 }

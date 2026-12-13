@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getItemSellPrice, itemPerformanceSignature, MAX_INVENTORY_SIZE, type ItemInstance } from '../engine/index.ts';
+import { getReforgeShardValue, getItemSellPrice, itemPerformanceSignature, MAX_INVENTORY_SIZE, type ItemInstance } from '../engine/index.ts';
 import { ItemPresentation } from '../ui/ItemPresentation.tsx';
 import type { connect, Hud } from './controller.ts';
 import type { View } from './crypt.ts';
@@ -27,6 +27,34 @@ function Comparison({ view, item }: { view: View; item: ItemInstance }) {
   </>;
 }
 
+function Routes({ view, driver }: { view: View; driver: ReturnType<typeof connect> }) {
+  const [confirm, select] = useState('');
+  const { x, y } = view.player.pos;
+  return <>
+    <h2>{view.zoneName} · 관문 {view.visiblePortals.length}곳</h2>
+    <p>현재 위치 {x}, {y} · {view.isHub ? '거점 어디서나 이동 가능' : '관문 위에서 이동 가능'}
+      {view.enhancedFinalChallenge && ' · 최종 도전 강화됨'}</p>
+    {view.visiblePortals.map(portal => {
+      const here = view.portalHere?.id === portal.id;
+      const locked = (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
+      const reason = view.gateSealed ? '보스 처치 필요' : locked ? '인장 부족'
+        : !here && !view.isHub ? '관문까지 이동하세요' : '';
+      const warning = !portal.bidirectional && confirm === portal.id;
+      return <article key={portal.id}>
+        <b>{portal.label}</b> · {here ? '발밑' : portal.pos.x + ', ' + portal.pos.y}
+        {portal.stage && ' · ' + portal.stage + '단계'}
+        {portal.conquered ? ' · 정복 완료' : view.visitedNodeIds.includes(portal.targetNodeId) && ' · 방문함'}
+        <div>{[portal.themeHint, portal.riskHint, portal.rewardHint].filter(Boolean).join(' · ')}</div>
+        {warning && <p role="alert">{portal.oneWayWarning ?? '이 관문은 일방통행입니다.'}</p>}
+        <button disabled={!!reason} onClick={() => portal.bidirectional || warning ? driver.travel(portal) : select(portal.id)}>
+          {reason || (warning ? '편도 이동 확정' : portal.bidirectional ? '이동 예약' : '편도 경로 확인')}
+        </button>
+        {warning && <button onClick={() => select('')}>취소</button>}
+      </article>;
+    })}
+  </>;
+}
+
 /** 보상은 필수 선택이다. 나머지 창은 닫은 뒤에도 사용자가 직접 시계를 재개한다. */
 export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof connect> }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -37,6 +65,8 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
   }, []);
   const { view } = hud;
   const [dropId, selectDrop] = useState('');
+  const [salvage, selectSalvage] = useState('');
+  const forge = view.forgeHere;
   const reward = view.pendingBossReward;
   const shop = view.shopHere;
   const encounter = view.encounterHere;
@@ -48,13 +78,16 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
     <div className="pack-top">
       {reward && !hud.fixture && <button onClick={() => driver.save()}>모험 저장</button>}
       {!reward && <button onClick={() => driver.command('Escape')}>닫기 Esc</button>}
-      <b>시간 정지 · {view.gold}G · Lv.{view.level}</b>
+      <b>시간 정지 · {view.gold}G · Lv.{view.level}{view.reforgeShards !== null && ' · 재련 조각 ' + view.reforgeShards}</b>
       <div role="status">{reward ? '보상 선택 · ' + hud.note : hud.note}</div>
     </div>
     {view.meleeProfiles && <p className="melee-comparison">
       기본 근접 · {meleeSummary(view.meleeProfiles.current)}<br/>
       <small>거리는 몸체 반경을 제외한 값입니다. 주기는 다음 공격을 시작할 때까지의 시간입니다.</small>
     </p>}
+    {reward?.shardAlternative && <button onClick={() => driver.manage({ type: 'claim_boss_reward_shards' })}>
+      장비 대신 재련 조각 {reward.shardAlternative}개 받기
+    </button>}
     {reward && full && <label>가방이 가득 찼습니다. 보상과 교환할 물건은 발밑에 놓입니다.
       <select value={dropId} onChange={event => selectDrop(event.target.value)}>
         <option value="">내려놓을 물건 선택</option>
@@ -69,11 +102,28 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
         <small>이미 보유한 장비와 같은 효과·옵션입니다.</small>}
       <Comparison view={view} item={item}/>
     </article>) : <>
+      {forge && <>
+        <h2>대장간 · 남은 제작 {forge.remainingUses}회</h2>
+        {forge.remainingUses > 0 && forge.offers.map(({ tier, cost, choices }) => <div key={tier}>
+          <h3>{{ magic: '마법', rare: '희귀', unique: '고유' }[tier]} · 조각 {cost}개</h3>
+          {choices.map(item => <article key={item.id}>
+            <button disabled={danger || full || (view.reforgeShards ?? 0) < cost}
+              onClick={() => driver.manage({ type: 'craft_forge_item', forgeId: forge.id, tier, itemId: item.id })}>
+              {item.name} · {danger ? '적 발견' : full ? '가방 가득 참' : (view.reforgeShards ?? 0) < cost ? '조각 부족' : '제작'}
+            </button>
+            <Comparison view={view} item={item}/>
+          </article>)}
+        </div>)}
+      </>}
+      {view.currentNodeId && <Routes view={view} driver={driver}/>}
       {encounter && <>
         <h2>{encounter.name}</h2>
-        <p>{encounter.description} {encounter.riskHint}</p>
+        <p>{encounter.description} {encounter.riskHint} {encounter.rewardCategory && ' · ' + encounter.rewardCategory}</p>
         {view.encounterChoicesHere.map(choice => <button key={choice.id}
-          onClick={() => driver.field({ type: 'interact', choiceId: choice.id })}>{choice.label} 예약</button>)}
+          disabled={choice.unavailable || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina}
+          onClick={() => driver.field({ type: 'interact', choiceId: choice.id })}>
+          {choice.label}{choice.hpCost > 0 && ' · HP −' + choice.hpCost}{choice.staminaCost > 0 && ' · ST −' + choice.staminaCost}
+          {choice.unavailable ? ' · 보스 처치 완료' : ' 예약'}</button>)}
       </>}
       {shop && <>
         <h2>{shop.name}</h2>
@@ -103,6 +153,11 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
           {item.kind === 'consumable' ? '사용 예약' : '장착 예약'}
         </button>
         <button onClick={() => driver.field({ type: 'drop_item', itemId: item.id })}>버리기 예약</button>
+        {view.reforgeShards !== null && item.kind !== 'consumable' && <button onClick={() => {
+          if (salvage !== item.id) return selectSalvage(item.id);
+          selectSalvage('');
+          driver.manage({ type: 'salvage_item', itemId: item.id });
+        }}>{salvage === item.id ? '분해 확인' : '분해'} · +{getReforgeShardValue(item)}조각</button>}
         {shop && <button disabled={danger} onClick={() => driver.manage({ type: 'sell_item', itemId: item.id })}>
           판매 +{getItemSellPrice(item)}G</button>}
         <Comparison view={view} item={item}/>

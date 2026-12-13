@@ -1,11 +1,11 @@
 import { cell, fits } from './motion.ts';
 import { sameCoord } from '../engine/types.ts';
 import { z } from 'zod';
-import type { ContentPack } from '../content/schema.ts';
+import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
 import { GameEventSchema } from '../engine/events.ts';
 import { deserializeSave, serializeSave } from '../engine/save.ts';
 import type { GameState } from '../engine/types.ts';
-import { direction, field, intent, ranged, travel } from './clockReplay.ts';
+import { direction, field, intent, portal, ranged, travel } from './clockReplay.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 저장 형식과 별도로 시간 규칙이 바뀔 때 올려 기록 순위와 복원 호환성을 구분한다. */
@@ -29,7 +29,7 @@ const frozen = z.strictObject({ ...schedule, depth: at, leftAt: at })
 const pending = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ranged'), intent: ranged, start: at, impactAt: at }),
   z.strictObject({ kind: z.literal('move'), dir: direction, impactAt: at }),
-  z.strictObject({ kind: z.literal('travel'), action: travel, impactAt: at }),
+  z.strictObject({ kind: z.literal('travel'), action: z.union([travel, portal]), impactAt: at }),
   z.strictObject({ kind: z.literal('field'), action: field, impactAt: at }),
   z.strictObject({ kind: z.literal('melee'), targetId: id, impactAt: at }),
 ]);
@@ -49,7 +49,7 @@ const envelope = z.strictObject({
 
 function validFloor(game: GameState, depth: number, time: number, clock: z.infer<typeof frozen> | z.infer<typeof snapshot>) {
   const floor = game.floors[depth - 1];
-  if (!floor || floor.depth !== depth) return false;
+  if (!floor) return false;
   const actors = new Set(floor.enemies.filter(e => e.hp > 0).map(e => e.id));
   for (const entries of [clock.enemies, clock.enemyTimers]) {
     if (entries.length !== actors.size || new Set(entries.map(e => e.id)).size !== actors.size ||
@@ -73,6 +73,21 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
       [...t.statusTicks, ...t.cooldownTicks].every(tick => tick.at >= time));
 }
 
+// 그래프의 시계는 방문 순서로 동결된다. 노드의 설계 깊이는 여러 지역에서 같을 수 있다.
+function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
+  if (!graph) return game.floors.length === game.totalFloors &&
+    game.floors.every((floor, index) => floor.depth === index + 1 && !floor.nodeId);
+  const seals = game.collectedSeals;
+  return seals !== undefined && new Set(seals).size === seals.length &&
+    seals.every(id => game.floors.some(floor => floor.grantsSealId === id && !floor.enemies.some(e => e.isBoss && e.hp > 0))) &&
+    game.floors[0]?.nodeId === graph.startNodeId &&
+    game.floors.length === game.visitedNodeIds?.length &&
+    new Set(game.visitedNodeIds).size === game.floors.length &&
+    game.floors.every((floor, index) => floor.nodeId === game.visitedNodeIds?.[index] &&
+      graph.nodes.some(node => node.id === floor.nodeId && node.depthLevel === floor.depth &&
+        node.grantsSealId === floor.grantsSealId && Boolean(node.isHub) === Boolean(floor.isHub)));
+}
+
 /** 저장 시점에서 정지한다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다. */
 export function encodeAdventure(state: ExperimentalClockState, yaw: number, pitch: number) {
   const { game, rules, ...clock } = state;
@@ -88,17 +103,17 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const { clock, yaw, pitch } = parsed.data;
   const decoded = deserializeSave(parsed.data.game);
   if (!decoded.ok) return undefined;
-  // 실루엣과 모험 2번 규칙만 추가한 팩이다. 구 저장은 1번 규칙과 기존 기한을 그대로 쓴다.
+  // 기존 세 시나리오의 규칙 번호와 기한은 팩 갱신 뒤에도 유지한다.
   const legacy = parsed.data.rules === 1 && ['1.1.3.2.2.1', '1.1.4.2.2.1'].includes(decoded.state.contentVersion);
-  const game = legacy && content.version === '1.1.4.2.3.1'
+  const game = (legacy || decoded.state.contentVersion === '1.1.4.2.3.1') && content.version === '1.1.5.2.4.1'
     ? { ...decoded.state, contentVersion: content.version } : decoded.state;
   const scenario = content.scenarios.get(game.scenarioId);
   const time = clock.timeMs;
   if (!scenario?.adventure || game.contentVersion !== content.version || game.status !== 'playing' ||
     game.rng.seed !== game.seed || game.rng.state < 0 || game.rng.state > 0xffffffff ||
-    game.floors.some((floor, index) => floor.depth !== index + 1 || floor.enemies.some(enemy => !content.enemies.has(enemy.kind))) ||
+    game.floors.some(floor => floor.enemies.some(enemy => !content.enemies.has(enemy.kind))) ||
     game.maxFloorReached < game.currentFloor || game.maxFloorReached > game.totalFloors ||
-    !content.classes.has(game.classId) || game.totalFloors !== scenario.totalFloors || game.floors.length !== game.totalFloors ||
+    !content.classes.has(game.classId) || game.totalFloors !== scenario.totalFloors || !validLayout(game, scenario.graph) ||
     !game.visible[game.player.pos.y]?.[game.player.pos.x] || clock.resourceTickAt < time ||
     [...clock.statusTicks, ...clock.cooldownTicks].some(t => t.at < time) ||
     clock.queued && clock.queued.floor !== game.currentFloor ||
