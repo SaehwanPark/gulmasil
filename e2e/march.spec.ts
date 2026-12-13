@@ -32,10 +32,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('세 지도에서 미확인 입구를 숨기고 조준 취소 후 시점으로 돌아간다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&hero=pyromancer&scenario=mist_march&seed=survey-3');
-  await page.getByText('탐험 시작').click();
+  await expect(page.getByText('탐험 시작')).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await expect(page.locator('canvas')).toBeFocused();
   await expect(page.getByRole('img', { name: /지도 10, 19/ })).toBeVisible();
   await page.keyboard.press('2');
+  await expect(page.getByRole('button', { name: '전술 지도 Tab' })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.locator('.tactical')).toBeVisible();
   await expect(page.locator('.tactical')).not.toContainText('옛 수로');
@@ -114,12 +119,23 @@ for (let i = 0; i < 4; i++) {
     await test.info().attach('alarm-' + i, { body: await page.screenshot(), contentType: 'image/png' });
     await page.clock.fastForward(300);
     await expect(page.locator('aside')).toContainText('HP 41 / 42');
-    if (!i) {
-      for (let j = 0; j < 180 && !await page.getByText('탐험 종료').count(); j++) await page.clock.fastForward(500);
-      await expect(page.getByText('탐험 종료')).toBeVisible();
-    }
   });
 }
+
+test('frost-0에서 무대응 시 마지막 사격으로 사망하고 종료 기록이 남는다', async ({ page }) => {
+  const gate = marchRoute('frost-0', 'warrior', 'ruins', 'pass').checkpoints.at(-3);
+  if (!gate) throw new Error('관문 누락');
+  const pass = visit(gate, 'pass', pack);
+  // 사격 41회는 같은 시계로 전진하고 마지막 사격 직전 저장에서 브라우저를 재개한다.
+  const injured = replayClock(pass, [{ command: 'advance', at: pass.timeMs + 60000 },
+    { command: 'advance', at: pass.timeMs + 74000 }], pack);
+  if (!injured.ok) throw new Error(injured.reason);
+  await resume(page, injured.state);
+  await expect(page.locator('aside')).toContainText('HP 1 / 42');
+  await play(page);
+  await expect(page.getByText('탐험 종료')).toBeVisible();
+  await expect(page.locator('section')).toContainText('기록 저장됨');
+});
 
 test('서문 경고를 취소하고 다시 확정해 실내로 진입한다', async ({ page }) => {
   await resume(page, marchRoute('survey-3', 'warrior', 'silver', 'fort').checkpoints.at(-2));
