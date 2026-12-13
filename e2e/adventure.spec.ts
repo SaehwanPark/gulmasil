@@ -8,12 +8,14 @@ test('모험 시계 정지 및 시점 기준 이동과 안전 정지', async ({ 
   const map = page.getByRole('img');
   await expect(map).toHaveAccessibleName('지도 20, 8 · 북서쪽');
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await expect(map.locator('rect, circle, text')).toHaveCount(1);
   await page.keyboard.press('w');
   await expect(page.locator('header')).toContainText('0.0 s');
   await page.getByText('탐험 시작').click();
   await page.getByText('W 전진').click();
   await page.clock.fastForward(100);
   await expect(map).toHaveAccessibleName('지도 19, 7 · 북서쪽');
+  await expect(map.locator('rect')).toHaveCount(2);
   await page.keyboard.press('ArrowRight');
   await expect(map).toHaveAccessibleName('지도 19, 7 · 북쪽');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
