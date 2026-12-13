@@ -1,3 +1,5 @@
+import { weaponModel } from './models.ts';
+import type { View } from './crypt.ts';
 import * as THREE from 'three';
 import { colors, type Family, type Strike, type pose } from './feel.ts';
 
@@ -28,7 +30,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     equipment.setMatrixAt(equipment.count, matrix);
     equipment.setColorAt(equipment.count++, color.setHex(tint));
   }
-  function hands(family: Family, motion: Motion | undefined, aspect: number, stride: number) {
+  function hands(weapon: View['weapon'], family: Family, motion: Motion | undefined, aspect: number, stride: number) {
     const swing = motion?.swing ?? 0, kick = motion?.kick ?? 0;
     const side = Math.min(0.39, aspect * 0.24);
     equipment.count = 0;
@@ -52,31 +54,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     pivot.updateMatrix();
     part(0, -0.1, 0, 0.09, 0.24, 0.095, 0x59392b);
     part(0, -0.012, 0, 0.11, 0.048, 0.11, 0x927354);
-    part(0, 0.05, 0, 0.043, 0.16, 0.045, 0x432523);
-    if (family === 'bow') {
-      for (let i = -5; i <= 5; i++) {
-        part(0, i * 0.073, i * i * 0.005, 0.036, 0.08, 0.05, i % 4 ? 0x804127 : 0xce9544);
-      }
-      part(0, 0, 0.13, 0.005, 0.75, 0.005, 0xf1dcac);
-      part(0.028, 0.067, -0.04, 0.012, 0.012, 0.44, 0xeac788);
-    } else if (family === 'spell' || family === 'heavy') {
-      part(0, 0.215, 0, 0.043, 0.36, 0.044, 0x895237);
-      part(0, 0.37, 0, 0.13, 0.08, 0.12, 0xb78031);
-      if (family === 'spell') {
-        part(0, 0.46, 0, 0.11, 0.14, 0.11, 0xff6b19);
-        part(0, 0.49, 0.04, 0.059, 0.13, 0.06, 0xffe063);
-      } else {
-        for (const i of [-1, 0, 1]) part(i * 0.07, 0.4, 0, 0.055, 0.155, 0.16, 0x909098);
-      }
-    } else {
-      part(0, 0.115, 0, 0.235, 0.046, 0.069, 0xc89040);
-      part(0, 0.12, 0.035, 0.062, 0.064, 0.026, 0x80502c);
-      part(0, 0.12, 0.053, 0.038, 0.041, 0.015, 0x459ba9);
-      const length = family === 'dagger' ? 0.2 : 0.4;
-      part(0, 0.13 + length / 2, 0, 0.079, length, 0.034, 0xabb1c4);
-      part(-0.021, 0.13 + length / 2, 0.004, 0.036, length, 0.035, 0xe1e8ff);
-      for (let i = 0; i < 3; i++) part(0, 0.14 + length + i * 0.021, 0, 0.061 - i * 0.019, 0.022, 0.03, 0xc6d0df);
-    }
+    if (weapon) weaponModel(part, weapon);
     equipment.instanceMatrix.needsUpdate = true;
     if (equipment.instanceColor) equipment.instanceColor.needsUpdate = true;
   }
@@ -104,8 +82,8 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
   }
   return { particles,
-    draw(renderer: THREE.WebGLRenderer, aspect: number, family: Family, stride: number, motion?: Motion) {
-      hands(family, motion, aspect, stride);
+    draw(renderer: THREE.WebGLRenderer, aspect: number, weapon: View['weapon'], family: Family, stride: number, motion?: Motion) {
+      hands(weapon, family, motion, aspect, stride);
       eye.aspect = aspect;
       eye.updateProjectionMatrix();
       renderer.autoClear = false;

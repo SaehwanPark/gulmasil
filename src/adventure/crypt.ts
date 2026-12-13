@@ -325,7 +325,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       renderer.render(scene, camera);
       const walk = walks.get(view.player.id);
       const stride = walk && !motion ? Math.sin(position(walk, now).t * Math.PI) : 0;
-      rig.draw(renderer, camera.aspect, motion && strike ? strike.family : view.wielded, stride, motion);
+      rig.draw(renderer, camera.aspect, view.weapon, motion && strike ? strike.family : view.wielded, stride, motion);
     },
     dispose() {
       resize.disconnect();
