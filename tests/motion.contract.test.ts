@@ -96,3 +96,14 @@ it('복도 끝의 플레이어가 대각선 적의 실제 사거리 밖이라면
   const caught = advance(steer(corner, null), 12000);
   expect(caught.game.player.hp).toBeLessThan(start.game.player.hp);
 });
+
+it('추격 중 준비 경계를 지나 다음 걸음까지 100ms마다 전진하고 저장 후에도 이어진다', () => {
+  const start = createExperimentalClock(makeOpenArena(game, center, [makeEnemy('far', 5, 1)]));
+  for (let t = 800; t <= 1500; t += 100) {
+    const view = observeExperimentalClock(advance(start, t), content).observation;
+    expect(view.visibleEnemies[0]?.pos.y).toBeCloseTo(1 + (t - 800) / 600);
+  }
+  const saved = decodeAdventure(encodeAdventure(advance(start, 1300), 0, 0), content);
+  if (!saved) throw new Error('추격 준비 중 저장 복원 실패');
+  expect(advance({ ...saved.state, paused: false }, 1500)).toEqual(advance(start, 1500));
+});
