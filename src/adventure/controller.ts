@@ -1,3 +1,4 @@
+import { primaryAttack } from '../application/clockLoot.ts';
 import { jumpInput } from '../application/jump.ts';
 import { resolveLoot, setBagLimit } from '../application/clockLoot.ts';
 import { flightMs, type Flight } from './stairs.ts';
@@ -120,7 +121,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let settings = lab ? defaults(reduced.matches) : loadOptions(reduced.matches);
   scene.setFov(settings.fov);
   let mix: Mix = lab ? labMix(settings.reduced) : effectMix(settings);
-  const primary = fixture ? 'KeyF' : hero === 'ranger' ? 'KeyT' : hero === 'pyromancer' ? 'Digit1' : 'KeyF';
+  const primary = fixture ? 'KeyF' : primaryAttack(hero).kind === 'ranged' ? 'KeyT' : primaryAttack(hero).kind === 'spell' ? 'Digit1' : 'KeyF';
   let slot = 0;
   let selection: string | undefined;
   let cursor: Coord | undefined;

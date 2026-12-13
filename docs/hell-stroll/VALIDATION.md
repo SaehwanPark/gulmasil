@@ -99,4 +99,10 @@ VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario ledge_probe --seed 
 
 ### 종족 대조 조건
 
+검증 빌드의 `bell_court`에서 브라우저 주소의 `hero`, CLI의 `--class`, MCP의 `classId`는 `goblin_archer`, `orc`, `fire_elemental`을 추가로 받는다.
+
+```sh
+VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario bell_court --seed court-1 --class fire_elemental --advance 1200 --trace '[{"command":"primary","down":true,"at":0}]'
+```
+
 같은 `court-1` 시드에서 고블린 궁수, 오크 전사, 화염 정령의 시작 장비를 유지한다. 먼저 기본 공격과 지상 이동으로 탈출하고, 다음 시도에서는 각자의 기술로 첫 교전과 추격 대응을 바꾼다. 검증 팩에서도 다른 시나리오와 클래식은 이 구성을 받지 않는다.

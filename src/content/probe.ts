@@ -1,4 +1,5 @@
-import { ScenarioDefinitionSchema, type ContentPack } from './schema.ts';
+import { courtHeroes } from './heroes.ts';
+import { ScenarioDefinitionSchema, SkillDefinitionSchema, type ContentPack } from './schema.ts';
 
 /** 검증용 빌드와 Node 프로세스에서만 선택한다. URL과 저장 내용으로 켤 수 없다. */
 export function withAdventureProbe(base: ContentPack): ContentPack {
@@ -24,5 +25,14 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     if (scenarios.has(entry.id)) throw new Error('검증 장면 ID 중복');
     scenarios.set(entry.id, entry);
   }
-  return { ...base, version: base.version + '-probe.4', scenarios };
+  const skills = new Map(base.skills);
+  const ember = SkillDefinitionSchema.parse({
+    ...skills.get('firebolt'), id: 'ember', name: '불씨', description: '마나 없이 조준한 곳에 작은 불씨를 날립니다.',
+    cost: { stamina: 0, mana: 0 }, cooldown: 0,
+    effects: [{ type: 'damage', damageType: 'fire', flatDamage: 1, powerMultiplier: .7 }],
+  });
+  if (skills.has(ember.id)) throw new Error('검증 기술 ID 중복');
+  skills.set(ember.id, ember);
+  const pack = { ...base, version: base.version + '-probe.5', scenarios, skills };
+  return { ...pack, courtHeroes: courtHeroes(pack) };
 }

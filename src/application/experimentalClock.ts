@@ -1344,7 +1344,7 @@ function firePrimary(state: ExperimentalClockState, content: ContentPack): Exper
   const { yaw, pitch } = state.gaze;
   const kind = primaryAttack(state.game.classId).kind;
   const intent: Direct = kind === 'ranged' ? { kind: 'aim', attack: 'shoot', yaw, pitch }
-    : kind === 'spell' ? { kind: 'aim', attack: 'skill', skillId: 'firebolt', yaw, pitch }
+    : kind === 'spell' ? { kind: 'aim', attack: 'skill', skillId: state.game.classId === 'fire_elemental' ? 'ember' : 'firebolt', yaw, pitch }
       : { kind: 'aim', attack: 'melee', yaw };
   const request = submitClockIntent(state, intent, content);
   if (!request.ok) return released;

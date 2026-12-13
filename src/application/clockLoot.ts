@@ -9,7 +9,7 @@ const attacks = { melee: effectiveMeleePower, ranged: effectiveRangedPower, spel
 
 /** 무기 종류와 무관하게 자동 장착과 상태창이 같은 직업 기준을 쓴다. */
 export function primaryAttack(classId: string) {
-  const kind = classId === 'pyromancer' ? 'spell' : classId === 'ranger' ? 'ranged' : 'melee';
+  const kind = classId === 'pyromancer' || classId === 'fire_elemental' ? 'spell' : classId === 'ranger' || classId === 'goblin_archer' ? 'ranged' : 'melee';
   return { kind, power: attacks[kind] } as const;
 }
 

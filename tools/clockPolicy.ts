@@ -1,3 +1,4 @@
+import { heroFor } from '../src/content/heroes.ts';
 import { groundWaypoint } from '../src/application/ground.ts';
 import { groundHeight } from '../src/engine/elevation.ts';
 import { z } from 'zod';
@@ -216,7 +217,7 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
 /** 지연은 전투 중 입력 가능 시각부터 측정한다. 보상·관리·자동 탐색에는 부과하지 않는다. */
 export function simulateAdventure(trial: Trial, content: ContentPack, limit = 3000) {
   const { seed, scenario, hero, policy, delay } = trial;
-  if (!content.scenarios.get(scenario)?.adventure || !content.classes.has(hero)) throw new Error('지원하지 않는 설정');
+  if (!content.scenarios.get(scenario)?.adventure || !heroFor(content, scenario, hero)) throw new Error('지원하지 않는 설정');
   let state: ExperimentalClockState = startAdventure(createNewRun(seed, content, undefined, scenario, hero), content, trial.rules);
   const memory: Memory = { plan: { mode: 'explore', steps: 0 } };
   const inputs: Input[] = [];
