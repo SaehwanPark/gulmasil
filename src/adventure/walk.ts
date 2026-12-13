@@ -72,3 +72,9 @@ export function reactionPose(reaction: Reaction | undefined, now: number) {
     : (1 + Math.cos(Math.PI * (age - 75) / 285)) / 2;
   return { opacity: 0.08 + 0.92 * t * t * (3 - 2 * t), thrust };
 }
+
+/** 한 칸마다 양발을 한 번씩 내딛는다. 정지와 동작 감소 시에는 기본 자세로 돌아간다. */
+export function walkingPose(progress: number, reduced: boolean) {
+  const swing = reduced || progress <= 0 || progress >= 1 ? 0 : Math.sin(progress * 2 * Math.PI);
+  return { swing, bounce: Math.abs(swing) };
+}

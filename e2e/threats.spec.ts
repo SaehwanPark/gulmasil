@@ -20,6 +20,8 @@ test('동작 감소 상태의 업화 폭발과 포자 예고 중첩, 실제 페�
   await page.keyboard.press('1');
   await expect(page.locator('.casting')).toContainText('21칸 · 보이는 적 1명');
   await page.clock.fastForward(200);
+  await expect(page.locator('.casting')).toContainText('21칸 · 보이는 적 1명');
+  await page.clock.fastForward(400);
   await expect(page.locator('.casting')).toContainText('21칸 · 보이는 적 2명');
   await page.keyboard.press('Tab');
   await expect(page.locator('.danger.covered')).toHaveCount(6);
@@ -92,4 +94,24 @@ test('작은 화면에서 파수꾼과 고블린의 동시 위험을 알리고 �
   await expect(alarm).toBeInViewport({ ratio: 1 });
   await page.clock.fastForward(200);
   await expect(page.getByText(/추가 위험/)).toHaveCount(0);
+});
+
+test('동작 감소에서도 일반 적이 한 걸음 안에서 계속 다가온다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 540 });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&seed=crypt-370');
+  await page.getByText('탐험 시작').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 5; i++) await page.clock.fastForward(400);
+  // HUD와 손을 제외한 복도 중앙. 고블린은 2000~2300ms에 정면으로 다가온다.
+  const corridor = () => page.screenshot({ clip: { x: 310, y: 140, width: 180, height: 210 } });
+  let previous = await corridor();
+  for (let i = 0; i < 3; i++) {
+    await page.clock.fastForward(100);
+    const current = await corridor();
+    expect(current.equals(previous)).toBe(false);
+    previous = current;
+  }
 });

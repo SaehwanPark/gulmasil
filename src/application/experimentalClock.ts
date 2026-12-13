@@ -23,8 +23,8 @@ import { DIRECTIONS, offsetCoord, sameCoord, type Direction, type GameAction, ty
 const ENEMY_READY_MS = 600;
 const ENEMY_WINDUP_MS = 200;
 const ENEMY_RECOVERY_MS = 400;
-// 추격은 회복 전반에 이동하고 후반에는 도착한 자리에서 다음 공격을 준비한다.
-const ENEMY_STRIDE_MS = 200;
+// 규칙 6~7은 회복 전반에만 이동한다.
+const LEGACY_STRIDE_MS = 200;
 const MOVE_IMPACT_MS = 100;
 const MOVE_RECOVERY_MS = 200;
 /** 연속 이동 효과 사이의 논리 시간(ms). 표시 계층도 같은 주기를 사용한다. */
@@ -91,7 +91,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
@@ -117,7 +117,7 @@ export interface ExperimentalClockState {
 export function createExperimentalClock(game: GameState): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game,
-    rules: 7,
+    rules: 8,
     frozen: [],
     publicEvents: publicExperimentalEvents(game, game, game.eventLog),
     timeMs: 0,
@@ -198,10 +198,18 @@ function playerCenter(state: ExperimentalClockState) {
     1 - (move.impactAt - state.timeMs) / MOVE_IMPACT_MS);
 }
 
+/** 규칙 8은 다음 준비 중에도 직전 추격을 계속하고 효과 시점에 도착한다. */
+function enemyProgress(state: ExperimentalClockState, step: EnemySchedule) {
+  const elapsed = state.timeMs - step.at;
+  if (state.rules < 8) return Math.min(1, (elapsed + ENEMY_RECOVERY_MS) / LEGACY_STRIDE_MS);
+  const remaining = step.phase === 'ready' ? ENEMY_WINDUP_MS : 0;
+  return 1 + (elapsed - remaining) / stepMs.enemy;
+}
+
 function enemyCenter(state: ExperimentalClockState, actor: GameState['player']) {
   const step = state.enemies.find(e => e.id === actor.id);
   if (!step?.from) return actor.pos;
-  return follow(state.game, step.from, actor.pos, (state.timeMs - step.at + ENEMY_RECOVERY_MS) / ENEMY_STRIDE_MS);
+  return follow(state.game, step.from, actor.pos, enemyProgress(state, step));
 }
 
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
@@ -328,7 +336,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const windup = schedule?.windup;
         const warning = windup ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup) } : undefined;
         return {
-          id, name, pos: center, hp, maxHp, tier, eliteTrait, isBoss, warning,
+          id, name, pos: center, stepProgress: schedule?.from ? enemyProgress(state, schedule) : undefined,
+          hp, maxHp, tier, eliteTrait, isBoss, warning,
           role: definition?.role, material: definition?.material ?? 'organic', silhouette: definition?.silhouette,
           phase: enemy.bossPhase ?? 1, regeneration: queenRegeneration(enemy),
           protected: enemy.statuses.some(status => status.statusId === 'shielded'),
@@ -867,12 +876,13 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
 function observePrey(state: ExperimentalClockState, enemy: GameState['player'], last?: Sighting): Sighting | undefined {
   if (state.rules < 7) return undefined;
   const player = playerCenter(state);
-  const distance = Math.hypot(player.x - enemy.pos.x, player.y - enemy.pos.y);
-  if (distance <= enemy.fovRadius && clearPath(getCurrentFloorState(state.game).map.tiles, enemy.pos, player)) {
+  const center = enemyCenter(state, enemy);
+  const distance = Math.hypot(player.x - center.x, player.y - center.y);
+  if (distance <= enemy.fovRadius && clearPath(getCurrentFloorState(state.game).map.tiles, center, player)) {
     return { at: state.timeMs, pos: cell(player) };
   }
   if (!last || state.timeMs - last.at >= 2400 || distance > enemy.fovRadius + 1 ||
-    sameCoord(last.pos, enemy.pos)) return undefined;
+    sameCoord(last.pos, center)) return undefined;
   return last;
 }
 
@@ -884,6 +894,7 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
   if (!enemy || enemy.pendingTelegraph || isActorStunned(enemy, content)) return null;
   const definition = content.enemies.get(enemy.kind);
   const player = playerCenter(state);
+  // 공격은 걸음이 끝나는 시점에 발동하므로 도착점에서의 방향을 미리 고정한다.
   const dx = player.x - enemy.pos.x, dy = player.y - enemy.pos.y;
   const distance = Math.hypot(dx, dy);
   const ranged = distance > arcs.sword.reach + bodyRadius;
@@ -1078,6 +1089,7 @@ export function advanceExperimentalClock(
         ? observePrey(state, actor, schedule.sighting) : schedule.sighting;
       const replacement: EnemySchedule = schedule.phase === 'ready'
         ? { id: schedule.id, phase: 'impact', at: state.timeMs + ENEMY_WINDUP_MS, sighting,
+          ...(state.rules >= 8 && schedule.from ? { from: schedule.from } : {}),
           windup: state.rules >= 7 && sighting?.at !== state.timeMs ? null : prepareEnemy(state, next.id, content) }
         : { id: schedule.id, phase: 'ready', at: state.timeMs + ENEMY_RECOVERY_MS, sighting };
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };

@@ -18,7 +18,7 @@ it.each([50, 13600, 14250])('travel-1 %ims 중간 저장에서 정지 복원 후
   if (!decoded) throw new Error('복원 실패');
   expect(decoded).toMatchObject({ yaw: 1.2, pitch: -0.2, state: { timeMs: at, paused: true } });
   expect(advanceExperimentalClock(decoded.state, at + 60000, content)).toEqual({ ok: true, state: decoded.state });
-  const remaining = [...trace.filter(input => input.at > at), { command: 'advance' as const, at: 25000 }];
+  const remaining = [...trace.filter(input => input.at > at), { command: 'advance' as const, at: 25400 }];
   const result = replayClock(setExperimentalPaused(decoded.state, false), remaining, content);
   expect(result).toEqual(replayClock(first.state, remaining, content));
   expect(result).toMatchObject({ ok: true, state: { game: { status: 'victory' } } });

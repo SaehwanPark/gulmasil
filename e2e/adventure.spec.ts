@@ -74,7 +74,7 @@ test('travel-1 키 입력으로 전투와 층 이동, 지연 정지, 유물 획�
   }
   await page.clock.fastForward(100);
   await expect(page.getByText('탈출 성공')).toBeVisible();
-  await expect(page.locator('header')).toContainText('25.0 s');
+  await expect(page.locator('header')).toContainText('25.4 s');
 });
 
 test('클래식에서는 모험 번들을 요청하지 않는다', async ({ page }) => {
