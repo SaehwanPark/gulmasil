@@ -1,3 +1,4 @@
+import { placeRooms } from './rooms.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { createRng, nextInt } from '../engine/rng.ts';
 import { computeFov } from '../engine/fov.ts';
@@ -90,7 +91,14 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
   const floor = getCurrentFloorState(game);
   const node = content.scenarios.get(game.scenarioId)?.graph?.nodes.find(n => n.id === floor.nodeId);
   const layout = node?.adventureLayout;
-  if (!layout || layout === 'village' || floor.map.ground || layout === 'pass' && rules < 12) return game;
+  if (floor.map.ground || layout === 'village' || layout === 'pass' && rules < 12) return game;
+  if (node?.rooms) {
+    const next = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, rules, node.id]));
+    const player = { ...game.player, pos: next.map.startPos };
+    const visible = computeFov(next.map, player.pos, player.fovRadius);
+    return { ...game, player, visible, floors: game.floors.map(f => f === floor ? { ...next, explored: visible } : f) };
+  }
+  if (!layout) return game;
   const bend = layout === 'pass' ? nextInt(createRng(game.seed + '::pass'), -1, 1).value : undefined;
   const kind = rules >= 14 && node.adventureFlight;
   const field = buildField(floor, bend, Boolean(kind));

@@ -158,7 +158,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
 export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 14) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
-  return createExperimentalClock(rules >= 13 ? startVillage(game, pack) : game, rules);
+  return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
 
 type Observation = ReturnType<typeof projectObservation>;
