@@ -14,7 +14,7 @@ import { decideAuto, type AutoPlan } from '../application/clockAuto.ts';
 import { didPlayerTakeDamage, projectObservation } from '../application/session.ts';
 import type { Launch } from '../application/launch.ts';
 import {
-  advanceExperimentalClock, canBufferAttack, cancelClockIntent, claimExperimentalReward, createExperimentalClock, startAdventure, observeExperimentalClock,
+  advanceExperimentalClock, canBufferAttack, cancelClockIntent, claimExperimentalReward, createExperimentalClock, startAdventure, observeExperimentalClock, turnView,
   manageClock, type Management, type FieldAction, queueClockIntent, setExperimentalPaused, steer, submitClockIntent, type ClockIntent,
 } from '../application/experimentalClock.ts';
 import { createSound, bearing } from './sound.ts';
@@ -80,7 +80,6 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const sound = createSound();
   let flight: Flight | undefined;
   let strike: Strike | undefined;
-  const demo = hero === 'ranger' || hero === 'pyromancer';
   const seed = lab ? 'crypt-370' : launch.seed;
   const fixture = lab || restored ? undefined : signalScene(query.get('signals'), pack);
   const run = restored?.state.game ?? fixture ?? createNewRun(seed, pack, undefined, launch.scenarioId, hero,
@@ -94,8 +93,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let pin: string | undefined;
   const directions = () => guidance(view, pin);
   let guide = directions();
-  let yaw = restored?.yaw ?? (fixture || view.ground || demo && !lab ? 0 : -step);
-  let pitch = restored?.pitch ?? (fixture ? -0.28 : view.ground && view.isHub ? .09 : defaultPitch);
+  let yaw = restored?.yaw ?? (fixture ? 0 : lab ? -step : state.gaze?.yaw ?? -step);
+  let pitch = restored?.pitch ?? (fixture ? -0.28 : state.gaze?.pitch ?? defaultPitch);
   let reactions: Reactions = new Map();
   let walks: Walks = new Map();
   let damage = '', damageUntil = 0;
@@ -229,7 +228,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (old.currentFloor !== view.currentFloor) {
       stopWalking();
       clearSelection();
-      if (view.ground) {
+      if (state.gaze) {
+        yaw = state.gaze.yaw;
+        pitch = state.gaze.pitch;
+      } else if (view.ground) {
         yaw = view.player.pos.y > 6 ? 0 : Math.PI;
         pitch = view.isHub ? .09 : defaultPitch;
       }
@@ -280,7 +282,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }
   function save() {
     if (lab || fixture || view.status !== 'playing' || (!state.paused && !view.pendingBossReward)) return;
-    const raw = encodeAdventure(state, yaw, pitch);
+    const raw = state.gaze ? encodeAdventure(state) : encodeAdventure(state, yaw, pitch);
     saved = Boolean(decodeAdventure(raw, pack)) && storeAdventure(raw);
     if (saved) ownSlot = raw;
     note = saved ? '모험 저장 완료' : '모험 저장 실패 · 브라우저 저장 공간과 접근 권한을 확인하세요';
@@ -321,6 +323,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const { x, y } = decision.plan.destination;
       yaw = Math.atan2(x - view.position.x, view.position.y - y);
       pitch = defaultPitch;
+      state = turnView(state, yaw, pitch);
     }
     auto = decision.plan;
     note = (auto.mode === 'rest' ? '자동 휴식' : '자동 탐색') + ' · Esc 중단';
@@ -346,12 +349,14 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     refresh();
   }
   function look(dx: number, dy: number) {
+    if (state.rules >= 15 && (state.paused || view.pendingBossReward || view.status !== 'playing')) return;
     if (dx || dy) flight = undefined;
     const before = heading(yaw);
     const oldTarget = target(primary)?.enemy.id;
     yaw += dx;
     if (movement.size) redirect();
     pitch = Math.max(-1.25, Math.min(1.25, pitch + dy));
+    state = turnView(state, yaw, pitch);
     if (selection && !tactical && (dx || dy)) cursor = undefined;
     if (selection || before !== heading(yaw) || oldTarget !== target(primary)?.enemy.id) show();
   }

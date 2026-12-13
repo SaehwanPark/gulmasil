@@ -11,7 +11,7 @@ import { direction, field, intent, portal, ranged, travel } from './clockReplay.
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 저장 형식과 별도로 시간 규칙이 바뀔 때 올려 기록 순위와 복원 호환성을 구분한다. */
-const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14)]);
+const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15)]);
 const at = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 60_000);
 const id = z.string().min(1);
 const ticks = z.array(z.strictObject({ id, at }));
@@ -91,9 +91,9 @@ function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
         node.grantsSealId === floor.grantsSealId && Boolean(node.isHub) === Boolean(floor.isHub)));
 }
 
-/** 저장 시점에서 정지한다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다. */
-export function encodeAdventure(state: ExperimentalClockState, yaw: number, pitch: number) {
-  const { game, rules, ...clock } = state;
+/** 저장 시점에서 정지한다. 이전 규칙과 진단 장면에서는 카메라 각을 직접 전달할 수 있다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다. */
+export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?.yaw ?? 0, pitch = state.gaze?.pitch ?? 0) {
+  const { game, rules, gaze: _gaze, ...clock } = state;
   return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game),
     clock: { ...clock, steering: undefined, paused: true }, yaw, pitch });
 }
@@ -147,6 +147,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     return !floor?.explored[y]?.[x] || floor.map.tiles[y]?.[x] === 'wall';
   })) return undefined;
   const state: ExperimentalClockState = {
+    ...(parsed.data.rules >= 15 && { gaze: { yaw, pitch } }),
     ...clock, rules: parsed.data.rules, game, pendingAction: clock.pendingAction, queued: clock.queued, respawnTickAt: clock.respawnTickAt,
     lastMeleeOutcome: clock.lastMeleeOutcome, lastRangedOutcome: clock.lastRangedOutcome,
   };

@@ -60,7 +60,7 @@ it('시야를 잃고 2400ms까지 마지막 목격 지점을 찾으며 복원 �
   const start = createExperimentalClock({ ...arena, floors: [...arena.floors, ...game.floors.slice(1)] });
   const seen = advance(start, 800);
   const hidden = steer(advance(steer(seen, Math.PI), 1400), null);
-  const raw = encodeAdventure(hidden, 0, 0);
+  const raw = encodeAdventure(hidden);
   expect(decodeAdventure(encodeAdventure({ ...hidden, rules: 6 }, 0, 0), content)).toBeUndefined();
   const future = { ...hidden, enemies: hidden.enemies.map(entry => ({
     ...entry, sighting: { at: hidden.timeMs + 1, pos: player },
