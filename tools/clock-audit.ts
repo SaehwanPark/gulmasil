@@ -11,7 +11,10 @@ const { values } = parseArgs({ options: {
 } });
 const policies = ['aggressive', 'defensive', 'resource_conserving', 'exploration_focused'] as const;
 const delays = [0, 200, 450, 800];
-const rules = z.union([z.literal(1), z.literal(2), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19)]).parse(Number(values.rules ?? '19'));
+const rules = z.union([z.literal(1), z.literal(2), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19), z.literal(20), z.literal(21)]).parse(Number(values.rules ?? '21'));
+if (values.scenario && content.scenarios.get(values.scenario)?.adventureCourse && rules < 21 && !content.version.includes('-probe.')) {
+  throw new Error('정식 지옥 마실은 규칙 21부터 지원합니다.');
+}
 const seeds = values.seed ? [values.seed] : ['audit-0', 'audit-1', 'audit-2'];
 const heroes = values.hero ? [values.hero] : Array.from(content.classes.keys());
 const scenarios = values.scenario ? [values.scenario] : Array.from(content.scenarios.values()).filter(s => s.adventure && !s.adventureCourse).map(s => s.id);

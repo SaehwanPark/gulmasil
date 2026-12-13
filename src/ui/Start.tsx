@@ -50,7 +50,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
       <select name={stroll ? undefined : 'scenario'} id="journey" value={practice ? 'hell_stroll' : scenario} onChange={e => setScenario(e.target.value)}>
         {!selected && <option disabled value="">이 모드에서 사용할 시나리오를 선택하세요</option>}
         {[...content.scenarios.values()].filter(sc => supportsMode(sc, mode) && !practiceStage(sc.id)).map(sc => <option key={sc.id} value={sc.id}>
-          {sc.name} · {sc.totalFloors}{sc.graph ? '개 지역' : '층'}{!sc.adventure && ' (클래식 전용)'}{sc.classic === false && ' (모험 전용)'}
+          {sc.name} · {sc.totalFloors}{sc.graph ? '개 지역' : sc.id === 'hell_stroll' ? '개 전장' : '층'}{!sc.adventure && ' (클래식 전용)'}{sc.classic === false && ' (모험 전용)'}
         </option>)}
       </select>
       {stroll && <>

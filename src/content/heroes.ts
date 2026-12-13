@@ -7,7 +7,7 @@ export function hasStrollHeroes(id: string | undefined) {
 }
 
 export function onlyStrollHeroes(pack: ContentPack, id: string | undefined) {
-  return Boolean(practiceStage(id)) || id === 'hell_stroll' && pack.version.endsWith('-stroll.1');
+  return Boolean(practiceStage(id)) || id === 'hell_stroll' && !pack.version.includes('-probe.');
 }
 
 export function heroFor(pack: ContentPack, scenarioId: string | undefined, id: string) {
