@@ -1,4 +1,4 @@
-import { exposed, eyeHeight } from '../engine/elevation.ts';
+import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
 import { clearPath, contacts, inBlast } from './direct.ts';
 import { cell } from './motion.ts';
 import { hasLineOfSight } from '../engine/fov.ts';
@@ -28,7 +28,9 @@ function spatialArea(view: View, skill: Skill, cursor?: Coord): Preview {
   const distance = Math.hypot(center.x - origin.x, center.y - origin.y);
   if (skill.target !== 'self' && (!distance || distance > skill.range)) return invalid('사거리 밖');
   if (!view.visible[point.y]?.[point.x]) return invalid('시야 밖');
-  if (!clearPath(view.tiles, origin, center) || !exposed(view.ground, origin, center, eyeHeight, 0)) {
+  const foot = view.rules >= 18 ? view.foot : undefined;
+  const eye = eyeHeight + (foot === undefined ? 0 : foot - groundHeight(view.ground, origin));
+  if (!clearPath(view.tiles, origin, center) || !exposed(view.ground, origin, center, eye, 0)) {
     return invalid(view.tiles[point.y]?.[point.x] === 'wall' ? '막힌 타일' : '시야선 차단');
   }
   const shape = skill.aoe;
@@ -61,7 +63,7 @@ function spatialArea(view: View, skill: Skill, cursor?: Coord): Preview {
   const affected = <T extends { pos: Coord; id: string }>(list: readonly T[]) =>
     radius !== undefined ? list.filter(e => inBlast(view.tiles, center, radius, e.pos, view.ground))
       .sort((a, b) => byDistance(a.pos, b.pos) || (a.id < b.id ? -1 : 1))
-      : contacts(view.tiles, origin, yaw, sweep, list, view.ground);
+      : contacts(view.tiles, origin, yaw, sweep, list, view.ground, foot);
   const tiles = affected(cells).map(e => e.pos);
   const targets = affected(view.visibleEnemies).slice(0, shape.shape === 'line_pierce' ? shape.maxTargets : undefined);
   if (skill.target !== 'self' && !skillAllowsEmptyTile(skill) && !targets.length) return invalid('적이 필요합니다');

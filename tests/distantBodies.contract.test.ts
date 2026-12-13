@@ -53,3 +53,33 @@ it('가려진 경비병과 빈 골짜기는 공개 관찰과 미리보기가 같
   const ridge = pass(10);
   expect(observeExperimentalClock(turnView(ridge, Math.PI, 0), pack).observation.outlines).toBeUndefined();
 });
+
+it('능선 위로 보인 머리에만 닿고 능선 뒤의 지도 기억은 그대로다', () => {
+  const { game } = pass(10);
+  const floor = getCurrentFloorState(game);
+  function rise(level: number, rules: 17 | 18, hidden = false) {
+    const ground = floor.map.ground?.map((row, y) => row.map(s => y === 14 ? { ...s, level } : s));
+    const map = { ...floor.map, ground };
+    const enemies = hidden ? [] : floor.enemies;
+    return createExperimentalClock({ ...game, floors: [{ ...floor, map, enemies }, ...game.floors.slice(1)] }, rules);
+  }
+  const high = { ...shot, pitch: Math.atan(.021) };
+  const before = observeExperimentalClock(rise(1, 17), pack).observation;
+  const state = rise(1, 18);
+  const view = observeExperimentalClock(state, pack).observation;
+  expect(projectilePath(before, high)?.distance).toBeCloseTo(10.5);
+  expect(view.tiles).toEqual(before.tiles);
+  expect(projectilePath(view, shot)?.impacts).toHaveLength(0);
+  expect(projectilePath(view, high)?.distance).toBeCloseTo(18.63);
+  const result = replayClock(state, [
+    { command: 'submit', at: 0, intent: high }, { command: 'advance', at: 300 },
+  ], pack);
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.state.lastRangedOutcome?.outcome).toBe('hit');
+  const hidden = rise(1.5, 18), empty = rise(1.5, 18, true);
+  expect(observeExperimentalClock(hidden, pack)).toEqual(observeExperimentalClock(empty, pack));
+  for (const initial of [hidden, empty]) {
+    expect(replayClock(initial, [{ command: 'submit', at: 0, intent: { kind: 'shoot', targetId: 'guard' } }], pack))
+      .toMatchObject({ ok: false, reason: 'no_target' });
+  }
+});
