@@ -1,4 +1,4 @@
-version: 7
+version: 8
 scenarios:
   - id: mist_march
     name: 안개 너머의 영지
@@ -6,7 +6,8 @@ scenarios:
     classic: false
     adventure: true
     adventureAttackRecoveryMs: 1600
-    totalFloors: 10
+    totalFloors: 11
+    reforgeEnabled: true
     relicRequired: false
     relicFloor: 10
     relicName: 북부 봉인
@@ -19,11 +20,12 @@ scenarios:
         - { speaker: 정찰병, kind: 지형, x: 10, y: 17, message: 북쪽 가도는 곧장 가면 광산촌입니다. 작업장 양옆 계단은 멀지만 기둥 뒤에서 쉬어 갈 수 있어요. }
         - { speaker: 대장장이, kind: 장비, x: 12, y: 19, message: 높은 턱은 돌아가세요. 두 발로 오를 수 있는 계단이 양옆에 있습니다. }
       nodes:
-        - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true }
+        - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true, placeForge: true, settlement: true }
         - { id: road, name: 북쪽 가도, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
-        - { id: village, name: 광산촌, rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: village, name: 광산촌, settlement: true, encounterIds: [rubbing], rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: silver, name: 은광, rooms: [workshop, hall], enemyBudget: 0, hazardBudget: 0, encounterIds: [survey], bossEnemyId: ga_mine_guardian, grantsSealId: silver_seal }
         - { id: forest, name: 서쪽 숲, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: abbey, name: 숲속 수도원, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0, settlement: true, encounterIds: [herbs] }
         - { id: channel, name: 옛 수로, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [sluice] }
         - { id: hills, name: 동쪽 구릉지, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: cache, name: 숨은 보급 창고, rooms: [workshop, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [stock] }
@@ -36,6 +38,7 @@ scenarios:
         - { id: village, fromNodeId: road, toNodeId: village, label: 광산촌 }
         - { id: silver, fromNodeId: village, toNodeId: silver, label: 은광 }
         - { id: channel, fromNodeId: forest, toNodeId: channel, label: 갈라진 물레방아 아래 옛 수로 }
+        - { id: abbey, fromNodeId: forest, toNodeId: abbey, label: 숲속 수도원 }
         - { id: cache, fromNodeId: hills, toNodeId: cache, label: 무너진 깃대 아래 창고 }
         - { id: summit, fromNodeId: silver, toNodeId: peaks, label: 북부 산맥, requiredBossIds: [ga_mine_guardian], requiredSealCount: 1 }
         - { id: fort, fromNodeId: peaks, toNodeId: fort, label: 수문 요새 }
@@ -54,6 +57,7 @@ scenarios:
             report: 동쪽 구릉의 무너진 깃대 아래에서 보급 창고를 찾는다.
             solution: { node: cache, encounter: stock, choice: inspect }
         sources:
+          - { node: village, encounter: rubbing, choice: trace, kind: report, destinations: [cache] }
           - { node: silver, encounter: survey, choice: read, kind: report, destinations: [channel, cache] }
 encounters:
   - id: survey
@@ -74,3 +78,15 @@ encounters:
     targetFloor: 1
     choices:
       - { id: inspect, label: 물자 조사, hpCost: 0, staminaCost: 0, xpReward: 10 }
+  - id: rubbing
+    name: 광산촌 탁본소
+    description: 광부가 새긴 구릉의 지형을 지도에 옮긴다.
+    targetFloor: 1
+    choices:
+      - { id: trace, label: 지형 탁본 받기, hpCost: 0, staminaCost: 0, xpReward: 0 }
+  - id: herbs
+    name: 수도원 약초원
+    description: 한 번만 약초 다듬기를 돕고 회복 물약 한 병을 받는다.
+    targetFloor: 1
+    choices:
+      - { id: brew, label: 회복 물약 한 병 받기, hpCost: 0, staminaCost: 2, xpReward: 0, grantItemIds: [healing_potion] }
