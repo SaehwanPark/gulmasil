@@ -5,7 +5,7 @@ test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저�
   await page.goto('/?mode=classic&scenario=adventure_probe');
   await expect(page.getByRole('alert')).toBeVisible();
   const scenes = page.getByLabel('시나리오');
-  await expect(scenes.locator('option')).toHaveCount(probe ? 14 : 7);
+  await expect(scenes.locator('option')).toHaveCount(probe ? 15 : 7);
   await page.getByText('클래식', { exact: true }).click();
   await expect(scenes.locator('option')).toHaveCount(6);
   if (!probe) {
@@ -170,6 +170,7 @@ for (const [scenario, hero, goal] of [
   ['broken_gate', 'goblin_archer', '도개교 손잡이'],
   ['ash_market', 'orc', '북쪽 인장'],
   ['stroll_route', 'fire_elemental', '도개교 손잡이'],
+  ['stroll_depths', 'orc', '도개교 손잡이'],
 ] as const) {
   test(scenario + '의 목표를 읽고 지상 경로로 탈출한다', async ({ page }, info) => {
     test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
@@ -183,7 +184,11 @@ for (const [scenario, hero, goal] of [
     const gate = ['aaaa' + 'w'.repeat(7) + 'a' + 'w'.repeat(6) + 'ddddd', 'wwwww'];
     const court = ['wwddddd' + 'w'.repeat(18) + 'd', 'wwaaaaaa'];
     const market = ['aaaaa' + 'w'.repeat(17) + 'ddddd', 'aaaaa' + 's'.repeat(17) + 'ddddd'];
-    const routes = scenario === 'stroll_route' ? [...gate, ...court, ...market] : scenario === 'broken_gate' ? gate : market;
+    const prison = ['wwwwwww', 'ssssaaaaawwww', 'wwwwwwdddddwwww'];
+    const mine = ['aaaaawwwwwww', 'wwwwwwwdddddwww'];
+    const doors = ['wwwwwwww', 'wwwwwwwww'];
+    const routes = scenario === 'stroll_depths' ? [...gate, ...court, ...prison, ...market, ...mine, ...doors]
+      : scenario === 'stroll_route' ? [...gate, ...court, ...market] : scenario === 'broken_gate' ? gate : market;
     for (const [index, route] of routes.entries()) {
       for (const key of route) {
         await page.keyboard.down(key);
@@ -193,6 +198,12 @@ for (const [scenario, hero, goal] of [
       await info.attach((index % 2 ? '출구 ' : '목표 ') + index, { body: await page.screenshot(), contentType: 'image/png' });
       await page.keyboard.press('e');
       await page.clock.fastForward(100);
+      if (scenario === 'stroll_depths' && (index === 4 || index === 5 || index === 9)) {
+        await page.getByRole('button', { name: index === 9 ? /손잡이 돌리기/ : /빗장 풀기/ }).click();
+        await page.getByRole('button', { name: '탐험 계속' }).press('Space');
+        await page.clock.fastForward(350);
+        await page.clock.fastForward(300);
+      }
       if (scenario === 'stroll_route' && (index === 1 || index === 3)) {
         await expect(page.locator('header')).toContainText(index === 1 ? '종탑의 중정' : '잿빛 시장');
         await expect(page.getByText('화염 정령 Lv.2')).toBeVisible();

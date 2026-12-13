@@ -17,7 +17,7 @@ MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark
 
 [안개 너머의 영지](../mist-march/README.md)는 한 곳에서 발견한 정보로 다음 목적지와 진입로를 고르는 캠페인이다. [대거폴 분석](../reference/DAGGERFALL.md), [시스템 계약](../mist-march/SYSTEMS.md), [검증 계획](../mist-march/VALIDATION.md)을 참고한다. v2.30.0에 공개한 [영지의 검증 결과](../audit/march.md)와 [총괄 #248](https://github.com/SaehwanPark/gulmasil/issues/248)을 참조한다. 모험 일곱 곳과 클래식 여섯 곳을 지원한다.
 
-**세 전장 검증 중** · [지옥 마실](../hell-stroll/README.md)은 직접 설계한 전장에서 세 종족이 각기 다른 방식으로 돌파하는 모험 전용 캠페인이다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [검증과 공개](../hell-stroll/VALIDATION.md)를 따른다. 진행 상황은 [총괄 #278과 실행 순서](https://github.com/SaehwanPark/gulmasil/issues/278)를 참조한다. 아직 공개 목록에 포함하지 않는다.
+**전반부 검증 중** · [지옥 마실](../hell-stroll/README.md)은 직접 설계한 전장에서 세 종족이 각기 다른 방식으로 돌파하는 모험 전용 캠페인이다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [검증과 공개](../hell-stroll/VALIDATION.md)를 따른다. 진행 상황은 [총괄 #278과 실행 순서](https://github.com/SaehwanPark/gulmasil/issues/278)를 참조한다. 아직 공개 목록에 포함하지 않는다.
 
 ## 첫 원정의 작업 순서
 
