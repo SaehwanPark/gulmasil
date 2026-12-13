@@ -1,4 +1,5 @@
 import { eyeHeight } from '../application/projectile.ts';
+import { groundHeight, surfaceHit } from '../engine/elevation.ts';
 import { clearPath } from '../application/direct.ts';
 import type { View } from './crypt.ts';
 
@@ -25,6 +26,15 @@ export function rayTile(view: View, dx: number, dy: number) {
 
 /** 바닥보다 벽에 먼저 닿거나 카메라 원경을 넘어가면 선택하지 않는다. */
 export function aimFloor(view: View, yaw: number, pitch: number) {
+  if (view.ground) {
+    const from = view.position;
+    const height = groundHeight(view.ground, from) + eyeHeight;
+    const dx = Math.sin(yaw) * 16, dy = -Math.cos(yaw) * 16;
+    const hit = surfaceHit(view.ground, from, { x: from.x + dx, y: from.y + dy }, height, height + Math.tan(pitch) * 16);
+    if (!hit?.floor) return undefined;
+    const point = { x: from.x + dx * hit.fraction, y: from.y + dy * hit.fraction };
+    return clearPath(view.tiles, from, point) ? point : undefined;
+  }
   if (pitch >= 0) return undefined;
   const range = eyeHeight / Math.tan(-pitch);
   if (range > 16) return undefined;

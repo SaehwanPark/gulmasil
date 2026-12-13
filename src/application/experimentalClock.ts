@@ -1,5 +1,6 @@
 import { collectOnEntry, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
+import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
 import { projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
 import { bodyRadius, cell, crossCell, follow, motionMs, stride, waypoint } from './motion.ts';
@@ -50,7 +51,7 @@ function meleeProfile(style: keyof typeof meleeTimes) {
 
 const PLAYER_TICK_MS = 600;
 
-type Windup = { readonly yaw: number; readonly ranged: boolean };
+type Windup = { readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type Sighting = { readonly at: number; readonly pos: GameState['player']['pos'] };
 type EnemySchedule = {
   readonly sighting?: Sighting | undefined;
@@ -238,16 +239,22 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     state.game.status === 'playing' && !isActorStunned(state.game.player, content);
   const canAct = active && state.timeMs >= state.playerReadyAt;
   const canAim = canAct || active && canBufferAttack(state);
+  const origin = playerCenter(state);
   const seen = observation.visibleEnemies.filter(enemy => {
     const tile = cell(enemyCenter(state, enemy));
-    return observation.visible[tile.y]?.[tile.x];
+    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy));
   });
   const known = new Set(seen.map(e => e.id));
+  const style = meleeStyle(state.game.player.equippedWeapon, content);
   const meleeTargets = canAim
-    ? seen.filter((enemy) => directionBetween(state.game.player.pos, enemy.pos) !== null).map((enemy) => enemy.id)
+    ? seen.filter(enemy => {
+      if (!observation.ground) return directionBetween(state.game.player.pos, enemy.pos) !== null;
+      const pos = enemyCenter(state, enemy);
+      const yaw = Math.atan2(pos.x - origin.x, origin.y - pos.y);
+      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos }], observation.ground).length;
+    }).map(enemy => enemy.id)
     : [];
   const pending = state.pendingAction;
-  const style = meleeStyle(state.game.player.equippedWeapon, content);
   const weapon = state.game.player.equippedWeapon?.weaponType;
   const directMelee = pending?.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'melee';
   const attack = pending?.kind === 'melee'
@@ -283,7 +290,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       rules: state.rules,
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
-      position: playerCenter(state),
+      position: origin,
       heading: state.steering?.yaw ?? null,
       bodyRadius,
       scenarioName: observation.scenarioName,
@@ -496,7 +503,7 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   if (!shape || isActorStunned(state.game.player, content)) return undefined;
   const view = observeExperimentalClock(state, content).observation;
   const path = projectilePath(view, intent);
-  const targets = path?.targets ?? contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies);
+  const targets = path?.targets ?? contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground);
   const first = targets[0];
   if (!first) return undefined;
   const count = path?.targets.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : 1);
@@ -527,6 +534,19 @@ export function submitClockIntent(
   state: ExperimentalClockState, intent: ClockIntent, content: ContentPack,
 ): ReturnType<typeof submitExperimentalMove> {
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
+  // 높이가 있는 지도에서는 대상 ID 명령도 준비 시점에 방향을 확정한다.
+  if ('targetId' in intent && getCurrentFloorState(state.game).map.ground) {
+    const view = observeExperimentalClock(state, content).observation;
+    const target = view.visibleEnemies.find(e => e.id === intent.targetId);
+    if (!target) return { ok: false, reason: 'no_target' };
+    if (intent.kind === 'melee' && !view.meleeTargets.includes(target.id)) return { ok: false, reason: 'out_of_range' };
+    const dx = target.pos.x - view.position.x, dy = target.pos.y - view.position.y;
+    const rise = groundHeight(view.ground, target.pos) - groundHeight(view.ground, view.position);
+    const yaw = Math.atan2(dx, -dy), pitch = Math.atan2(rise, Math.hypot(dx, dy));
+    return submitClockIntent(state, intent.kind === 'skill'
+      ? { kind: 'aim', attack: 'skill', skillId: intent.skillId, yaw, pitch }
+      : { kind: 'aim', attack: intent.kind, yaw, pitch }, content);
+  }
   if (intent.kind === 'melee') return submitExperimentalMelee(state, intent.targetId, content);
   if (state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.queued || state.pendingAction || state.timeMs < state.playerReadyAt) return { ok: false, reason: 'busy' };
@@ -937,7 +957,8 @@ function observePrey(state: ExperimentalClockState, enemy: GameState['player'], 
   const player = playerCenter(state);
   const center = enemyCenter(state, enemy);
   const distance = Math.hypot(player.x - center.x, player.y - center.y);
-  if (distance <= enemy.fovRadius && clearPath(getCurrentFloorState(state.game).map.tiles, center, player)) {
+  const { tiles, ground } = getCurrentFloorState(state.game).map;
+  if (distance <= enemy.fovRadius && clearPath(tiles, center, player) && exposed(ground, center, player)) {
     return { at: state.timeMs, pos: cell(player) };
   }
   if (!last || state.timeMs - last.at >= 2400 || distance > enemy.fovRadius + 1 ||
@@ -961,7 +982,10 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
   if (definition?.telegraphDamage && !enemy.cooldowns.telegraph && distance <= Math.max(enemy.rangedRange ?? 0, 4)) return null;
   if (definition?.summonEnemyId && (enemy.summonCount ?? 0) < 2 && !enemy.cooldowns.summon &&
     (definition.role === 'summoner' || (enemy.bossPhase ?? 1) >= 2)) return null;
-  const aim = { yaw: Math.atan2(dx, -dy), ranged };
+  const ground = floor.map.ground;
+  const slope = ranged && ground ? (groundHeight(ground, player) + 1.2 -
+    groundHeight(ground, enemy.pos) - eyeHeight) / distance : undefined;
+  const aim = { yaw: Math.atan2(dx, -dy), ranged, ...(slope !== undefined && { slope }) };
   return enemyConnects(state, enemy, aim) ? aim : null;
 }
 
@@ -969,7 +993,13 @@ function enemyConnects(state: ExperimentalClockState, enemy: GameState['player']
   const floor = getCurrentFloorState(state.game);
   const shape = aim.ranged ? { reach: enemy.rangedRange ?? 0, halfAngle: 0 } : arcs.sword;
   const target = { id: state.game.player.id, pos: playerCenter(state) };
-  return contacts(floor.map.tiles, enemy.pos, aim.yaw, shape, [target]).length !== 0;
+  const { tiles, ground } = floor.map;
+  if (ground && aim.ranged && aim.slope !== undefined) {
+    const distance = Math.hypot(target.pos.x - enemy.pos.x, target.pos.y - enemy.pos.y);
+    const height = groundHeight(ground, enemy.pos) + eyeHeight + distance * aim.slope - groundHeight(ground, target.pos);
+    if (height < 0 || height > 1.3 || !exposed(ground, enemy.pos, target.pos, eyeHeight, height)) return false;
+  }
+  return contacts(tiles, enemy.pos, aim.yaw, shape, [target], ground).length !== 0;
 }
 
 /** 경로 탐색은 거시 목적지만 정한다. 모서리와 먼저 출발한 몸체의 경로를 재검사한다. */
@@ -1008,8 +1038,9 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const direct = windup === undefined ? undefined : windup === null ? 'approach'
     : !enemyConnects(state, actor, windup) ? 'miss' : windup.ranged ? 'shoot' : 'melee';
   const warning = actor.pendingTelegraph;
+  const { tiles, ground } = getCurrentFloorState(state.game).map;
   const areaHit = state.rules >= 5 && warning
-    ? inBlast(getCurrentFloorState(state.game).map.tiles, warning.targetPos, warning.radius, playerCenter(state))
+    ? inBlast(tiles, warning.targetPos, warning.radius, playerCenter(state), ground)
     : undefined;
   const seen = state.enemies.find(entry => entry.id === id)?.sighting;
   const sight = state.rules >= 7 ? { visible: seen?.at === state.timeMs, target: seen?.pos } : undefined;

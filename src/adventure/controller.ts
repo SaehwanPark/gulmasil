@@ -142,7 +142,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (path) return path.targets[0];
     const reach = intent.attack === 'skill' ? view.skills.find(s => s.id === intent.skillId)?.range : view.shootRange;
     const shape = intent.attack === 'melee' ? view.meleeArc : { reach: reach ?? 0, halfAngle: 0 };
-    return contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies)[0];
+    return contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground)[0];
   }
   function target(code: string) {
     const intent = aim(code);

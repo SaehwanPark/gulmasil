@@ -1,4 +1,5 @@
-import { groundWaypoint, type Ground } from './ground.ts';
+import type { Ground } from '../engine/elevation.ts';
+import { groundWaypoint } from './ground.ts';
 import { z } from 'zod';
 import type {
   ContentPack,

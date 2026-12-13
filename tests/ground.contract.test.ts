@@ -4,7 +4,7 @@ import {
   advanceExperimentalClock, observeExperimentalClock,
   setExperimentalPaused, steer, submitExperimentalMove, type ExperimentalClockState,
 } from '../src/application/experimentalClock.ts';
-import { groundHeight } from '../src/application/ground.ts';
+import { groundHeight } from '../src/engine/elevation.ts';
 import { findKnownPath, projectObservation } from '../src/application/session.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { decideAuto } from '../src/application/clockAuto.ts';

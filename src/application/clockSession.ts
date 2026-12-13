@@ -7,7 +7,7 @@ import { clockTrace, replayClock, replayLimit } from './clockReplay.ts';
 export const clockSave = z.strictObject({
   schema: z.literal(1),
   mode: z.literal('adventure'),
-  version: z.union([z.literal(ENGINE_VERSION), z.literal('2.11.0'), z.literal('2.10.0'), z.literal('2.9.0'), z.literal('2.8.5')]),
+  version: z.union([z.literal(ENGINE_VERSION), z.literal('2.12.0'), z.literal('2.11.0'), z.literal('2.10.0'), z.literal('2.9.0'), z.literal('2.8.5')]),
   contentVersion: z.string(),
   seed: z.string().min(1).max(256),
   scenarioId: z.string(),

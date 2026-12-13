@@ -22,7 +22,7 @@ const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
     sighting: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
-    windup: z.strictObject({ yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
+    windup: z.strictObject({ slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
 const frozen = z.strictObject({ ...schedule, depth: at, leftAt: at })

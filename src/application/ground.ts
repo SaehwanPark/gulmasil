@@ -1,19 +1,7 @@
 import type { Coord, Surface } from '../engine/types.ts';
 
-/** 미탐험 칸은 null이다. 높이와 기울기의 단위는 칸이다. */
-export type Ground = readonly (readonly (Surface | null)[])[];
+import { heightAt, type Ground } from '../engine/elevation.ts';
 type Grid = readonly (readonly string[])[];
-
-export function heightAt(surface: Surface, dx: number, dy: number) {
-  return surface.level + surface.riseX * dx + surface.riseY * dy;
-}
-
-/** 논리 위치에서 발의 고도를 구한다. 기존 평면은 항상 0이다. */
-export function groundHeight(ground: Ground | undefined, point: Coord) {
-  const x = Math.round(point.x), y = Math.round(point.y);
-  const surface = ground?.[y]?.[x];
-  return surface ? heightAt(surface, point.x - x, point.y - y) : 0;
-}
 
 /** 가장 높은 끝에서도 지상 몸체 전체가 들어가야 한다. */
 export function headroom(surface: Surface) {

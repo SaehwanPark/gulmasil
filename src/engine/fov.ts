@@ -1,3 +1,4 @@
+import { exposed } from './elevation.ts';
 import type { Coord, DungeonMap } from './types.ts';
 import { inBounds } from './types.ts';
 
@@ -56,6 +57,7 @@ function isRayClear(map: DungeonMap, origin: Coord, target: Coord): boolean {
  * origin→target 또는 target→origin 중 한쪽이라도 장애물이 없으면 시선이 열린 것으로 봅니다.
  */
 export function hasLineOfSight(map: DungeonMap, origin: Coord, target: Coord): boolean {
+  if (!exposed(map.ground, origin, target)) return false;
   return isRayClear(map, origin, target) || isRayClear(map, target, origin);
 }
 
