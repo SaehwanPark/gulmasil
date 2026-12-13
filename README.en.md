@@ -6,7 +6,7 @@ A browser-native, open-source dungeon-crawling roguelike RPG with traditional ta
 
 **Play in Browser:** Launch directly on [GitHub Pages](https://saehwanpark.github.io/gulmasil/) with zero setup, or download a static web bundle from [Releases](https://github.com/SaehwanPark/gulmasil/releases).
 
-## Start playing v2.8.4
+## Start playing v2.8.5
 
 The start screen defaults to 3D Adventure. Choose a mode, class, scenario and seed on the start screen. The mode stays fixed for the run. The game interface is in Korean.
 
@@ -17,6 +17,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 
 ### Adventure controls
 
+- Press E on stairs to walk up or down in first person. Move or look around to see the destination immediately. Reduced motion skips the transition.
 - When threats overlap, the first warning shows how many additional attacks threaten your position. Press I to compare basic melee reach, arc, time to impact and attack cycle before switching weapons.
 
 - **P or Space** starts, pauses and resumes play. Enemies act independently. Pause to queue one action. Losing focus or pointer lock also pauses the game.

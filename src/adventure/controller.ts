@@ -1,3 +1,4 @@
+import { flightMs, type Flight } from './stairs.ts';
 import { contacts, type Direct } from '../application/direct.ts';
 import { cell, motionMs } from '../application/motion.ts';
 import { relativeArrow } from './threats.ts';
@@ -71,6 +72,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const lab = !restored && query.get('lab') === '1';
   const hero = restored?.state.game.classId ?? launch.classId;
   const sound = createSound();
+  let flight: Flight | undefined;
   let strike: Strike | undefined;
   const demo = hero === 'ranger' || hero === 'pyromancer';
   const seed = lab ? 'crypt-370' : launch.seed;
@@ -214,13 +216,17 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (old.currentFloor !== view.currentFloor) {
       stopWalking();
       clearSelection();
-      note = '층 이동 완료';
+      const down = view.currentFloor > old.currentFloor;
+      flight = settings.reduced ? undefined : { down, start: state.timeMs };
+      note = down ? '아래층으로 내려옴' : '위층으로 올라옴';
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, mix);
       const key = keyName(settings, 'KeyE') + ' ';
       note = view.relicHere ? key + '유물 회수' : view.encounterHere ? key + view.encounterHere.name
         : view.shopHere ? key + view.shopHere.name : view.itemsHere.length ? key + '줍기 · ' + view.itemsHere[0]?.name : '';
     }
+    if (flight && (state.paused || view.pendingBossReward || view.status !== 'playing' || received ||
+      view.visibleTelegraphs.length || view.visibleEnemies.some(enemy => enemy.warning?.danger))) flight = undefined;
     if (view.pendingBossReward || view.status !== 'playing') {
       clearSelection();
       stopWalking();
@@ -309,6 +315,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     refresh();
   }
   function look(dx: number, dy: number) {
+    if (dx || dy) flight = undefined;
     const before = heading(yaw);
     const oldTarget = target(primary)?.enemy.id;
     yaw += dx;
@@ -356,6 +363,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     show();
   }
   function command(code: string | number, dropId?: string, basic = false) {
+    flight = undefined;
     if (auto) {
       auto = undefined;
       note = '자동 행동 중단';
@@ -462,6 +470,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     event.preventDefault();
     if (event.repeat) return;
     if (!tactical && !state.paused && moves.has(code)) {
+      flight = undefined;
       if (state.rules >= 3) {
         auto = undefined;
         tap = !movement.size && !state.position && document.pointerLockElement !== canvas
@@ -501,6 +510,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   canvas.addEventListener('wheel', event => {
     if (!canUseMouse() || tactical || event.ctrlKey || event.metaKey || !event.deltaY || !view.skills.length) return;
     event.preventDefault();
+    flight = undefined;
     const count = view.skills.length;
     if (count === 1) return;
     slot = (slot + Math.sign(event.deltaY) + count) % count;
@@ -576,7 +586,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const phase = state.steering ? state.timeMs / 300 : p.t;
     const bob = settings.bob ? 0.016 * Math.sin(phase * Math.PI) ** 2 : 0;
     const kick = mix.off.includes('shake') ? 0 : 0.03 * Math.max(0, (damageUntil - now - 350) / 200) ** 2;
-    scene.draw(p.x, p.y, yaw, pitch, view, state.timeMs, mix, walks, reactions, now, strike, bob - kick);
+    if (flight && now >= flight.start + flightMs) flight = undefined;
+    scene.draw(p.x, p.y, yaw, pitch, view, state.timeMs, mix, walks, reactions, now, strike, bob - kick, flight);
     frame = requestAnimationFrame(draw);
   }
   refresh();
