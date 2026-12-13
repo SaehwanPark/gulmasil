@@ -1,3 +1,4 @@
+import { groundHeight } from '../engine/elevation.ts';
 import { groundWaypoint, headroom } from './ground.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
@@ -19,7 +20,7 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
   const { tiles, ground } = floor.map;
   const surface = ground?.[center.y]?.[center.x];
   if (surface && (!headroom(surface) || foot !== undefined &&
-    (surface.level > foot + .25 || surface.ceiling !== null && foot + 1.3 > surface.ceiling))) return false;
+    (groundHeight(ground, point) > foot + .25 || surface.ceiling !== null && foot + 1.3 > surface.ceiling))) return false;
   for (let y = center.y - 1; y <= center.y + 1; y++) {
     for (let x = center.x - 1; x <= center.x + 1; x++) {
       const tile = floor.map.tiles[y]?.[x];
