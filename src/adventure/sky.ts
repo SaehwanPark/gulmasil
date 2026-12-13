@@ -4,8 +4,9 @@ import type { View } from './crypt.ts';
 /** 하늘은 카메라와 같이 이동하며 깊이 버퍼를 쓰지 않는다. 실내에서는 실제 천장이 가린다. */
 export function createSky(scene: THREE.Scene) {
   const geometry = new THREE.SphereGeometry(60, 32, 24);
+  const tint = new THREE.Color(0xffffff);
   const material = new THREE.ShaderMaterial({
-    uniforms: { tint: { value: new THREE.Color(0xffffff) } },
+    uniforms: { tint: { value: tint } },
     side: THREE.BackSide, depthWrite: false,
     vertexShader: `
       varying vec3 direction;
@@ -61,7 +62,7 @@ export function createSky(scene: THREE.Scene) {
       const weather = view.campaign?.weather;
       const fog = weather === '밤' ? night : weather === '비' ? storm : weather === '안개' ? mist : outdoor;
       scene.fog = outside && (!view.campaign || weather) ? fog : indoor;
-      material.uniforms.tint?.value.setHex(weather === '밤' ? 0x5363a0 : weather === '비' ? 0x9ab0cd : 0xffffff);
+      tint.setHex(weather === '밤' ? 0x5363a0 : weather === '비' ? 0x9ab0cd : 0xffffff);
       rain.visible = weather === '비';
       rain.position.copy(camera.position);
       if (animate) rain.position.y -= time % 500 / 250;
