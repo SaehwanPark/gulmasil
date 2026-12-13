@@ -67,7 +67,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.24.0';
+export const ENGINE_VERSION = '2.25.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -704,6 +704,7 @@ function buildGraphNodeFloor(params: {
       enemyBudget: node.isHub ? 0 : (node.enemyBudget ?? 10),
       hazardBudget: node.isHub ? 0 : (node.hazardBudget ?? 1),
       enemyPool: node.enemyPool,
+      eliteGuard: node.eliteGuard,
       placeShop: Boolean(node.placeShop),
       placeForge: Boolean(node.placeForge && scenario.reforgeEnabled),
       forgeId: node.id,

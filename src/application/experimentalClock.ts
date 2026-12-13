@@ -1,3 +1,4 @@
+import { lowerStairs } from './rooms.ts';
 import { campaignMap, journal } from './journal.ts';
 import { supportsMode } from './scenarioAccess.ts';
 import { startVillage } from './village.ts';
@@ -939,8 +940,11 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
       ? { ...cleared, game: { ...state.game, turn: state.game.turn + 1 }, lastMeleeOutcome: { outcome: 'miss', timeMs: state.timeMs } }
       : cleared;
   }
-  const visible = computeFov(result.floor.map, result.player.pos, result.player.fovRadius);
-  const floor = { ...result.floor, explored: mergeExplored(result.floor.explored, visible) };
+  const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
+  const changed = stairs && result.events.some(e => e.type === 'encounter_resolved' && e.choiceId === stairs)
+    ? lowerStairs(result.floor) : result.floor;
+  const visible = computeFov(changed.map, result.player.pos, result.player.fovRadius);
+  const floor = { ...changed, explored: mergeExplored(changed.explored, visible) };
   const died = result.player.hp <= 0;
   const nextTurn = state.game.turn + 1;
   const events = died

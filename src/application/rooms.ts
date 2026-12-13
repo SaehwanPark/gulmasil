@@ -112,6 +112,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
   if (crossing) reserve({ x: 10, y: 17 }, 'spike_trap');
   const ground = crossing ? map.ground?.map((row, y) => row.map((s, x) =>
     (y === 17 || y === 18) && x === 10 ? { ...s, crossing: true as const } : s)) : map.ground;
+  const second = floor.encounters.length > 1 ? reserve({ x: 11, y: 19 }) : undefined;
   const free = tiles.flatMap((row, y) => row.flatMap((tile, x) =>
     tile === 'floor' && y >= 3 && y <= 17 && y !== 10 && y !== 11 && !taken.has(y * width + x) ? [{ x, y }] : []));
   let rng = createRng(seed + '/contents');
@@ -122,7 +123,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
     if (!pos) throw new Error('지역 배치 공간 부족: ' + floor.nodeId);
     return reserve(pos, tile);
   }
-  const encounters = floor.encounters.map((entry, i) => ({ ...entry, pos: i === 0 && first ? first : place() }));
+  const encounters = floor.encounters.map((entry, i) => ({ ...entry, pos: i === 0 && first ? first : i === 1 && second ? second : place() }));
   const enemies = floor.enemies.map(enemy => ({ ...enemy, pos: place() }));
   const groundItems = floor.groundItems.map(item => ({ ...item, pos: place() }));
   for (const row of floor.map.tiles) for (const tile of row) {
@@ -130,4 +131,14 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
   }
   return { ...floor, map: { ...map, tiles, ground, exitPos }, portals, encounters, enemies, groundItems, shop, forge,
     relicPos: floor.relicPos && place() };
+}
+
+/** 도르래를 수리한 뒤 작업대 중앙에 양방향 계단을 단다. 기존 물품과 조우는 이동하지 않는다. */
+export function lowerStairs(floor: FloorState): FloorState {
+  const { ground, tiles } = floor.map;
+  if (!ground) throw new Error('작업장 보행면 누락');
+  const steps = ground.map((row, y) => row.map((s, x) => x === 10 && y >= 3 && y <= 8
+    ? { ...s, level: 1 + Math.min(y - 2, 9 - y) / 4 } : s));
+  const open = tiles.map((row, y) => row.map((tile, x) => x === 10 && y >= 3 && y <= 8 && tile === 'wall' ? 'floor' : tile));
+  return { ...floor, map: { ...floor.map, ground: steps, tiles: open } };
 }
