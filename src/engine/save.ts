@@ -18,6 +18,7 @@ const ItemInstanceSchema = z.object({
   name: z.string(),
   kind: z.enum(['consumable', 'weapon', 'armor']),
   weaponType: z.enum(['melee', 'dagger', 'bow', 'staff']).optional(),
+  buoyant: z.literal(true).optional(),
   armorWeight: z.enum(['light', 'medium', 'heavy', 'robe']).optional(),
   range: z.number().int().min(1).optional(),
   rarity: z.enum(['common', 'magic', 'rare', 'unique']).optional(),
@@ -235,6 +236,7 @@ const FloorStateSchema = z.object({
     tiles: z.array(z.array(TileKindSchema)),
     ground: z.array(z.array(z.strictObject({
       level: z.number().finite(), ceiling: z.number().finite().nullable(),
+      crossing: z.literal(true).optional(),
       riseX: z.number().min(-1).max(1), riseY: z.number().min(-1).max(1),
     }).refine(s => s.ceiling === null || s.ceiling > s.level + (Math.abs(s.riseX) + Math.abs(s.riseY)) / 2))).optional(),
     startPos: CoordSchema,

@@ -543,7 +543,7 @@ export function projectObservation(
       const tile = tiles[dest.y]?.[dest.x];
       if (!tile || tile === 'unknown' || tile === 'wall') continue;
 
-      if (ground && !groundWaypoint(tiles, ground, state.player.pos, dest)) continue;
+      if (ground && !groundWaypoint(tiles, ground, state.player.pos, dest, 0, state.player.equippedArmor?.buoyant)) continue;
       const enemy = visibleEnemies.find((e) => sameCoord(e.pos, dest));
       if (enemy) {
         legalActions.push({
@@ -853,13 +853,14 @@ export function findKnownPath(
     obs.mapHeight,
     (c) => {
       const tile = obs.tiles[c.y]?.[c.x];
-      if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile)) {
+      if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile) &&
+        !(obs.player.equippedArmor?.buoyant && obs.ground?.[c.y]?.[c.x]?.crossing)) {
         return false;
       }
       if (sameCoord(c, goal)) return true;
       return !obs.visibleEnemies.some((e) => sameCoord(e.pos, c));
     },
-    obs.ground ? (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to)) : undefined,
+    obs.ground ? (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant)) : undefined,
   );
 }
 
@@ -929,13 +930,14 @@ export function findNearestExplorationTarget(obs: PlayerObservation): Coord | nu
       const key = `${nx},${ny}`;
       if (visited.has(key)) continue;
       const tile = obs.tiles[ny]?.[nx];
-      if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile)) {
+      if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile) &&
+        !(obs.player.equippedArmor?.buoyant && obs.ground?.[ny]?.[nx]?.crossing)) {
         continue;
       }
       if (obs.visibleEnemies.some((e) => e.pos.x === nx && e.pos.y === ny)) {
         continue;
       }
-      if (obs.ground && !groundWaypoint(obs.tiles, obs.ground, current, { x: nx, y: ny })) continue;
+      if (obs.ground && !groundWaypoint(obs.tiles, obs.ground, current, { x: nx, y: ny }, 0, obs.player.equippedArmor?.buoyant)) continue;
       visited.add(key);
       queue.push({ x: nx, y: ny });
     }

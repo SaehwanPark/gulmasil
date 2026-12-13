@@ -29,7 +29,7 @@ export function Casting({ hud, driver }: { hud: Hud; driver: ReturnType<typeof c
         const level = view.ground?.[y]?.[x]?.level;
         const stair = view.visiblePortals.find(p => sameCoord(p.pos, pos));
         const adjacent = distance === 1 && tile !== 'unknown' && tile !== 'wall';
-        const blocked = adjacent && !groundWaypoint(view.tiles, view.ground, view.player.pos, pos);
+        const blocked = adjacent && !groundWaypoint(view.tiles, view.ground, view.player.pos, pos, 0, view.armor?.buoyant);
         const mark = !view.campaign || level === undefined ? '' : stair ? '⇄' : blocked ? '×'
           : level > (view.ground?.[py]?.[px]?.level ?? 0) ? '↑' : level < (view.ground?.[py]?.[px]?.level ?? 0) ? '↓' : '';
         const covered = preview.tiles.some(t => sameCoord(t, pos));

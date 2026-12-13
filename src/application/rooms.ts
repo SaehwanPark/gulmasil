@@ -83,7 +83,7 @@ export function assemble(pair: Pair, seed: string) {
 }
 
 /** 공통 생성기가 정한 물량과 ID를 유지하고 입구, 상호작용, 전투 위치를 분리한다. */
-export function placeRooms(floor: FloorState, pair: Pair, seed: string): FloorState {
+export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing = false): FloorState {
   const map = assemble(pair, seed);
   const tiles = map.tiles.map(row => [...row]);
   const taken = new Set<number>();
@@ -109,6 +109,9 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string): FloorSt
   const forge = floor.forge && { ...floor.forge, pos: reserve({ x: 14, y: 18 }) };
   // 첫 지역 사건은 남쪽 진입로에서 보고 지나칠 수 있게 둔다.
   const first = floor.encounters.length ? reserve({ x: 9, y: 19 }) : undefined;
+  if (crossing) reserve({ x: 10, y: 17 }, 'spike_trap');
+  const ground = crossing ? map.ground?.map((row, y) => row.map((s, x) =>
+    (y === 17 || y === 18) && x === 10 ? { ...s, crossing: true as const } : s)) : map.ground;
   const free = tiles.flatMap((row, y) => row.flatMap((tile, x) =>
     tile === 'floor' && y >= 3 && y <= 17 && y !== 10 && y !== 11 && !taken.has(y * width + x) ? [{ x, y }] : []));
   let rng = createRng(seed + '/contents');
@@ -125,6 +128,6 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string): FloorSt
   for (const row of floor.map.tiles) for (const tile of row) {
     if (tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap') place(tile);
   }
-  return { ...floor, map: { ...map, tiles, exitPos }, portals, encounters, enemies, groundItems, shop, forge,
+  return { ...floor, map: { ...map, tiles, ground, exitPos }, portals, encounters, enemies, groundItems, shop, forge,
     relicPos: floor.relicPos && place() };
 }

@@ -263,7 +263,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         }
       } else if (tile !== 'floor') {
         for (const offset of [-0.32, 0, 0.32]) box(x, 0.012, z + offset, 0.8, 0.02, 0.054,
-          tile === 'poison_cloud' ? 0xa0d668 : 0xf46138, true);
+          surface?.crossing ? 0x38ddff : tile === 'poison_cloud' ? 0xa0d668 : 0xf46138, true);
       }
     }));
     fade = undefined;

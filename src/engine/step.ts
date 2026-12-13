@@ -67,7 +67,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.23.0';
+export const ENGINE_VERSION = '2.24.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -2860,6 +2860,9 @@ function resolvePlayerAction(
       return reject('item_not_equippable', '장착할 수 없는 아이템입니다.');
     }
 
+    if (item.kind === 'armor' && player.equippedArmor?.buoyant && floor.map.ground?.[player.pos.y]?.[player.pos.x]?.crossing) {
+      return reject('item_not_equippable', '안전한 발판에서 장화를 교체하세요.');
+    }
     player = equipFromBag(player, item);
     turnEvents.push({
       type: 'item_equipped',
@@ -3327,7 +3330,7 @@ function resolvePlayerAction(
       });
       const terrainOutcome = applyTerrainEffectDetailed(
         player,
-        destTile,
+        player.equippedArmor?.buoyant && floor.map.ground?.[dest.y]?.[dest.x]?.crossing ? 'floor' : destTile,
         turnEvents,
       );
       player = terrainOutcome.actor;
