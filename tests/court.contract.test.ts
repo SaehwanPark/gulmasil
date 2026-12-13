@@ -157,3 +157,45 @@ it.each([
   expect(top.game.floors[0]?.enemies.map(e => e.kind)).toEqual(['goblin']);
   expect(restore(top).game.classId).toBe(hero);
 });
+
+it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 성문 직선과 서쪽 우회, 시장 골목과 지붕은 같은 목표를 요구한다', hero => {
+  for (const seed of ['street-1', 'street-2']) {
+    const gate = startAdventure(createNewRun(seed, pack, undefined, 'broken_gate', hero), pack);
+    const west = walk(walk(gate, { x: 5, y: 20 }), { x: 5, y: 13 });
+    const bend = walk(walk(west, { x: 4, y: 13 }), { x: 4, y: 7 });
+    for (const lever of [walk(bend, { x: 9, y: 7 }), walk(gate, { x: 9, y: 7 }, true)]) {
+      expect(observeExperimentalClock(lever, pack).observation.tiles[6]?.[9]).toBe('wall');
+      const ready = play(lever, [{ command: 'advance', at: Math.max(lever.timeMs, lever.playerReadyAt) }]);
+      const bridge = restore(interact(ready, 'pickup'));
+      const exit = walk(bridge, { x: 9, y: 2 });
+      expect(interact(exit, 'use_exit').game.status).toBe('victory');
+    }
+    const market = startAdventure(createNewRun(seed, pack, undefined, 'ash_market', hero), pack);
+    expect(replayClock(market, [{ command: 'submit', at: 0, intent: { kind: 'use_exit' } }], pack).ok).toBe(false);
+    const alley = walk(walk(market, { x: 4, y: 20 }), { x: 4, y: 3 });
+    let roof = play(market, [{ command: 'steer', at: 0, yaw: 0 },
+      { command: 'look', at: 0, yaw: 0, pitch: 0 }, { command: 'primary', down: true, at: 0 }]);
+    let highest = 0;
+    for (let i = 0; i < 430; i++) {
+      const view = observeExperimentalClock(roof, pack).observation;
+      if (view.foot === undefined) {
+        highest = Math.max(highest, view.ground?.[view.player.pos.y]?.[9]?.level ?? 0);
+        if (view.position.y <= 3.12) break;
+        if (view.position.y > 15.5) roof = play(roof, [
+          { command: 'jump', at: roof.timeMs, down: false }, { command: 'jump', at: roof.timeMs, down: true },
+        ]);
+      }
+      roof = play(roof, [{ command: 'advance', at: roof.timeMs + 20 }]);
+    }
+    expect(highest).toBe(1);
+    const stop = play(roof, [{ command: 'steer', at: roof.timeMs, yaw: null },
+      { command: 'primary', down: false, at: roof.timeMs },
+      { command: 'advance', at: Math.max(roof.timeMs, roof.playerReadyAt) }]);
+    for (const seal of [walk(alley, { x: 9, y: 3 }), stop]) {
+      expect(seal.game.player.pos).toEqual({ x: 9, y: 3 });
+      const back = walk(interact(seal, 'pickup'), { x: 4, y: 3 });
+      const home = walk(walk(back, { x: 4, y: 20 }), { x: 9, y: 20 });
+      expect(interact(home, 'use_exit').game.status).toBe('victory');
+    }
+  }
+});
