@@ -1,4 +1,4 @@
-import { createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
+import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
 import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
@@ -336,6 +336,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     camera.updateProjectionMatrix();
   });
   resize.observe(canvas);
+  let landing: ReturnType<typeof captureLanding> | undefined;
   let travelling = false, moving = false, lastDraw = -1;
   let lastMix: Mix | undefined;
   return { setFov(degrees: number) {
@@ -346,6 +347,12 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     draw(x: number, z: number, yaw: number, pitch: number, view: View, time: number, mix: Mix, walks: Walks, reactions: Reactions, now: number, strike?: Strike, bob = 0, flight?: Flight) {
       const travel = flight && stairPose(flight, now, pitch);
       const redrawCamera = travelling || Boolean(travel);
+      // update가 인스턴스 버퍼를 도착층으로 덮어쓰기 전에 출발층을 한 번만 그린다.
+      if (travel?.departure && !travelling && lastDraw >= 0) landing = captureLanding(renderer, scene, camera);
+      if (landing && !travel?.departure) {
+        landing.dispose();
+        landing = undefined;
+      }
       travelling = Boolean(travel);
       if (!redrawCamera && !dirty && now === lastDraw && mix === lastMix && camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
       lastDraw = now;
@@ -370,13 +377,17 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       camera.rotation.set(travel?.pitch ?? pitch, -yaw, 0, 'YXZ');
       lantern.position.copy(camera.position);
       renderer.render(scene, camera);
-      if (flight && travel) stairs.draw(renderer, camera, flight.down, travel);
+      if (flight && travel) {
+        stairs.draw(renderer, camera, flight.down, travel);
+        landing?.draw(travel.departure);
+      }
       const walk = walks.get(view.player.id);
       const stride = walk && !motion ? Math.sin(position(walk, now).t * Math.PI) : 0;
       rig.draw(renderer, camera.aspect, view.weapon, motion && strike ? strike.family : view.wielded, travel?.stride ?? stride, motion);
     },
     dispose() {
       resize.disconnect();
+      landing?.dispose();
       stairs.dispose();
       rig.dispose();
       for (const mesh of fades) { mesh.dispose(); mesh.material.dispose(); }

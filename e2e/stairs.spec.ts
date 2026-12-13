@@ -25,10 +25,11 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const center = () => page.screenshot({ clip: { x: 300, y: 125, width: 200, height: 215 } });
     for (const floor of [2, 1]) {
       await page.keyboard.press('e');
-      await page.clock.fastForward(400);
+      await page.clock.fastForward(200);
       await expect(page.locator('header')).toContainText(floor + '층');
       const early = await center();
       await page.clock.fastForward(400);
+      await page.clock.fastForward(200);
       const middle = await center();
       expect(early.equals(middle)).toBe(reducedMotion === 'reduce');
       for (let i = 0; i < 3; i++) await page.clock.fastForward(400);

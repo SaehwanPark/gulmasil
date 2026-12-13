@@ -59,6 +59,7 @@ export function stairPose(flight: Flight, now: number, pitch: number) {
     y: eyeHeight + height, z: -distance * run,
     pitch: pitch + (slope - pitch) * tilt,
     stride: Math.sin(fraction * Math.PI),
+    departure: 1 - ease(t / .14),
   };
 }
 
@@ -119,5 +120,32 @@ export function createStairwell(cube: THREE.BoxGeometry, stone: THREE.MeshLamber
       renderer.autoClear = true;
     },
     dispose() { blocks.dispose(); lights.dispose(); },
+  };
+}
+
+/** 출발층의 마지막 공개 시야만 저장한다. 손과 HUD는 두 장면 위에 한 번만 그린다. */
+export function captureLanding(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const target = new THREE.WebGLRenderTarget(size.x, size.y);
+  renderer.setRenderTarget(target);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+
+  const screen = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2),
+    new THREE.MeshBasicMaterial({ map: target.texture, transparent: true, depthTest: false, depthWrite: false }));
+  quad.position.z = -1;
+  return {
+    draw(opacity: number) {
+      quad.material.opacity = opacity;
+      renderer.autoClear = false;
+      renderer.render(quad, screen);
+      renderer.autoClear = true;
+    },
+    dispose() {
+      target.dispose();
+      quad.material.dispose();
+      quad.geometry.dispose();
+    },
   };
 }
