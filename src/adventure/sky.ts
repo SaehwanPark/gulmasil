@@ -20,7 +20,14 @@ export function createSky(scene: THREE.Scene) {
         vec3 clouds = mix(haze, vec3(.13,.19,.36), smoothstep(-.04,.72,d.y));
         float band = sin(21.*d.y + 2.*sin(8.*d.x + 3.*d.z));
         clouds += .045 * band * smoothstep(.0,.35,d.y);
-        gl_FragColor = vec4(clouds, 1.);
+        // 실제 미탐험 칸과 무관한 산맥과 먼 지면을 수평선 아래까지 연결한다.
+        float azimuth = atan(d.x, d.z);
+        float ridge = .08 + .038*sin(11.*azimuth) + .02*sin(29.*azimuth) + .008*cos(67.*azimuth);
+        float hills = .015 + .024*sin(8.*azimuth) + .012*cos(17.*azimuth);
+        vec3 horizon = mix(clouds, vec3(.44,.50,.63), 1.-smoothstep(ridge-.003,ridge,d.y));
+        horizon = mix(horizon, vec3(.30,.35,.47), 1.-smoothstep(hills-.002,hills,d.y));
+        horizon = mix(horizon, vec3(.22,.22,.28), smoothstep(.0,.12,-d.y));
+        gl_FragColor = vec4(horizon, 1.);
       }`,
   });
   const sky = new THREE.Mesh(geometry, material);
@@ -53,6 +60,7 @@ export function drawKeep(view: View, box: (x: number, y: number, z: number,
   const keep = view.keep;
   if (!keep) return;
   const { x, y: z, level } = keep;
+  box(x, level - 2, z, 5, 4, 2, 0x46495d);
   for (const side of [-1, 1]) {
     const a = x + side * 1.55;
     box(a, level + 3, z, 1.5, 6, 1.5, 0x343954);
