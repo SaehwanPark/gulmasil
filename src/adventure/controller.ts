@@ -195,6 +195,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     strike = strikeAt(before, snapshot, strike, walks);
     walks = settings.reduced || state.rules >= 3 ? new Map() : trackWalks(old, view, walks, state.timeMs);
     if (view.grip && !old.grip) sound.step(view.biome, mix);
+    if (view.court && view.relicCollected && !before.observation.relicCollected) {
+      sound.bell(mix);
+      note = '북문 개방 · 중앙 계단과 측면 통로 열림';
+    }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     const warning = view.visibleTelegraphs.find(t => !old.visibleTelegraphs.some(prior => prior.actorId === t.actorId));
     if (warning) {
@@ -250,7 +254,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, mix);
       const key = keyName(settings, 'KeyE') + ' ';
-      note = view.relicHere ? key + '유물 회수' : view.encounterHere ? key + view.encounterHere.name
+      note = view.relicHere ? key + (view.court ? '종 울리기' : '유물 회수') : view.encounterHere ? key + view.encounterHere.name
         : view.forgeHere ? key + '대장간' : view.portalHere ? key + view.portalHere.label
         : view.shopHere ? key + view.shopHere.name : view.itemsHere.length ? key + '줍기 · ' + view.itemsHere[0]?.name : '';
     }

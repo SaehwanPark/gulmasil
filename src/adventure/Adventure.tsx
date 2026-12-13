@@ -16,6 +16,8 @@ import './adventure.css';
 
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
+  if (view.court && view.relicCollected) return '북문 개방 · 중앙 계단과 측면 통로 열림 · 북문에서 탈출';
+  if (view.court && view.relicHere) return '종을 울려 북문 열기';
   if (view.court) return '동쪽 계단 또는 서쪽 회랑으로 종탑 찾기 · 북문 잠김';
   if (view.gateSealed) return '구역 보스를 쓰러뜨려 관문 열기';
   if (view.campaign?.guide) return 'E 대화 · ' + view.campaign.guide.speaker;

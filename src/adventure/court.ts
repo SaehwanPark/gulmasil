@@ -27,7 +27,7 @@ export function drawCourt(view: View, block: Block) {
       block(x, level + 2.63, z, .84, .72, .84, brass, true);
       block(x, level + 2.23, z, 1.2, .17, 1.2, 0xe88737, true);
       block(x, level + 2.03, z, .26, .26, .26, brass);
-    } else {
+    } else if (!view.relicCollected) {
       for (let i = -3; i <= 3; i++) block(x + i * .36, level + 1.65, z - .5, .14, 3.3, .18, 0x343144);
       block(x, level + 1.4, z - .39, 2.65, .22, .16, copper);
     }
