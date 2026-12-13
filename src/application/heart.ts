@@ -1,3 +1,4 @@
+import { practiceStage } from '../content/stroll.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
 import { createBaseItemInstance } from '../engine/loot.ts';
@@ -61,15 +62,17 @@ export function raiseFort(floor: FloorState): FloorState {
 
 /** 직격과 지속 피해 모두 수호자가 사라진 직후에 통로를 열고 시야를 다시 계산한다. */
 export function openSanctum(game: GameState): GameState {
-  if (game.scenarioId !== 'hell_stroll' || game.currentFloor < 7) return game;
+  const practice = practiceStage(game.scenarioId);
+  if (!practice && (game.scenarioId !== 'hell_stroll' || game.currentFloor < 7)) return game;
   const floor = getCurrentFloorState(game);
   if (!floor.gateBossId || floor.enemies.some(e => e.id === floor.gateBossId)) return game;
-  const final = game.currentFloor === game.totalFloors;
+  const final = practice ? practice.course === 'heart' : game.currentFloor === game.totalFloors;
+  const descend = !practice && !final;
   const tiles = floor.map.tiles.map((row, y) => row.map((t, x): TileKind =>
-    x === 9 && y === 6 ? 'floor' : !final && t === 'stairs_exit' ? 'stairs_down' : t));
-  const map = { ...floor.map, tiles, ...(!final && { exitPos: undefined, stairsDownPos: north }) };
+    x === 9 && y === 6 ? 'floor' : descend && t === 'stairs_exit' ? 'stairs_down' : t));
+  const map = { ...floor.map, tiles, ...(descend && { exitPos: undefined, stairsDownPos: north }) };
   const visible = computeFov(map, game.player.pos, game.player.fovRadius);
   const opened = { ...floor, map, gateBossId: undefined, explored: mergeExplored(floor.explored, visible),
     relicPos: final ? { x: 9, y: 4 } : undefined };
-  return { ...game, visible, floors: game.floors.map(f => f === floor ? opened : f) };
+  return { ...game, visible, relicCollected: Boolean(practice && !final), floors: game.floors.map(f => f === floor ? opened : f) };
 }

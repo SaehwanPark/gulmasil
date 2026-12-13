@@ -1,3 +1,4 @@
+import { practiceStage } from '../content/stroll.ts';
 import { primaryAttack } from '../application/clockLoot.ts';
 import { jumpInput } from '../application/jump.ts';
 import { resolveLoot, setBagLimit } from '../application/clockLoot.ts';
@@ -86,7 +87,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const fixture = lab || restored ? undefined : signalScene(query.get('signals'), pack);
   const run = restored?.state.game ?? fixture ?? createNewRun(seed, pack, undefined, launch.scenarioId, hero,
     'adventure-' + crypto.getRandomValues(new Uint32Array(4)).join('-'));
-  let ownSlot = restored ? adventureSlot() : null;
+  const practice = Boolean(practiceStage(run.scenarioId));
+  let ownSlot = restored ? adventureSlot(practice) : null;
   let saved = Boolean(restored);
   let completed = false;
   let state = restored?.state ?? setExperimentalPaused(startAdventure(run, pack), true);
@@ -289,7 +291,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
         actions: game.turn, victory, result: game.scenarioId === 'hell_stroll'
           ? result + ' · ' + view.zoneName + ' · ' + (game.currentFloor === 10 && game.relicCollected
             ? '마력원 회수' : game.currentFloor - 1 + '개 전장 통과') : result,
-      }, ownSlot);
+      }, ownSlot, practice);
       note = (victory && !seals ? '' : result + ' · ') + game.turn + '회 · ' + (recorded ? '기록 저장됨' : '기록 저장 실패');
     }
     sound.environment(view.biome, mix, !lab && !state.paused && !view.pendingBossReward && view.status === 'playing');
@@ -299,9 +301,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function save() {
     if (lab || fixture || view.status !== 'playing' || (!state.paused && !view.pendingBossReward)) return;
     const raw = state.gaze ? encodeAdventure(state) : encodeAdventure(state, yaw, pitch);
-    saved = Boolean(decodeAdventure(raw, pack)) && storeAdventure(raw);
+    saved = Boolean(decodeAdventure(raw, pack)) && storeAdventure(raw, practice);
     if (saved) ownSlot = raw;
-    note = saved ? '모험 저장 완료' : '모험 저장 실패 · 브라우저 저장 공간과 접근 권한을 확인하세요';
+    note = (practice ? '연습' : '모험') + (saved ? ' 저장 완료' : ' 저장 실패 · 브라우저 저장 공간과 접근 권한을 확인하세요');
     show();
   }
   function pause(message = '일시 정지') {

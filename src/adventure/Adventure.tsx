@@ -1,3 +1,4 @@
+import { practiceStage } from '../content/stroll.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/index.ts';
 import { Settings } from './Settings.tsx';
 import { keyName, labels, type Action } from './options.ts';
@@ -89,10 +90,16 @@ const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'Ke
 
 export default function Adventure({ launch }: { launch: Launch }) {
   const query = new URLSearchParams(location.search);
-  const resume = query.get('resume') === '1';
+  const training = query.get('resume') === 'practice';
+  const resume = training || query.get('resume') === '1';
   const lab = !resume && query.get('lab') === '1';
-  const [saved] = useState(() => resume ? decodeAdventure(adventureSlot() ?? '', getBrowserContentPack()) : undefined);
+  const [saved] = useState(() => {
+    if (!resume) return;
+    const slot = decodeAdventure(adventureSlot(training) ?? '', getBrowserContentPack());
+    return Boolean(practiceStage(slot?.state.game.scenarioId)) === training ? slot : undefined;
+  });
   const game = saved?.state.game;
+  const practice = practiceStage(game?.scenarioId ?? launch.scenarioId);
   const retry = game ? '?' + new URLSearchParams({ mode: 'adventure', hero: game.classId, scenario: game.scenarioId, seed: game.seed }) : location.search;
   const canvas = useRef<HTMLCanvasElement>(null);
   const driver = useRef<ReturnType<typeof connect> | null>(null);
@@ -159,7 +166,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </div>}
       <strong aria-hidden="true" className={hud.flash ? "hit" : ""}>＋</strong>
       {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.lootChoice || view.pendingBossReward || hud.packOpen) && driver.current
-        ? <Pack key={view.lootChoice?.id} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>다시 탐험</a>　<a href="?">시작 화면</a></section>
+        ? <Pack key={view.lootChoice?.id} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && '연습 · '}{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>{practice ? '다시 연습' : '다시 탐험'}</a>　<a href="?">시작 화면</a></section>
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>
       : hud.paused ? <section className="pause" role="dialog" aria-modal="true" aria-label="탐험 정지">
         <b>G U L M A S I L · 3D 모험</b>
@@ -191,7 +198,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
             가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
           </label>}
           <Settings jump={Boolean(view.jumpEnabled)} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
-          {!hud.fixture && <button onClick={() => driver.current?.save()}>모험 저장</button>}
+          {!hud.fixture && <button onClick={() => driver.current?.save()}>{practice ? '연습 저장' : '모험 저장'}</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
           {(hud.timeMs === 0 || hud.saved) && <a href="?">시작 화면</a>}
         </div>

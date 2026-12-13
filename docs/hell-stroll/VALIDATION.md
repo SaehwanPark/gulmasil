@@ -68,7 +68,7 @@
 
 검증 환경에서만 `adventure_probe`, `ledge_probe`, `bell_court`, `pulse_probe`, `broken_gate`, `ash_market`, `stroll_route`, `stroll_depths`, `hell_stroll`을 추가한다. 첫 장면은 한 층에서 입장과 저장·재시작을 확인하며 전편 입력 결과는 [전편 대조](../audit/hell-stroll.md#전편-대조)에 기록한다. 같은 출처에서 검증 빌드와 정식 빌드를 번갈아 열어도 양쪽의 저장과 기록을 덮어쓰지 않아야 한다. 정식 빌드에서 주소에 시나리오 ID만 입력해 활성화할 수 없어야 한다.
 
-v2.41.0의 검증 팩은 기본 버전 뒤에 `-probe.3`을 붙이고 시간 규칙 19를 사용한다. 이전 `-probe.1`과 `-probe.2`에 있던 시나리오의 저장도 읽는다. 아래 명령마다 환경 변수를 지정한다. 브라우저는 개발 서버 시작 또는 빌드 시점에 선택한다. 정식 배포용으로는 환경 변수 없이 다시 빌드한다.
+v2.49.0의 검증 팩은 기본 버전 뒤에 `-probe.10`을 붙이고 시간 규칙 20을 사용한다. 이전 검증 팩에서 지원한 장면의 저장도 읽는다. `practice_01`부터 `practice_10`까지는 세 종족으로만 입장하며 전편과 별도로 연습 저장 한 칸과 결과 목록을 사용한다. 예를 들어 `?mode=adventure&scenario=practice_04&hero=orc&seed=practice-1`은 잿빛 시장에서 시작한다. 아래 명령마다 환경 변수를 지정한다. 브라우저는 개발 서버 시작 또는 빌드 시점에 선택한다. 정식 배포용으로는 환경 변수 없이 다시 빌드한다.
 
 ```sh
 VITE_GULMASIL_PROBE=1 npm run dev
