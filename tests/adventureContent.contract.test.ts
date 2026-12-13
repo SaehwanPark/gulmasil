@@ -12,7 +12,8 @@ it('모험 생성 지점에 연결된 경로가 있고 등장 적과 소환수�
   const seen = new Set<string>();
   const biomes = new Set<string>();
   for (const scenario of content.scenarios.values()) {
-    if (!scenario.adventure) continue;
+    // 직접 조립한 전장은 court.contract의 실제 목표·탈출 경로로 검사한다.
+    if (!scenario.adventure || scenario.adventureCourse) continue;
     for (let seed = 0; seed < 5; seed++) {
       const game = createNewRun('audit-' + seed, content, undefined, scenario.id);
       for (const floor of game.floors) {

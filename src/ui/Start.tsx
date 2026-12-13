@@ -1,5 +1,5 @@
-import { practiceStage } from '../content/stroll.ts';
-import { hasStrollHeroes } from '../content/heroes.ts';
+import { practices, practiceStage } from '../content/stroll.ts';
+import { hasStrollHeroes, onlyStrollHeroes } from '../content/heroes.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { AdventureHistory } from './AdventureHistory.tsx';
 import { useState } from 'react';
@@ -15,7 +15,9 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
   const adventure = mode === 'adventure';
   const selected = content.scenarios.get(scenario);
   const practice = practiceStage(scenario);
-  const heroes = practice ? [...content.courtHeroes?.values() ?? []] : [...content.classes.values(), ...(hasStrollHeroes(scenario) ? content.courtHeroes?.values() ?? [] : [])];
+  const stroll = practice || scenario === 'hell_stroll';
+  const exclusive = onlyStrollHeroes(content, scenario);
+  const heroes = exclusive ? [...content.courtHeroes?.values() ?? []] : [...content.classes.values(), ...(hasStrollHeroes(scenario) ? content.courtHeroes?.values() ?? [] : [])];
   const chosen = heroes.find(cls => cls.id === hero) ?? heroes[0];
   return <main className="start">
     <form method="get">
@@ -35,7 +37,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
         </div>
       </fieldset>
       <fieldset>
-        <legend>{practice ? '연습 종족' : hasStrollHeroes(scenario) ? '직업 또는 지옥 마실 종족' : '직업'}</legend>
+        <legend>{practice ? '연습 종족' : exclusive ? '종족' : hasStrollHeroes(scenario) ? '직업 또는 지옥 마실 종족' : '직업'}</legend>
         <div className="heroes">
           {heroes.map(cls => <label key={cls.id}>
             <input type="radio" name="hero" value={cls.id} checked={chosen?.id === cls.id} onChange={() => setHero(cls.id)}/>
@@ -45,12 +47,19 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
         <p>{chosen?.description}</p>
       </fieldset>
       <label htmlFor="journey">시나리오</label>
-      <select name="scenario" id="journey" value={scenario} onChange={e => setScenario(e.target.value)}>
+      <select name={stroll ? undefined : 'scenario'} id="journey" value={practice ? 'hell_stroll' : scenario} onChange={e => setScenario(e.target.value)}>
         {!selected && <option disabled value="">이 모드에서 사용할 시나리오를 선택하세요</option>}
-        {[...content.scenarios.values()].filter(sc => supportsMode(sc, mode)).map(sc => <option key={sc.id} value={sc.id}>
-          {sc.name} · {sc.totalFloors}{sc.graph ? '개 지역' : '층'}{!sc.adventure && ' (클래식 전용)'}{sc.classic === false && ' (모험 전용)'}
+        {[...content.scenarios.values()].filter(sc => supportsMode(sc, mode) && !practiceStage(sc.id)).map(sc => <option key={sc.id} value={sc.id}>
+          {sc.name} · {sc.totalFloors}{sc.graph ? '개 지역' : sc.id === 'hell_stroll' ? '개 전장' : '층'}{!sc.adventure && ' (클래식 전용)'}{sc.classic === false && ' (모험 전용)'}
         </option>)}
       </select>
+      {stroll && <>
+        <label htmlFor="stage">전편 또는 전장 연습</label>
+        <select name="scenario" id="stage" value={scenario} onChange={e => setScenario(e.target.value)}>
+          <option value="hell_stroll">전편 · 열 전장</option>
+          {practices.map(stage => <option key={stage.id} value={stage.id}>연습 {stage.id.slice(-2)} · {stage.name}</option>)}
+        </select>
+      </>}
       <p>{selected?.description}</p>
       <label htmlFor="seed">시드</label>
       <div className="seed-row">

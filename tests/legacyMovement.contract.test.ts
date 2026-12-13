@@ -12,7 +12,7 @@ import type { Coord } from '../src/engine/types.ts';
 
 const pack = getNodeContentPack();
 
-it.each([...pack.scenarios.values()].filter(s => s.adventure).map(s => s.id))('%s에서 이동 사격과 시선은 허용하고 새 점프는 보류한다', id => {
+it.each([...pack.scenarios.values()].filter(s => s.adventure && !s.adventureCourse).map(s => s.id))('%s에서 이동 사격과 시선은 허용하고 새 점프는 보류한다', id => {
   const start = startAdventure(createNewRun('legacy-1', pack, undefined, id, 'ranger'), pack);
   expect(observeExperimentalClock(start, pack).observation.jumpEnabled).toBeUndefined();
   expect(replayClock(start, [{ command: 'jump', at: 0, down: true }], pack)).toMatchObject({ ok: false, reason: 'unavailable' });

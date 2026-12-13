@@ -18,6 +18,7 @@ const cues = {
   shadow_ambush: ['stab', 0xc193ff, 330],
   poison_dart: ['dart', 0xafff44, 905],
   acid_flask: ['flask', 0x69eb49, 372],
+  ember: ['bolt', 0xff983c, 330],
   firebolt: ['bolt', 0xff742a, 262],
   ember_lance: ['lance', 0xffae35, 466],
   cinder_storm: ['storm', 0xff6248, 155],
