@@ -5,6 +5,7 @@ import { createSky, drawKeep } from './sky.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
+import { drawWall } from './wall.ts';
 import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
@@ -59,13 +60,16 @@ export function createCrypt(canvas: HTMLCanvasElement) {
   const impactColor = new THREE.Color(0xffb557);
   let highlight = 0;
   let ground: View['ground'];
-  function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit = false, local = false) {
+  function worldBox(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit = false, local = false) {
     const group = local && fade ? fade : lit ? lights : blocks;
-    const level = !local && ground ? groundHeight(ground, { x, y: z }) : 0;
-    matrix.makeScale(w, h, d).setPosition(x, y + level, z);
+    matrix.makeScale(w, h, d).setPosition(x, y, z);
     if (local) matrix.premultiply(actor.matrix);
     group.setMatrixAt(group.count, matrix);
     group.setColorAt(group.count++, color.setHex(tint).lerp(impactColor, local ? highlight : 0));
+  }
+  function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit = false, local = false) {
+    const level = !local && ground ? groundHeight(ground, { x, y: z }) : 0;
+    worldBox(x, y + level, z, w, h, d, tint, lit, local);
   }
   /** 즉발은 100ms 동안 발사 흔적만, 그 외에는 준비 시간에 공개 궤적을 그린다. 시점을 돌려도 월드 방향은 유지한다. */
   function drawShot(strike: Strike, time: number, mix: Mix) {
@@ -143,22 +147,6 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     area = next;
     dirty = true;
   }
-  /** 먼 표면은 벽돌과 소품 없이 이음새가 없는 한 덩어리로 그린다. */
-  function plain({ x, y: z, wall, surface }: SceneryCell) {
-    const level = surface?.level ?? 0;
-    const offset = level - groundHeight(ground, { x, y: z });
-    const ceiling = surface ? surface.ceiling : 1.79;
-    if (wall) {
-      const height = (ceiling ?? level + 3) - level;
-      box(x, offset + (height - 4) / 2, z, 1, height + 4, 1, 0x746d74);
-      return;
-    }
-    matrix.set(1, 0, 0, x, surface?.riseX ?? 0, 4, surface?.riseY ?? 0, level - 2,
-      0, 0, 1, z, 0, 0, 0, 1);
-    blocks.setMatrixAt(blocks.count, matrix);
-    blocks.setColorAt(blocks.count++, color.setHex(0x706967));
-    if (ceiling !== null) box(x, offset + ceiling - level + .06, z, 1, .12, 1, 0x483e50);
-  }
   function update(view: View, scenery: readonly SceneryCell[], walks: Walks, reactions: Reactions, now: number, mix: Mix, strike?: Strike, flinch = 0, time = 0) {
     ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
@@ -167,8 +155,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     for (const torch of torches) torch.color.setHex(fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e);
     dirty = true;
     blocks.count = lights.count = 0;
-    for (const draw of [drawKeep, drawCourt]) draw(view, (x, y, z, w, h, d, tint, lit) =>
-      box(x, y - groundHeight(ground, { x, y: z }), z, w, h, d, tint, lit));
+    for (const draw of [drawKeep, drawCourt]) draw(view, worldBox);
     if (view.pulse) {
       const { x, y, height, kind } = view.pulse;
       const wave = kind === 'wave';
@@ -180,72 +167,34 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     if (strike) drawShot(strike, time, mix);
     const flames: THREE.Vector3[] = [];
     const p = view.player.pos;
-    scenery.forEach(plain);
-    view.tiles.forEach((row, z) => row.forEach((tile, x) => {
-      if (tile === 'unknown') return;
-      if (Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y)) > 9) {
-        plain({ x, y: z, wall: tile === 'wall', surface: ground?.[z]?.[x] ?? undefined });
-        return;
-      }
+    const width = view.tiles[0]?.length ?? 0;
+    const visible = new Map<number, SceneryCell>();
+    for (const cell of scenery) visible.set(cell.y * width + cell.x, cell);
+    // 미탐험 표면은 벽/바닥만 쓴다. 지도 기억이나 특수 타일 판정을 바꾸지 않는다.
+    function tileAt(x: number, z: number) {
+      const tile = view.tiles[z]?.[x];
+      if (tile !== 'unknown') return tile;
+      const cell = visible.get(z * width + x);
+      return cell && (cell.wall ? 'wall' : 'floor');
+    }
+    view.tiles.forEach((row, z) => row.forEach((known, x) => {
+      const tile = tileAt(x, z);
+      if (!tile) return;
+      const surface = known === 'unknown' ? visible.get(z * width + x)?.surface : ground?.[z]?.[x];
+      const detailed = Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y)) <= 9;
       const seed = (x * 73 + z * 37 + x * z * 17) % 13;
       if (tile === 'wall') {
-        const wall = ground?.[z]?.[x];
-        const height = wall ? (wall.ceiling ?? wall.level + 3) - wall.level : 1.8;
-        // 골짜기에서 올려다볼 때 높은 벽 아래로 하늘이 비치지 않게 바닥과 같은 깊이로 내린다.
-        const base = wall ? 4 : 0;
-        box(x, (height - base) / 2, z, .96, height + base, .96, 0x312e39);
-        for (let j = 0; j < 6; j++) {
-          for (const side of [-1, 1]) {
-            const shade = (fungal ? 0x36305a : volcanic ? 0x392f37 : 0x746d74) + ((seed + j * 3 + side) % 5) * 0x060605;
-            const split = j % 2 ? 0.31 : 0.64;
-            const width = side < 0 ? split : 1 - split;
-            for (const face of [-1, 1]) {
-              if (view.tiles[z + face]?.[x] !== 'wall') {
-                box(x + side * (1 - width) / 2, j * 0.3 + 0.15, z + face * 0.48, width - 0.013, 0.286, 0.04, shade);
-              }
-              if (view.tiles[z]?.[x + face] !== 'wall') {
-                box(x + face * 0.48, j * 0.3 + 0.15, z + side * (1 - width) / 2, 0.038, 0.286, width - 0.013, shade);
-              }
-            }
-          }
-        }
-        box(x, 0.08, z, 1.08, 0.16, 1.08, 0x48434c);
-        box(x, 1.54, z, 1.09, 0.12, 1.09, 0x78695b);
-        const pillar = view.tiles[z - 1]?.[x] === 'floor' && view.tiles[z + 1]?.[x] === 'floor';
-        if (pillar || (x + z * 2) % 4 === 0) {
-          const face = [[0, 1], [1, 0], [-1, 0], [0, -1]].find(([dx = 0, dz = 0]) => view.tiles[z + dz]?.[x + dx] === 'floor');
-          if (face) {
-            const [dx = 0, dz = 0] = face;
-            const a = x + dx * 0.58, b = z + dz * 0.58;
-            if (fungal) {
-              box(a, 0.96, b, 0.08, 0.35, 0.08, 0x87b1ce);
-              box(a, 1.12, b, 0.32, 0.1, 0.32, 0x51e6ff, true);
-              box(a, 1.2, b, 0.24, 0.085, 0.24, 0x9954ff, true);
-              flames.push(new THREE.Vector3(a + dx * 0.17, 1.1, b + dz * 0.17));
-              return;
-            }
-            // 지지대와 화구를 벽면에서 조금씩 띄워 가까이서도 실루엣을 남긴다.
-            box(a - dx * 0.06, 0.9, b - dz * 0.06, dx ? 0.04 : 0.18, 0.26, dz ? 0.04 : 0.18, 0x433844);
-            box(a, 0.83, b, 0.11, 0.055, 0.11, 0xb6783e);
-            box(a, 0.91, b, 0.06, 0.37, 0.06, 0x4b3022);
-            box(a, 1.06, b, 0.14, 0.08, 0.14, 0x382b2a);
-            box(a, 1.16, b, 0.1, 0.15, 0.1, 0xff8920, true);
-            box(a + dx * 0.025, 1.16, b + dz * 0.025, 0.077, 0.112, 0.077, 0xffef93, true);
-            box(a + dz * 0.056, 1.21, b + dx * 0.056, 0.035, 0.085, 0.035, 0xffb525, true);
-            box(a, 1.26, b, 0.052, 0.095, 0.052, 0xffec90, true);
-            flames.push(new THREE.Vector3(a + dx * 0.17, 1.2, b + dz * 0.17));
-          }
-        }
+        drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, detailed, flames);
         return;
       }
-      const surface = ground?.[z]?.[x];
+      const tint = (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967) + seed * 0x030303;
       if (surface) {
         // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
         matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
           0, 0, 1, z, 0, 0, 0, 1);
         blocks.setMatrixAt(blocks.count, matrix);
-        blocks.setColorAt(blocks.count++, color.setHex(0x706967 + seed * 0x030303));
-        if (surface.ceiling !== null) box(x, surface.ceiling - surface.level + .06, z, 1, .12, 1, 0x483e50);
+        blocks.setColorAt(blocks.count++, color.setHex(tint));
+        if (surface.ceiling !== null) worldBox(x, surface.ceiling + .06, z, 1, .12, 1, 0x483e50);
       }
       const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
         view.visiblePortals.find(entry => entry.pos.x === x && entry.pos.y === z);
@@ -292,9 +241,9 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         stairMouth(box, x, z, tile === 'stairs_down', x === p.x && z === p.y);
         return;
       }
-      if (!surface) box(x, -0.065, z, 0.989, 0.13, 0.989, (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967) + seed * 0x030303);
+      if (!surface) box(x, -0.065, z, 1, 0.13, 1, tint);
       if (!surface) box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
-      if (seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
+      if (detailed && seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
       if (tile === 'stairs_exit') {
         for (let k = 0; k < 5; k++) {
           const h = 0.06 * (k + 1);
