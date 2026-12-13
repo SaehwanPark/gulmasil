@@ -142,6 +142,7 @@ export interface FloorEncounter {
   readonly description: string;
   readonly pos: Coord;
   readonly resolved: boolean;
+  readonly choiceId?: string | undefined;
   readonly riskHint?: string | undefined;
   readonly rewardCategory?: string | undefined;
 }

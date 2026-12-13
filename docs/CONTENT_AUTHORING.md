@@ -47,3 +47,5 @@
 ### 지역 간 단서
 
 모험 전용 그래프에서 단서의 출처는 지역·조우·선택으로 식별한다. 지도나 탁본을 읽는 선택에는 물건 지급이나 보상 후보를 넣지 않는다. 목적지는 왕복 가능한 지역의 곁길로 한정한다. 지표물과 접근 방법만 서술하고 좌표와 적 정보는 포함하지 않는다. 직접 발견 여부는 탐험한 입구에서 확인하고 해결 여부는 현장에서 내린 선택으로 확인한다.
+
+`graph.clues.sites`에는 입구 지역 `entrance`, 곁길 `destination`, 소문 `rumor`, 기록 `report`, 현장 해결 조건 `solution`을 둔다. `solution`은 `node`, `encounter`, `choice`로 지정한다. `graph.clues.sources`에는 같은 세 필드와 정보 등급 `kind`(rumor 또는 report), 후보 `destinations`를 둔다. 후보 순서는 같은 팩에서 유지한다. [검증 팩 예시](../tests/journal.contract.test.ts)처럼 기본 보행으로 왕복하는 경로와 해결 선택이 존재해야 한다.

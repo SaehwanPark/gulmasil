@@ -110,6 +110,9 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     decoded.state.scenarioId, parsed.data.rules)) return undefined;
   const game = { ...decoded.state, contentVersion: content.version };
   const scenario = content.scenarios.get(game.scenarioId);
+  if (scenario?.graph?.clues && game.floors.some(floor => floor.encounters.some(entry =>
+    entry.resolved ? !content.encounters.get(entry.defId)?.choices.some(choice => choice.id === entry.choiceId)
+      : entry.choiceId !== undefined))) return undefined;
   const time = clock.timeMs;
   if (clock.lootIds) {
     const here = game.floors[game.currentFloor - 1]?.groundItems.filter(entry => sameCoord(entry.pos, game.player.pos));

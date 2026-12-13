@@ -177,6 +177,7 @@ const FloorEncounterSchema = z.object({
   description: z.string(),
   pos: CoordSchema,
   resolved: z.boolean(),
+  choiceId: z.string().min(1).optional(),
   riskHint: z.string().optional(),
   rewardCategory: z.string().optional(),
 });
