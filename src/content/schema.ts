@@ -268,6 +268,7 @@ export const ScenarioZoneSchema = z.object({
 });
 
 export const ScenarioNodeSchema = z.object({
+  adventureFlight: z.string().min(1).optional(),
   adventureLayout: z.enum(['sanctuary', 'pass', 'village']).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
@@ -895,6 +896,12 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             `scenarios[${i}].graph.nodes[${nIdx}].id`,
             `중복된 그래프 노드 ID입니다: "${node.id}"`,
           );
+        }
+        const flyer = node.adventureFlight && enemies.get(node.adventureFlight);
+        if (node.adventureFlight && (node.adventureLayout !== 'pass' || !node.enemyPool?.includes(node.adventureFlight) ||
+          !flyer || flyer.role !== 'charger' || !flyer.telegraphDamage || !flyer.telegraphCooldown)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureFlight`,
+            '고개의 적 목록 중 예고 피해와 재사용 시간이 있는 돌진 적이 필요합니다.');
         }
         if (node.adventureLayout === 'village' && (!node.isHub || !node.placeShop || !node.placeForge ||
           node.id !== sc.graph.startNodeId || node.mapHeight < 19 ||

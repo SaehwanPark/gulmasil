@@ -4,10 +4,16 @@ import { createNewRun, ENGINE_VERSION } from '../engine/step.ts';
 import { advanceExperimentalClock, startAdventure, type ExperimentalClockState } from './experimentalClock.ts';
 import { clockTrace, replayClock, replayLimit } from './clockReplay.ts';
 
+/** 입력 기록의 버전 허용 목록과 재생 규칙을 함께 관리한다. */
+const replayRules = {
+  '2.8.5': 8, '2.9.0': 8, '2.10.0': 9, '2.11.0': 10, '2.12.0': 10, '2.13.0': 10,
+  '2.14.0': 10, '2.15.0': 11, '2.16.0': 12, '2.17.0': 13, [ENGINE_VERSION]: 14,
+} as const;
+
 export const clockSave = z.strictObject({
   schema: z.literal(1),
   mode: z.literal('adventure'),
-  version: z.union([z.literal(ENGINE_VERSION), z.literal('2.16.0'), z.literal('2.15.0'), z.literal('2.14.0'), z.literal('2.13.0'), z.literal('2.12.0'), z.literal('2.11.0'), z.literal('2.10.0'), z.literal('2.9.0'), z.literal('2.8.5')]),
+  version: z.custom<keyof typeof replayRules>(value => typeof value === 'string' && Object.hasOwn(replayRules, value)),
   contentVersion: z.string(),
   seed: z.string().min(1).max(256),
   scenarioId: z.string(),
@@ -43,7 +49,7 @@ export function openClockSession(raw: unknown, content: ContentPack, restore: bo
   if (save.contentVersion !== content.version || !content.classes.has(save.classId) ||
     !content.scenarios.get(save.scenarioId)?.adventure || save.inputs.some((input) => input.at > save.timeMs)) return undefined;
   const game = createNewRun(save.seed, content, undefined, save.scenarioId, save.classId);
-  const rules = save.version === ENGINE_VERSION ? 13 : save.version === '2.16.0' ? 12 : save.version === '2.15.0' ? 11 : save.version === '2.8.5' || save.version === '2.9.0' ? 8 : save.version === '2.10.0' ? 9 : 10;
+  const rules = replayRules[save.version];
   const initial = startAdventure(game, content, rules);
   const replay = replayClock(initial, save.inputs, content);
   if (!replay.ok || replay.state.timeMs !== save.timeMs) return undefined;

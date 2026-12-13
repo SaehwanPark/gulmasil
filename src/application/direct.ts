@@ -41,7 +41,7 @@ export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: read
   return undefined;
 }
 
-interface Target { readonly pos: Coord; readonly id: string }
+interface Target { readonly lift?: number; readonly pos: Coord; readonly id: string }
 
 /** 근접 부채꼴과 원거리 선분에 몸체가 닿는 후보를 가까운 순으로 돌려준다. */
 export function contacts<T extends Target>(
@@ -54,9 +54,9 @@ export function contacts<T extends Target>(
     const distance = Math.hypot(dx, dy);
     if (distance > shape.reach + bodyRadius + 1e-9) return [];
     if (ground) {
-      const rise = groundHeight(ground, target.pos) - groundHeight(ground, origin);
+      const rise = (target.lift ?? 0) + groundHeight(ground, target.pos) - groundHeight(ground, origin);
       if (shape.halfAngle && Math.hypot(distance, rise) > shape.reach + bodyRadius) return [];
-      if (!exposed(ground, origin, target.pos)) return [];
+      if (!exposed(ground, origin, target.pos, 0.86, 1.29 + (target.lift ?? 0))) return [];
     }
     const along = dx * sin - dy * cos;
     const lateral = dx * cos + dy * sin;

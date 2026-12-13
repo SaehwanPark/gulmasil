@@ -356,7 +356,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const squash = enemy.silhouette === 'ooze' || enemy.silhouette === 'cap' ? bounce * 0.17 : 0;
       actor.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5).multiplyScalar(scale);
       const floating = enemy.silhouette === 'spirit' || enemy.silhouette === 'flame';
-      actor.position.set(x, groundHeight(ground, pos) + (floating ? 0.13 : 0.045) * bounce * scale, y);
+      actor.position.set(x, groundHeight(ground, pos) + (enemy.lift ?? 0) + (floating ? 0.13 : 0.045) * bounce * scale, y);
       actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         Math.atan2(-dx, -dy) + thrust * 0.24, recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();

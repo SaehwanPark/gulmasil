@@ -18,7 +18,11 @@ export function ThreatHud({ view }: Hud) {
       {boss.statuses.map(status => ' · ' + status)}
       <div style={{ width: `${100 * boss.hp / boss.maxHp}%` }}/>
     </div>}
-    <div className="elites">{view.visibleEnemies.map(e => e.eliteTrait &&
+    <div className="elites">
+      {view.visibleEnemies.map(e => e.flight && <div key={'flight-' + e.id}>
+        {e.name} · {e.lift ? '공중' : '착지 회복'} · {view.meleeTargets.includes(e.id) ? '근접 가능' : '근접 불가'}
+      </div>)}
+      {view.visibleEnemies.map(e => e.eliteTrait &&
       <div key={e.id}>✦ {e.name} · {traits[e.eliteTrait].label}</div>)}</div>
   </>;
 }
