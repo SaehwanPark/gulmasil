@@ -62,6 +62,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     const tint = motion?.cue?.[1] ?? 0xffdf96;
     const reach = motion?.reach ?? 0;
     const spin = motion?.spin ?? 0;
+    const archery = action === 'arrow' || action === 'pierce' || action === 'volley';
     const shield = action === 'bash' || action === 'throw' || action === 'guard';
     const swing = shield ? 0 : motion?.swing ?? 0;
     const kick = motion?.kick ?? 0;
@@ -111,6 +112,10 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     if (action === 'hammer') {
       part(0, .21, 0, .05, .42, .05, 0x814c28);
       part(0, .4, 0, .32, .15, .15, tint);
+    } else if (archery) {
+      const bow = weapon?.weaponType === 'bow' ? weapon
+        : { kind: 'weapon', weaponType: 'bow', defId: 'hunting_bow' } as const;
+      weaponModel(part, bow, reach === 0);
     } else if (weapon && action !== 'flask' && action !== 'dart') weaponModel(part, weapon);
     if (motion?.cue && reach > 0 && motion.seconds === 0) projectile(motion, side);
     equipment.instanceMatrix.needsUpdate = true;
