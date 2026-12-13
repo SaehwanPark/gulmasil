@@ -1,3 +1,4 @@
+import { journal } from './journal.ts';
 import { placeRooms } from './rooms.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { createRng, nextInt } from '../engine/rng.ts';
@@ -94,7 +95,9 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
   if (floor.map.ground || layout === 'village' || layout === 'pass' && rules < 12) return game;
   if (node?.rooms) {
     const next = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, rules, node.id]));
-    const player = { ...game.player, pos: next.map.startPos };
+    const clues = content.scenarios.get(game.scenarioId)?.graph?.clues;
+    const side = node.sideEntry && clues && journal(game, clues).some(f => f.destination === node.sideEntry && f.status === 'solved');
+    const player = { ...game.player, pos: side ? { x: 2, y: 19 } : next.map.startPos };
     const visible = computeFov(next.map, player.pos, player.fovRadius);
     return { ...game, player, visible, floors: game.floors.map(f => f === floor ? { ...next, explored: visible } : f) };
   }

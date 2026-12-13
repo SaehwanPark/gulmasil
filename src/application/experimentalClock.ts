@@ -333,7 +333,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const target = scenario?.graph?.nodes.find(entry => entry.id === portal.targetNodeId);
         const stage = target?.citadelId
           ? state.game.citadelStages?.[target.citadelId] ?? observation.collectedSeals.length + 1 : undefined;
-        return { ...portal, stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
+        const landmark = scenario?.graph?.clues?.sites.find(s => s.destination === portal.targetNodeId)?.landmark;
+        return { ...portal, ...(landmark && { landmark }), stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
       }),
       ...(scenario?.graph?.clues && { journal: journal(state.game, scenario.graph.clues) }),
       portalHere: observation.portalHere,

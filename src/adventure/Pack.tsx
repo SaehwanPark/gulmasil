@@ -141,6 +141,10 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
           <Comparison view={view} item={item}/>
         </article>)}
       </>}
+      {view.journal?.map(fact => <article key={fact.destination}>
+        <b>{fact.status === 'solved' ? '해결' : fact.status === 'found' ? '입구 확인' : fact.status === 'report' ? '기록' : '소문'}</b>
+        {' · '}{fact.hint} {fact.sources.map(s => s.source).join(' · ')}
+      </article>)}
       {view.currentNodeId && <Routes view={view} driver={driver}/>}
       {encounter && <>
         <h2>{encounter.name}</h2>

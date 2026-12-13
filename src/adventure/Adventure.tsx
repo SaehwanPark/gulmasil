@@ -17,6 +17,8 @@ import './adventure.css';
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
   if (view.gateSealed) return '구역 보스를 쓰러뜨려 관문 열기';
+  if (view.encounterHere) return 'E 조사 · ' + view.encounterHere.name;
+  if (view.journal && view.visitedNodeIds.length === 1) return '북쪽 가도 · 왼쪽 숲 · 오른쪽 구릉';
   if (view.sealPending) return '군주를 쓰러뜨리고 인장 획득 · 관문으로 퇴각 가능';
   if (view.isExitNode) return '탈출 계단 찾기';
   if (view.isHub) return '가방에서 성채 관문 선택';

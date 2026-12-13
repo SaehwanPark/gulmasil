@@ -219,6 +219,17 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         view.visiblePortals.find(entry => entry.pos.x === x && entry.pos.y === z);
       if (portal) {
         const locked = view.gateSealed || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
+        if (portal.landmark === 'mill') {
+          for (let i = 1; i < 12; i++) {
+            const angle = i * Math.PI / 6;
+            box(x + Math.sin(angle) * .72, 1.05 + Math.cos(angle) * .72, z - .48, .32, .28, .18, 0xb27c45);
+          }
+          box(x, 1.05, z - .48, .14, 1.35, .14, 0x865337);
+          box(x, 1.05, z - .48, 1.35, .14, .14, 0x865337);
+        } else if (portal.landmark === 'flag') {
+          box(x - .4, .62, z, .08, 1.24, .08, 0xad8460);
+          box(x - .15, 1.12, z, .5, .25, .08, 0xbe5438);
+        }
         const rune = locked ? 0xff6342 : portal.conquered ? 0xffcf52 : 0x51ffdc;
         const height = view.isHub ? .085 : .48;
         if (!surface) {

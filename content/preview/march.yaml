@@ -1,0 +1,72 @@
+version: 6
+scenarios:
+  - id: mist_march
+    name: 안개 너머의 영지
+    description: 변경의 마을에서 북쪽 은광의 측량도를 조사하거나 서쪽 숲에서 물레방아를 찾으세요.
+    classic: false
+    adventure: true
+    adventureAttackRecoveryMs: 1600
+    totalFloors: 10
+    relicRequired: false
+    relicFloor: 10
+    relicName: 북부 봉인
+    requiredSealsForVictory: 1
+    encounterIds: []
+    graph:
+      startNodeId: border
+      nodes:
+        - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true }
+        - { id: road, name: 북쪽 가도, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: village, name: 광산촌, rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: silver, name: 은광, rooms: [workshop, hall], enemyBudget: 0, hazardBudget: 0, encounterIds: [survey], bossEnemyId: ga_mine_guardian, grantsSealId: silver_seal }
+        - { id: forest, name: 서쪽 숲, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: channel, name: 옛 수로, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [sluice] }
+        - { id: hills, name: 동쪽 구릉지, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: cache, name: 숨은 보급 창고, rooms: [workshop, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [stock] }
+        - { id: peaks, name: 북부 산맥, rooms: [camp, hall], enemyBudget: 0, hazardBudget: 0 }
+        - { id: fort, name: 수문 요새, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, isExit: true, sideEntry: channel, bossEnemyId: crypt_guardian, gateSealedUntilBossDefeated: true }
+      edges:
+        - { id: road, fromNodeId: border, toNodeId: road, label: 북쪽 가도 }
+        - { id: forest, fromNodeId: border, toNodeId: forest, label: 서쪽 숲 }
+        - { id: hills, fromNodeId: border, toNodeId: hills, label: 동쪽 구릉지 }
+        - { id: village, fromNodeId: road, toNodeId: village, label: 광산촌 }
+        - { id: silver, fromNodeId: village, toNodeId: silver, label: 은광 }
+        - { id: channel, fromNodeId: forest, toNodeId: channel, label: 갈라진 물레방아 아래 옛 수로 }
+        - { id: cache, fromNodeId: hills, toNodeId: cache, label: 무너진 깃대 아래 창고 }
+        - { id: summit, fromNodeId: silver, toNodeId: peaks, label: 북부 산맥, requiredBossIds: [ga_mine_guardian], requiredSealCount: 1 }
+        - { id: fort, fromNodeId: peaks, toNodeId: fort, label: 수문 요새 }
+      clues:
+        sites:
+          - landmark: mill
+            entrance: forest
+            destination: channel
+            rumor: 서쪽 숲에 물이 빠진 자리가 있다.
+            report: 서쪽 숲의 갈라진 물레방아 아래 옛 수로에서 수문을 열면 요새 옆마당으로 들어간다.
+            solution: { node: channel, encounter: sluice, choice: open }
+          - landmark: flag
+            entrance: hills
+            destination: cache
+            rumor: 동쪽 구릉에 오래된 창고가 있다.
+            report: 동쪽 구릉의 무너진 깃대 아래에서 보급 창고를 찾는다.
+            solution: { node: cache, encounter: stock, choice: inspect }
+        sources:
+          - { node: silver, encounter: survey, choice: read, kind: report, destinations: [channel, cache] }
+encounters:
+  - id: survey
+    name: 은광의 측량도
+    description: 광부가 기록한 다른 지역의 지형을 확인한다.
+    targetFloor: 1
+    choices:
+      - { id: read, label: 지도에 옮겨 적기, hpCost: 0, staminaCost: 0, xpReward: 0 }
+  - id: sluice
+    name: 오래된 수문
+    description: 물을 빼고 요새 옆마당으로 진입한다. 산맥 봉인은 따로 풀어야 한다.
+    targetFloor: 1
+    choices:
+      - { id: open, label: 수문 열기, hpCost: 0, staminaCost: 0, xpReward: 0 }
+  - id: stock
+    name: 산적의 보급품
+    description: 남겨진 물자를 확인한다.
+    targetFloor: 1
+    choices:
+      - { id: inspect, label: 물자 조사, hpCost: 0, staminaCost: 0, xpReward: 10 }

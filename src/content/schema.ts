@@ -270,6 +270,7 @@ export const ScenarioZoneSchema = z.object({
 
 const room = z.enum(['hall', 'workshop', 'camp']);
 export const ScenarioNodeSchema = z.object({
+  sideEntry: z.string().min(1).optional(),
   rooms: z.tuple([room, room]).optional(),
   adventureFlight: z.string().min(1).optional(),
   adventureLayout: z.enum(['sanctuary', 'pass', 'village']).optional(),
@@ -403,6 +404,7 @@ export interface RawContentFiles {
   readonly enemiesYaml: string;
   readonly itemsYaml: string;
   readonly scenariosYaml: string;
+  readonly previewYaml?: string | undefined;
   readonly classesYaml: string;
 }
 
@@ -593,15 +595,19 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
       affixes: z.array(AffixDefinitionSchema).optional(),
     }),
   );
-  const scenariosDoc = parseYamlFile(
-    'scenarios.yaml',
-    raw.scenariosYaml,
-    z.object({
-      version: z.number().int().min(1),
-      scenarios: z.array(ScenarioDefinitionSchema).min(1),
-      encounters: z.array(EncounterDefinitionSchema),
-    }),
-  );
+  const scenarioFile = z.object({
+    version: z.number().int().min(1),
+    scenarios: z.array(ScenarioDefinitionSchema).min(1),
+    encounters: z.array(EncounterDefinitionSchema),
+  });
+  const scenariosDoc = parseYamlFile('scenarios.yaml', raw.scenariosYaml, scenarioFile);
+  if (raw.previewYaml !== undefined) {
+    const preview = parseYamlFile('march.yaml', raw.previewYaml, scenarioFile);
+    if (preview.version <= scenariosDoc.version) throw new ContentValidationError('march.yaml', 'version', '검증 팩 버전을 올려 주세요.');
+    scenariosDoc.version = preview.version;
+    scenariosDoc.scenarios.push(...preview.scenarios);
+    scenariosDoc.encounters.push(...preview.encounters);
+  }
   const classesDoc = parseYamlFile(
     'classes.yaml',
     raw.classesYaml,
@@ -930,6 +936,10 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
           sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '성소는 21×22 이상, 군주와 귀환로 및 양방향 입구 하나씩이 필요합니다.');
+        }
+        if (node.sideEntry && (!node.rooms || !sc.graph.clues?.sites.some(site => site.destination === node.sideEntry))) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].sideEntry`,
+            '옆길은 해결 조건이 있는 곁길과 조합형 지역을 지정해야 합니다.');
         }
         if (node.rooms && (node.adventureLayout || sc.classic !== false ||
           sc.graph.edges.filter(e => e.fromNodeId === node.id || e.bidirectional && e.toNodeId === node.id).length > 5)) {
