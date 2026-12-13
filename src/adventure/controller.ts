@@ -14,7 +14,7 @@ import { decideAuto, type AutoPlan } from '../application/clockAuto.ts';
 import { didPlayerTakeDamage, projectObservation } from '../application/session.ts';
 import type { Launch } from '../application/launch.ts';
 import {
-  advanceExperimentalClock, canBufferAttack, cancelClockIntent, claimExperimentalReward, createExperimentalClock, observeExperimentalClock,
+  advanceExperimentalClock, canBufferAttack, cancelClockIntent, claimExperimentalReward, createExperimentalClock, startAdventure, observeExperimentalClock,
   manageClock, type Management, type FieldAction, queueClockIntent, setExperimentalPaused, steer, submitClockIntent, type ClockIntent,
 } from '../application/experimentalClock.ts';
 import { createSound, bearing } from './sound.ts';
@@ -84,11 +84,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let ownSlot = restored ? adventureSlot() : null;
   let saved = Boolean(restored);
   let completed = false;
-  let state = restored?.state ?? setExperimentalPaused(createExperimentalClock(run), true);
+  let state = restored?.state ?? setExperimentalPaused(startAdventure(run, pack), true);
   let snapshot = observeExperimentalClock(state, pack);
   let view = snapshot.observation;
-  let yaw = restored?.yaw ?? (fixture || demo && !lab ? 0 : -step);
-  let pitch = restored?.pitch ?? (fixture ? -0.28 : defaultPitch);
+  let yaw = restored?.yaw ?? (fixture || view.ground || demo && !lab ? 0 : -step);
+  let pitch = restored?.pitch ?? (fixture ? -0.28 : view.ground && view.isHub ? .09 : defaultPitch);
   let reactions: Reactions = new Map();
   let walks: Walks = new Map();
   let damage = '', damageUntil = 0;
@@ -222,7 +222,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       clearSelection();
       if (view.ground) {
         yaw = view.player.pos.y > 6 ? 0 : Math.PI;
-        pitch = defaultPitch;
+        pitch = view.isHub ? .09 : defaultPitch;
       }
       const down = view.currentFloor > old.currentFloor;
       flight = settings.reduced || view.currentNodeId ? undefined : { down, start: state.timeMs };

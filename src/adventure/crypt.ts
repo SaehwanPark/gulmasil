@@ -1,3 +1,4 @@
+import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
@@ -279,10 +280,12 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       box(x, 0.5, y, 0.56, 0.12, 0.56, 0x998799);
       box(x, 0.72, y, 0.15, 0.23, 0.15, 0xc687ff, true);
     }
+    const village = view.isHub && ground;
+    if (village) drawVillage(view, box);
     if (view.forge) {
-      const { x, y } = view.forge;
+      const x = view.forge.x, y = view.forge.y - (village ? .7 : 0);
       box(x, .18, y, .64, .36, .55, 0x46313a);
-      box(x, .38, y, .58, .05, .49, 0xff6826, true);
+      box(x, .38, y, .58, .05, .49, view.forgeSpent ? 0x33282a : 0xff6826, true);
       box(x, .43, y, .69, .07, .6, 0x282735);
       box(x, .54, y, .21, .18, .22, 0x554d54);
       box(x, .67, y, .56, .11, .29, 0x9590a1);
@@ -290,7 +293,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       box(x - .1, .74, y, .28, .035, .09, 0xffbc45, true);
     }
     if (view.shop) {
-      const { x, y } = view.shop;
+      const x = view.shop.x, y = view.shop.y - (village ? .7 : 0);
       box(x, 0.26, y, 0.72, 0.52, 0.48, 0x804828);
       for (const d of [-0.3, 0.3]) box(x + d, 0.86, y, 0.06, 0.72, 0.06, 0x5b361e);
       for (let n = -2; n <= 2; n++) box(x + n * 0.18, 1.21, y, 0.18, 0.16, 0.74, n % 2 ? 0xffd671 : 0xcd5332, true);

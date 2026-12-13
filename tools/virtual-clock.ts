@@ -5,7 +5,7 @@ import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 import {
   advanceExperimentalClock,
-  createExperimentalClock,
+  startAdventure,
   claimExperimentalReward,
   observeExperimentalClock,
   submitClockIntent,
@@ -43,8 +43,8 @@ if (!content.classes.has(options.class) || (options.scenario && !content.scenari
 if (options.scenario && !content.scenarios.get(options.scenario)?.adventure) {
   throw new Error('클래식 전용 시나리오입니다');
 }
-let state = createExperimentalClock(createNewRun(options.seed, content, options.scenario ? undefined : 1,
-  options.scenario ?? 'crypt_relic', options.class));
+let state = startAdventure(createNewRun(options.seed, content, options.scenario ? undefined : 1,
+  options.scenario ?? 'crypt_relic', options.class), content);
 if (options.trace !== undefined) {
   if (options.move || options.target || options.claim !== undefined || raw.before !== undefined) {
     throw new Error('--trace와 개별 명령을 함께 사용할 수 없습니다');

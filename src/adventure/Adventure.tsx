@@ -27,7 +27,8 @@ function objective(view: Hud['view']) {
 }
 
 function interaction(view: Hud['view']) {
-  if (view.forgeHere) return '대장간';
+  if (view.forgeHere) return '대장간 · 제작 / 출정';
+  if (view.shopHere) return '상점 · 거래 / 출정';
   if (view.portalHere || view.isHub) return '관문 선택';
   if (view.onStairs) return '계단 이용';
   return '';
@@ -157,7 +158,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <Warning {...hud}/>
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (prompt ? key('KeyE') + ' ' + prompt : objective(view))}</p>
+        {view.isHub && view.ground && <div>서쪽 상점 · 동쪽 대장간{view.forgeSpent && ' (제작 완료)'} · 정복 {view.collectedSeals.length}/7 · 마왕의 성 {view.collectedSeals.length >= (view.requiredSeals ?? 4) ? '개방' : '잠김'} · {key('KeyE')} {prompt} · Esc 닫기</div>}
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (view.isHub && view.ground ? '' : prompt ? key('KeyE') + ' ' + prompt : objective(view))}</p>
         {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} 사격</button>}
         {view.skills.map((skill, index) => <button className="quick" aria-current={hud.slot === index} key={skill.id} disabled={!skill.usableNow}
           onClick={() => driver.current?.command('Digit' + (index + 1))}>
