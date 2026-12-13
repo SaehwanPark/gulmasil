@@ -22,7 +22,8 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.getByText('저장된 모험 · 일시 정지').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
-    const center = () => page.screenshot({ clip: { x: 300, y: 125, width: 200, height: 215 } });
+    // 300ms까지 표시되는 회복 문구와 손을 제외한 중앙 통로를 비교한다.
+    const center = () => page.screenshot({ clip: { x: 300, y: 215, width: 200, height: 125 } });
     for (const floor of [2, 1]) {
       await page.keyboard.press('e');
       await page.clock.fastForward(200);
