@@ -21,7 +21,7 @@
 
 ## 왜 폭풍의 성채부터 시작하는가
 
-[거점](../../content/base/scenarios.yaml#L575-L590)은 안전하며 상점과 대장간이 있다. [외곽과 성소](../../content/base/scenarios.yaml#L655-L686)는 현재 모두 `crypt`이고, 외곽에는 망령과 두 종류의 궁수가 등장할 수 있다. [기존 경로](../../content/base/scenarios.yaml#L884-L899)로 외곽과 성소를 오가고 성소에서 곧장 귀환할 수도 있다. 따라서 지역 수와 보상 예산을 유지한 채 공간이 만든 차이를 비교하기 좋다.
+[거점](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L575-L590)은 안전하며 상점과 대장간이 있다. [외곽과 성소](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L655-L686)는 현재 모두 `crypt`이고, 외곽에는 망령과 두 종류의 궁수가 등장할 수 있다. [기존 경로](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L884-L899)로 외곽과 성소를 오가고 성소에서 곧장 귀환할 수도 있다. 따라서 지역 수와 보상 예산을 유지한 채 공간이 만든 차이를 비교하기 좋다.
 
 | 기존 지역 | 첫 구현의 변화 | 지켜야 할 선택 |
 | --- | --- | --- |
@@ -63,7 +63,7 @@
 
 ### 비행하는 적
 
-먼저 [망령](../../content/base/enemies.yaml#L54-L69)을 활용한 저공 부유형과 급강하형 한 종을 실험한다. 부유형은 지상 적이 돌아가야 할 낮은 단차를 넘어 접근하되 벽과 천장에 막힌다. 급강하형은 선회 → 예고 → 급강하 → 지상 회복 → 재상승을 반복한다. 예고가 끝난 뒤에는 회피한 플레이어를 다시 따라 꺾지 않는다.
+먼저 [망령](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/enemies.yaml#L54-L69)을 활용한 저공 부유형과 급강하형 한 종을 실험한다. 부유형은 지상 적이 돌아가야 할 낮은 단차를 넘어 접근하되 벽과 천장에 막힌다. 급강하형은 선회 → 예고 → 급강하 → 지상 회복 → 재상승을 반복한다. 예고가 끝난 뒤에는 회피한 플레이어를 다시 따라 꺾지 않는다.
 
 사냥꾼은 공중에서, 전사는 회피 직후 지상에서, 술사는 예상 착지점에서 공격할 수 있다. 그림자, 실루엣, 날갯짓, 착지 예고와 근접 도달 표시를 조합한다. 소리를 끄거나 동작을 줄여도 반격 시점을 읽을 수 있어야 한다. 공중 사격형·군집·비행 보스는 근접 직업의 대응을 입증한 뒤 검토한다.
 
@@ -73,8 +73,8 @@
 
 | 캠페인 | 보존할 정체성 | 다음에 시도할 장면 |
 | --- | --- | --- |
-| [황금의 심연](../../content/base/scenarios.yaml#L108-L231) | 20층 하강과 보물 탐색 | 층층의 폐광 작업장, 지하 공동을 내려다보는 길, 중앙이 함몰된 금고 |
-| [잊힌 왕국](../../content/base/scenarios.yaml#L233-L450) | 분기와 편도 선택, 위험한 도시와 선택적 우회 | 가도에서 폐광촌과 묘지로 갈라지고, 침수 사원과 폐허 상가를 거쳐 대성당으로 진입 |
-| [마왕의 일곱 성채](../../content/base/scenarios.yaml#L560-L852) | 원정 순서와 귀환, 네 인장으로 가능한 기본 승리 | 뼈의 묘지, 강철의 방어선, 독사의 늪, 화염의 화산길, 망령의 폐허, 황금의 석조 정원 |
+| [황금의 심연](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L108-L231) | 20층 하강과 보물 탐색 | 층층의 폐광 작업장, 지하 공동을 내려다보는 길, 중앙이 함몰된 금고 |
+| [잊힌 왕국](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L233-L450) | 분기와 편도 선택, 위험한 도시와 선택적 우회 | 가도에서 폐광촌과 묘지로 갈라지고, 침수 사원과 폐허 상가를 거쳐 대성당으로 진입 |
+| [마왕의 일곱 성채](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L560-L852) | 원정 순서와 귀환, 네 인장으로 가능한 기본 승리 | 뼈의 묘지, 강철의 방어선, 독사의 늪, 화염의 화산길, 망령의 폐허, 황금의 석조 정원 |
 
 DCSS의 전술과 반복 플레이, Barony의 1인칭 공간감, Minecraft Dungeons의 가독성을 계속 우선한다. Diablo II의 지역 연결, Torchlight의 마을 동선, Doom 계열의 전장 높낮이는 각 장면에서 참고할 설계 사례다. 원작 맵·캐릭터·애셋을 복제하지 않는다.

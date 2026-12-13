@@ -141,6 +141,7 @@ it('arrow-46 입력 이력은 기록한 버전의 사거리와 상하각으로 �
     return session.state.publicEvents.filter(e => e.type === 'attacked');
   }
   expect(replay('2.9.0', 0)).toEqual([]);
+  expect(replay('2.11.0', -.11)).toEqual(replay(ENGINE_VERSION, -.11));
   expect(replay(ENGINE_VERSION, -.11)).toMatchObject([{ targetId: 'f1-goblin_archer-4' }]);
   expect(replay(ENGINE_VERSION, -.26)).toEqual([]);
 });

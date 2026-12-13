@@ -1,3 +1,4 @@
+import { groundHeight } from '../application/ground.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
 import { stoneMap } from './stone.ts';
@@ -51,9 +52,11 @@ export function createCrypt(canvas: HTMLCanvasElement) {
   let fade: ReturnType<typeof makeFade> | undefined;
   const impactColor = new THREE.Color(0xffb557);
   let highlight = 0;
+  let ground: View['ground'];
   function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit = false, local = false) {
     const group = local && fade ? fade : lit ? lights : blocks;
-    matrix.makeScale(w, h, d).setPosition(x, y, z);
+    const level = !local && ground ? groundHeight(ground, { x, y: z }) : 0;
+    matrix.makeScale(w, h, d).setPosition(x, y + level, z);
     if (local) matrix.premultiply(actor.matrix);
     group.setMatrixAt(group.count, matrix);
     group.setColorAt(group.count++, color.setHex(tint).lerp(impactColor, local ? highlight : 0));
@@ -132,6 +135,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     dirty = true;
   }
   function update(view: View, walks: Walks, reactions: Reactions, now: number, mix: Mix, strike?: Strike, flinch = 0, time = 0) {
+    ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
     const volcanic = view.biome === 'obsidian_sanctum';
     lantern.color.setHex(fungal ? 0x92daff : volcanic ? 0xff8956 : 0xffcf94);
@@ -191,14 +195,25 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         }
         return;
       }
+      const surface = ground?.[z]?.[x];
+      if (surface) {
+        // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
+        matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
+          0, 0, 1, z, 0, 0, 0, 1);
+        blocks.setMatrixAt(blocks.count, matrix);
+        blocks.setColorAt(blocks.count++, color.setHex(0x706967 + seed * 0x030303));
+        if (surface.ceiling !== null) box(x, surface.ceiling - surface.level + .06, z, 1, .12, 1, 0x483e50);
+      }
       const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
         view.visiblePortals.find(entry => entry.pos.x === x && entry.pos.y === z);
       if (portal) {
         const locked = view.gateSealed || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
         const rune = locked ? 0xff6342 : portal.conquered ? 0xffcf52 : 0x51ffdc;
         const height = view.isHub ? .085 : .48;
-        box(x, 1.85, z, 1, .12, 1, 0x483e50);
-        box(x, -.05, z, 1, .1, 1, 0x302d42);
+        if (!surface) {
+          box(x, 1.85, z, 1, .12, 1, 0x483e50);
+          box(x, -.05, z, 1, .1, 1, 0x302d42);
+        }
         for (const side of [-1, 1]) {
           box(x, .015, z + side * .35, .72, .03, .045, rune, true);
           box(x + side * .35, .015, z, .045, .03, .72, rune, true);
@@ -215,8 +230,8 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         stairMouth(box, x, z, tile === 'stairs_down', x === p.x && z === p.y);
         return;
       }
-      box(x, -0.065, z, 0.989, 0.13, 0.989, (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967) + seed * 0x030303);
-      box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
+      if (!surface) box(x, -0.065, z, 0.989, 0.13, 0.989, (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967) + seed * 0x030303);
+      if (!surface) box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
       if (seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
       if (tile === 'stairs_exit') {
         for (let k = 0; k < 5; k++) {
@@ -330,7 +345,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const squash = enemy.silhouette === 'ooze' || enemy.silhouette === 'cap' ? bounce * 0.17 : 0;
       actor.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5).multiplyScalar(scale);
       const floating = enemy.silhouette === 'spirit' || enemy.silhouette === 'flame';
-      actor.position.set(x, (floating ? 0.13 : 0.045) * bounce * scale, y);
+      actor.position.set(x, groundHeight(ground, pos) + (floating ? 0.13 : 0.045) * bounce * scale, y);
       actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         Math.atan2(-dx, -dy) + thrust * 0.24, recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
@@ -429,10 +444,11 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         rig.particles(strike, motion);
       }
       moving = Boolean(motion) || walking || reactions.size > 0;
-      if (!redrawCamera && !dirty && !dynamic && camera.position.y === eyeHeight + bob && camera.position.x === x && camera.position.z === z &&
+      const eye = groundHeight(view.ground, { x, y: z }) + eyeHeight + bob;
+      if (!redrawCamera && !dirty && !dynamic && camera.position.y === eye && camera.position.x === x && camera.position.z === z &&
         camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
       dirty = false;
-      camera.position.set(x, eyeHeight + bob + (motion?.shake ?? 0), z);
+      camera.position.set(x, eye + (motion?.shake ?? 0), z);
       camera.rotation.set(travel?.pitch ?? pitch, -yaw, 0, 'YXZ');
       lantern.position.copy(camera.position);
       renderer.render(scene, camera);

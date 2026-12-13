@@ -230,6 +230,10 @@ const FloorStateSchema = z.object({
     width: z.number().int().min(1),
     height: z.number().int().min(1),
     tiles: z.array(z.array(TileKindSchema)),
+    ground: z.array(z.array(z.strictObject({
+      level: z.number().finite(), ceiling: z.number().finite().nullable(),
+      riseX: z.number().min(-1).max(1), riseY: z.number().min(-1).max(1),
+    }).refine(s => s.ceiling === null || s.ceiling > s.level + (Math.abs(s.riseX) + Math.abs(s.riseY)) / 2))).optional(),
     startPos: CoordSchema,
     stairsUpPos: CoordSchema.optional(),
     stairsDownPos: CoordSchema.optional(),
@@ -344,7 +348,8 @@ export function deserializeSave(raw: string): LoadSaveResult {
 
   for (const savedFloor of parsed.data.floors) {
     const { map, explored } = savedFloor;
-    if (!matchesGridDimensions(map.tiles, map) || !matchesGridDimensions(explored, map)) {
+    if (map.ground && !matchesGridDimensions(map.ground, map) ||
+      !matchesGridDimensions(map.tiles, map) || !matchesGridDimensions(explored, map)) {
       return { ok: false, message: '저장된 지도와 탐색 격자의 크기가 일치하지 않습니다.' };
     }
   }

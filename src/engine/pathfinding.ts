@@ -26,6 +26,7 @@ export function findPath(
   width: number,
   height: number,
   isPassable: (c: Coord) => boolean,
+  canCross?: (from: Coord, to: Coord) => boolean,
 ): Coord[] | null {
   if (sameCoord(start, goal)) {
     return [];
@@ -86,7 +87,7 @@ export function findPath(
       }
       const nKey = coordKey(neighbor);
       if (closed.has(nKey)) continue;
-      if (!isPassable(neighbor)) continue;
+      if (!isPassable(neighbor) || canCross && !canCross(current.pos, neighbor)) continue;
 
       const tentativeG = current.g + 1;
       const prevG = gScore.get(nKey);
