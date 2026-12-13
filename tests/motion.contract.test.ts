@@ -106,7 +106,31 @@ it('추격 중 준비 경계를 지나 다음 걸음까지 100ms마다 전진하
     expect(view.visibleEnemies[0]?.pos.y).toBeCloseTo(1 + (t - 800) / 600);
   }
   const run = createExperimentalClock(createNewRun('crypt-370', content, undefined, 'deep_gauntlet', 'warrior'));
-  const saved = decodeAdventure(encodeAdventure(advance(run, 1900), 0, 0), content);
+  const saved = decodeAdventure(encodeAdventure(advance(run, 1900)), content);
   if (!saved) throw new Error('추격 준비 중 저장 복원 실패');
   expect(advance({ ...saved.state, paused: false }, 2100)).toEqual(advance(run, 2100));
+});
+
+it('시선과 이동은 독립적으로 재생하고 정지·이전 규칙에서는 시선 명령을 거부한다', () => {
+  const initial = createExperimentalClock(game);
+  const gaze = { yaw: Math.PI / 2, pitch: .25 };
+  const look = { command: 'look', at: 40, ...gaze } as const;
+  const inputs = clockTrace.parse([
+    { command: 'steer', at: 0, yaw: -Math.PI / 4 }, look, { command: 'advance', at: 150 },
+  ]);
+  const replay = replayClock(initial, inputs, content);
+  if (!replay.ok) throw new Error(replay.reason);
+  const view = observeExperimentalClock(replay.state, content).observation;
+  expect(view).toMatchObject({ rules: 15, gaze, heading: -Math.PI / 4 });
+  expect(view.position.x).toBeCloseTo(20 - Math.SQRT1_2 / 2);
+  expect(view.position.y).toBeCloseTo(8 - Math.SQRT1_2 / 2);
+  const saved = decodeAdventure(encodeAdventure(replay.state), content);
+  if (!saved) throw new Error('시선 복원 실패');
+  expect(saved.state.gaze).toEqual(gaze);
+  expect(saved.state.steering).toBeUndefined();
+  expect(replayClock(saved.state, [{ ...look, at: 150, yaw: 0 }], content).ok).toBe(false);
+  expect(replayClock(createExperimentalClock(game, 14), [look], content).ok).toBe(false);
+  expect(clockTrace.safeParse([{ ...look, pitch: 1.26 }]).success).toBe(false);
+  expect(replayClock(initial, [...inputs.slice(0, 2), { command: 'advance', at: 90 },
+    { command: 'advance', at: 150 }], content)).toEqual(replay);
 });

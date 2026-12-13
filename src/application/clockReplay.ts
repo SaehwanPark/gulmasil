@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { ContentPack } from '../content/schema.ts';
 import {
   advanceExperimentalClock, cancelClockIntent, claimExperimentalReward, manageClock,
-  queueClockIntent, setExperimentalPaused, steer, submitClockIntent, type ExperimentalClockState,
+  queueClockIntent, setExperimentalPaused, steer, turnView, submitClockIntent, type ExperimentalClockState,
 } from './experimentalClock.ts';
 
 const id = z.string().min(1).max(256);
@@ -46,6 +46,7 @@ const at = z.number().int().nonnegative();
 export const clockInput = z.discriminatedUnion('command', [
   z.strictObject({ at, command: z.literal('loot'), dropId: id.optional() }),
   z.strictObject({ at, command: z.literal('bagLimit'), limited: z.boolean() }),
+  z.strictObject({ at, command: z.literal('look'), yaw: z.number().finite(), pitch }),
   z.strictObject({ at, command: z.literal('steer'), yaw: z.number().finite().nullable() }),
   z.strictObject({ at, command: z.literal('submit'), intent }),
   z.strictObject({ at, command: z.literal('queue'), intent }),
@@ -73,8 +74,9 @@ export function replayClock(initial: ExperimentalClockState, inputs: readonly z.
         state = next;
         break;
       }
+      case 'look':
       case 'steer': {
-        const next = steer(state, input.yaw);
+        const next = input.command === 'look' ? turnView(state, input.yaw, input.pitch) : steer(state, input.yaw);
         if (next === state) return { ok: false, index, reason: 'unavailable' } as const;
         state = next;
         break;

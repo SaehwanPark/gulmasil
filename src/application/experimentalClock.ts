@@ -104,7 +104,9 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
+  readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   readonly lootIds?: readonly string[] | undefined;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
@@ -128,10 +130,25 @@ export interface ExperimentalClockState {
   readonly enemyTimers: readonly EnemyTimer[];
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 14): ExperimentalClockState {
+/** 정지와 보상 선택 중에는 시선으로 새로운 정보를 얻지 못한다. */
+export function turnView(state: ExperimentalClockState, yaw: number, pitch: number): ExperimentalClockState {
+  if (state.rules < 15 || state.paused || state.game.pendingBossReward || state.game.status !== 'playing' ||
+    !Number.isFinite(yaw) || !Number.isFinite(pitch) || Math.abs(pitch) > 1.25) return state;
+  return { ...state, gaze: { yaw, pitch } };
+}
+
+function entryGaze(game: GameState, first: boolean) {
+  const floor = getCurrentFloorState(game);
+  const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
+  const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
+  return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
+}
+
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 15): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
+    ...(rules >= 15 && { gaze: entryGaze(game, true) }),
     frozen: [],
     publicEvents: publicExperimentalEvents(game, game, game.eventLog),
     timeMs: 0,
@@ -157,7 +174,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 14) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 15) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
@@ -324,6 +341,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
       ...(keep && { keep }),
+      ...(state.gaze && { gaze: state.gaze }),
       heading: state.steering?.yaw ?? null,
       bodyRadius,
       scenarioName: observation.scenarioName,
@@ -875,6 +893,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
   return {
     ...state, game, frozen, queued: undefined, steering: undefined, position: undefined,
+    ...(state.rules >= 15 && getCurrentFloorState(game).map.ground && { gaze: entryGaze(game, false) }),
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(entry => ({
       ...entry, at: entry.at + elapsed,

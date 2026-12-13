@@ -2,19 +2,19 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
-import { advanceExperimentalClock, createExperimentalClock, setExperimentalPaused } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, createExperimentalClock, setExperimentalPaused, turnView } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 
 const content = getNodeContentPack();
 const run = createNewRun('travel-1', content, undefined, 'deep_gauntlet');
-const initial = createExperimentalClock(run);
+const initial = turnView(createExperimentalClock(run), 1.2, -.2);
 const trace = clockTrace.parse(JSON.parse(readFileSync('tests/fixtures/clock-travel.json', 'utf8')));
 
 it.each([50, 13600, 14250])('travel-1 %ims 중간 저장에서 정지 복원 후 같은 탈출 결과를 낸다', at => {
   const first = replayClock(initial, [...trace.filter(input => input.at <= at), { command: 'advance', at }], content);
   if (!first.ok) throw new Error(first.reason);
-  const decoded = decodeAdventure(encodeAdventure(first.state, 1.2, -0.2), content);
+  const decoded = decodeAdventure(encodeAdventure(first.state), content);
   if (!decoded) throw new Error('복원 실패');
   expect(decoded).toMatchObject({ yaw: 1.2, pitch: -0.2, state: { timeMs: at, paused: true } });
   expect(advanceExperimentalClock(decoded.state, at + 60000, content)).toEqual({ ok: true, state: decoded.state });

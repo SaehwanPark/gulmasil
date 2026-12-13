@@ -24,7 +24,7 @@ it('경사 중간에 정지·저장하고 같은 시각에 다시 걸으면 단�
   const halfway = advance(start, 300);
   const view = observeExperimentalClock(halfway, content).observation;
   expect(groundHeight(view.ground, view.position)).toBeCloseTo(0.5);
-  const restored = decodeAdventure(encodeAdventure(halfway, east, 0), content);
+  const restored = decodeAdventure(encodeAdventure(halfway), content);
   if (!restored) throw new Error('경사 복원 실패');
   const end = advance(steer(setExperimentalPaused(restored.state, false), east), 600);
   expect(end).toEqual(advance(start, 600));

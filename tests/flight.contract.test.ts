@@ -33,7 +33,7 @@ it('예고 중 복원해도 급강하가 회피를 따라가지 않으며 전사
   if (!pending.ok) throw new Error(pending.reason);
   const view = observeExperimentalClock(pending.state, pack).observation;
   expect(view.visibleTelegraphs[0]).toMatchObject({ targetPos: view.player.pos, earliestImpactAt: 1400 });
-  const saved = decodeAdventure(encodeAdventure(pending.state, 0, 0), pack);
+  const saved = decodeAdventure(encodeAdventure(pending.state), pack);
   if (!saved) throw new Error('급강하 복원 실패');
   expect(counter(setExperimentalPaused(saved.state, false))).toEqual(counter(pending.state));
 });
