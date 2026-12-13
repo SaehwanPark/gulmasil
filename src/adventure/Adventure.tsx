@@ -75,6 +75,15 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <b>{view.className} Lv.{view.level}</b>　HP {player.hp} / {player.maxHp}
         <div><div style={{ width: `${100 * player.hp / player.maxHp}%` }}/></div>
         <span>MP {player.mana}</span>　<em>ST {player.stamina}</em>
+        {player.statuses.length > 0 && <ul className="conditions" aria-label="상태 효과">
+          {player.statuses.map(({ statusId, remainingTurns }) => {
+            const status = getBrowserContentPack().statuses.get(statusId);
+            const buff = status && status.defenseBonus > 0;
+            return <li key={statusId} data-buff={buff}>
+              {buff ? '↑ 강화' : '↓ 약화'} {status?.name ?? statusId} · {remainingTurns}틱
+            </li>;
+          })}
+        </ul>}
       </aside>
       <header className={view.visibleBoss ? "compact" : ""}>{biome}　{view.currentFloor}층 · {compass[hud.facing]}<br/>
         <small>{(hud.timeMs / 1000).toFixed(1)} s</small>

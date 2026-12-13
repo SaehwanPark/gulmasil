@@ -127,3 +127,6 @@
 
 .crypt footer button.quick[aria-current="true"] { outline: 2px solid #ffce78; outline-offset: 1px; opacity: 1; }
 .pack .melee-comparison { margin: 8px 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.crypt .conditions { display: grid; gap: 3px; padding: 0; margin: 5px 0 0; list-style: none; font-size: 14px; font-weight: 700; }
+.conditions li { border-left: 3px solid; padding: 0 6px; background: #49202e; color: #ffb6a6; }
+.conditions li[data-buff="true"] { background: #133843; color: #98f6eb; }
