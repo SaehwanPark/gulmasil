@@ -9,7 +9,7 @@ import { enterExpedition } from './expedition.ts';
 import { collectOnEntry, primaryAttack, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
-import { seesOutline, sightLane } from './distantBodies.ts';
+import { visibleSamples, sightLane } from './distantBodies.ts';
 import { enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
 import { bodyRadius, cell, crossCell, follow, motionMs, stride, waypoint } from './motion.ts';
@@ -109,7 +109,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   /** 플레이어가 확인한 원거리 명중 시각. 숨은 적의 생존·위치로 갱신하지 않는다. */
@@ -154,7 +154,7 @@ function entryGaze(game: GameState, first: boolean) {
   return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 17): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 18): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -184,7 +184,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 17, gripEnabled = true) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 18, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   if (pack.scenarios.get(game.scenarioId)?.adventureCourse === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
@@ -288,7 +288,8 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
     const pos = enemyCenter(state, enemy);
     const foot = groundHeight(floor.map.ground, pos) + liftOf(enemy);
     const outline = { pos, foot, scale: enemyScale(enemy) };
-    return seesOutline(floor.map, origin, gaze, outline, state.air?.foot) ? [{ id: enemy.id, outline }] : [];
+    const samples = visibleSamples(floor.map, origin, gaze, outline, state.air?.foot);
+    return samples.length ? [{ id: enemy.id, outline, samples }] : [];
   });
 }
 
@@ -327,9 +328,11 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eye, 1.29 + liftOf(enemy));
   });
   const known = new Set(seen.map(e => e.id));
-  const outlines = distantActors(state, origin, known).map(entry => entry.outline);
+  const distant = distantActors(state, origin, known);
+  const outlines = distant.map(entry => entry.outline);
   const floor = getCurrentFloorState(state.game);
-  const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot) : [];
+  const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot,
+    state.rules >= 18 ? distant.flatMap(entry => entry.samples) : []) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
   const meleeTargets = canAim
     ? seen.filter(enemy => {
@@ -650,7 +653,7 @@ function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastI
 export function submitClockIntent(
   state: ExperimentalClockState, intent: ClockIntent, content: ContentPack,
 ): ReturnType<typeof submitExperimentalMove> {
-  if (state.air?.grip || state.air && intent.kind !== 'aim') return { ok: false, reason: 'unavailable' };
+  if (state.air?.grip || state.air && intent.kind !== 'aim' && !(state.rules >= 18 && intent.kind === 'cast')) return { ok: false, reason: 'unavailable' };
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
   // 높이가 있는 지도에서는 대상 ID 명령도 준비 시점에 방향을 확정한다.
   if ('targetId' in intent && getCurrentFloorState(state.game).map.ground) {

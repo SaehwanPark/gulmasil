@@ -18,14 +18,15 @@ export function clearPath(tiles: Tiles, from: Coord, to: Coord) {
   return obstruction(tiles, from, to) === undefined;
 }
 
-/** 선분에서 첫 차단 경계까지의 비율. 비공개 칸은 투사체의 시야 끝이다. */
-export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: readonly (readonly boolean[])[]) {
+/** 선분에서 첫 차단 경계까지의 비율. 비공개 칸은 투사체의 시야 끝이다. visit은 통과한 칸과 정확히 스친 두 모서리 칸을 받는다. */
+export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: readonly (readonly boolean[])[], visit?: (x: number, y: number) => void) {
   let { x, y } = cell(from);
   const dx = to.x - from.x, dy = to.y - from.y;
   const sx = Math.sign(dx), sy = Math.sign(dy);
   let tx = dx ? (x + sx / 2 - from.x) / dx : Infinity;
   let ty = dy ? (y + sy / 2 - from.y) / dy : Infinity;
   const blocked = (i: number, j: number) => {
+    visit?.(i, j);
     const tile = tiles[j]?.[i];
     return (visible && !visible[j]?.[i]) || !tile || tile === 'unknown' || tile === 'wall';
   };

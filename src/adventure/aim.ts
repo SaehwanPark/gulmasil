@@ -28,7 +28,7 @@ export function rayTile(view: View, dx: number, dy: number) {
 export function aimFloor(view: View, yaw: number, pitch: number) {
   if (view.ground) {
     const from = view.position;
-    const height = groundHeight(view.ground, from) + eyeHeight;
+    const height = (view.rules >= 18 && view.foot !== undefined ? view.foot : groundHeight(view.ground, from)) + eyeHeight;
     const dx = Math.sin(yaw) * 16, dy = -Math.cos(yaw) * 16;
     const hit = surfaceHit(view.ground, from, { x: from.x + dx, y: from.y + dy }, height, height + Math.tan(pitch) * 16);
     if (!hit?.floor) return undefined;

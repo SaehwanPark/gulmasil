@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { previewSkill } from '../src/application/skillPreview.ts';
 import { aimFloor } from '../src/adventure/aim.ts';
 import { dangerTiles, threatened } from '../src/adventure/threats.ts';
 import { arcs, contacts } from '../src/application/direct.ts';
@@ -82,4 +83,19 @@ it('능선 뒤의 적 유무가 조준 후보·거부 사유·공개 사건을 �
     return { before, rejected, events: after.state.publicEvents };
   }
   expect(behindRidge(true)).toEqual(behindRidge(false));
+});
+
+it('도약 정점에서 바닥 조준과 전술 지도가 같은 단상 위의 지점을 허용한다', () => {
+  const scene = terrace(4, true, 'pyromancer');
+  const lifted = { ...scene, air: { foot: .63, speed: 0, at: 10, launch: null } };
+  const view = observeExperimentalClock(lifted, pack).observation;
+  const skill = view.skills.find(entry => entry.id === 'flame_nova');
+  if (!skill) throw new Error('지점 기술 누락');
+  const aimed = aimFloor(view, east, -Math.atan(.49 / 3));
+  expect(aimed?.x).toBeCloseTo(7);
+  for (const target of [aimed, { x: 7, y: 4 }]) {
+    if (!target) throw new Error('조준 지점 누락');
+    expect(previewSkill(view, skill, target)).toMatchObject({ error: '', targets: ['guard'] });
+    expect(replayClock(lifted, [{ command: 'submit', at: 0, intent: { kind: 'cast', skillId: skill.id, target } }], pack).ok).toBe(true);
+  }
 });

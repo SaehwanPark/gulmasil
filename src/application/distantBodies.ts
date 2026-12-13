@@ -1,6 +1,6 @@
 import { eyeHeight, groundHeight, surfaceHit } from '../engine/elevation.ts';
 import type { Coord, DungeonMap, Surface } from '../engine/types.ts';
-import { clearPath } from './direct.ts';
+import { clearPath, obstruction } from './direct.ts';
 import { bodyRadius } from './motion.ts';
 
 export interface Outline {
@@ -10,11 +10,12 @@ export interface Outline {
 }
 
 /** 원경은 고정된 논리 시야각을 사용한다. 화면 설정으로 관찰 범위가 바뀌지 않는다. */
-export function seesOutline(map: DungeonMap, origin: Coord, gaze: { yaw: number; pitch: number }, body: Outline, foot = groundHeight(map.ground, origin)) {
+export function visibleSamples(map: DungeonMap, origin: Coord, gaze: { yaw: number; pitch: number }, body: Outline, foot = groundHeight(map.ground, origin)) {
   const dx = body.pos.x - origin.x, dy = body.pos.y - origin.y;
   const distance = Math.hypot(dx, dy);
+  const points: Coord[] = [];
   const eye = foot + eyeHeight;
-  if (!distance || dx * Math.sin(gaze.yaw) - dy * Math.cos(gaze.yaw) < distance * Math.cos(Math.PI / 3)) return false;
+  if (!distance || dx * Math.sin(gaze.yaw) - dy * Math.cos(gaze.yaw) < distance * Math.cos(Math.PI / 3)) return points;
   const edge = bodyRadius * body.scale / distance;
   for (const offset of [0, edge, -edge]) {
     const point = { x: body.pos.x - dy * offset, y: body.pos.y + dx * offset };
@@ -22,14 +23,21 @@ export function seesOutline(map: DungeonMap, origin: Coord, gaze: { yaw: number;
     for (const height of [.65, 1.29, .05]) {
       const end = body.foot + height * body.scale;
       if (Math.abs(Math.atan2(end - eye, distance) - gaze.pitch) > Math.PI / 4) continue;
-      if (!map.ground || !surfaceHit(map.ground, origin, point, eye, end)) return true;
+      if (!map.ground || !surfaceHit(map.ground, origin, point, eye, end)) {
+        points.push(point);
+        break;
+      }
     }
   }
-  return false;
+  return points;
 }
 
 /** 공개 윤곽까지의 좁은 통로만 직선 미리보기에 제공한다. 지형 효과와 통행 속성은 제외한다. */
-export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outline[], foot = groundHeight(map.ground, origin)) {
+export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outline[], foot = groundHeight(map.ground, origin),
+  samples: readonly Coord[] = []) {
+  // 눈높이보다 높은 표본으로 열린 선분은 바닥 중심이 능선 뒤에 숨더라도 실제 표면을 검사한다.
+  const crossed = new Set<number>();
+  for (const point of samples) obstruction(map.tiles, origin, point, undefined, (x, y) => crossed.add(y * map.width + x));
   const cells = new Set<number>();
   for (const { pos } of bodies) {
     const dx = pos.x - origin.x, dy = pos.y - origin.y;
@@ -43,14 +51,15 @@ export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outli
       }
     }
   }
+  for (const index of crossed) cells.add(index);
   return [...cells].flatMap<Coord & { surface: Surface | undefined }>(index => {
     const x = index % map.width, y = Math.floor(index / map.width);
     const point = { x, y };
-    if (map.tiles[y]?.[x] === 'wall' || !clearPath(map.tiles, origin, point)) return [];
+    if (map.tiles[y]?.[x] === 'wall' || !crossed.has(index) && !clearPath(map.tiles, origin, point)) return [];
     const surface = map.ground?.[y]?.[x];
     if (!surface || !map.ground) return [{ x, y, surface: undefined }];
     const { level, riseX, riseY, ceiling } = surface;
-    if (surfaceHit(map.ground, origin, point, foot + eyeHeight, level + eyeHeight)) return [];
+    if (!crossed.has(index) && surfaceHit(map.ground, origin, point, foot + eyeHeight, level + eyeHeight)) return [];
     return [{ x, y, surface: { level, riseX, riseY, ceiling } }];
   });
 }
