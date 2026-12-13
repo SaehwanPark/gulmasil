@@ -274,7 +274,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       level: observation.player.level,
       equipmentPreviews: observation.equipmentPreviews.filter(item => previewIds.has(item.itemId)),
       loot: observation.visibleGroundItems.filter(({ pos }) => observation.visible[pos.y]?.[pos.x])
-        .map(({ item, pos }) => ({ pos, kind: item.kind })),
+        .map(({ item, pos }) => ({ pos, kind: item.kind, defId: item.defId, weaponType: item.weaponType, armorWeight: item.armorWeight })),
       encounters: observation.visibleEncounters.map(entry => entry.pos),
       shop: observation.visibleShop?.pos,
       gold: observation.gold,

@@ -70,3 +70,49 @@ export function weaponModel(part: Part, item: Item) {
     }
   }
 }
+
+/** 받침 높이를 제외한 바닥 모델. 서로 다른 종류는 윤곽부터 구분한다. */
+export function floorModel(part: Part, item: Item & Pick<ItemInstance, 'armorWeight'>) {
+  const gold = 0xffc567;
+  if (item.kind === 'weapon') {
+    const base = weaponShape(item) === 'bow' ? .42 : .05;
+    weaponModel((x, y, z, w, h, d, tint) => part(x, y + base, z, w, h, d, tint), item);
+    return;
+  }
+  if (item.kind === 'armor') {
+    const robe = item.armorWeight === 'robe';
+    const cloak = item.defId.includes('cloak') || item.defId.includes('mantle');
+    const leather = item.defId === 'leather_armor';
+    const cloth = robe ? 0x9772ea : cloak ? 0x399378 : leather ? 0xb56c38 :
+      item.defId === 'obsidian_plate' ? 0x74608f : 0xb6c4db;
+    const hem = robe || cloak ? .2 : .03;
+    part(0, hem + .17, 0, .31, .32, .16, cloth);
+    part(0, hem + .082, 0, .33, .049, .18, 0x4c3028);
+    part(0, hem + .082, .095, .065, .06, .02, gold);
+    part(0, hem + .31, 0, .13, .06, .17, 0x292131);
+    for (const side of [-1, 1]) {
+      part(.19 * side, hem + .26, 0, .107, robe ? .22 : leather ? .065 : .13, .2, cloth);
+      part(.09 * side, hem + .25, .085, .024, .16, .024, gold);
+    }
+    if (robe || cloak) {
+      part(0, .11, 0, .39, .21, .19, cloth);
+      part(0, .029, 0, .42, .035, .21, gold);
+      if (cloak) part(0, .58, 0, .2, .17, .2, cloth);
+    } else if (item.defId === 'chain_mail') {
+      for (let i = 0; i < 4; i++) part(0, .16 + i * .04, .087, .28, .015, .018, 0x47506a);
+    }
+  } else if (item.defId === 'antidote_herb') {
+    for (const side of [-1, 0, 1]) part(side * .085, .14, 0, .073, side ? .17 : .28, .07, side ? 0x78d841 : 0xccf677);
+    part(0, .074, 0, .21, .05, .09, gold);
+  } else if (item.defId === 'scroll_of_purification') {
+    part(0, .17, 0, .23, .26, .05, 0xffebc0);
+    for (const y of [.05, .29]) part(0, y, 0, .31, .075, .09, gold);
+    part(0, .17, .03, .08, .08, .03, 0xb53d37);
+  } else {
+    const liquid = item.defId === 'mana_potion' ? 0x478eff : item.defId === 'elixir_of_vigor' ? 0x47d997 : 0xf44368;
+    part(0, .12, 0, .22, .205, .22, liquid);
+    part(0, .245, 0, .095, .086, .095, 0xffedc7);
+    part(0, .302, 0, .13, .05, .13, gold);
+    if (item.defId === 'greater_healing_potion') part(0, .12, 0, .23, .04, .23, gold);
+  }
+}

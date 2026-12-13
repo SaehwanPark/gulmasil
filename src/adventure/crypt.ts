@@ -1,3 +1,4 @@
+import { floorModel, weaponShape } from './models.ts';
 import { stoneMap } from './stone.ts';
 import { position, reactionPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
@@ -158,10 +159,26 @@ export function createCrypt(canvas: HTMLCanvasElement) {
           tile === 'poison_cloud' ? 0xa0d668 : 0xf46138, true);
       }
     }));
-    for (const { pos: { x, y }, kind } of view.loot) {
-      box(x, 0.12, y, 0.22, 0.2, 0.22, kind === 'consumable' ? 0xd24662 : 0x5788bb);
-      box(x, 0.24, y, 0.12, 0.06, 0.12, 0xffda77, true);
+    fade = undefined;
+    highlight = 0;
+    const piles = new Map<string, typeof view.loot>();
+    for (const item of view.loot) {
+      const key = item.pos.x + ',' + item.pos.y;
+      piles.set(key, [...(piles.get(key) ?? []), item]);
     }
+    for (const pile of piles.values()) pile.slice(0, 4).forEach((item, index) => {
+      const { x, y } = item.pos;
+      const stacked = pile.length > 1;
+      const offset = stacked ? (index % 2 ? .19 : -.19) : 0;
+      const z = y + (pile.length > 2 ? (index < 2 ? -.18 : .18) : 0);
+      actor.position.set(x + offset, .026, z);
+      actor.scale.setScalar(stacked ? .62 : .84);
+      const side = weaponShape(item) === 'bow' ? Math.PI / 2 : 0;
+      actor.rotation.set(0, Math.atan2(p.x - x, p.y - y) + side - .28, 0);
+      actor.updateMatrix();
+      floorModel((a, b, c, w, h, d, tint) => box(a, b, c, w, h, d, tint, false, true), item);
+      box(x + offset, .02, z, stacked ? .18 : .28, .018, .078, 0xf5c673, true);
+    });
     for (const { x, y } of view.encounters) {
       box(x, 0.22, y, 0.45, 0.44, 0.45, 0x696272);
       box(x, 0.5, y, 0.56, 0.12, 0.56, 0x998799);
