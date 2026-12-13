@@ -216,6 +216,9 @@ for (const [scenario, hero, goal] of [
 }
 
 test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한다', async ({ page }) => {
+  // 여러 번의 페이지 전환과 WebGL 초기화를 포함한다. 게임의 논리 시간은 고정한다.
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 960, height: 540 });
   const prefix = process.env.VITE_GULMASIL_PROBE === '1' ? 'gulmasil:probe' : 'gulmasil';
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-1');
@@ -234,10 +237,15 @@ test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한�
   await expect(page.getByText('화염 정령 Lv.1')).toBeVisible();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
-  for (const key of 'aaaaa' + 'w'.repeat(17) + 'dddddeaaaaa' + 's'.repeat(17) + 'ddddde') {
-    await page.keyboard.down(key);
+  // 500ms 이상 프레임이 비면 자동 정지하므로 긴 이동만 나눠 진행한다.
+  for (const direction of ['w', 's']) {
+    for (const [key, duration] of [['a', 1500], [direction, 5100], ['d', 1500]] as const) {
+      await page.keyboard.down(key);
+      for (let left = duration; left > 0; left -= 450) await page.clock.fastForward(Math.min(left, 450));
+      await page.keyboard.up(key);
+    }
+    await page.keyboard.press('e');
     await page.clock.fastForward(300);
-    await page.keyboard.up(key);
   }
   await expect(page.getByRole('heading', { name: '연습 · 탈출 성공' })).toBeVisible();
   expect(await full()).toBe(saved);
