@@ -19,7 +19,7 @@ export function weaponShape(item: Item) {
 }
 
 /** 손잡이 중심 기준. 바닥에서도 같은 비율과 재질을 사용한다. */
-export function weaponModel(part: Part, item: Item) {
+export function weaponModel(part: Part, item: Item, loaded = true) {
   const shape = weaponShape(item);
   const gold = 0xe9b458;
   const steel = item.defId.startsWith('obsidian') ? 0x755ba7 : item.defId === 'rusty_dagger' ? 0xbc6d46 : 0xb7c6db;
@@ -33,11 +33,11 @@ export function weaponModel(part: Part, item: Item) {
       part(0, i * 0.073, i * i * 0.005, 0.036, 0.08, 0.05, i % 4 ? wood : gold);
     }
     part(0, 0, 0.13, 0.005, 0.75, 0.005, 0xf1dcac);
-    part(0.028, 0.067, -0.04, 0.012, 0.012, 0.44, 0xeac788);
+    if (loaded) part(0.028, 0.067, -0.04, 0.012, 0.012, 0.44, 0xeac788);
   } else if (shape === 'crossbow') {
     part(0, .11, -.1, .08, .09, .52, wood);
     part(0, .13, -.3, .53, .046, .06, steel);
-    part(0, .17, -.15, .02, .02, .55, gold);
+    if (loaded) part(0, .17, -.15, .02, .02, .55, gold);
     for (const side of [-1, 1]) part(.24 * side, .13, -.25, .04, .04, .12, gold);
   } else if (shape === 'sword' || shape === 'greatsword' || shape === 'dagger') {
     const length = shape === 'dagger' ? .21 : shape === 'greatsword' ? .49 : .4;

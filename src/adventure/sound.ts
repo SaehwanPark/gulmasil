@@ -1,3 +1,4 @@
+import type { Cue } from './skillLight.ts';
 import type { Coord } from '../engine/types.ts';
 import { frequencies, type Mix, type Material, type Family } from './feel.ts';
 import type { View } from './crypt.ts';
@@ -113,6 +114,30 @@ export function createSound() {
       const pan = side * 0.13;
       voice(126 + side * 9, 54, 0.16, level(mix) * 0.053, pan, 'sine');
       voice(surface, 320, 0.19, level(mix) * 0.14, pan, 'noise');
+    },
+    /** 준비 마찰음과 성공 시의 본음을 분리한다. 빗나가면 충돌음을 내지 않는다. */
+    skill([action, , hz]: Cue, mix: Mix, release: boolean, pan = 0) {
+      const gain = .083 * level(mix);
+      if (!gain) return;
+      const metal = action === 'bash' || action === 'guard' || action === 'hammer' || action === 'throw';
+      const bow = action === 'arrow' || action === 'pierce' || action === 'volley' || action === 'dart';
+      const chime = action === 'heal' || action === 'barrier' || action === 'focus';
+      if (!release) {
+        voice(hz, hz * (action === 'throw' ? 4 : bow ? 1.35 : 2), .24, gain * .65, pan, chime ? 'sine' : 'noise');
+        if (action === 'throw' || action === 'spin') voice(hz * 2, hz / 2, .29, gain * .5, pan, 'triangle');
+        return;
+      }
+      if (metal) {
+        voice(hz * 3, hz * 2.8, .26, gain, pan, 'triangle');
+        voice(155, 46, .17, gain * 1.5, pan, 'sine');
+      } else if (chime) {
+        voice(hz, hz * 1.5, .36, gain, pan, 'sine');
+        voice(hz * 1.5, hz * 2, .42, gain * .6, pan, 'sine');
+      } else {
+        voice(hz, hz * (bow ? .21 : .48), bow ? .115 : .29, gain, pan, 'triangle');
+        voice(hz * 5, hz * .52, action === 'storm' ? .43 : .21, gain * 1.6, pan, 'noise');
+        if (action === 'volley') for (const side of [-1, 1]) voice(hz + side * 85, 180, .18, gain * .6, side * .55, 'triangle');
+      }
     },
     play(family: Family, mix: Mix, target?: Material, pan = 0) {
       const gain = 0.06 * level(mix);

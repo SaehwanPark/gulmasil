@@ -179,7 +179,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (warning) {
       sound.play('spell', mix, undefined, bearing(view.player.pos, warning.targetPos, yaw));
     }
-    if (strike && !before.attack && snapshot.attack) sound.play(strike.family, mix);
+    if (strike && !before.attack && snapshot.attack) {
+      if (strike.cue) sound.skill(strike.cue, mix, false);
+      else sound.play(strike.family, mix);
+    }
+    if (strike?.cue && strike.burst && before.attack && !snapshot.attack) {
+      sound.skill(strike.cue, mix, true, bearing(strike.origin, strike.burst.center, yaw));
+    }
     if (strike && before.attack && !snapshot.attack && strike.hits[0]) {
       const hit = strike.hits[0];
       sound.play(strike.family, mix, hit.material, bearing(view.player.pos, hit.pos, yaw));
@@ -554,7 +560,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const target = state.timeMs + elapsed;
     while (!state.paused && !view.pendingBossReward && view.status === 'playing' && state.timeMs < target) {
       const left = target - state.timeMs;
-      advance(auto ? Math.min(left, 20, Math.max(1, state.playerReadyAt - state.timeMs)) : left);
+      // 지연 프레임도 예약 시작과 효과를 각각 관찰해 준비 동작과 발동음 누락을 막는다.
+      const boundary = state.pendingAction?.impactAt ?? (state.queued ? state.playerReadyAt : target);
+      const slice = Math.min(left, Math.max(1, boundary - state.timeMs));
+      advance(auto ? Math.min(slice, 20, Math.max(1, state.playerReadyAt - state.timeMs)) : slice);
     }
   }, 20);
   let frame = 0;

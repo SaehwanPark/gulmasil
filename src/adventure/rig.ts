@@ -30,14 +30,56 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     equipment.setMatrixAt(equipment.count, matrix);
     equipment.setColorAt(equipment.count++, color.setHex(tint));
   }
+  /** 준비 중 화면 안에서만 비행한다. 충돌 여부와 효과 지점은 공개 사건을 기다린다. */
+  function projectile({ cue, spin, reach }: Motion, side: number) {
+    if (!cue) return;
+    const [action, tint] = cue;
+    const flight = Math.min(1, reach * reach);
+    pivot.position.set(side * (1 - reach), -.19 * (1 - reach), -.69 - 1.82 * flight);
+    pivot.rotation.set(0, 0, 0);
+    if (action === 'flask') {
+      pivot.position.y += .28 * Math.sin(flight * Math.PI);
+      pivot.rotation.z = spin * Math.PI;
+    }
+    pivot.updateMatrix();
+    if (action === 'flask') {
+      part(0, 0, 0, .125, .14, .125, tint);
+      part(0, .09, 0, .055, .06, .055, 0xffddaa);
+    } else if (action === 'bolt' || action === 'lance') {
+      part(0, 0, 0, .095, .095, action === 'bolt' ? .1 : .58, tint);
+      part(0, 0, .08, .049, .049, .17, 0xffefa5);
+    } else if (action === 'arrow' || action === 'volley' || action === 'dart' || action === 'pierce') {
+      for (const lane of action === 'volley' ? [-1, 0, 1] : [0]) {
+        pivot.rotation.y = -.19 * lane;
+        pivot.updateMatrix();
+        part(lane * flight * .36, 0, 0, .018, .018, action === 'pierce' ? .76 : .32, tint);
+        part(lane * flight * .36, 0, -.16, .044, .044, .055, tint);
+      }
+    }
+  }
   function hands(weapon: View['weapon'], family: Family, motion: Motion | undefined, aspect: number, stride: number) {
-    const swing = motion?.swing ?? 0, kick = motion?.kick ?? 0;
+    const action = motion?.cue?.[0];
+    const tint = motion?.cue?.[1] ?? 0xffdf96;
+    const reach = motion?.reach ?? 0;
+    const spin = motion?.spin ?? 0;
+    const archery = action === 'arrow' || action === 'pierce' || action === 'volley';
+    const shield = action === 'bash' || action === 'throw' || action === 'guard';
+    const swing = shield ? 0 : motion?.swing ?? 0;
+    const kick = motion?.kick ?? 0;
     const side = Math.min(0.39, aspect * 0.24);
     equipment.count = 0;
     pivot.position.set(-side, -0.37 + stride * 0.018, -0.6);
     pivot.rotation.set(-0.2, 0.55, -0.22);
+    if (shield) {
+      const flying = action === 'throw';
+      const depth = flying ? 1.92 * reach ** 2 : action === 'bash' ? .32 * reach : 0;
+      pivot.position.set(-side * (1 - reach * (flying ? 1 : .75)),
+        -.37 + reach * (flying ? .34 : .23), -.6 - depth + .045 * kick);
+      pivot.rotation.set(-.2 + (flying ? reach * .85 : 0), .55 * (1 - reach),
+        -.22 + (flying ? spin * Math.PI * 2 : .22 * reach));
+    }
     pivot.updateMatrix();
-    if (family !== 'bow') {
+    if (family !== 'bow' || shield) {
       for (let i = -3; i <= 3; i++) {
         const height = 0.39 - Math.abs(i) * 0.035;
         part(i * 0.055, 0, 0, 0.055, height, 0.045, 0xa58452);
@@ -46,15 +88,36 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
       for (const i of [-2, -1, 1, 2]) {
         part(i * 0.055, 0.152 - Math.abs(i) * 0.017, 0.038, 0.016, 0.016, 0.012, 0xe8c37d);
       }
-      part(0, 0, 0.05, 0.09, 0.1, 0.05, 0xdeaf5e);
+      part(0, 0, 0.05, 0.09, 0.1, 0.05, shield ? tint : 0xdeaf5e);
     }
     const ranged = family === 'bow' || family === 'spell';
     pivot.position.set(side - stride * 0.016 - swing * (ranged ? 0.08 : 0.29), -0.385 - stride * 0.022 + swing * 0.17, -0.59 - swing * 0.1 + kick * 0.055);
     pivot.rotation.set(-0.46 - swing * (ranged ? 0.29 : 0.85) + kick * 0.23, -0.42, -0.26 + stride * 0.055 + swing * (ranged ? 0.2 : 1.3));
+    if (action === 'sweep' || action === 'spin') {
+      pivot.rotation.z += reach * (action === 'spin' ? 2.1 : 1.1);
+      pivot.position.x -= .15 * reach;
+    } else if (action === 'stab') {
+      pivot.rotation.x -= .7 * reach;
+      pivot.position.z -= .34 * reach;
+    } else if (action === 'chop' || action === 'hammer') {
+      pivot.position.y += reach * .23;
+      pivot.rotation.z -= swing;
+    } else if (action === 'heal' || action === 'barrier' || action === 'cry' || action === 'focus') {
+      pivot.position.y += .14 * reach;
+      pivot.rotation.z += .45 * reach;
+    }
     pivot.updateMatrix();
     part(0, -0.1, 0, 0.09, 0.24, 0.095, 0x59392b);
     part(0, -0.012, 0, 0.11, 0.048, 0.11, 0x927354);
-    if (weapon) weaponModel(part, weapon);
+    if (action === 'hammer') {
+      part(0, .21, 0, .05, .42, .05, 0x814c28);
+      part(0, .4, 0, .32, .15, .15, tint);
+    } else if (archery) {
+      const bow = weapon?.weaponType === 'bow' ? weapon
+        : { kind: 'weapon', weaponType: 'bow', defId: 'hunting_bow' } as const;
+      weaponModel(part, bow, reach === 0);
+    } else if (weapon && action !== 'flask' && action !== 'dart') weaponModel(part, weapon);
+    if (motion?.cue && reach > 0 && motion.seconds === 0) projectile(motion, side);
     equipment.instanceMatrix.needsUpdate = true;
     if (equipment.instanceColor) equipment.instanceColor.needsUpdate = true;
   }
@@ -75,7 +138,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
       matrix.setPosition(enemy.pos.x + (dz * spread - dx * back) / speed,
         0.8 + (t + 0.035) * (1 + (1 + (i % 4)) * Math.sin(angle)) - 5 * t * t, enemy.pos.y - (dx * spread + dz * back) / speed);
       sparks.setMatrixAt(i, matrix);
-      sparks.setColorAt(i, color.setHex(i % 3 ? colors[strike.family] : 0xfff4cd));
+      sparks.setColorAt(i, color.setHex(i % 3 ? strike.cue?.[1] ?? colors[strike.family] : 0xfff4cd));
       sparks.count++;
     }
     sparks.instanceMatrix.needsUpdate = true;
