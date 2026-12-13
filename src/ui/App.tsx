@@ -1,3 +1,4 @@
+import { supportsMode } from '../application/scenarioAccess.ts';
 import { trapDialogTab } from './dialogFocus.ts';
 import type { Launch } from '../application/launch.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -99,7 +100,7 @@ export function App({ launch }: { launch: Launch }) {
     [contentPack],
   );
   const scenarioList = useMemo(
-    () => [...contentPack.scenarios.values()],
+    () => [...contentPack.scenarios.values()].filter(sc => supportsMode(sc, 'classic')),
     [contentPack],
   );
   const [seedInput, setSeedInput] = useState(launch.seed);

@@ -1,3 +1,4 @@
+import { supportsMode } from '../application/scenarioAccess.ts';
 import { AdventureHistory } from './AdventureHistory.tsx';
 import { useState } from 'react';
 import type { ContentPack } from '../content/schema.ts';
@@ -21,7 +22,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
           {(['adventure', 'classic'] as const).map(key => <label key={key}>
             <input type="radio" name="mode" value={key} checked={key === mode} onChange={() => {
               setMode(key);
-              if (key === 'adventure' && !selected?.adventure) setScenario('deep_campaign');
+              if (!supportsMode(selected, key)) setScenario('');
             }}/>
             <b>{key === 'classic' ? '클래식' : '모험'}</b>
             <small>{key === 'classic' ? '턴제 · 위에서 보는 던전' : '실시간 · 3D 1인칭 던전'}</small>
@@ -40,8 +41,9 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
       </fieldset>
       <label htmlFor="journey">시나리오</label>
       <select name="scenario" id="journey" value={scenario} onChange={e => setScenario(e.target.value)}>
-        {[...content.scenarios.values()].map(sc => <option key={sc.id} value={sc.id} disabled={adventure && !sc.adventure}>
-          {sc.name} · {sc.totalFloors}{sc.graph ? '개 지역' : '층'}{!sc.adventure && ' (클래식 전용)'}
+        {!selected && <option disabled value="">이 모드에서 사용할 시나리오를 선택하세요</option>}
+        {[...content.scenarios.values()].map(sc => <option key={sc.id} value={sc.id} disabled={!supportsMode(sc, mode)}>
+          {sc.name} · {sc.totalFloors}{sc.graph ? '개 지역' : '층'}{!sc.adventure && ' (클래식 전용)'}{sc.classic === false && ' (모험 전용)'}
         </option>)}
       </select>
       <p>{selected?.description}</p>
@@ -51,7 +53,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
         <button type="button" onClick={() => setSeed(crypto.getRandomValues(new Uint32Array(1)).join(''))}>무작위</button>
       </div>
       <p>{adventure ? 'WASD 이동 · 방향키 시점 · P 정지 · WebGL 2 필요' : '방향키 이동 · M 메뉴 및 저장 불러오기 · ? 도움말'}</p>
-      <button className="begin" disabled={!seed.trim()}>{adventure ? '모험' : '클래식'} 시작</button>
+      <button className="begin" disabled={!selected || !seed.trim()}>{adventure ? '모험' : '클래식'} 시작</button>
       <small>런 도중에는 플레이 방식을 바꿀 수 없습니다.</small>
       <AdventureHistory/>
     </form>

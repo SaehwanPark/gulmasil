@@ -1,3 +1,4 @@
+import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/step.ts';
 import { cell, fits } from './motion.ts';
 import { sameCoord } from '../engine/types.ts';
@@ -105,10 +106,9 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const { clock, yaw, pitch } = parsed.data;
   const decoded = deserializeSave(parsed.data.game);
   if (!decoded.ok) return undefined;
-  // 기존 세 시나리오의 규칙 번호와 기한은 팩 갱신 뒤에도 유지한다.
-  const legacy = parsed.data.rules === 1 && ['1.1.3.2.2.1', '1.1.4.2.2.1'].includes(decoded.state.contentVersion);
-  const game = (legacy || decoded.state.contentVersion === '1.1.4.2.3.1') && content.version === '1.1.5.2.4.1'
-    ? { ...decoded.state, contentVersion: content.version } : decoded.state;
+  if (!compatibleAdventurePack(decoded.state.contentVersion, content.version,
+    decoded.state.scenarioId, parsed.data.rules)) return undefined;
+  const game = { ...decoded.state, contentVersion: content.version };
   const scenario = content.scenarios.get(game.scenarioId);
   const time = clock.timeMs;
   if (clock.lootIds) {
@@ -117,7 +117,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
       game.pendingBossReward || clock.queued || new Set(clock.lootIds).size !== clock.lootIds.length ||
       clock.lootIds.some(id => !here?.some(entry => entry.item.id === id))) return undefined;
   }
-  if (!scenario?.adventure || game.contentVersion !== content.version || game.status !== 'playing' ||
+  if (!scenario || !supportsMode(scenario, 'adventure') || game.status !== 'playing' ||
     game.rng.seed !== game.seed || game.rng.state < 0 || game.rng.state > 0xffffffff ||
     game.floors.some(floor => floor.enemies.some(enemy => !content.enemies.has(enemy.kind))) ||
     game.maxFloorReached < game.currentFloor || game.maxFloorReached > game.totalFloors ||

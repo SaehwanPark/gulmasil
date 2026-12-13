@@ -1,3 +1,4 @@
+import { supportsMode } from './scenarioAccess.ts';
 import type { Ground } from '../engine/elevation.ts';
 import { groundWaypoint } from './ground.ts';
 import { z } from 'zod';
@@ -980,6 +981,9 @@ export class GameSession {
   ) {
     this.content = content;
     this.majorRewardRepeatWeighting = majorRewardRepeatWeighting;
+    if (!supportsMode(this.content.scenarios.get(scenarioId), 'classic')) {
+      throw new Error('지원하지 않는 클래식 시나리오입니다.');
+    }
     this.state = createNewRun(
       seed,
       content,
@@ -999,6 +1003,9 @@ export class GameSession {
     runIdOverride?: string,
     unlimitedInventory = false,
   ): PlayerObservation {
+    if (!supportsMode(this.content.scenarios.get(scenarioId), 'classic')) {
+      throw new Error('지원하지 않는 클래식 시나리오입니다.');
+    }
     this.state = createNewRun(
       seed,
       this.content,
@@ -1282,6 +1289,9 @@ export class GameSession {
     const loaded = deserializeSave(raw);
     if (!loaded.ok) {
       return loaded;
+    }
+    if (!supportsMode(this.content.scenarios.get(loaded.state.scenarioId), 'classic')) {
+      return { ok: false, message: '지원하지 않는 클래식 시나리오입니다.' };
     }
     this.state = loaded.state;
     return { ok: true, observation: this.observe() };

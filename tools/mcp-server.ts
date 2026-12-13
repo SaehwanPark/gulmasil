@@ -1,3 +1,4 @@
+import { supportsMode } from '../src/application/scenarioAccess.ts';
 import { clockTrace } from '../src/application/clockReplay.ts';
 import { openClockSession, runClockBatch, type ClockSession } from '../src/application/clockSession.ts';
 import { observeExperimentalClock } from '../src/application/experimentalClock.ts';
@@ -91,6 +92,7 @@ export function createGulmasilMcpServer(): McpServer {
       classId: z.string().min(1).default('warrior'),
     },
     async ({ seed, scenarioId, classId, mode }) => {
+      if (!supportsMode(pack.scenarios.get(scenarioId), mode)) return clockReply({ reason: 'invalid_run' }, true);
       const sessionId = `session-${nextSessionCounter}`;
       nextSessionCounter += 1;
       if (mode === 'adventure') {
@@ -102,7 +104,7 @@ export function createGulmasilMcpServer(): McpServer {
       }
       const session = new GameSession(
         seed,
-        getNodeContentPack(),
+        pack,
         undefined,
         scenarioId,
         classId,
