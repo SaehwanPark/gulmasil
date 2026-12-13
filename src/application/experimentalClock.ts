@@ -100,7 +100,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   readonly lootIds?: readonly string[] | undefined;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
@@ -124,7 +124,7 @@ export interface ExperimentalClockState {
   readonly enemyTimers: readonly EnemyTimer[];
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 11): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 12): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -904,7 +904,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     const arrived: GameState = { ...state.game, turn, eventLog: [...state.game.eventLog, ...events],
       ...(result.kind === 'victory' ? { status: 'victory' } : result.changes) };
     const game = state.rules >= 11 && arrived.floors.length > state.game.floors.length
-      ? enterExpedition(arrived, content) : arrived;
+      ? enterExpedition(arrived, content, state.rules) : arrived;
     const next = result.kind === 'victory' ? { ...cleared, game, queued: undefined } : enterFloor(cleared, game);
     return { ...next, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
   }

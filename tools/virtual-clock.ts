@@ -8,7 +8,7 @@ import {
   createExperimentalClock,
   claimExperimentalReward,
   observeExperimentalClock,
-  submitExperimentalMelee,
+  submitClockIntent,
   submitExperimentalMove,
 } from '../src/application/experimentalClock.ts';
 
@@ -63,7 +63,7 @@ if (options.move) {
   state = move.state;
 }
 if (options.target) {
-  const attack = submitExperimentalMelee(state, options.target, content);
+  const attack = submitClockIntent(state, { kind: 'melee', targetId: options.target }, content);
   if (!attack.ok) throw new Error(`공격 거부: ${attack.reason}`);
   state = attack.state;
 }

@@ -220,6 +220,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (old.currentFloor !== view.currentFloor) {
       stopWalking();
       clearSelection();
+      if (view.ground) {
+        yaw = view.player.pos.y > 6 ? 0 : Math.PI;
+        pitch = defaultPitch;
+      }
       const down = view.currentFloor > old.currentFloor;
       flight = settings.reduced || view.currentNodeId ? undefined : { down, start: state.timeMs };
       note = view.currentNodeId ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';

@@ -1,0 +1,6 @@
+[
+  {"at":0,"command":"submit","intent":{"kind":"portal","action":{"type":"travel_portal","portalId":"sc_hub-portal-2-sc_storm_1"}}},
+  {"at":350,"command":"submit","intent":{"kind":"move","dir":"n"}},
+  {"at":650,"command":"submit","intent":{"kind":"aim","attack":"shoot","yaw":0,"pitch":-0.11}},
+  {"at":950,"command":"advance"}
+]

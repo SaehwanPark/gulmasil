@@ -268,7 +268,7 @@ export const ScenarioZoneSchema = z.object({
 });
 
 export const ScenarioNodeSchema = z.object({
-  adventureLayout: z.literal('sanctuary').optional(),
+  adventureLayout: z.enum(['sanctuary', 'pass']).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
   biome: z.enum(['crypt', 'fungal_cavern', 'obsidian_sanctum']).default('crypt'),
@@ -895,6 +895,13 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             `scenarios[${i}].graph.nodes[${nIdx}].id`,
             `중복된 그래프 노드 ID입니다: "${node.id}"`,
           );
+        }
+        if (node.adventureLayout === 'pass' && (node.mapWidth < 21 || node.mapHeight < 28 ||
+          node.isHub || node.isExit || node.bossEnemyId || node.placeShop || node.placeForge ||
+          sc.graph.edges.filter(e => e.fromNodeId === node.id).length !== 1 ||
+          sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
+            '고개는 21×28 이상, 양방향 입구와 전진 관문 하나씩이 필요합니다.');
         }
         if (node.adventureLayout === 'sanctuary' && (node.mapWidth < 21 || node.mapHeight < 22 ||
           !node.bossEnemyId || node.isHub || node.isExit || node.placeShop || node.placeForge ||

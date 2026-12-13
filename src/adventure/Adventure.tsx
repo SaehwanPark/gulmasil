@@ -125,6 +125,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <b>G U L M A S I L · 3D 모험</b>
         <h1>{view.zoneName ?? biome}</h1>
         <Warning {...hud}/>
+        {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
+          <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         <p>{hud.note}</p>
         <dl className="shortcuts">
           {[
@@ -153,6 +155,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
         </div>
       </section> : <footer>
         <Warning {...hud}/>
+        {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
+          <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (prompt ? key('KeyE') + ' ' + prompt : objective(view))}</p>
         {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} 사격</button>}
         {view.skills.map((skill, index) => <button className="quick" aria-current={hud.slot === index} key={skill.id} disabled={!skill.usableNow}
