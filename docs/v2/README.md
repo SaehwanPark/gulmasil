@@ -15,7 +15,7 @@ MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark
 
 ## 첫 원정의 작업 순서
 
-[마을·야외·성소 설계](EXPEDITION.md)와 [공간 규칙·검증 계획](EXPEDITION_RULES.md)은 v2.11.0 이후 모험 모드의 후속 목표다. 기존 평면 보행을 한 위치에 보행면 하나를 둔 고저차 지형으로 확장한다. 클래식과 기존 저장 규칙은 보존한다. 진행 상황은 [총괄 #228](https://github.com/SaehwanPark/gulmasil/issues/228)에서 확인한다.
+[마을·야외·성소 설계](EXPEDITION.md)와 [공간 규칙·검증 계획](EXPEDITION_RULES.md)에서 제안한 첫 원정을 결사대 거점과 폭풍의 성채에 적용했다. [첫 원정 검증](../audit/expedition.md)에 v2.18.1의 직업별 결과와 화면, 재현 절차를 기록했다. 클래식과 기존 저장 규칙은 보존한다. 진행 상황은 [총괄 #228](https://github.com/SaehwanPark/gulmasil/issues/228)에서 확인한다.
 
 | 작업 | 선행 작업 |
 | --- | --- |
