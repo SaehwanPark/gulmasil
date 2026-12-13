@@ -2,7 +2,7 @@ import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { z } from 'zod';
 import type { ContentPack } from '../content/schema.ts';
 import { createNewRun, ENGINE_VERSION } from '../engine/step.ts';
-import { advanceExperimentalClock, startAdventure, type ExperimentalClockState } from './experimentalClock.ts';
+import { advanceExperimentalClock, setExperimentalPaused, startAdventure, type ExperimentalClockState } from './experimentalClock.ts';
 import { clockTrace, replayClock, replayLimit } from './clockReplay.ts';
 
 /** 입력 기록의 버전 허용 목록과 재생 규칙을 함께 관리한다. */
@@ -76,7 +76,7 @@ export function openClockSession(raw: unknown, content: ContentPack, restore: bo
   if (JSON.stringify(paused).length > replayLimit.saveChars) return undefined;
   return {
     inputChars: inputChars(paused.inputs),
-    state: { ...replay.state, steering: undefined, paused: true },
+    state: setExperimentalPaused(replay.state, true),
     save: paused,
   };
 }

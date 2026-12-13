@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { openClockSession } from '../src/application/clockSession.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { setExperimentalPaused, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { withAdventureProbe } from '../src/content/probe.ts';
-import { createNewRun } from '../src/engine/step.ts';
+import { createNewRun, ENGINE_VERSION } from '../src/engine/step.ts';
 
 const pack = withAdventureProbe(getNodeContentPack());
 const start = startAdventure(createNewRun('ledge-1', pack, undefined, 'ledge_probe'), pack);
@@ -57,4 +58,14 @@ it('낮은 천장과 몸체가 닿으면 상승이 멈추고 다시 지면에 �
   expect(top.air?.foot).toBeCloseTo(1.2);
   expect(top.air?.speed).toBe(0);
   expect(run([{ command: 'advance', at: 300 }], top).air).toBeUndefined();
+});
+
+it('공개 입력 기록을 정점에서 복원하면 손을 뗀 상태로 착지해 다시 도약할 수 있다', () => {
+  const session = openClockSession({
+    schema: 1, mode: 'adventure', version: ENGINE_VERSION, contentVersion: pack.version,
+    seed: 'ledge-1', scenarioId: 'ledge_probe', classId: 'warrior', inputs: [press, { command: 'advance', at: 300 }], timeMs: 300,
+  }, pack, true);
+  if (!session) throw new Error('입력 복원 실패');
+  const next = run([{ command: 'resume', at: 300 }, { ...press, at: 600 }], session.state);
+  expect(next.air?.speed).toBeGreaterThan(0);
 });
