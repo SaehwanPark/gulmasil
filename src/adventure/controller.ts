@@ -560,7 +560,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const target = state.timeMs + elapsed;
     while (!state.paused && !view.pendingBossReward && view.status === 'playing' && state.timeMs < target) {
       const left = target - state.timeMs;
-      advance(auto ? Math.min(left, 20, Math.max(1, state.playerReadyAt - state.timeMs)) : left);
+      // 지연 프레임도 예약 시작과 효과를 각각 관찰해 준비 동작과 발동음 누락을 막는다.
+      const boundary = state.pendingAction?.impactAt ?? (state.queued ? state.playerReadyAt : target);
+      const slice = Math.min(left, Math.max(1, boundary - state.timeMs));
+      advance(auto ? Math.min(slice, 20, Math.max(1, state.playerReadyAt - state.timeMs)) : slice);
     }
   }, 20);
   let frame = 0;

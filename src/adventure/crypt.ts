@@ -61,6 +61,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     magic.intensity = cue?.intensity ?? 0;
     if (!cue || !strike) return;
     const { center, t, tint, radius, charge } = cue;
+    const action = strike.cue?.[0];
     magic.color.setHex(tint);
     // 모델 속에 빛이 묻히지 않도록 시전자 쪽 면을 비춘다.
     const dx = strike.origin.x - center.x, dz = strike.origin.y - center.y;
@@ -70,11 +71,21 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     const size = charge ? 0.009 + 0.009 * t : (dx === 0 && dz === 0 ? 0.025 : 0.069) * (1 - t);
     for (let i = 0; i < 32; i++) {
       const angle = i * Math.PI / 16 + (charge ? -t : t) * 1.6;
-      const x = center.x + radius * Math.cos(angle);
-      const z = center.y + radius * Math.sin(angle);
+      const ring = action === 'storm' ? radius * (.4 + (i % 6) * .12)
+        : action === 'blast' ? radius * 1.45 : action === 'focus' ? .55 : radius;
+      const x = center.x + ring * Math.cos(angle);
+      const z = center.y + ring * Math.sin(angle);
       const h = charge ? 0.68 + 0.045 * Math.sin(4 * angle + t * 5)
         : 0.16 + Math.sqrt(t) * (0.56 + (i % 4) * 0.41);
-      box(x, h, z, size, size * (i % 4 ? 1 : 3.2), size, i % 4 ? tint : 0xfff5ce, true);
+      if (!charge && action === 'heal') {
+        box(x, h, z, size * 4, size, size, tint, true);
+        box(x, h, z, size, size * 4, size, tint, true);
+      } else if (!charge && (action === 'barrier' || action === 'guard')) {
+        box(x, .72, z, size, (1 - t) * .95, size, tint, true);
+      } else {
+        const height = action === 'cry' || action === 'spin' ? .72 : action === 'storm' ? 1.7 - h : h;
+        box(x, height, z, size, size * (i % 4 ? 1 : 3.2), size, i % 4 ? tint : 0xfff5ce, true);
+      }
       if (!charge && i % 2 === 0) {
         box(x, 0.09, z, size * 1.8, size * 0.5, size * 1.8, tint, true);
       }

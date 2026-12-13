@@ -36,7 +36,7 @@ export const frequencies = { bone: 760, metal: 1280, organic: 220, stone: 410, s
 export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: Walks): Strike | undefined {
   const { attack, observation: view } = after;
   if (attack) return { ...attack, cue: after.pendingSkill ? skillCue(after.pendingSkill) : undefined,
-    casting: after.pendingRanged !== undefined && after.pendingRanged !== 'shoot' && after.pendingRanged !== 'melee',
+    casting: after.pendingSkill !== undefined,
     ready: after.playerReadyAt, hits: [], origin: view.position };
   if (!active || after.timeMs >= active.ready || before.observation.currentFloor !== view.currentFloor) return undefined;
   if (!before.attack) return active;
