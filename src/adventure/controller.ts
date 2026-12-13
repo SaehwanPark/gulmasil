@@ -1,3 +1,4 @@
+import { jumpInput } from '../application/jump.ts';
 import { resolveLoot, setBagLimit } from '../application/clockLoot.ts';
 import { flightMs, type Flight } from './stairs.ts';
 import { projectilePath } from '../application/projectile.ts';
@@ -443,6 +444,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       packOpen = true;
       return pause('한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');
     }
+    if (view.jumpEnabled && code === 'Space') {
+      if (state.paused || tactical) return;
+      state = jumpInput(state, true, pack);
+      saved = false;
+      return refresh();
+    }
     if (code === 'Space' || code === 'KeyP') {
       if (!state.paused) return pause();
       if (document.hidden) return;
@@ -512,11 +519,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   window.addEventListener('keydown', (event) => {
     if (view.lootChoice || event.target instanceof Element && event.target.closest('.options')) return;
     if (event.code === 'Tab' && state.paused && !selection && !packOpen && !view.pendingBossReward) return trapDialogTab(event);
-    const code = inputCode(settings, event.code);
+    const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
+      : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
     if (view.pendingBossReward || (packOpen && code !== 'KeyI')) return;
     if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
       event.target instanceof HTMLSelectElement) return;
-    if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && code === 'Space') return;
+    if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && (event.code === 'Space' || code === 'Space')) return;
     if (code === 'Tab' && (!selection || event.shiftKey || event.target !== canvas)) return;
     if (code === 'Enter' && (!selection || event.target instanceof HTMLButtonElement)) return;
     if (!moves.has(code) && !/^Digit[1-9]$/.test(code) && !['Tab', 'Enter', 'KeyI', 'KeyO', 'KeyR', 'KeyT', 'KeyF', 'KeyE', 'KeyP', 'Escape', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) return;
@@ -537,7 +545,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     command(code);
   }, options);
   window.addEventListener('keyup', (event) => {
-    const code = inputCode(settings, event.code);
+    const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
+      : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
+    if (view.jumpEnabled && code === 'Space' && state.jumpHeld) state = jumpInput(state, false, pack);
     if (held === code) held = '';
     if (!movement.delete(code)) return;
     redirect();

@@ -130,7 +130,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </div>
       <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId ? view.zoneName : biome + '　' + view.currentFloor + '층'}
         {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
-        <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s</small>
+        <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s
+          {view.verticalSpeed !== undefined && (view.verticalSpeed > 0 ? ' · 상승' : ' · 낙하')}</small>
       </header>
       {hud.fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
       <MapPanel {...hud}/>
@@ -156,7 +157,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
             [key('KeyF'), '근접 공격'], [key('KeyT'), '활 사격'],
             ['휠 / 우클릭', '기술 선택 / 사용'], ['숫자', '기술 단축키'], ['Tab', '조준 중 지도'],
             [key('KeyE'), view.reforgeShards === null ? '줍기 / 계단' : '줍기 / 이동 / 대장간'], [key('KeyO'), '자동 탐색·줍기'],
-            [key('KeyR'), '휴식'], [key('KeyP') + ' / Space', '정지'],
+            [key('KeyR'), '휴식'], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), '정지'],
+            ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), '점프']] : []),
           ].map(([code, action]) => <div key={action}><dt>{code}</dt><dd>{action}</dd></div>)}
         </dl>
         <p>화면 클릭으로 마우스 잠금 · Esc로 해제</p>
@@ -170,7 +172,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
               onChange={event => driver.current?.limitBag(event.target.checked)}/>
             가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
           </label>}
-          <Settings initial={hud.settings} apply={value => driver.current?.configure(value)}/>
+          <Settings jump={Boolean(view.jumpEnabled)} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={() => driver.current?.save()}>모험 저장</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
           {(hud.timeMs === 0 || hud.saved) && <a href="?">시작 화면</a>}

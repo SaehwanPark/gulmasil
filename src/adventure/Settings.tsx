@@ -6,7 +6,7 @@ const ranges = [
   ['sensitivity', '마우스 감도', 0.25, 3, 0.25], ['fov', '수직 시야각', 55, 95, 1], ['volume', '음량', 0, 1, 0.05],
 ] as const;
 
-export function Settings({ initial, apply }: { initial: Options; apply: (value: Options) => void }) {
+export function Settings({ initial, apply, jump }: { jump: boolean; initial: Options; apply: (value: Options) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [settings, change] = useState(initial);
   useEffect(() => { change(initial); }, [initial]);
@@ -30,7 +30,7 @@ export function Settings({ initial, apply }: { initial: Options; apply: (value: 
         마름모는 관문입니다. 관문에 서서 조사하면 목적지를 고를 수 있습니다. 성채 거점에서는 어디서든 고를 수 있습니다.
         주황색은 잠긴 관문, 금색 마름모는 정복한 성채입니다. 성채 난이도는 처음 들어갈 때 보유 인장 수에 따라 정해집니다. 군주 네 명을 처치하면 마왕의 성이 열립니다.</p>
       <p>화면 클릭으로 마우스를 잠그면 좌클릭으로 기본 공격합니다. 휠로 기술을 골라 우클릭하거나 숫자키로 씁니다. 조준 중 다시 우클릭하면 확정하고 휠로 전환하면 취소합니다. 다중 사격은 표시된 대상을 확인한 뒤 확정하세요. 조준 중 Tab으로 지도를 열고 방향키로 이동한 뒤 Enter로 확정합니다.
-        Esc로 조준이나 예약을 취소합니다. Space로 정지·재개합니다. 자동 탐색은 적이나 피해를 감지하면 멈춥니다.</p>
+        Esc로 조준이나 예약을 취소합니다. {jump ? '점프와 정지 키는 아래에서 따로 지정합니다.' : 'Space로 정지·재개합니다.'} 자동 탐색은 적이나 피해를 감지하면 멈춥니다.</p>
       <div className="option-grid">
         {ranges.map(([key, label, min, max, step]) => <label key={key}>{label} {settings[key]}
           <input aria-label={label} type="range" min={min} max={max} step={step} value={settings[key]}
@@ -47,6 +47,13 @@ export function Settings({ initial, apply }: { initial: Options; apply: (value: 
           {letters.map(letter => <option key={letter} value={'Key' + letter}>{letter}</option>)}
         </select>
       </label>)}</div>
+      {jump && <label>점프
+        <select aria-label="점프" value={settings.jump} onChange={event => change({ ...settings, jump: event.target.value })}>
+          <option value="Space">Space</option>
+          {letters.map(letter => <option key={letter} disabled={Object.values(settings.keys).includes('Key' + letter)}
+            value={'Key' + letter}>{letter}</option>)}
+        </select>
+      </label>}
       <button onClick={() => change(defaults(matchMedia('(prefers-reduced-motion: reduce)').matches))}>초기값 복원</button>
     </dialog>
   </>;

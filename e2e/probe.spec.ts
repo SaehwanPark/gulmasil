@@ -26,3 +26,29 @@ test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저�
   await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('gulmasil:adventure:save:v1'))).toBe('public');
 });
+
+test('낙하 마당에서 Space 재개와 점프를 구분하고 공중 정지 후 재지정한 키로 도약한다', async ({ page }) => {
+  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=ledge_probe&seed=ledge-1');
+  await expect(page.getByRole('button', { name: '탐험 시작' })).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  const header = page.locator('header');
+  await page.getByRole('button', { name: '탐험 시작' }).press('Space');
+  await page.clock.runFor(100);
+  await expect(header).not.toContainText('상승');
+  await page.keyboard.down('Space');
+  await page.clock.runFor(180);
+  await expect(header).toContainText('상승');
+  await page.keyboard.press('p');
+  await page.keyboard.up('Space');
+  await page.getByRole('button', { name: '도움말·설정' }).click();
+  await page.getByLabel('점프', { exact: true }).selectOption('KeyJ');
+  await page.getByRole('button', { name: '적용' }).click();
+  await page.getByRole('button', { name: '탐험 계속' }).press('Space');
+  await page.clock.runFor(650);
+  await expect(header).not.toContainText(/상승|낙하/);
+  await page.keyboard.press('j');
+  await page.clock.runFor(100);
+  await expect(header).toContainText('상승');
+});

@@ -41,7 +41,10 @@ const snapshot = z.strictObject({
   distantHitAt: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
-  air: z.strictObject({ foot: z.number().positive().max(1), speed: z.number().min(-6).max(0), at }).optional(),
+  air: z.strictObject({
+    foot: z.number().nonnegative().max(1.64), speed: z.number().min(-7).max(4.2), at,
+    launch: z.number().nullable().optional(), graceUntil: at.optional(), bufferUntil: at.optional(),
+  }).optional(),
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
   ...schedule, timeMs: at, playerReadyAt: at, resourceTickAt: at, statusTicks: ticks, cooldownTicks: ticks,
   frozen: z.array(frozen), publicEvents: z.array(GameEventSchema), paused: z.literal(true),
@@ -98,7 +101,7 @@ function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
 export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?.yaw ?? 0, pitch = state.gaze?.pitch ?? 0) {
   const { game, rules, gaze: _gaze, ...clock } = state;
   return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game),
-    clock: { ...clock, steering: undefined, paused: true }, yaw, pitch });
+    clock: { ...clock, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
 }
 
 export function decodeAdventure(raw: string, content: ContentPack) {
@@ -147,7 +150,10 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const ledge = scenario.adventureCourse === 'ledge';
   const level = groundHeight(game.floors[game.currentFloor - 1]?.map.ground, clock.position ?? game.player.pos);
   if (clock.air && (!ledge || !clock.position || clock.air.at <= time || clock.air.at > time + motionMs ||
-    clock.air.foot <= level || clock.lootIds)) return undefined;
+    clock.air.foot < level || clock.air.foot === level && clock.air.speed <= 0 ||
+    clock.air.speed > 0 && clock.air.launch === undefined ||
+    clock.air.graceUntil !== undefined && (clock.air.graceUntil > time + 100 || clock.air.launch !== undefined) ||
+    clock.air.bufferUntil !== undefined && clock.air.bufferUntil > time + 100 || clock.lootIds)) return undefined;
   if (clock.position && (parsed.data.rules < 3 || !sameCoord(cell(clock.position), game.player.pos) ||
     !fits(game, clock.position, ledge ? clock.air?.foot ?? level : undefined))) return undefined;
   if (clock.trail?.some(({ depth, x, y }) => {

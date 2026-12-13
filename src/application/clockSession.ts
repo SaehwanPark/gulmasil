@@ -2,13 +2,13 @@ import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { z } from 'zod';
 import type { ContentPack } from '../content/schema.ts';
 import { createNewRun, ENGINE_VERSION } from '../engine/step.ts';
-import { advanceExperimentalClock, startAdventure, type ExperimentalClockState } from './experimentalClock.ts';
+import { advanceExperimentalClock, setExperimentalPaused, startAdventure, type ExperimentalClockState } from './experimentalClock.ts';
 import { clockTrace, replayClock, replayLimit } from './clockReplay.ts';
 
 /** 입력 기록의 버전 허용 목록과 재생 규칙을 함께 관리한다. */
 const replayRules = {
   '2.8.5': 8, '2.9.0': 8, '2.10.0': 9, '2.11.0': 10, '2.12.0': 10, '2.13.0': 10,
-  '2.14.0': 10, '2.15.0': 11, '2.16.0': 12, '2.17.0': 13, '2.18.0': 14, '2.18.1': 14, '2.18.2': 14, '2.19.0': 14, '2.20.0': 14, '2.21.0': 14, '2.22.0': 14, '2.23.0': 14, '2.24.0': 14, '2.25.0': 14, '2.26.0': 14, '2.27.0': 14, '2.28.0': 14, '2.29.0': 14, '2.30.0': 14, '2.31.0': 14, '2.31.1': 14, '2.32.0': 14, '2.32.1': 14, '2.33.0': 15, '2.34.0': 16, '2.35.0': 17, [ENGINE_VERSION]: 17,
+  '2.14.0': 10, '2.15.0': 11, '2.16.0': 12, '2.17.0': 13, '2.18.0': 14, '2.18.1': 14, '2.18.2': 14, '2.19.0': 14, '2.20.0': 14, '2.21.0': 14, '2.22.0': 14, '2.23.0': 14, '2.24.0': 14, '2.25.0': 14, '2.26.0': 14, '2.27.0': 14, '2.28.0': 14, '2.29.0': 14, '2.30.0': 14, '2.31.0': 14, '2.31.1': 14, '2.32.0': 14, '2.32.1': 14, '2.33.0': 15, '2.34.0': 16, '2.35.0': 17, '2.36.0': 17, [ENGINE_VERSION]: 17,
 } as const;
 
 export const clockSave = z.strictObject({
@@ -76,7 +76,7 @@ export function openClockSession(raw: unknown, content: ContentPack, restore: bo
   if (JSON.stringify(paused).length > replayLimit.saveChars) return undefined;
   return {
     inputChars: inputChars(paused.inputs),
-    state: { ...replay.state, steering: undefined, paused: true },
+    state: setExperimentalPaused(replay.state, true),
     save: paused,
   };
 }
