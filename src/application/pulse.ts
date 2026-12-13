@@ -7,8 +7,8 @@ import { bodyRadius, cell, motionMs } from './motion.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 북쪽 발사대에서 남쪽으로 초당 4칸 전진한다. 반지름보다 작은 0.04칸 단위로 접촉을 검사한다. */
-export type Pulse = { kind: 'wave' | 'orb'; at: number };
-const launch = { wave: 500, orb: 3500 };
+export type Pulse = { kind: 'wave' | 'orb' | 'flame'; at: number };
+export const launch = { wave: 500, orb: 3500, flame: 6500 };
 const speed = .004;
 const radius = .15;
 
@@ -16,14 +16,14 @@ export function pulseView(pulse: Pulse, player: Coord) {
   const { kind, at } = pulse;
   const start = launch[kind];
   const y = 2 + Math.max(0, at - motionMs - start) * speed;
-  const height = kind === 'wave' ? .1 : .98;
+  const height = kind === 'wave' ? .1 : kind === 'flame' ? 1.5 : .98;
   const arrives = start + Math.ceil((player.y - 2 - bodyRadius - radius) / speed / motionMs) * motionMs;
   return { kind, x: 5, y, height, start, arrives };
 }
 
 function impact(game: GameState, pulse: Pulse, content: ContentPack) {
   const actor = game.player;
-  const attackerName = pulse.kind === 'wave' ? '지면 충격파' : '마력구';
+  const attackerName = pulse.kind === 'wave' ? '지면 충격파' : pulse.kind === 'flame' ? '높은 불기둥' : '마력구';
   const damage = Math.max(1, 9 - effectiveDefense(actor, content));
   const hp = Math.max(0, actor.hp - damage);
   const events: GameEvent[] = [{ type: 'attacked', attackerId: pulse.kind, attackerName,
@@ -49,9 +49,11 @@ export function tickPulse(state: ExperimentalClockState, player: Coord, pack: Co
   const overlaps = pulse.kind === 'wave'
     ? Math.abs(to.x - player.x) <= 1.5 + bodyRadius && Math.abs(to.y - player.y) <= radius + bodyRadius + 1e-9
     : Math.hypot(to.x - player.x, to.y - player.y) <= radius + bodyRadius + 1e-9;
-  const hit = !blocked && overlaps && foot <= to.height + radius && foot + 1.3 >= to.height - radius;
+  const halfHeight = pulse.kind === 'flame' ? 1.5 : radius;
+  const hit = !blocked && overlaps && foot <= to.height + halfHeight && foot + 1.3 >= to.height - halfHeight;
   if (!blocked && !hit && to.y < 10) return { ...state, pulse: next };
-  const following: Pulse | undefined = pulse.kind === 'wave' ? { kind: 'orb', at: launch.orb } : undefined;
+  const following: Pulse | undefined = pulse.kind === 'wave' ? { kind: 'orb', at: launch.orb }
+    : pulse.kind === 'orb' && state.rules >= 21 ? { kind: 'flame', at: launch.flame } : undefined;
   if (!hit) return { ...state, pulse: following };
   const { game, events } = impact(state.game, pulse, pack);
   return { ...state, game, pulse: following, publicEvents: [...state.publicEvents, ...events] };

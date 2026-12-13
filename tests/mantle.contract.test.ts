@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { tickPulse } from '../src/application/pulse.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { openClockSession } from '../src/application/clockSession.ts';
 import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
@@ -75,4 +76,13 @@ it('양손으로 매달려도 옆에서 날아오는 공격에 맞는다', () =>
     enemies: [{ phase: 'impact', id: guard.id, at: 1660, windup: { yaw: Math.PI / 2, ranged: false } }],
   }, [{ command: 'advance', at: 1660 }]);
   expect(next.game.player.hp).toBeLessThan(held.game.player.hp);
+});
+
+it('등반 중에도 불기둥과 겹치면 한 번만 맞는다', () => {
+  const state = run(start, [...approach(), { command: 'advance', at: 1850 }]);
+  expect(state.air?.grip).toBeDefined();
+  // 고정 발사대의 사선에 등반 중인 몸체를 놓는 충돌 진단이다.
+  const hit = tickPulse({ ...state, timeMs: 7600, pulse: { kind: 'flame', at: 7610 } }, { x: 5, y: 6.4 }, pack);
+  expect(hit.game.player.hp).toBeLessThan(state.game.player.hp);
+  expect(hit.pulse).toBeUndefined();
 });
