@@ -28,7 +28,8 @@ export function createCrypt(canvas: HTMLCanvasElement) {
   const lantern = new THREE.PointLight(0xffcf94, 2.6, 6, 1.5);
   // 광원 수를 고정해 시전마다 셰이더를 다시 컴파일하지 않는다.
   const magic = new THREE.PointLight(0xffffff, 0, 3.25, 1.5);
-  scene.add(magic, lantern, new THREE.HemisphereLight(0xd7e1ff, 0x766394, 1.07));
+  const ambient = new THREE.HemisphereLight(0xd7e1ff, 0x766394, 1.07);
+  scene.add(magic, lantern, ambient);
   const torches = Array.from({ length: 4 }, () => new THREE.PointLight(0xff923e, 4.4, 3.4, 1.4));
   scene.add(...torches);
   const cube = new THREE.BoxGeometry();
@@ -476,13 +477,15 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       }
       moving = Boolean(motion) || walking || reactions.size > 0;
       const eye = groundHeight(view.ground, { x, y: z }) + eyeHeight + bob;
-      if (!redrawCamera && !dirty && !dynamic && camera.position.y === eye && camera.position.x === x && camera.position.z === z &&
+      if (!redrawCamera && !dirty && !dynamic && !(view.campaign?.weather === '비' && !mix.off.includes('sparks')) && camera.position.y === eye && camera.position.x === x && camera.position.z === z &&
         camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
       dirty = false;
       camera.position.set(x, eye + (motion?.shake ?? 0), z);
       camera.rotation.set(travel?.pitch ?? pitch, -yaw, 0, 'YXZ');
       lantern.position.copy(camera.position);
-      sky.update(camera, view);
+      const weather = view.campaign?.weather;
+      ambient.intensity = weather === '밤' ? .58 : weather === '비' ? .82 : weather === '낮' ? 1.35 : 1.07;
+      sky.update(camera, view, time, !mix.off.includes('sparks'));
       renderer.render(scene, camera);
       if (flight && travel) {
         stairs.draw(renderer, camera, flight.down, travel);
