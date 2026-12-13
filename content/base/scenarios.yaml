@@ -654,6 +654,7 @@ scenarios:
           rewardHint: "강철의 인장·중갑/무기"
         # 3. 폭풍의 성채
         - id: sc_storm_1
+          adventureLayout: pass
           name: "폭풍의 성채 외곽"
           biome: crypt
           depthLevel: 2

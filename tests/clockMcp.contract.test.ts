@@ -114,3 +114,16 @@ it.each([
   }, getNodeContentPack(), 750);
   expect(metrics.floor).toBeGreaterThan(floor);
 });
+
+it('storm-1 능선 사격을 MCP와 CLI에서 같은 명중과 관찰로 재생한다', () =>
+  withClock(async call => {
+    const seed = 'storm-1', scenarioId = 'seven_citadels', classId = 'ranger';
+    const inputs = readFileSync('tests/fixtures/pass-shot.json', 'utf8');
+    const { sessionId } = session.parse(await call('new_run', { mode: 'adventure', seed, scenarioId, classId }));
+    const actual = await call('advance_time', { sessionId, inputs: JSON.parse(inputs), targetMs: 950 });
+    const cli = execFileSync(process.execPath, ['--import', 'tsx', 'tools/virtual-clock.ts',
+      '--seed', seed, '--scenario', scenarioId, '--class', classId, '--trace', inputs, '--advance', '950'], { encoding: 'utf8' });
+    expect(actual).toEqual(JSON.parse(cli));
+    expect(actual).toMatchObject({ lastRangedOutcome: { outcome: 'hit', timeMs: 950 },
+      observation: { position: { x: 14, y: 23 }, keep: { x: 14, y: 4 } } });
+  }));
