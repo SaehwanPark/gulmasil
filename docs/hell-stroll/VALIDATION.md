@@ -66,7 +66,7 @@
 
 ### 최소 장면의 격리 기준
 
-검증 환경에서만 `adventure_probe`, `ledge_probe`, `bell_court`, `pulse_probe`를 추가한다. 첫 장면은 한 층에서 입장과 저장·재시작을 확인하며 전편 실측은 이후 단계에 남긴다. 같은 출처에서 검증 빌드와 정식 빌드를 번갈아 열어도 양쪽의 저장과 기록을 덮어쓰지 않아야 한다. 정식 빌드에서 주소에 시나리오 ID만 입력해 활성화할 수 없어야 한다.
+검증 환경에서만 `adventure_probe`, `ledge_probe`, `bell_court`, `pulse_probe`, `broken_gate`, `ash_market`를 추가한다. 첫 장면은 한 층에서 입장과 저장·재시작을 확인하며 전편 실측은 이후 단계에 남긴다. 같은 출처에서 검증 빌드와 정식 빌드를 번갈아 열어도 양쪽의 저장과 기록을 덮어쓰지 않아야 한다. 정식 빌드에서 주소에 시나리오 ID만 입력해 활성화할 수 없어야 한다.
 
 v2.41.0의 검증 팩은 기본 버전 뒤에 `-probe.3`을 붙이고 시간 규칙 19를 사용한다. 이전 `-probe.1`과 `-probe.2`에 있던 시나리오의 저장도 읽는다. 아래 명령마다 환경 변수를 지정한다. 브라우저는 개발 서버 시작 또는 빌드 시점에 선택한다. 정식 배포용으로는 환경 변수 없이 다시 빌드한다.
 
@@ -99,10 +99,14 @@ VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario ledge_probe --seed 
 
 ### 종족 대조 조건
 
-검증 빌드의 `bell_court`에서 브라우저 주소의 `hero`, CLI의 `--class`, MCP의 `classId`는 `goblin_archer`, `orc`, `fire_elemental`을 추가로 받는다.
+검증 빌드의 `broken_gate`, `bell_court`, `ash_market`에서 브라우저 주소의 `hero`, CLI의 `--class`, MCP의 `classId`는 `goblin_archer`, `orc`, `fire_elemental`을 추가로 받는다.
 
 ```sh
 VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario bell_court --seed court-1 --class fire_elemental --advance 1200 --trace '[{"command":"primary","down":true,"at":0}]'
 ```
 
 같은 `court-1` 시드에서 고블린 궁수, 오크 전사, 화염 정령의 시작 장비를 유지한다. 먼저 기본 공격과 지상 이동으로 탈출하고, 다음 시도에서는 각자의 기술로 첫 교전과 추격 대응을 바꾼다. 검증 팩에서도 다른 시나리오와 클래식은 이 구성을 받지 않는다.
+
+### 성문과 시장의 대조 조건
+
+[세 전장 대조 기록](../audit/hell-stroll.md)에 경로와 한계를 남긴다. 01에서 도개교를 내리지 않은 상태와 내린 뒤의 통로를 비교한다. 04에서 처음 본 출구를 인장 없이 사용할 수 없어야 하며 골목과 지붕을 통해 인장까지 갔다가 돌아올 수 있어야 한다. 중정과 마찬가지로 기본 장비부터 확인한다.

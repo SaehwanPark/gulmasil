@@ -16,6 +16,8 @@ import './adventure.css';
 
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
+  if (view.street === 'bridge') return view.relicCollected ? '도개교를 건너 북쪽으로 탈출' : '북쪽 도개교 손잡이 찾기 · 서쪽 우회 가능';
+  if (view.street === 'market') return view.relicCollected ? '남쪽 상단 문으로 복귀' : '지붕 또는 양옆 골목을 지나 북쪽 인장 찾기';
   if (view.court && view.relicCollected) return '북문 개방 · 중앙 계단과 측면 통로 열림 · 북문에서 탈출';
   if (view.court && view.relicHere) return '종을 울려 북문 열기';
   if (view.court) return '동쪽 계단 또는 서쪽 회랑으로 종탑 찾기 · 북문 잠김';

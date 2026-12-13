@@ -1,3 +1,4 @@
+import { enterStreet, lowerBridge } from './streets.ts';
 import { pulseView, tickPulse, type Pulse } from './pulse.ts';
 import { courtLandmarks, enterCourt, ringBell } from './court.ts';
 import { holdMs, mantle } from './mantle.ts';
@@ -193,6 +194,9 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 20, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
+  if (course === 'bridge' || course === 'market') {
+    return { ...createExperimentalClock(enterStreet(game, pack, course === 'market'), rules), gripEnabled };
+  }
   if (course === 'pulse') return { ...createExperimentalClock(enterLedge(game, true), rules),
     pulse: { kind: 'wave' as const, at: 500 } };
   if (course === 'court') return { ...createExperimentalClock(enterCourt(game, pack, rules >= 20), rules), gripEnabled };
@@ -391,6 +395,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
+      ...(scenario?.adventureCourse === 'bridge' || scenario?.adventureCourse === 'market'
+        ? { street: scenario.adventureCourse } : {}),
       ...(state.pulse && { pulse: pulseView(state.pulse, origin) }),
       ...(scenario?.adventureCourse && { jumpEnabled: true }),
       ...(scenario?.adventureCourse === 'court' && { court: courtLandmarks(floor.map, origin, state.air?.foot) }),
@@ -1063,9 +1069,12 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
       : cleared;
   }
   const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
-  const ring = state.rules >= 20 && content.scenarios.get(state.game.scenarioId)?.adventureCourse === 'court'
-    && result.relicCollected && !state.game.relicCollected;
-  const changed = ring ? ringBell(result.floor, content) : stairs && result.events.some(e => e.type === 'encounter_resolved' && e.choiceId === stairs)
+  const course = content.scenarios.get(state.game.scenarioId)?.adventureCourse;
+  const triggered = result.relicCollected && !state.game.relicCollected;
+  const ring = triggered && state.rules >= 20 && course === 'court';
+  const changed = ring ? ringBell(result.floor, content)
+    : triggered && course === 'bridge' ? lowerBridge(result.floor)
+    : stairs && result.events.some(e => e.type === 'encounter_resolved' && e.choiceId === stairs)
     ? lowerStairs(result.floor) : result.floor;
   const visible = computeFov(changed.map, result.player.pos, result.player.fovRadius);
   const floor = { ...changed, explored: mergeExplored(changed.explored, visible) };

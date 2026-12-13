@@ -1,3 +1,4 @@
+import { hasStrollHeroes } from '../content/heroes.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { AdventureHistory } from './AdventureHistory.tsx';
 import { useState } from 'react';
@@ -12,7 +13,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
   const [seed, setSeed] = useState('abyss-0');
   const adventure = mode === 'adventure';
   const selected = content.scenarios.get(scenario);
-  const heroes = [...content.classes.values(), ...(scenario === 'bell_court' ? content.courtHeroes?.values() ?? [] : [])];
+  const heroes = [...content.classes.values(), ...(hasStrollHeroes(scenario) ? content.courtHeroes?.values() ?? [] : [])];
   const chosen = heroes.find(cls => cls.id === hero) ?? content.classes.get('warrior');
   return <main className="start">
     <form method="get">
@@ -32,7 +33,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
         </div>
       </fieldset>
       <fieldset>
-        <legend>{scenario === 'bell_court' ? '직업 또는 중정 전용 종족' : '직업'}</legend>
+        <legend>{hasStrollHeroes(scenario) ? '직업 또는 지옥 마실 종족' : '직업'}</legend>
         <div className="heroes">
           {heroes.map(cls => <label key={cls.id}>
             <input type="radio" name="hero" value={cls.id} checked={chosen?.id === cls.id} onChange={() => setHero(cls.id)}/>

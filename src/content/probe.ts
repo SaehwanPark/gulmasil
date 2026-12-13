@@ -20,8 +20,16 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     ...scene, id: 'pulse_probe', adventureCourse: 'pulse', name: '검증용 마력 회피장',
     description: '지면 충격파를 뛰어넘고 마력구를 옆으로 피한 후 인장을 회수하세요.',
   });
+  const bridge = ScenarioDefinitionSchema.parse({
+    ...scene, id: 'broken_gate', adventureCourse: 'bridge', name: '01 부서진 성문',
+    description: '중앙 대로 또는 서쪽 굽은 길을 지나 도개교를 내리고 북쪽으로 건너세요.', relicName: '도개교 손잡이',
+  });
+  const market = ScenarioDefinitionSchema.parse({
+    ...scene, id: 'ash_market', adventureCourse: 'market', name: '04 잿빛 시장',
+    description: '지붕이나 골목을 지나 북쪽에서 인장을 되찾고 출발한 문으로 돌아오세요.', relicName: '상단의 인장',
+  });
   const scenarios = new Map(base.scenarios);
-  for (const entry of [scene, ledge, court, pulse]) {
+  for (const entry of [scene, ledge, court, pulse, bridge, market]) {
     if (scenarios.has(entry.id)) throw new Error('검증 장면 ID 중복');
     scenarios.set(entry.id, entry);
   }
@@ -33,6 +41,6 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
   });
   if (skills.has(ember.id)) throw new Error('검증 기술 ID 중복');
   skills.set(ember.id, ember);
-  const pack = { ...base, version: base.version + '-probe.5', scenarios, skills };
+  const pack = { ...base, version: base.version + '-probe.6', scenarios, skills };
   return { ...pack, courtHeroes: courtHeroes(pack) };
 }

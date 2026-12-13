@@ -10,9 +10,10 @@ const expanded = [...original, 'golden_abyss', 'forgotten_kingdom', 'seven_citad
 
 /** 이전 팩이 실제로 지원했던 모험만 승격한다. 최초 두 팩은 브라우저 규칙 1 전용이다. */
 export function compatibleAdventurePack(from: string, to: string, id: string, rules: number) {
+  if ((id === 'broken_gate' || id === 'ash_market') && rules < 20) return false;
   if ((id === 'bell_court' || id === 'pulse_probe') && rules < 19 || id === 'ledge_probe' && rules < 17) return false;
   if (from === to) return true;
-  const probes = ['1.1.6.3.6.1-probe.1', '1.1.6.3.6.1-probe.2', '1.1.6.3.6.1-probe.3', '1.1.6.3.6.1-probe.4', '1.1.6.3.6.1-probe.5'];
+  const probes = ['1.1.6.3.6.1-probe.1', '1.1.6.3.6.1-probe.2', '1.1.6.3.6.1-probe.3', '1.1.6.3.6.1-probe.4', '1.1.6.3.6.1-probe.5', '1.1.6.3.6.1-probe.6'];
   const prior = probes.indexOf(from);
   if (prior >= 0 && probes.indexOf(to) > prior) {
     return prior >= 3 && id === 'pulse_probe' || prior >= 2 && id === 'bell_court' || prior >= 1 && id === 'ledge_probe' ||

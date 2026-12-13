@@ -255,7 +255,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, mix);
       const key = keyName(settings, 'KeyE') + ' ';
-      note = view.relicHere ? key + (view.court ? '종 울리기' : '유물 회수') : view.encounterHere ? key + view.encounterHere.name
+      note = view.relicHere ? key + (view.court ? '종 울리기' : view.street === 'bridge' ? '도개교 내리기' : '유물 회수') : view.encounterHere ? key + view.encounterHere.name
         : view.forgeHere ? key + '대장간' : view.portalHere ? key + view.portalHere.label
         : view.shopHere ? key + view.shopHere.name : view.itemsHere.length ? key + '줍기 · ' + view.itemsHere[0]?.name : '';
     }

@@ -36,7 +36,7 @@ function tile(x: number, y: number): TileKind {
   return 'floor';
 }
 
-function guard(pack: ContentPack, kind: string, pos: Coord): Actor {
+export function guard(pack: ContentPack, kind: string, pos: Coord): Actor {
   const def = pack.enemies.get(kind);
   if (!def) throw new Error('중정 수비대 정의 누락 ' + kind);
   return {
