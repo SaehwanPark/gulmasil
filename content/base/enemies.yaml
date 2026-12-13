@@ -1,4 +1,4 @@
-version: 4
+version: 5
 enemies:
   # 1구역: 잊힌 납골당 (1~4층)
   - id: goblin
@@ -340,6 +340,8 @@ enemies:
 
   # 황금의 심연 전용 적 및 5구역 보스
   - id: ga_gold_raider
+    silhouette: soldier
+    material: organic
     name: 상단 약탈자
     maxHp: 20
     attack: 6
@@ -354,6 +356,7 @@ enemies:
     telegraphDamage: 8
     telegraphRadius: 0
   - id: ga_vault_sentry
+    silhouette: shield
     material: metal
     name: 금고 파수병
     maxHp: 28
@@ -366,6 +369,7 @@ enemies:
     rangedDamage: 0
     role: melee
   - id: ga_mine_guardian
+    silhouette: guardian
     material: stone
     name: 광산 수호자
     maxHp: 46
@@ -386,6 +390,8 @@ enemies:
       - { itemId: ga_storm_longbow, rarity: unique, minStage: 4 }
       - { itemId: apprentice_staff, rarity: rare, minStage: 1 }
   - id: ga_caravan_raider_chief
+    silhouette: soldier
+    material: organic
     name: 약탈단 두목
     maxHp: 62
     attack: 8
@@ -408,6 +414,8 @@ enemies:
       - { itemId: scholar_robe, rarity: rare, minStage: 5 }
       - { itemId: ranger_cloak, rarity: rare, minStage: 5 }
   - id: ga_vault_keeper
+    silhouette: mage
+    material: ethereal
     name: 미궁 금고지기
     maxHp: 78
     attack: 9
@@ -432,6 +440,8 @@ enemies:
       - { itemId: crimson_staff, rarity: rare, minStage: 6 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: ga_royal_sentinel
+    silhouette: shield
+    material: metal
     name: 왕실 수호자
     maxHp: 94
     attack: 10
@@ -456,6 +466,8 @@ enemies:
       - { itemId: heavy_crossbow, rarity: rare, minStage: 7 }
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
   - id: ga_treasure_king
+    silhouette: overlord
+    material: metal
     name: 심연의 보물왕
     maxHp: 115
     attack: 11
@@ -476,6 +488,8 @@ enemies:
 
   # 잊힌 왕국 전용 적 및 보스
   - id: fk_kings_hound_beast
+    silhouette: beast
+    material: organic
     name: 왕의 사냥개
     maxHp: 38
     attack: 8
@@ -490,6 +504,8 @@ enemies:
     telegraphDamage: 11
     telegraphRadius: 0
   - id: fk_mine_overseer
+    silhouette: guardian
+    material: metal
     name: 폐광 감독관
     maxHp: 54
     attack: 8
@@ -512,6 +528,8 @@ enemies:
       - { itemId: apprentice_robe, rarity: rare, minStage: 1 }
       - { itemId: iron_sword, rarity: rare, minStage: 2 }
   - id: fk_tomb_warden
+    silhouette: mage
+    material: bone
     name: 왕실 묘지기
     maxHp: 56
     attack: 7
@@ -535,6 +553,8 @@ enemies:
       - { itemId: apprentice_robe, rarity: rare, minStage: 1 }
       - { itemId: rusty_dagger, rarity: rare, minStage: 1 }
   - id: fk_gate_champion
+    silhouette: shield
+    material: metal
     name: 관문 수호기사
     maxHp: 74
     attack: 9
@@ -558,6 +578,8 @@ enemies:
       - { itemId: ranger_cloak, rarity: rare, minStage: 5 }
       - { itemId: battle_axe, rarity: rare, minStage: 5 }
   - id: fk_cathedral_archon
+    silhouette: mage
+    material: ethereal
     name: 붉은 대성당 주교
     maxHp: 82
     attack: 9
@@ -585,6 +607,8 @@ enemies:
       - { itemId: ranger_cloak, rarity: rare, minStage: 5 }
       - { itemId: battle_axe, rarity: rare, minStage: 5 }
   - id: fk_garden_warden
+    silhouette: queen
+    material: organic
     name: 왕가의 정원 감시자
     maxHp: 86
     attack: 10
@@ -610,6 +634,8 @@ enemies:
       - { itemId: scholar_robe, rarity: rare, minStage: 5 }
       - { itemId: composite_bow, rarity: rare, minStage: 4 }
   - id: fk_fallen_king
+    silhouette: overlord
+    material: bone
     name: 타락한 왕
     maxHp: 112
     attack: 11
@@ -630,6 +656,7 @@ enemies:
 
   # 마왕의 일곱 성채: 7군주 및 마왕
   - id: sc_lord_bone
+    silhouette: mage
     material: bone
     name: 해골왕
     maxHp: 56
@@ -668,6 +695,7 @@ enemies:
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: sc_lord_steel
+    silhouette: shield
     material: metal
     name: 강철 군주
     maxHp: 68
@@ -705,6 +733,8 @@ enemies:
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: sc_lord_storm
+    silhouette: guardian
+    material: ethereal
     name: 폭풍 기사
     maxHp: 60
     attack: 9
@@ -741,6 +771,8 @@ enemies:
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: sc_lord_viper
+    silhouette: beast
+    material: organic
     name: 독사 여왕
     maxHp: 64
     attack: 8
@@ -779,6 +811,8 @@ enemies:
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: sc_lord_flame
+    silhouette: flame
+    material: ethereal
     name: 화염 대공
     maxHp: 70
     attack: 9
@@ -817,6 +851,7 @@ enemies:
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: sc_lord_wraith
+    silhouette: spirit
     material: ethereal
     name: 망령왕
     maxHp: 62
@@ -855,6 +890,8 @@ enemies:
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: sc_lord_gold
+    silhouette: shield
+    material: metal
     name: 황금 거인
     maxHp: 82
     attack: 10
@@ -891,6 +928,8 @@ enemies:
       - { itemId: obsidian_blade, rarity: rare, minStage: 8 }
       - { itemId: obsidian_plate, rarity: rare, minStage: 8 }
   - id: sc_demon_king
+    silhouette: overlord
+    material: ethereal
     name: 심연의 마왕
     maxHp: 124
     attack: 12

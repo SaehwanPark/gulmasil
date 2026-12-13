@@ -58,6 +58,7 @@ type EnemySchedule = {
   readonly phase: 'ready' | 'impact';
   readonly at: number;
 };
+type Portal = Extract<GameAction, { type: 'travel_portal' }>;
 type Travel = 'ascend' | 'descend' | 'pickup' | 'use_exit';
 export type CastIntent =
   | { readonly kind: 'cast'; readonly skillId: string; readonly target: GameState['player']['pos'] }
@@ -68,19 +69,23 @@ export type RangedIntent =
 export type FieldAction =
   | Extract<GameAction, { type: 'use_item' | 'equip_item' | 'drop_item' | 'rest_turn' }>
   | { readonly type: 'interact'; readonly choiceId: string };
-export type Management = Extract<GameAction, { type: 'buy_item' | 'sell_item' | 'learn_skill' | 'equip_skill' }>;
+export type Management = Extract<GameAction, { type:
+  | 'buy_item' | 'sell_item' | 'learn_skill' | 'equip_skill'
+  | 'salvage_item' | 'craft_forge_item' | 'claim_boss_reward_shards'
+ }>;
 export type ClockIntent =
   | { readonly kind: 'field'; readonly action: FieldAction }
   | Direct
   | RangedIntent
   | CastIntent
   | { readonly kind: Travel }
+  | { readonly kind: 'portal'; readonly action: Portal }
   | { readonly kind: 'move'; readonly dir: Direction }
   | { readonly kind: 'melee'; readonly targetId: string };
 type PendingAction =
   | { readonly kind: 'field'; readonly action: FieldAction; readonly impactAt: number }
   | { readonly kind: 'ranged'; readonly intent: RangedIntent | CastIntent | Direct; readonly start: number; readonly impactAt: number }
-  | { readonly kind: 'travel'; readonly action: Travel; readonly impactAt: number }
+  | { readonly kind: 'travel'; readonly action: Travel | Portal; readonly impactAt: number }
   | { readonly kind: 'move'; readonly dir: Direction; readonly impactAt: number }
   | { readonly kind: 'melee'; readonly targetId: string; readonly impactAt: number };
 type AttackOutcome = { readonly outcome: 'resolved' | 'hit' | 'miss' | 'interrupted'; readonly timeMs: number };
@@ -215,7 +220,10 @@ function enemyCenter(state: ExperimentalClockState, actor: GameState['player']) 
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content);
+  const scenario = content.scenarios.get(state.game.scenarioId);
+  const node = scenario?.graph?.nodes.find(entry => entry.id === observation.currentNodeId);
   const previewItems = [
+    ...(observation.forgeHere?.offers.flatMap(offer => offer.choices) ?? []),
     ...observation.player.inventory, ...observation.itemsHere,
     ...(observation.shopHere?.stock.map(entry => entry.item) ?? []),
     ...(observation.pendingBossReward?.choices ?? []),
@@ -273,6 +281,19 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       bodyRadius,
       scenarioName: observation.scenarioName,
       gateSealed: observation.gateSealed,
+      zoneName: observation.zoneName,
+      currentNodeId: observation.currentNodeId,
+      isHub: observation.isHub,
+      isExitNode: Boolean(node?.isExit),
+      visiblePortals: observation.visiblePortals,
+      portalHere: observation.portalHere,
+      visitedNodeIds: observation.visitedNodeIds,
+      collectedSeals: observation.collectedSeals,
+      requiredSeals: scenario?.requiredSealsForVictory,
+      enhancedFinalChallenge: Boolean(state.game.enhancedFinalChallenge),
+      forge: observation.visibleForge?.pos,
+      forgeHere: observation.forgeHere,
+      reforgeShards: observation.reforgeShards,
       relicRequired: observation.relicRequired,
       relicName: observation.relicName,
       classId: observation.classId,
@@ -351,7 +372,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ? nextTick + Math.max(0, remaining - 1) * PLAYER_TICK_MS : null };
       }),
       pendingBossReward: observation.pendingBossReward
-        ? { choices: observation.pendingBossReward.choices.map((item, index) => ({
+        ? { shardAlternative: observation.pendingBossReward.shardAlternative, choices: observation.pendingBossReward.choices.map((item, index) => ({
             index, ...item,
           })) }
         : null,
@@ -360,7 +381,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       skills: observation.skills.map(sk => ({ ...sk, requiresLos: content.skills.get(sk.id)?.requiresLos ?? true })),
       rangedChoices: canAim ? rangedChoices(observation).filter(choice => known.has(choice.targetId)) : [],
       legalActions: canAct
-        ? observation.legalActions.filter((entry) => ['move', 'ascend', 'descend', 'pickup', 'use_exit'].includes(entry.kind)).map(({ action, kind }) => ({ action, kind }))
+        ? observation.legalActions.filter((entry) => ['move', 'ascend', 'descend', 'pickup', 'use_exit', 'travel_portal'].includes(entry.kind)).map(({ action, kind }) => ({ action, kind }))
         : [],
     },
   };
@@ -517,11 +538,12 @@ export function submitClockIntent(
     return { ok: true, state: { ...state, playerReadyAt: state.timeMs + duration,
       pendingAction: { kind: 'field', action: intent.action, impactAt: state.timeMs + 100 } } };
   }
-  const preview = applyPlayerAction(state.game, { type: intent.kind }, content);
+  const action = intent.kind === 'portal' ? intent.action : intent.kind;
+  const preview = applyPlayerAction(state.game, typeof action === 'string' ? { type: action } : action, content);
   if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
   return { ok: true, state: { ...state, playerReadyAt: state.timeMs + stepMs.player,
     steering: state.rules >= 6 ? undefined : state.steering,
-    pendingAction: { kind: 'travel', action: intent.kind, impactAt: state.timeMs + MOVE_IMPACT_MS } } };
+    pendingAction: { kind: 'travel', action, impactAt: state.timeMs + MOVE_IMPACT_MS } } };
 }
 
 /** 정지 중에는 시간 제한 없이 다음 행동 한 건을 지정할 수 있다. */
@@ -568,6 +590,9 @@ function applyFreeAction(
 export function manageClock(
   state: ExperimentalClockState, action: Management, content: ContentPack,
 ): ReturnType<typeof submitClockIntent> {
+  if (action.type === 'claim_boss_reward_shards' && state.game.pendingBossReward && state.game.status === 'playing') {
+    return applyFreeAction(state, action, content);
+  }
   if (!state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.pendingAction || state.queued) return { ok: false, reason: 'busy' };
   return applyFreeAction(state, action, content);
@@ -805,7 +830,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   const result = pending.kind === 'field'
     ? applyPlayerAction(state.game, pending.action, content)
     : pending.kind === 'travel'
-    ? applyPlayerAction(state.game, { type: pending.action }, content)
+    ? applyPlayerAction(state.game, typeof pending.action === 'string' ? { type: pending.action } : pending.action, content)
     : pending.kind === 'ranged'
       ? pending.intent.kind === 'aim' ? directImpact(state, pending.intent, content)
         : castEffects(state, pending.intent, content)

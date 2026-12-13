@@ -37,7 +37,8 @@ export function runClockBatch(session: ClockSession, inputs: Save['inputs'], tar
 export function openClockSession(raw: unknown, content: ContentPack, restore: boolean): ClockSession | undefined {
   const parsed = clockSave.safeParse(raw);
   if (!parsed.success) return undefined;
-  const save = parsed.data;
+  const save = parsed.data.contentVersion === '1.1.4.2.3.1' && content.version === '1.1.5.2.4.1'
+    ? { ...parsed.data, contentVersion: content.version } : parsed.data;
   if (save.contentVersion !== content.version || !content.classes.has(save.classId) ||
     !content.scenarios.get(save.scenarioId)?.adventure || save.inputs.some((input) => input.at > save.timeMs)) return undefined;
   const game = createNewRun(save.seed, content, undefined, save.scenarioId, save.classId);

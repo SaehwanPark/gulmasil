@@ -12,11 +12,14 @@ export const field = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('rest_turn') }),
 ]);
 const management = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.enum(['buy_item', 'sell_item']), itemId: id }),
+  z.strictObject({ type: z.enum(['buy_item', 'sell_item', 'salvage_item']), itemId: id }),
+  z.strictObject({ type: z.literal('claim_boss_reward_shards') }),
+  z.strictObject({ type: z.literal('craft_forge_item'), forgeId: id, tier: z.enum(['magic', 'rare', 'unique']), itemId: id }),
   z.strictObject({ type: z.literal('learn_skill'), skillId: id }),
   z.strictObject({ type: z.literal('equip_skill'), skillId: id, slotIndex: z.number().int().min(0).max(3) }),
 ]);
 export const direction = z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']);
+export const portal = z.strictObject({ type: z.literal('travel_portal'), portalId: id, confirmOneWay: z.boolean().optional() });
 export const travel = z.enum(['ascend', 'descend', 'pickup', 'use_exit']);
 export const ranged = z.discriminatedUnion('kind', [
   z.discriminatedUnion('attack', [
@@ -33,6 +36,7 @@ export const intent = z.discriminatedUnion('kind', [
   ...ranged.options,
   z.strictObject({ kind: z.literal('field'), action: field }),
   z.strictObject({ kind: travel }),
+  z.strictObject({ kind: z.literal('portal'), action: portal }),
   z.strictObject({ kind: z.literal('move'), dir: direction }),
   z.strictObject({ kind: z.literal('melee'), targetId: id }),
 ]);

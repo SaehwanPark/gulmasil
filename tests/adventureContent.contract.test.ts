@@ -18,7 +18,7 @@ it('모험 생성 지점에 연결된 경로가 있고 등장 적과 소환수�
       for (const floor of game.floors) {
         biomes.add(floor.biome);
         const map = floor.map;
-        const goals = [map.exitPos, map.stairsDownPos, map.stairsUpPos, floor.relicPos, floor.shop?.pos,
+        const goals = [map.exitPos, map.stairsDownPos, map.stairsUpPos, floor.relicPos, floor.shop?.pos, floor.forge?.pos, ...(floor.portals ?? []).map(p => p.pos),
           ...floor.encounters.map(e => e.pos), ...floor.groundItems.map(g => g.pos), ...floor.enemies.map(e => e.pos)];
         for (const goal of goals) {
           if (!goal) continue;
@@ -28,7 +28,7 @@ it('모험 생성 지점에 연결된 경로가 있고 등장 적과 소환수�
         for (const enemy of floor.enemies) seen.add(enemy.kind);
       }
     }
-    for (const zone of scenario.zones ?? []) {
+    for (const zone of [...(scenario.zones ?? []), ...(scenario.graph?.nodes ?? [])]) {
       for (const kind of zone.enemyPool ?? []) seen.add(kind);
       if (zone.bossEnemyId) seen.add(zone.bossEnemyId);
     }

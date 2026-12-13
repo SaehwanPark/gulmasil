@@ -8,7 +8,7 @@ const content = getNodeContentPack();
 
 it('두 모드의 주소와 모험 세션이 다섯 직업에 같은 시나리오 경계를 적용한다', () => {
   for (const scenario of content.scenarios.keys()) {
-    const supported = ['deep_gauntlet', 'deep_campaign', 'crypt_relic'].includes(scenario);
+    const supported = ['deep_gauntlet', 'deep_campaign', 'crypt_relic', 'golden_abyss', 'forgotten_kingdom', 'seven_citadels'].includes(scenario);
     for (const hero of content.classes.keys()) {
       const seed = 'choice';
       const query = new URLSearchParams({ mode: 'classic', scenario, hero, seed });

@@ -27,7 +27,7 @@ export function decideAuto(obs: PlayerObservation, plan: AutoPlan): Decision {
     if (obs.player.hp >= obs.player.maxHp) return { stop: '체력 회복 완료' };
     return { plan: next, intent: { kind: 'field', action: { type: 'rest_turn' } } };
   }
-  if (obs.relicHere || plan.steps > 0 && (obs.onStairs || obs.encounterHere || obs.shopHere)) return { stop: 'E 조사 가능' };
+  if (obs.relicHere || plan.steps > 0 && (obs.onStairs || obs.encounterHere || obs.shopHere || obs.forgeHere || obs.portalHere)) return { stop: 'E 조사 가능' };
   // 모퉁이에서 물건이 잠시 가려져도 직전에 확인한 좌표까지 가야 두 칸을 왕복하지 않는다.
   const pickup = plan.pickupTarget ?? findNearestVisiblePickupTarget(obs);
   if (pickup && sameCoord(pickup, obs.player.pos)) return { plan: next, intent: { kind: 'pickup' } };

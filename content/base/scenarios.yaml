@@ -1,4 +1,4 @@
-version: 3
+version: 4
 scenarios:
   - id: crypt_relic
     adventure: true
@@ -103,6 +103,8 @@ scenarios:
         bossEnemyId: abyss_overlord
         gateSealedUntilBossDefeated: true
   - id: golden_abyss
+    adventure: true
+    adventureAttackRecoveryMs: 1600
     name: "황금의 심연: 전설의 보고"
     description: "20층 5구역을 돌파하며 매 런 강력한 고유 빌드를 완성하는 탐욕·성장 중심 캠페인입니다."
     totalFloors: 20
@@ -226,6 +228,8 @@ scenarios:
         forgePlacement: seeded_non_boss
         encounterBudget: 1
   - id: forgotten_kingdom
+    adventure: true
+    adventureAttackRecoveryMs: 1600
     name: "잊힌 왕국: 갈림길의 성채"
     description: "서로 다른 지역을 탐험하며 분기·합류·비밀 곁길을 거쳐 타락한 왕의 성채에 도달하는 탐색 중심 캠페인입니다."
     totalFloors: 14
@@ -552,6 +556,8 @@ scenarios:
           bidirectional: false
           oneWayWarning: "왕의 성채로 진입하면 정원으로 돌아올 수 없습니다."
   - id: seven_citadels
+    adventure: true
+    adventureAttackRecoveryMs: 1600
     name: "마왕의 일곱 성채"
     description: "일곱 군주의 성채 중 원하는 네 곳을 정복해 인장을 모아 마왕의 성을 공략하는 계획·정복 중심 캠페인입니다."
     totalFloors: 17
