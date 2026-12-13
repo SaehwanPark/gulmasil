@@ -2,7 +2,7 @@
 
 2026-12-12 · v2.0.3 기준 플레이 피드백과 설계 토론 정리. [제품 의도](README.md) · [엔진](ENGINE.md) · [경험 설계](EXPERIENCE.md) · [장기 품질 기준](QUALITY_BENCHMARKS.md).
 
-> v2.11.0 이후의 [원정 설계](EXPEDITION.md)와 [공간 규칙](EXPEDITION_RULES.md)은 아래 평면 이동 기준을 같은 층의 고저차로 확장하는 후속 목표다. 기존 층간 계단과 구분하며 자유 점프와 다층 동시 보행은 계속 범위에서 제외한다.
+> v2.11.0 이후의 [원정 설계](EXPEDITION.md)와 [공간 규칙](EXPEDITION_RULES.md)은 아래 평면 이동 기준을 같은 층의 고저차로 확장했다. [첫 원정 검증](../audit/expedition.md)과 [확대 판단](EXPEDITION.md#캠페인별-확대-방향)을 참고한다. 기존 층간 계단과 구분하며 자유 점프와 다층 동시 보행은 계속 범위에서 제외한다.
 
 ## 문제와 목표
 
