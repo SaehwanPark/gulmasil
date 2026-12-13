@@ -68,20 +68,24 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     const offset = 0.78 / Math.max(1, Math.hypot(dx, dz));
     magic.position.set(center.x + dx * offset, 0.72, center.y + dz * offset);
     if (mix.off.includes('sparks')) return;
-    const size = charge ? 0.009 + 0.009 * t : (dx === 0 && dz === 0 ? 0.025 : 0.069) * (1 - t);
+    const baseSize = charge ? 0.009 + 0.009 * t : (dx === 0 && dz === 0 ? 0.025 : 0.069) * (1 - t);
     for (let i = 0; i < 32; i++) {
       const angle = i * Math.PI / 16 + (charge ? -t : t) * 1.6;
       const ring = action === 'storm' ? radius * (.4 + (i % 6) * .12)
         : action === 'blast' ? radius * 1.45 : action === 'focus' ? .55 : radius;
       const x = center.x + ring * Math.cos(angle);
       const z = center.y + ring * Math.sin(angle);
+      // 가까운 폭발의 파편이 카메라를 통과하며 화면을 덮지 않게 한다.
+      const distance = Math.hypot(x - strike.origin.x, z - strike.origin.y);
+      if (distance < .18) continue;
+      const size = baseSize * Math.min(1, distance * (charge ? 1.5 : .85));
       const h = charge ? 0.68 + 0.045 * Math.sin(4 * angle + t * 5)
         : 0.16 + Math.sqrt(t) * (0.56 + (i % 4) * 0.41);
       if (!charge && action === 'heal') {
         box(x, h, z, size * 4, size, size, tint, true);
         box(x, h, z, size, size * 4, size, tint, true);
       } else if (!charge && (action === 'barrier' || action === 'guard')) {
-        box(x, .72, z, size, (1 - t) * .95, size, tint, true);
+        box(x, .49, z, size, (1 - t) * .32, size, tint, true);
       } else {
         const height = action === 'cry' || action === 'spin' ? .72 : action === 'storm' ? 1.7 - h : h;
         box(x, height, z, size, size * (i % 4 ? 1 : 3.2), size, i % 4 ? tint : 0xfff5ce, true);
