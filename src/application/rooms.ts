@@ -83,7 +83,7 @@ export function assemble(pair: Pair, seed: string) {
 }
 
 /** 공통 생성기가 정한 물량과 ID를 유지하고 입구, 상호작용, 전투 위치를 분리한다. */
-export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing = false): FloorState {
+export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing = false, courtyard = false): FloorState {
   const map = assemble(pair, seed);
   const tiles = map.tiles.map(row => [...row]);
   const taken = new Set<number>();
@@ -96,7 +96,9 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
     return pos;
   }
   reserve(map.startPos);
-  reserve({ x: 2, y: 19 });
+  if (courtyard) reserve({ x: 4, y: 12 });
+  const sentry = courtyard && floor.enemies.find(e => !e.isBoss && e.rangedRange);
+  const post = sentry && reserve({ x: 8, y: 19 });
   const gates = [{ x: 10, y: 2 }, { x: 3, y: 2 }, { x: 17, y: 2 }, { x: 3, y: 19 }, { x: 17, y: 19 }];
   if (floor.portals?.length === 6) gates.splice(3, 0, { x: 10, y: 18 });
   const portals = floor.portals?.map(portal => {
@@ -126,7 +128,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
     return reserve(pos, tile);
   }
   const encounters = floor.encounters.map((entry, i) => ({ ...entry, pos: i === 0 && first ? first : i === 1 && second ? second : place() }));
-  const enemies = floor.enemies.map(enemy => ({ ...enemy, pos: enemy.isBoss && guard ? guard : place() }));
+  const enemies = floor.enemies.map(enemy => ({ ...enemy, pos: enemy.isBoss && guard ? guard : enemy === sentry && post ? post : place() }));
   const groundItems = floor.groundItems.map(item => ({ ...item, pos: place() }));
   for (const row of floor.map.tiles) for (const tile of row) {
     if (tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap') place(tile);
