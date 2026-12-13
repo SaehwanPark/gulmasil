@@ -221,6 +221,17 @@ function enemyCenter(state: ExperimentalClockState, actor: GameState['player']) 
   return follow(state.game, step.from, actor.pos, enemyProgress(state, step));
 }
 
+/** 관문 자체가 미탐험이어도 탑 꼭대기까지 열린 경우에만 원경을 공개한다. */
+function visibleKeep(state: ExperimentalClockState) {
+  const floor = getCurrentFloorState(state.game);
+  const { ground, tiles } = floor.map;
+  if (!ground) return undefined;
+  const gate = floor.portals?.find(portal => portal.landmark === 'keep');
+  const from = playerCenter(state);
+  if (!gate || !clearPath(tiles, from, gate.pos) || !exposed(ground, from, gate.pos, eyeHeight, 6.5)) return undefined;
+  return { ...gate.pos, level: groundHeight(ground, gate.pos) };
+}
+
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content);
@@ -240,6 +251,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const canAct = active && state.timeMs >= state.playerReadyAt;
   const canAim = canAct || active && canBufferAttack(state);
   const origin = playerCenter(state);
+  const keep = visibleKeep(state);
   const seen = observation.visibleEnemies.filter(enemy => {
     const tile = cell(enemyCenter(state, enemy));
     return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy));
@@ -291,6 +303,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
+      ...(keep && { keep }),
       heading: state.steering?.yaw ?? null,
       bodyRadius,
       scenarioName: observation.scenarioName,

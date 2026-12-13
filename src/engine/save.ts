@@ -181,6 +181,7 @@ const FloorEncounterSchema = z.object({
 });
 
 const FloorPortalSchema = z.object({
+  landmark: z.literal('keep').optional(),
   id: z.string(),
   edgeId: z.string(),
   label: z.string(),
