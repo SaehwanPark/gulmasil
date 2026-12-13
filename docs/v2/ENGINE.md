@@ -136,7 +136,7 @@ Classic adapter (Pixi/React)     Adventure adapter (Three/React)
 - `advance_time`에 sessionId, 절대 targetMs, 선택적 inputs 배열을 전달한다. 입력 형식은 위 CLI와 같고 advance는 그 시각까지 진행만 한다. 실패 시 배치 전체를 반영하지 않는다. 정지 또는 보상 대기 중에는 실제로 도달한 시각을 반환한다.
 - `observe`, `legal_actions`(이동·계단·획득·탈출), `get_events`(공개 커서), `end_run`을 공유한다. 근접 대상은 관찰의 meleeTargets, 사용 가능한 활과 단일 대상 원거리 기술 입력은 observation.rangedChoices에서 읽는다. 모험 입력은 advance_time으로만 보낸다.
 - `export_replay`의 응답 텍스트를 `restore_replay`의 save 문자열로 전달한다. 스키마 1은 같은 엔진·콘텐츠 버전에서 초기 조건과 입력으로 RNG·준비·효과·회복을 재구성하고 새 세션을 정지한다. 현재 시각에 resume을 전송하면 이어진다. 기존 클래식 저장과 분리한다.
-- MCP 예산은 전진 한 번에 60초, 세션 60분, 진행 기록을 포함해 16,383건이며 복원용 정지 한 건을 별도로 허용한다. 브라우저는 이 예산과 별개로 전체 상태를 저장한다.
+- MCP 예산은 전진 한 번에 60초, 세션 120분, 진행 기록을 포함해 65,535건이며 복원용 정지 한 건을 별도로 허용한다. 브라우저는 이 예산과 별개로 전체 상태를 저장한다.
 
 ## 실시간 실행, 정지, 저장
 
