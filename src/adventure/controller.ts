@@ -319,7 +319,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }
   function nextAuto() {
     if (!auto || state.paused || state.timeMs < state.playerReadyAt) return;
-    const decision = decideAuto(projectObservation(state.game, pack), auto);
+    if (view.searchUntil) return pause('원거리 교전 중');
+    const distant = view.rules >= 17 && view.outlines
+      ? { outlines: view.outlines, detailRadius: state.game.player.fovRadius + .5 } : undefined;
+    const decision = decideAuto(projectObservation(state.game, pack), auto, distant);
     if ('stop' in decision) return pause(decision.stop);
     const result = submitClockIntent(state, decision.intent, pack);
     if (!result.ok) return pause('자동 행동 불가');
@@ -350,7 +353,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state = result.state;
       if (action.type === 'claim_boss_reward_shards') return pause('재련 조각 획득');
       note = '변경 완료 · 시간 정지';
-    } else note = result.reason === 'busy' ? '행동 또는 예약을 먼저 마치세요' : '현재 조건에서는 변경할 수 없습니다';
+    } else note = result.reason === 'busy' ? '행동 또는 예약을 먼저 마치세요'
+      : view.searchUntil ? '원거리 교전 중' : '현재 조건에서는 변경할 수 없습니다';
     refresh();
   }
   function look(dx: number, dy: number) {
@@ -603,7 +607,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (auto) {
       if (view.status !== 'playing' || view.pendingBossReward) auto = undefined;
       else if (didPlayerTakeDamage(state.publicEvents.slice(events)) || view.player.hp < before.player.hp) return pause('피해 감지');
-      else if (view.visibleEnemies.length || view.visibleTelegraphs.length) return pause('위협 발견');
+      else if (view.searchUntil || view.visibleEnemies.length || view.visibleTelegraphs.length) return pause('위협 발견');
       else if (!before.shop && view.shop) return pause('상점 발견');
       else nextAuto();
     }

@@ -17,7 +17,10 @@ type Decision =
       | { readonly kind: 'field'; readonly action: { readonly type: 'rest_turn' } } };
 
 /** 매 행동 직전에 공개된 경로만 재검사한다. 직전 이동이 막혀도 같은 시도를 반복하지 않는다. */
-export function decideAuto(obs: PlayerObservation, plan: AutoPlan): Decision {
+export function decideAuto(obs: PlayerObservation, plan: AutoPlan, distant?: {
+  readonly outlines: readonly { pos: Coord }[];
+  readonly detailRadius: number;
+}): Decision {
   if (obs.status !== 'playing' || obs.pendingBossReward) return { stop: '탐험 상태 변경' };
   if (obs.visibleEnemies.length || obs.visibleTelegraphs.length) return { stop: '위협 발견' };
   if (plan.destination && !sameCoord(obs.player.pos, plan.destination)) return { stop: '이동 차단' };
@@ -37,5 +40,10 @@ export function decideAuto(obs: PlayerObservation, plan: AutoPlan): Decision {
   const destination = findKnownPath(obs, target)?.[0];
   const dir = destination && directionBetween(obs.player.pos, destination);
   if (!destination || !dir) return { stop: '경로 차단' };
+  if (distant?.outlines.some(({ pos }) =>
+    Math.hypot(pos.x - destination.x, pos.y - destination.y) <= distant.detailRadius &&
+    Math.hypot(pos.x - destination.x, pos.y - destination.y) < Math.hypot(pos.x - obs.player.pos.x, pos.y - obs.player.pos.y))) {
+    return { stop: '먼 적 접근' };
+  }
   return { plan: { ...next, destination, ...(pickup ? { pickupTarget: pickup } : {}) }, intent: { kind: 'move', dir } };
 }

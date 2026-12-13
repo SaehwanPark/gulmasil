@@ -58,7 +58,8 @@ function meleeProfile(style: keyof typeof meleeTimes) {
 const PLAYER_TICK_MS = 600;
 
 type Windup = { readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
-type Sighting = { readonly at: number; readonly pos: GameState['player']['pos'] };
+const searchMs = 4800;
+type Sighting = { readonly impact?: true | undefined; readonly at: number; readonly pos: GameState['player']['pos'] };
 type EnemySchedule = {
   readonly sighting?: Sighting | undefined;
   readonly from?: GameState['player']['pos'] | undefined;
@@ -105,9 +106,11 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
+  /** 플레이어가 확인한 원거리 명중 시각. 숨은 적의 생존·위치로 갱신하지 않는다. */
+  readonly distantHitAt?: number | undefined;
   readonly lootIds?: readonly string[] | undefined;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
@@ -145,7 +148,7 @@ function entryGaze(game: GameState, first: boolean) {
   return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 16): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 17): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -175,7 +178,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 16) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 17) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
@@ -282,6 +285,12 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
   });
 }
 
+function searchDeadline(state: ExperimentalClockState) {
+  if (state.rules < 17 || state.distantHitAt === undefined) return undefined;
+  const until = state.distantHitAt + searchMs;
+  return state.timeMs < until ? until : undefined;
+}
+
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content);
@@ -361,6 +370,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       position: origin,
       ...(keep && { keep }),
       ...(outlines.length && { outlines, sight }),
+      ...(state.rules >= 17 && { searchUntil: searchDeadline(state) }),
       ...(state.gaze && { gaze: state.gaze }),
       heading: state.steering?.yaw ?? null,
       bodyRadius,
@@ -668,6 +678,7 @@ export function submitClockIntent(
     } };
   }
   if (intent.kind === 'field') {
+    if (intent.action.type === 'rest_turn' && searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
     const preview = applyPlayerAction(state.game, intent.action, content);
     if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
     if (preview.kind !== 'turn') return { ok: false, reason: 'unsupported' };
@@ -735,6 +746,7 @@ export function manageClock(
   }
   if (state.lootIds || !state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.pendingAction || state.queued) return { ok: false, reason: 'busy' };
+  if (searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
   return applyFreeAction(state, action, content);
 }
 
@@ -921,7 +933,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   const shift = (at: number | undefined) => at === undefined ? undefined : at + elapsed;
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
   return {
-    ...state, game, frozen, queued: undefined, steering: undefined, position: undefined,
+    ...state, game, frozen, distantHitAt: undefined, queued: undefined, steering: undefined, position: undefined,
     ...(state.rules >= 15 && getCurrentFloorState(game).map.ground && { gaze: entryGaze(game, false) }),
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(entry => ({
@@ -934,6 +946,27 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
       statusTicks: timer.statusTicks.map(shiftTick), cooldownTicks: timer.cooldownTicks.map(shiftTick),
     })),
   };
+}
+
+/** 피격을 본 가까운 동료에게만 공격 당시의 출발 칸을 전한다. 이후 위치는 추적하지 않는다. */
+function alertWitnesses(state: ExperimentalClockState, events: readonly GameEvent[]) {
+  const floor = getCurrentFloorState(state.game);
+  const hits = events.flatMap(event => {
+    if (event.type !== 'attacked' || event.attackerId !== state.game.player.id) return [];
+    const target = floor.enemies.find(enemy => enemy.id === event.targetId);
+    return target && !state.game.visible[target.pos.y]?.[target.pos.x] ? [enemyCenter(state, target)] : [];
+  });
+  if (!hits.length) return state;
+  const sighting: Sighting = { impact: true, at: state.timeMs, pos: cell(playerCenter(state)) };
+  const enemies = state.enemies.map(entry => {
+    const actor = floor.enemies.find(enemy => enemy.id === entry.id);
+    if (!actor) return entry;
+    const center = enemyCenter(state, actor);
+    const saw = hits.some(hit => Math.hypot(hit.x - center.x, hit.y - center.y) <= 3 &&
+      clearPath(floor.map.tiles, center, hit) && exposed(floor.map.ground, center, hit));
+    return saw ? { ...entry, sighting } : entry;
+  });
+  return { ...state, enemies, distantHitAt: state.timeMs };
 }
 
 function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack): ExperimentalClockState {
@@ -1034,7 +1067,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     game = { ...settled.state, eventLog: [...game.eventLog, ...settled.events] };
   }
   return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
-    ...cleared,
+    ...(state.rules >= 17 && pending.kind === 'ranged' ? alertWitnesses(cleared, result.events) : cleared),
     position: pending.kind === 'move' ? undefined : state.position,
     game,
     publicEvents: [...state.publicEvents, ...publicExperimentalEvents(
@@ -1058,6 +1091,7 @@ function observePrey(state: ExperimentalClockState, enemy: GameState['player'], 
   if (distance <= enemy.fovRadius && clearPath(tiles, center, player) && exposed(ground, center, player, eyeHeight + liftOf(enemy))) {
     return { at: state.timeMs, pos: cell(player) };
   }
+  if (last?.impact) return state.timeMs - last.at < searchMs && !sameCoord(last.pos, center) ? last : undefined;
   if (!last || state.timeMs - last.at >= 2400 || distance > enemy.fovRadius + 1 ||
     sameCoord(last.pos, center)) return undefined;
   return last;
@@ -1141,7 +1175,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
     ? inBlast(tiles, warning.targetPos, warning.radius, playerCenter(state), ground)
     : undefined;
   const seen = state.enemies.find(entry => entry.id === id)?.sighting;
-  const sight = state.rules >= 7 ? { visible: seen?.at === state.timeMs, target: seen?.pos } : undefined;
+  const sight = state.rules >= 7 ? { visible: !seen?.impact && seen?.at === state.timeMs, target: seen?.pos } : undefined;
   const navigation = state.rules >= 6 ? {
     sight, route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
   } : undefined;
@@ -1288,7 +1322,7 @@ export function advanceExperimentalClock(
       const replacement: EnemySchedule = schedule.phase === 'ready'
         ? { id: schedule.id, phase: 'impact', at: state.timeMs + ENEMY_WINDUP_MS, sighting,
           ...(state.rules >= 8 && schedule.from ? { from: schedule.from } : {}),
-          windup: state.rules >= 7 && sighting?.at !== state.timeMs ? null : prepareEnemy(state, next.id, content) }
+          windup: state.rules >= 7 && (sighting?.impact || sighting?.at !== state.timeMs) ? null : prepareEnemy(state, next.id, content) }
         : { id: schedule.id, phase: 'ready', at: state.timeMs + ENEMY_RECOVERY_MS, sighting };
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
