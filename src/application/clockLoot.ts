@@ -5,14 +5,21 @@ import { effectiveDefense, effectiveMeleePower, effectiveRangedPower, effectiveS
 import { sameCoord, type GameEvent, type GameState, type ItemInstance } from '../engine/types.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
+const attacks = { melee: effectiveMeleePower, ranged: effectiveRangedPower, spell: effectiveSpellPower };
+
+/** 무기 종류와 무관하게 자동 장착과 상태창이 같은 직업 기준을 쓴다. */
+export function primaryAttack(classId: string) {
+  const kind = classId === 'pyromancer' ? 'spell' : classId === 'ranger' ? 'ranged' : 'melee';
+  return { kind, power: attacks[kind] } as const;
+}
+
 /** 직업 주 공격력 또는 방어력이 같으면 수동으로 고른 장비를 유지한다. */
 export function upgrade(game: GameState, item: ItemInstance, content: ContentPack): GameState {
   if (!isEquipmentItemInstance(item) || !isClassPreferredItem(item, game.classId)) return game;
   if (item.kind === 'armor' && game.player.equippedArmor?.buoyant) return game;
   const player = equipFromBag(game.player, item);
   const score = item.kind === 'armor' ? effectiveDefense
-    : game.classId === 'pyromancer' ? effectiveSpellPower
-    : game.classId === 'ranger' ? effectiveRangedPower : effectiveMeleePower;
+    : primaryAttack(game.classId).power;
   if (score(player, content) <= score(game.player, content)) return game;
   return { ...game, player, eventLog: [...game.eventLog,
     { type: 'item_equipped', itemId: item.id, itemName: item.name, slot: item.kind }] };

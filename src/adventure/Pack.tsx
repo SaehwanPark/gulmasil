@@ -1,3 +1,4 @@
+import { lockReason } from './guidance.ts';
 import { MarchMap } from './MarchMap.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { getReforgeShardValue, getItemSellPrice, itemPerformanceSignature, MAX_INVENTORY_SIZE, type ItemInstance } from '../engine/index.ts';
@@ -30,6 +31,37 @@ function Comparison({ view, item }: { view: View; item: ItemInstance }) {
   </>;
 }
 
+function Connections({ hud, driver }: { hud: Hud; driver: ReturnType<typeof connect> }) {
+  const { view, pin } = hud;
+  return <details className="connections">
+    <summary>지역 연결도 · 방문 {view.routes.length}곳{!view.isHub && ' · 미니맵 목표 선택'}</summary>
+    <p>↔ 왕복　→ 편도　✓ 방문　{!view.isHub && '현재 지역의 관문을 선택해 안내를 켜거나 끕니다.'}</p>
+    {[...view.routes].sort((a, b) => Number(b.current) - Number(a.current)).map(region =>
+      <div className="branch" key={region.name}>
+        <b aria-current={region.current ? 'location' : undefined}>
+          {region.current && '현재 · '}{region.name}{region.cleared && ' · 인장 획득'}
+        </b>
+        <div>
+          {!region.links.length && '확인한 관문 없음'}
+          {region.links.map(link => {
+            const portal = region.current && view.visiblePortals.find(p => p.id === link.id);
+            const locked = portal && lockReason(view, portal);
+            const label = link.visitedName ? '✓ ' + link.visitedName : link.label;
+            return <div key={link.id}>
+              {link.bidirectional ? '↔ ' : '→ '}
+              {portal && !view.isHub && !locked
+                ? <button aria-pressed={pin === link.id} onClick={() => driver.markPortal(link.id)}>
+                  {label}{pin === link.id && ' · 안내 중'}
+                </button>
+                : label}
+              {locked && ' · ' + locked}
+            </div>;
+          })}
+        </div>
+      </div>)}
+  </details>;
+}
+
 function Routes({ view, driver }: { view: View; driver: ReturnType<typeof connect> }) {
   const [confirm, select] = useState('');
   const { x, y } = view.player.pos;
@@ -39,9 +71,7 @@ function Routes({ view, driver }: { view: View; driver: ReturnType<typeof connec
       {view.enhancedFinalChallenge && ' · 최종 도전 강화됨'}</p>
     {view.visiblePortals.map(portal => {
       const here = view.portalHere?.id === portal.id;
-      const locked = (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
-      const reason = view.gateSealed || portal.bossLocked ? '보스 처치 필요' : locked ? '인장 부족'
-        : !here && !view.isHub ? '관문까지 이동하세요' : '';
+      const reason = lockReason(view, portal) || (!here && !view.isHub ? '관문까지 이동하세요' : '');
       const warning = !portal.bidirectional && confirm === portal.id;
       return <article key={portal.id}>
         <b>{portal.label}</b> · {here ? '발밑' : portal.pos.x + ', ' + portal.pos.y}
@@ -144,6 +174,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
           <Comparison view={view} item={item}/>
         </article>)}
       </>}
+      {view.currentNodeId && <Connections hud={hud} driver={driver}/>}
       <MarchMap view={view}/>
       {view.campaign?.returns.map(r => <button key={r.id} onClick={() => driver.revisit(r.id)}>
         {r.name} · 안전 이동 예약

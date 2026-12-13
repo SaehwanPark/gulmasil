@@ -27,14 +27,23 @@ export function journal(game: GameState, data: NonNullable<ScenarioGraphDefiniti
   });
 }
 
-/** 방문한 지역의 기록만 투영한다. 보고를 받았더라도 현장에서 보지 않은 관문은 목록에 넣지 않는다. */
-export function campaignMap(game: GameState, graph: ScenarioGraphDefinition) {
-  const briefing = graph.briefing ?? [];
-  const regions = game.floors.map((floor, i) => ({
-    current: game.currentFloor === i + 1, name: floor.zoneName,
+/** 방문지에서 공개된 연결만 남긴다. 거점에서는 모든 관문이 처음부터 공개된다. */
+export function routeGraph(game: GameState) {
+  const names = new Map(game.floors.map(f => [f.nodeId, f.zoneName]));
+  return game.floors.map((floor, i) => ({
+    current: game.currentFloor === i + 1,
+    name: floor.zoneName,
     cleared: Boolean(floor.grantsSealId && game.collectedSeals?.includes(floor.grantsSealId)),
-    exits: (floor.portals ?? []).filter(p => floor.explored[p.pos.y]?.[p.pos.x]).map(p => p.label),
+    links: (floor.portals ?? []).filter(p => floor.isHub || floor.explored[p.pos.y]?.[p.pos.x]).map(p => ({
+      id: p.id, label: p.label, bidirectional: p.bidirectional, visitedName: names.get(p.targetNodeId),
+    })),
   }));
+}
+
+/** 방문한 지역의 기록만 투영한다. 보고를 받았더라도 현장에서 보지 않은 관문은 목록에 넣지 않는다. */
+export function campaignMap(game: GameState, graph: ScenarioGraphDefinition, routes = routeGraph(game)) {
+  const briefing = graph.briefing ?? [];
+  const regions = routes.map(({ links, ...region }) => ({ ...region, exits: links.map(p => p.label) }));
   const locals = game.floors[game.currentFloor - 1]?.nodeId === graph.startNodeId ? briefing : [];
   const guide = locals.find(n => Math.hypot(n.x - game.player.pos.x, n.y - game.player.pos.y) <= 1);
   const floor = game.floors[game.currentFloor - 1];

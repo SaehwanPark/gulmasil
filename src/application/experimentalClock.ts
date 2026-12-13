@@ -1,9 +1,9 @@
 import { lowerStairs } from './rooms.ts';
-import { campaignMap, journal } from './journal.ts';
+import { campaignMap, journal, routeGraph } from './journal.ts';
 import { supportsMode } from './scenarioAccess.ts';
 import { startVillage } from './village.ts';
 import { enterExpedition } from './expedition.ts';
-import { collectOnEntry, upgrade } from './clockLoot.ts';
+import { collectOnEntry, primaryAttack, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
 import { projectilePath } from './projectile.ts';
@@ -254,6 +254,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const observation = projectObservation(state.game, content);
   const scenario = content.scenarios.get(state.game.scenarioId);
   const node = scenario?.graph?.nodes.find(entry => entry.id === observation.currentNodeId);
+  const routes = scenario?.graph ? routeGraph(state.game) : [];
+  const attackKind = primaryAttack(observation.classId).kind;
+  const powers = { melee: observation.effectiveMeleePower, ranged: observation.effectiveRangedPower, spell: observation.effectiveSpellPower };
   const conquered = new Set(scenario?.graph?.nodes.flatMap(entry =>
     entry.citadelId && entry.grantsSealId && observation.collectedSeals.includes(entry.grantsSealId) ? [entry.citadelId] : []));
   const previewItems = [
@@ -339,7 +342,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           id === b || id.endsWith('-boss-' + b)));
         return { ...portal, ...(bossLocked && { bossLocked }), ...(landmark && { landmark }), stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
       }),
-      ...(scenario?.graph?.clues && { journal: journal(state.game, scenario.graph.clues), campaign: campaignMap(state.game, scenario.graph) }),
+      ...(scenario?.graph?.clues && { journal: journal(state.game, scenario.graph.clues), campaign: campaignMap(state.game, scenario.graph, routes) }),
+      routes,
       portalHere: observation.portalHere,
       visitedNodeIds: observation.visitedNodeIds,
       collectedSeals: observation.collectedSeals,
@@ -356,6 +360,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       classId: observation.classId,
       className: observation.className,
       inventory: observation.player.inventory,
+      combat: { attackKind, power: powers[attackKind], defense: observation.effectiveDefense },
       weapon: observation.player.equippedWeapon,
       armor: observation.player.equippedArmor,
       level: observation.player.level,
