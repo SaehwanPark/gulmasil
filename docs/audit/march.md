@@ -1,5 +1,12 @@
 # 안개 너머의 영지 검증 기록
 
+v2.30.0부터 아래 검증 팩을 기본 콘텐츠에 통합했다. 현재는 환경 변수를 생략하고 다음 명령을 사용한다.
+
+```sh
+.agents/check.sh browser march.spec.ts survey.spec.ts weather.spec.ts start.spec.ts
+npx tsx tools/marchAudit.ts --trace
+```
+
 2026-12-13 · [검증 계획](../mist-march/VALIDATION.md) · [시드별 수치](march/runs.csv)
 
 ## 서쪽 숲의 빛과 날씨
@@ -60,3 +67,16 @@ Chromium 1280×720, 무음·동작 감소에서 지역 전환만 시험 도우�
 - 재방문은 같은 지역·좌표에 두 번째부터 들어간 횟수다. 시야에 적이 없고 발밑에 사건·물건·관문이 없는 연속 이동 최장은 기본 28걸음, 전수 35걸음이다. 이 수치는 빈 이동의 근사치다. 관문 이용·사건 해결 사이 최장 시간(ms)은 CSV의 gap에 있다. 전수는 레벨과 보급을 더 얻지만 근접 공격 반복과 긴 이동이 남는다.
 - 초기 전수 정책에서 recheck-2 사냥꾼이 창고 엄폐물 너머 정예를 계속 쏴 입력 한도에 걸렸고 recheck-3 화염 술사는 폐성채에서 사망했다. 선택 정예를 먼저 공격하지 않고 접근했을 때만 대응하게 바꾼 뒤 두 사례가 완주했다. 두 실패 모두 관문이나 생성 차단은 없었다. 새 시드에서 재조정했으므로 독립적인 승률 추정으로 쓰지 않는다.
 - 특권 진단은 별도다. tests/survey.contract.test.ts에서 같은 측량도 앞의 숨은 벽과 수호자를 바꿔도 조사 직후 공개 응답·명령 후보·자동 탐색·공개 사건이 같았다. tests/rooms.contract.test.ts는 조합 실패와 복구를, tests/launch.contract.test.ts는 이전 두 팩과 기존 여섯 시나리오의 주소와 모드 경계를 확인한다.
+
+## 공개 판단
+
+일반 모험 선택과 직접 주소, 저장과 재생, 명령행과 MCP에서 같은 팩을 사용하고 기존 여섯 시나리오가 두 모드에서 동작하는지 최종 대조한다. 클래식 목록에는 모험 전용 영지를 넣지 않는다.
+
+v2.30.0, 규칙 14, 기본 팩 1.1.6.3.6.1에서 확인했다.
+
+- [시작 화면 검사](../../e2e/start.spec.ts)는 모험 다섯 직업으로 영지를 선택하고 성기사로 시작해 저장·이어가기까지 확인한다. 클래식 선택지에서 영지를 숨기고 직접 주소를 거절한다. 실제 MCP new_run에서도 영지는 다섯 직업 모두 모험으로 시작하고 클래식은 invalid_run으로 거절했다.
+- `npx tsx tools/marchAudit.ts --trace`의 90개 입력 배열과 결과가 검증 팩에서 실행한 수치와 전부 일치했다. 첫 기록의 inputs를 표준 입력으로 전달한 `npm run experiment:clock -- --scenario mist_march --seed survey-3 --class warrior --trace - --advance 74500`에서 승리를 확인했다. 클래식 CLI는 같은 시나리오를 거절했다.
+- `npx tsx tools/marchAudit.ts --sweep --trace`로 abyss-0, winter-7, fog-1~8에서 직업 다섯과 여섯 경로를 다시 실행했다. 300회 중 295승, 사망 5회, 정책 정지와 진행 차단 0회다. 사망도 MCP 중간 복원 뒤 결과가 같았다. 모두 화염 술사로 fog-4의 은광·요새 경로는 영주전, fog-8의 은광 또는 납골당을 거친 양쪽 북부 경로는 영주 처치 뒤 탈출로에서 사망했다. 같은 시드에서 다른 방면으로 완주했다. 이 결과는 반응 지연과 탐색 시행착오가 없는 자동 정책의 결과다.
+- 이전 두 버전에서 before-march 시드로 각 6개 시나리오와 5직업 조합을 생성했다. [2.18.1](https://github.com/SaehwanPark/gulmasil/commit/b5dd88fb1949e900ec07444c46c200545110a06e)과 [2.29.0](https://github.com/SaehwanPark/gulmasil/commit/f666cf5)의 클래식 한 턴 대기 저장 60개를 불러왔다. 모험 300ms 저장 60개와 같은 시점의 입력 기록 60개도 복원해 직렬화된 플레이어 상태, 난수와 공개 사건이 같음을 확인했다. 비공개 검증용 팩의 저장은 승격하지 않는다.
+
+공개 PR의 [첫 원격 검사](https://github.com/SaehwanPark/gulmasil/actions/runs/49101249559)에서 느린 첫 프레임 때문에 0초에 정지한 채 조준이 시작돼 Tab이 전술 지도를 닫았다. frost-0은 사망까지 기다리며 렌더링하느라 제한 시간을 넘겼다. 시작 전 가상 시계를 고정하고 조준 상태를 확인한 뒤 Tab을 누른다. 사망은 별도로 74초간 같은 엔진으로 무대응 진행한 HP 1 저장에서 마지막 피격과 종료 기록을 확인한다. 시간 제한은 그대로 유지했다. `.agents/check.sh browser march.spec.ts --grep '세 지도|사격' --repeat-each=2 --workers=2` 12건이 통과했다.

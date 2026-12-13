@@ -4,12 +4,12 @@ import { upgrade } from '../src/application/clockLoot.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { findKnownPath, projectObservation } from '../src/application/session.ts';
-import { loadNodePack } from '../src/content/nodePack.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createBaseItemInstance } from '../src/engine/loot.ts';
 import { createNewRun } from '../src/engine/step.ts';
 import { visit } from './fixtures/expedition.ts';
 
-const pack = loadNodePack(true);
+const pack = getNodeContentPack();
 it.each([...pack.classes.keys()])('%s 은광의 부유 길은 장비와 공개된 지형을 함께 검사한다', hero => {
   const initial = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march', hero), pack);
   const mine = ['road', 'village', 'silver'].reduce((state, id) => visit(state, id, pack), initial);

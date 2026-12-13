@@ -1,4 +1,4 @@
-version: 2
+version: 3
 items:
   # 소모품
   - id: healing_potion
@@ -610,6 +610,8 @@ items:
     onKillGainMana: 2
     minDepth: 1
     description: 주문 위력 +5, 최대 MP +6, 처치 시 MP +2.
+
+  - { id: floating_boots, name: 부유의 장화, kind: armor, armorWeight: light, minDepth: 99, buoyant: true, description: 푸른 턱의 가시를 피하고 단차를 넘는다. }
 
 affixes:
   - id: keen

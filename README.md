@@ -12,12 +12,13 @@
 
 |방식|플레이와 지원 범위|
 |---|---|
-|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 기본 12층, 단기 2종과 장기 캠페인 3종을 모두 플레이할 수 있습니다. 빠르게 시작하려면 [전사로 짧은 시련 열기](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
+|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 기본 12층, 단기 2종과 장기 캠페인 4종을 모두 플레이할 수 있습니다. 빠르게 시작하려면 [전사로 짧은 시련 열기](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
 |클래식|탑다운 턴제. 기본 12층, 단기 2종과 황금의 심연·잊힌 왕국·마왕의 일곱 성채를 지원합니다. 방향키로 이동하고 M으로 메뉴와 저장을 열며 ?로 도움말을 봅니다. Shift+H로 규칙별 탐험 기록을 확인합니다.|
 
 ### 모험 조작
 
-- [황금의 심연](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss)은 20층을 돌파합니다. 장기 캠페인 세 곳 모두 I로 여분 장비를 분해하거나 보상 대신 조각을 받은 뒤 모루에서 E로 장비를 제작할 수 있습니다.
+- [안개 너머의 영지](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=mist_march&seed=survey-3)는 모험 전용입니다. 마을에서 I로 출정 정보를 읽고 가도·숲·구릉 중 한 곳을 고르세요. 봉인 하나를 풀고 북부 요새나 산길을 돌파한 뒤 영주를 처치하고 탈출합니다. 은광의 측량도와 네 곁길은 선택 사항입니다.
+- [황금의 심연](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss)은 20층을 돌파합니다. 장기 캠페인 네 곳 모두 I로 여분 장비를 분해하거나 보상 대신 조각을 받은 뒤 모루에서 E로 장비를 제작할 수 있습니다.
 - [잊힌 왕국](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom)은 마름모 관문 위에서 E로 경로를 고릅니다. 편도 경고를 확인하고 이동을 예약한 뒤 P로 재개하세요. I에서 발견한 관문 위치와 위험을 확인할 수 있습니다.
 - [마왕의 일곱 성채](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels)는 광장 왼쪽에 상점, 오른쪽에 대장간이 있습니다. 안으로 걸어 들어가 E를 누르면 거래나 제작을 먼저 볼 수 있습니다. 거점 어디에서든 E로 관문 목록을 열고 Esc로 닫습니다. 군주 네 명을 쓰러뜨리고 마왕을 처치한 뒤 탈출하세요. 일곱 성채 정복과 강화 마왕은 선택 도전입니다.
 - 새 모험에서 폭풍의 성채는 노출된 능선과 엄폐된 골짜기 중 진입로를 고릅니다. 성소 단상은 서쪽 계단이나 동쪽 경사로 오르며, 군주를 쓰러뜨리기 전에도 입구 옆에서 귀환할 수 있습니다.
@@ -58,6 +59,7 @@ npm run cli -- --seed abyss-0 --commands "e,e,wait"
 npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # 모험 이동·독립 적 시계
 npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
+npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
 npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace "$(cat tests/fixtures/clock-travel.json)"
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
@@ -84,7 +86,7 @@ DCSS의 RPG적 깊이, Barony의 1인칭 공간적 몰입, Minecraft Dungeons의
 첫 목표는 범용 게임 엔진이 아니라 작더라도 완결된 던전 탐색 경험이다. 개발은 검증 가능한 수직 슬라이스 단위로 진행한다.
 
 - [프로젝트 제안서](docs/PROJECT_PROPOSAL.md): 컨셉, 디자인, 아키텍처, 기술 스택, 로드맵, 평가 기준.
-- [안개 너머의 영지](docs/mist-march/README.md) · [대거폴 분석](docs/reference/DAGGERFALL.md) — 차기 모험 캠페인의 설계와 연구 자료.
+- [안개 너머의 영지](docs/mist-march/README.md) · [대거폴 분석](docs/reference/DAGGERFALL.md) — [영지 검증 기록](docs/audit/march.md).
 - [AGENTS.md](AGENTS.md): 개발 계약, 테스트 및 자율 개발 워크플로.
 - [GitHub Issues](https://github.com/SaehwanPark/gulmasil/issues): 버그 제보 및 기능 제안.
 - [Pull requests](https://github.com/SaehwanPark/gulmasil/pulls): 구현 및 의사결정 기록.

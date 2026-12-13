@@ -5,7 +5,7 @@ const id = z.string().min(1);
 const decision = z.strictObject({ node: id, encounter: id, choice: id });
 export const clues = z.strictObject({
   sites: z.array(z.strictObject({
-    landmark: z.enum(['mill', 'flag']).optional(), entrance: id, destination: id, rumor: id, report: id, solution: decision,
+    landmark: z.enum(['mill', 'flag', 'rail', 'brazier']).optional(), entrance: id, destination: id, rumor: id, report: id, solution: decision,
   })).min(1),
   sources: z.array(decision.extend({
     kind: z.enum(['rumor', 'report']), destinations: z.array(id).min(1),

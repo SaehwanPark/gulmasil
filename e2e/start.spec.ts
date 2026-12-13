@@ -55,3 +55,29 @@ test('모험 거점에서 인장 잠금을 확인하고 성채 이동 예약을 
   await page.clock.fastForward(350);
   await expect(page.locator('header')).toContainText('결사대 거점');
 });
+
+test('영지는 일반 모험에서 다섯 직업으로 선택하고 클래식에서는 숨긴다', async ({ page }) => {
+  await page.goto('/');
+  const scenario = page.getByLabel('시나리오');
+  await scenario.selectOption('mist_march');
+  await page.getByText('클래식', { exact: true }).click();
+  await expect(scenario.locator('option[value="mist_march"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '클래식 시작' })).toBeDisabled();
+  await page.getByText('모험', { exact: true }).click();
+  await scenario.selectOption('mist_march');
+  for (const name of ['방패 전사', '사냥꾼', '화염 술사', '독살자', '성기사']) {
+    await page.getByText(name, { exact: true }).click();
+    await expect(page.getByRole('button', { name: '모험 시작' })).toBeEnabled();
+  }
+  await page.getByLabel('시드').fill('survey-3');
+  await page.getByText('모험 시작').click();
+  await expect(page.locator('header')).toContainText('변경의 마을');
+  await expect(page.locator('aside')).toContainText('성기사');
+  await page.getByText('모험 저장', { exact: true }).click();
+  await expect(page.getByText('모험 저장 완료')).toBeVisible();
+  await page.goto('/');
+  await page.getByText('모험 이어하기').click();
+  await expect(page.locator('section')).toContainText('안개 너머의 영지');
+  await page.goto('/?mode=classic&scenario=mist_march');
+  await expect(page.getByRole('alert')).toBeVisible();
+});

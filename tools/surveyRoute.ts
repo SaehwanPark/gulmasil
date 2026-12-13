@@ -1,13 +1,13 @@
 import { replayClock, type clockInput } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock, startAdventure, type ClockIntent } from '../src/application/experimentalClock.ts';
-import { loadNodePack } from '../src/content/nodePack.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 import type { Direction } from '../src/engine/types.ts';
 import type { z } from 'zod';
 
 /** 길을 미리 아는 정책. 관문과 조우 ID는 발밑에서 확인하고 실패한 입력에서 멈춘다. */
 export function surveyRoute(seed: string, read: boolean, forestFirst: boolean) {
-  const pack = loadNodePack(true);
+  const pack = getNodeContentPack();
   let state = startAdventure(createNewRun(seed, pack, undefined, 'mist_march'), pack);
   const checkpoints: (typeof state)[] = [];
   const inputs: z.infer<typeof clockInput>[] = [];

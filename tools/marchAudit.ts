@@ -62,15 +62,18 @@ async function audit() {
   await server.connect(right);
   await client.connect(left);
   try {
-    for (const hero of pack.classes.keys()) {
+    const sweep = process.argv.includes('--sweep');
+    const seeds = sweep ? ['abyss-0', 'winter-7', ...Array.from({ length: 8 }, (_, i) => 'fog-' + (i + 1))] : ['survey-3'];
+    for (const seed of seeds) for (const hero of pack.classes.keys()) {
       for (const first of ['silver', 'crypt', 'ruins'] as const) {
         for (const north of ['pass', 'fort'] as const) {
-          const trip = marchRoute('survey-3', hero, first, north);
+          const trip = marchRoute(seed, hero, first, north);
           await verify(client, trip);
-          console.log(JSON.stringify({ seed: 'survey-3', hero, first, north, ...metrics(trip) }));
+          console.log(JSON.stringify({ seed, hero, first, north, ...metrics(trip) }));
         }
       }
     }
+    if (sweep) return;
     for (const seed of ['survey-3', 'survey-0', 'recheck-2', 'recheck-3']) {
       for (const hero of pack.classes.keys()) {
         for (const policy of ['skip', 'read', 'all'] as const) {

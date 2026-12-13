@@ -165,7 +165,7 @@ CC0-1.0 및 CC-BY-4.0을 선호합니다. 각 파일 또는 동질적 소스 팩
 
 ### 첫 원정 이후의 모험 캠페인
 
-[첫 원정 검증](audit/expedition.md)과 [기존 캠페인별 판단](v2/EXPEDITION.md#캠페인별-확대-방향)을 보존한다. 다음 구현 목표인 [안개 너머의 영지](mist-march/README.md)는 한 지역에서 얻은 지식이 다음 목적지와 접근 방법을 바꾸는 네 번째 장기 캠페인이다. [시스템 계약](mist-march/SYSTEMS.md)과 [검증 계획](mist-march/VALIDATION.md)에 따라 3D 모험에 먼저 도입한다. 기존 여섯 시나리오의 지원 범위를 유지한다.
+[첫 원정 검증](audit/expedition.md)과 [기존 캠페인별 판단](v2/EXPEDITION.md#캠페인별-확대-방향)을 보존한다. [안개 너머의 영지](mist-march/README.md)는 한 지역에서 얻은 지식이 다음 목적지와 접근 방법을 바꾸는 네 번째 장기 캠페인이다. [시스템 계약](mist-march/SYSTEMS.md)과 [검증 계획](mist-march/VALIDATION.md)에 따라 v2.30.0에서 3D 모험에 도입했다. [실행 결과](audit/march.md)에서 자동 검증과 초행자 체감의 한계를 구분한다. 기존 여섯 시나리오의 지원 범위를 유지한다.
 
 ## 8. 평가: 지표를 플레이어 경험으로 해석하기
 

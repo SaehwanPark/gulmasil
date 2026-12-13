@@ -12,12 +12,13 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 
 |Mode|Play and available scenarios|
 |---|---|
-|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play all six scenarios, including the three extended campaigns. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?mode=adventure).|
+|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play all seven scenarios, including four extended campaigns. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?mode=adventure).|
 |Classic (클래식)|Top-down turn-based play. Choose the 12-floor campaign, either short scenario or any of the three extended campaigns. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
 
 ### Adventure controls
 
-- [Golden Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss) spans 20 floors. In all three extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
+- [The Mist March (안개 너머의 영지)](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=mist_march&seed=survey-3) is exclusive to Adventure. Press I in the village for a briefing. Break one seal along the road, forest or hills route. Clear the northern fort or pass, defeat the lord and escape. The survey map and four side areas are optional.
+- [Golden Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss) spans 20 floors. In all four extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
 - In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Stand on a diamond portal and press E to choose a route. Confirm one-way trips and press P to resume.
 - In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
 - In new Adventures, approach the Storm Citadel along the exposed ridge or through the sheltered valley. Climb the sanctuary dais via the western steps or the eastern ramp. The gate by the entrance lets you retreat before defeating the lord.
@@ -58,6 +59,7 @@ npm run cli -- --seed abyss-0 --commands "e,e,wait"
 npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # Adventure movement and enemy clock
 npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
+npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
 npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace "$(cat tests/fixtures/clock-travel.json)"
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
@@ -83,7 +85,7 @@ Gulmasil uses Dungeon Crawl Stone Soup (DCSS) for RPG depth, Barony for first-pe
 The first milestone is a small but complete dungeon run, not a general-purpose game engine. Development proceeds through independently verifiable vertical slices.
 
 - [Project proposal](docs/PROJECT_PROPOSAL.md): design, architecture, stack, roadmap, and evaluation.
-- [안개 너머의 영지](docs/mist-march/README.md) · [Daggerfall](docs/reference/DAGGERFALL.md) (Korean)
+- [안개 너머의 영지](docs/mist-march/README.md) · [Playtest results](docs/audit/march.md) · [Daggerfall](docs/reference/DAGGERFALL.md) (Korean)
 - [AGENTS.md](AGENTS.md): engineering contracts, testing, and autonomous development workflow.
 - [GitHub Issues](https://github.com/SaehwanPark/gulmasil/issues): bugs and feature requests.
 - [Pull requests](https://github.com/SaehwanPark/gulmasil/pulls): ongoing implementation and decisions.

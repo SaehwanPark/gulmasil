@@ -11,12 +11,12 @@ const content = getNodeContentPack();
 
 it('두 모드의 주소와 모험 세션이 다섯 직업에 같은 시나리오 경계를 적용한다', () => {
   for (const scenario of content.scenarios.keys()) {
-    const supported = ['deep_gauntlet', 'deep_campaign', 'crypt_relic', 'golden_abyss', 'forgotten_kingdom', 'seven_citadels'].includes(scenario);
+    const supported = ['mist_march', 'deep_gauntlet', 'deep_campaign', 'crypt_relic', 'golden_abyss', 'forgotten_kingdom', 'seven_citadels'].includes(scenario);
     for (const hero of content.classes.keys()) {
       const seed = 'choice';
       const query = new URLSearchParams({ mode: 'classic', scenario, hero, seed });
       const run = { classId: hero, scenarioId: scenario, seed };
-      expect(parseLaunch(query, content)).toEqual({ mode: 'classic', ...run });
+      expect(parseLaunch(query, content)).toEqual(scenario === 'mist_march' ? undefined : { mode: 'classic', ...run });
       query.set('mode', 'adventure');
       expect(parseLaunch(query, content)).toEqual(supported ? { mode: 'adventure', ...run } : undefined);
       const session = openClockSession({
@@ -59,6 +59,7 @@ it('검증 팩의 모험 전용 시나리오는 클래식 시작·재시작·복
 });
 
 it.each([
+  ['2.29.0', '1.1.5.2.5.1', 14],
   ['2.18.1', '1.1.5.2.4.1', 14],
   ['2.8.5', '1.1.4.2.3.1', 8],
 ] as const)('%s 기록과 저장은 같은 시각의 전투와 규칙을 복원한다', (version, contentVersion, rules) => {

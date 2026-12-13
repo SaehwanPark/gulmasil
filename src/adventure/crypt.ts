@@ -219,7 +219,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
         view.visiblePortals.find(entry => entry.pos.x === x && entry.pos.y === z);
       if (portal) {
-        const locked = view.gateSealed || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
+        const locked = view.gateSealed || portal.bossLocked || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
         if (portal.landmark === 'mill') {
           for (let i = 1; i < 12; i++) {
             const angle = i * Math.PI / 6;
@@ -227,6 +227,14 @@ export function createCrypt(canvas: HTMLCanvasElement) {
           }
           box(x, 1.05, z - .48, .14, 1.35, .14, 0x865337);
           box(x, 1.05, z - .48, 1.35, .14, .14, 0x865337);
+        } else if (portal.landmark === 'rail') {
+          for (let i = 0; i < 5; i++) box(x, .025, z + i * .4, .9, .05, .16, 0x744424);
+          for (const side of [-1, 1]) box(x + side * .25, .07, z + .8, .08, .07, 1.96, 0xbac6d7);
+        } else if (portal.landmark === 'brazier') {
+          box(x, .54, z - .48, .42, 1.08, .42, 0x6f5043);
+          box(x, 1.1, z - .48, .84, .16, .7, 0xa47752);
+          box(x, 1.22, z - .48, .54, .14, .42, 0x242128);
+          for (const side of [-1, 1]) box(x + side * .37, 1.28, z - .48, .1, .28, .68, 0xb3916c);
         } else if (portal.landmark === 'flag') {
           box(x - .4, .62, z, .08, 1.24, .08, 0xad8460);
           box(x - .15, 1.12, z, .5, .25, .08, 0xbe5438);

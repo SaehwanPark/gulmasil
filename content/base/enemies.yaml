@@ -1,4 +1,4 @@
-version: 5
+version: 6
 enemies:
   # 1구역: 잊힌 납골당 (1~4층)
   - id: goblin
@@ -947,3 +947,9 @@ enemies:
     telegraphCooldown: 3
     telegraphDamage: 17
     telegraphRadius: 2
+
+  - { id: march_spirit, material: ethereal, name: 왕실의 망령, maxHp: 31, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: spirit, role: melee }
+  - { id: march_raider, material: metal, name: 성채 약탈왕, maxHp: 34, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: shield, role: charger, telegraphCooldown: 3, telegraphDamage: 7, telegraphRadius: 1 }
+  - { id: march_sluice, material: stone, name: 수문 파수꾼, maxHp: 39, attack: 6, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: guardian, role: charger, telegraphCooldown: 3, telegraphDamage: 8, telegraphRadius: 1 }
+  - { id: march_archer, material: organic, name: 능선의 감시자, maxHp: 32, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 6, rangedDamage: 3, isBoss: true, silhouette: archer, role: ranged }
+  - { id: mist_lord, material: metal, name: 안개의 영주, maxHp: 58, attack: 7, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: overlord, role: charger, telegraphCooldown: 3, telegraphDamage: 9, telegraphRadius: 1 }

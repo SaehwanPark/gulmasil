@@ -13,9 +13,9 @@ MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark
 
 [후속 개선 방향](POST_MVP_DIRECTION.md)의 작업 순서는 공간 [#189](https://github.com/SaehwanPark/gulmasil/issues/189) → 직접 공격 [#190](https://github.com/SaehwanPark/gulmasil/issues/190) 및 적 행동 [#191](https://github.com/SaehwanPark/gulmasil/issues/191) → 광역·환경 [#193](https://github.com/SaehwanPark/gulmasil/issues/193) → 통합 검증 [#194](https://github.com/SaehwanPark/gulmasil/issues/194)다. 조작·HUD [#192](https://github.com/SaehwanPark/gulmasil/issues/192)는 병행했다. [v2.6.0 통합 검증과 한계](../audit/adventure-space.md)에 단계별 증거와 재현 방법을 정리했다.
 
-## 다음 모험 캠페인
+## 모험 전용 캠페인
 
-[안개 너머의 영지](../mist-march/README.md)는 한 곳에서 발견한 정보로 다음 목적지와 진입로를 고르는 캠페인 설계다. [대거폴 분석](../reference/DAGGERFALL.md), [시스템 계약](../mist-march/SYSTEMS.md), [검증 계획](../mist-march/VALIDATION.md)을 참고한다. 구현 순서와 진척은 [총괄 #248](https://github.com/SaehwanPark/gulmasil/issues/248)에서 관리한다. 현재 출시 범위는 아래 여섯 시나리오다.
+[안개 너머의 영지](../mist-march/README.md)는 한 곳에서 발견한 정보로 다음 목적지와 진입로를 고르는 캠페인이다. [대거폴 분석](../reference/DAGGERFALL.md), [시스템 계약](../mist-march/SYSTEMS.md), [검증 계획](../mist-march/VALIDATION.md)을 참고한다. v2.30.0에 공개한 [영지의 검증 결과](../audit/march.md)와 [총괄 #248](https://github.com/SaehwanPark/gulmasil/issues/248)을 참조한다. 모험 일곱 곳과 클래식 여섯 곳을 지원한다.
 
 ## 첫 원정의 작업 순서
 
@@ -63,4 +63,4 @@ MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark
 
 ### 두 모드 진입 (#145)
 
-루트 주소에서 새 런의 모드, 직업, 시나리오, 시드를 고른다. 직접 진입 주소는 클래식 `?mode=classic`, 모험 `?mode=adventure`다. 이미 생성된 런을 다른 모드로 바꾸지 않는다. v2.9.0부터 여섯 시나리오를 모두 두 모드에서 지원한다.
+루트 주소에서 새 런의 모드, 직업, 시나리오, 시드를 고른다. 직접 진입 주소는 클래식 `?mode=classic`, 모험 `?mode=adventure`다. 이미 생성된 런을 다른 모드로 바꾸지 않는다. v2.9.0부터 두 모드에 공통으로 제공한 여섯 시나리오를 유지한다. v2.30.0에서 추가한 `mist_march`는 모험 전용이다.

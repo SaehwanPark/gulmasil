@@ -2,11 +2,11 @@ import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
-import { loadNodePack } from '../src/content/nodePack.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { visit } from './fixtures/expedition.ts';
 
-const pack = loadNodePack(true);
+const pack = getNodeContentPack();
 const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
 const view = (s: ExperimentalClockState) => observeExperimentalClock(s, pack).observation;
 
