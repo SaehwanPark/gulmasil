@@ -145,7 +145,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }
   function predicted(intent: Direct) {
     const path = projectilePath(view, intent);
-    if (path) return path.targets[0];
+    if (path) {
+      const first = path.impacts[0];
+      return first && 'id' in first ? first : undefined;
+    }
     const reach = intent.attack === 'skill' ? view.skills.find(s => s.id === intent.skillId)?.range : view.shootRange;
     const shape = intent.attack === 'melee' ? view.meleeArc : { reach: reach ?? 0, halfAngle: 0 };
     return contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground)[0];
@@ -166,7 +169,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       ? predicted(attacking.aim) : attacking ? attacking.hits[0] ?? view.visibleEnemies.find(e => e.id === attacking.targetId)
         : target(primary)?.enemy;
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
-    const focus = enemy ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
+    const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary);
+    const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0] : undefined;
+    const focus = impact && 'index' in impact ? '먼 적 · 조준 중' : enemy ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
     const phase = snapshot.pendingMelee || snapshot.pendingRanged ? '준비 중'
       : snapshot.playerReadyAt > state.timeMs ? '회복 중' : '';
     const area = preview();
@@ -223,7 +228,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const event = recent.find(e => e.type === 'attacked' && e.attackerId === view.player.id);
       note = event?.type === 'attacked'
         ? `${event.targetName} · ${event.damage} 피해`
-        : outcome.outcome === 'miss' ? '빗나감' : outcome.outcome === 'interrupted' ? '중단됨' : '시전 완료';
+        : outcome.outcome === 'miss' ? '빗나감' : outcome.outcome === 'interrupted' ? '중단됨' : outcome.outcome === 'hit' ? '명중' : '시전 완료';
     }
     if (old.currentFloor !== view.currentFloor) {
       stopWalking();
@@ -353,12 +358,18 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (dx || dy) flight = undefined;
     const before = heading(yaw);
     const oldTarget = target(primary)?.enemy.id;
+    const hadOutlines = Boolean(view.outlines);
     yaw += dx;
     if (movement.size) redirect();
     pitch = Math.max(-1.25, Math.min(1.25, pitch + dy));
     state = turnView(state, yaw, pitch);
+    if (state.rules >= 16) {
+      snapshot = observeExperimentalClock(state, pack);
+      view = snapshot.observation;
+      scene.invalidate();
+    }
     if (selection && !tactical && (dx || dy)) cursor = undefined;
-    if (selection || before !== heading(yaw) || oldTarget !== target(primary)?.enemy.id) show();
+    if (hadOutlines || view.outlines || selection || before !== heading(yaw) || oldTarget !== target(primary)?.enemy.id) show();
   }
   function selectTile(point: Coord) {
     canvas.focus();

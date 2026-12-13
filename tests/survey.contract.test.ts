@@ -5,7 +5,7 @@ import { visit } from './fixtures/expedition.ts';
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { openClockSession } from '../src/application/clockSession.ts';
-import { observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
+import { observeExperimentalClock, startAdventure, turnView } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { ENGINE_VERSION, getCurrentFloorState, createNewRun } from '../src/engine/step.ts';
 import { surveyRoute } from '../tools/surveyRoute.ts';
@@ -68,9 +68,12 @@ it('탐험 전 관문의 ID와 목적지를 바꿔도 관찰과 직접 입력 �
   expect(replayClock(hidden, [input], pack)).toEqual(result);
 });
 
-it('은광 북쪽의 숨은 적과 벽은 조사 결과·자동 탐색·명령 후보에 새지 않는다', () => {
-  const state = surveyRoute('survey-3', true, false).checkpoints[0];
-  if (!state) throw new Error('측량도 누락');
+it.each([15, 16] as const)('규칙 %i 은광 북쪽의 숨은 적과 벽은 조사 결과·자동 탐색·명령 후보에 새지 않는다', rules => {
+  const checkpoint = surveyRoute('survey-3', true, false, rules).checkpoints[0];
+  if (!checkpoint) throw new Error('측량도 누락');
+  // 기존 북향 검사는 유지한다. 새 규칙에서는 트인 통로의 윤곽을 먼저 확인하고 돌아선다.
+  if (rules === 16) expect(observeExperimentalClock(checkpoint, pack).observation.outlines).toHaveLength(1);
+  const state = rules === 15 ? checkpoint : turnView(checkpoint, Math.PI, 0);
   const floor = getCurrentFloorState(state.game);
   expect(floor.enemies.length).toBeGreaterThan(0);
   expect(floor.explored[2]?.[4]).toBe(false);

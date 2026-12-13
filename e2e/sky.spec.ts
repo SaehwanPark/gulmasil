@@ -18,3 +18,19 @@ for (const [label, x, indoor] of [['복도', 3, true], ['실내', 10, true], ['�
     expect(errors).toEqual([]);
   });
 }
+
+test('고개에서 미탐험 관문 앞 윤곽을 조준하고 시선을 돌려도 발사 방향은 남는다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.addInitScript(raw => localStorage.setItem('gulmasil:adventure:save:v1', raw), encodeAdventure(pass(10), 0, 0));
+  await page.goto('/?mode=adventure&resume=1');
+  await page.getByText('저장된 모험 · 일시 정지').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await expect(page.getByText('먼 적 · 조준 중')).toBeVisible();
+  await page.keyboard.press('t');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.clock.fastForward(310);
+  await expect(page.getByText('명중', { exact: true })).toBeVisible();
+  await expect(page.getByText('먼 적 · 조준 중')).toHaveCount(0);
+});

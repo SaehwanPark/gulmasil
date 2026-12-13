@@ -6,7 +6,8 @@ import { enterExpedition } from './expedition.ts';
 import { collectOnEntry, primaryAttack, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
-import { projectilePath } from './projectile.ts';
+import { seesOutline, sightLane } from './distantBodies.ts';
+import { enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
 import { bodyRadius, cell, crossCell, follow, motionMs, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
@@ -26,7 +27,7 @@ import {
   settleEnemyConsequences,
   tickSingleEnemy,
 } from '../engine/step.ts';
-import { DIRECTIONS, offsetCoord, sameCoord, type Direction, type GameAction, type GameState, type ItemInstance, type GameEvent, type RejectionReason } from '../engine/types.ts';
+import { DIRECTIONS, offsetCoord, sameCoord, type Coord, type Direction, type GameAction, type GameState, type ItemInstance, type GameEvent, type RejectionReason } from '../engine/types.ts';
 
 const ENEMY_READY_MS = 600;
 const ENEMY_WINDUP_MS = 200;
@@ -104,7 +105,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   readonly lootIds?: readonly string[] | undefined;
@@ -144,7 +145,7 @@ function entryGaze(game: GameState, first: boolean) {
   return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 15): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 16): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -174,7 +175,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 15) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 16) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
@@ -266,6 +267,21 @@ function visibleKeep(state: ExperimentalClockState) {
   return { ...gate.pos, level: groundHeight(ground, gate.pos) };
 }
 
+/** 원경의 순서에 대응하는 내부 식별자는 충돌 적용 시에만 사용한다. */
+function distantActors(state: ExperimentalClockState, origin: Coord, known: ReadonlySet<string>) {
+  const { gaze } = state;
+  const player = state.game.player.pos;
+  if (state.rules < 16 || !gaze || !state.game.visible[player.y]?.[player.x]) return [];
+  const floor = getCurrentFloorState(state.game);
+  return floor.enemies.flatMap(enemy => {
+    if (enemy.hp <= 0 || known.has(enemy.id)) return [];
+    const pos = enemyCenter(state, enemy);
+    const foot = groundHeight(floor.map.ground, pos) + liftOf(enemy);
+    const outline = { pos, foot, scale: enemyScale(enemy) };
+    return seesOutline(floor.map, origin, gaze, outline) ? [{ id: enemy.id, outline }] : [];
+  });
+}
+
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content);
@@ -294,6 +310,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eyeHeight, 1.29 + liftOf(enemy));
   });
   const known = new Set(seen.map(e => e.id));
+  const outlines = distantActors(state, origin, known).map(entry => entry.outline);
+  const floor = getCurrentFloorState(state.game);
+  const sight = outlines.length ? sightLane(floor.map, origin, outlines) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
   const meleeTargets = canAim
     ? seen.filter(enemy => {
@@ -341,6 +360,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
       ...(keep && { keep }),
+      ...(outlines.length && { outlines, sight }),
       ...(state.gaze && { gaze: state.gaze }),
       heading: state.steering?.yaw ?? null,
       bodyRadius,
@@ -563,12 +583,21 @@ function directShape(state: ExperimentalClockState, intent: Direct, content: Con
 function directImpact(state: ExperimentalClockState, intent: Direct, content: ContentPack) {
   const shape = directShape(state, intent, content);
   if (!shape || isActorStunned(state.game.player, content)) return undefined;
-  const view = observeExperimentalClock(state, content).observation;
+  // 준비 중 돌아보더라도 이미 발사한 방향에서 충돌을 판정한다.
+  const aimed = state.rules >= 16 && intent.attack !== 'melee'
+    ? { ...state, gaze: { yaw: intent.yaw, pitch: intent.pitch ?? 0 } } : state;
+  const view = observeExperimentalClock(aimed, content).observation;
   const path = projectilePath(view, intent);
-  const targets = path?.targets ?? contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground);
+  const distant = path?.impacts.some(hit => 'index' in hit)
+    ? distantActors(aimed, view.position, new Set(view.visibleEnemies.map(enemy => enemy.id))) : [];
+  const targets = path ? path.impacts.flatMap(hit => {
+    if ('id' in hit) return [{ id: hit.id, pos: hit.pos }];
+    const actor = distant[hit.index];
+    return actor ? [{ id: actor.id, pos: actor.outline.pos }] : [];
+  }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground);
   const first = targets[0];
   if (!first) return undefined;
-  const count = path?.targets.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : 1);
+  const count = path?.impacts.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : 1);
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
     targets.slice(0, count).map(target => target.id), cell(first.pos));
 }

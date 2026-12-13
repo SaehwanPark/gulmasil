@@ -8,7 +8,7 @@ export { eyeHeight };
 type View = ReturnType<typeof observeExperimentalClock>['observation'];
 
 /** 평상시 모델 크기와 조준 몸체가 공유하는 배율이다. */
-export function enemyScale(enemy: View['visibleEnemies'][number]) {
+export function enemyScale(enemy: { isBoss?: boolean | undefined; eliteTrait?: string | undefined }) {
   return enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
 }
 
@@ -26,18 +26,31 @@ export function projectilePath(view: View, intent: Direct) {
   const height = groundHeight(view.ground, origin) + eyeHeight;
   const length = Math.min(view.ground ? Infinity : plane, view.tiles.length + (view.tiles[0]?.length ?? 0));
   const end = { x: origin.x + length * dx, y: origin.y + length * dy };
-  const hit = view.ground && surfaceHit(view.ground, origin, end, height, height + slope * length);
-  const reach = length * Math.min(hit?.fraction ?? 1, obstruction(view.tiles, origin, end, view.visible) ?? 1);
-  const hits = view.visibleEnemies.flatMap(enemy => {
+  const tiles = view.sight ? view.tiles.map(row => [...row]) : undefined;
+  const visible = view.sight ? view.visible.map(row => [...row]) : undefined;
+  const ground = view.sight && view.ground ? view.ground.map(row => [...row]) : undefined;
+  for (const point of view.sight ?? []) {
+    const row = tiles?.[point.y], mask = visible?.[point.y], surfaces = ground?.[point.y];
+    if (row && mask) {
+      row[point.x] = 'floor';
+      mask[point.x] = true;
+      if (surfaces && point.surface) surfaces[point.x] = point.surface;
+    }
+  }
+  const terrain = ground ?? view.ground;
+  const hit = terrain && surfaceHit(terrain, origin, end, height, height + slope * length);
+  const reach = length * Math.min(hit?.fraction ?? 1, obstruction(tiles ?? view.tiles, origin, end, visible ?? view.visible) ?? 1);
+  const bodies = [...view.visibleEnemies, ...(view.outlines ?? []).map((body, index) => ({ ...body, index }))];
+  const hits = bodies.flatMap(enemy => {
     const x = enemy.pos.x - origin.x, y = enemy.pos.y - origin.y;
-    const scale = enemyScale(enemy);
+    const scale = 'scale' in enemy ? enemy.scale : enemyScale(enemy);
     const radius = bodyRadius * scale + 0.12;
     const along = dx * x + dy * y;
     const chord = radius ** 2 - (dy * x - dx * y) ** 2;
     if (chord < -1e-9 || along <= 0) return [];
     const half = Math.sqrt(Math.max(0, chord));
     let distance = Math.max(0, along - half);
-    const foot = groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0);
+    const foot = 'foot' in enemy ? enemy.foot : groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0);
     if (view.ground && slope) {
       // 수평 원 안에 먼저 들어간 뒤 머리나 발을 통과할 수도 있다.
       const entry = ((slope > 0 ? foot : foot + 1.3 * scale) - height) / slope;
@@ -46,6 +59,7 @@ export function projectilePath(view: View, intent: Direct) {
     const above = height + slope * distance - foot;
     if (distance >= reach || distance > along + half || above < -1e-9 || above > 1.3 * scale + 1e-9) return [];
     return [{ enemy, distance }];
-  }).sort((a, b) => a.distance - b.distance || (a.enemy.id < b.enemy.id ? -1 : 1)).slice(0, limit);
-  return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, targets: hits.map(h => h.enemy) };
+  }).sort((a, b) => a.distance - b.distance || ('id' in a.enemy && 'id' in b.enemy ? (a.enemy.id < b.enemy.id ? -1 : 1) : 0)).slice(0, limit);
+  return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, impacts: hits.map(h => h.enemy),
+    targets: hits.flatMap(h => 'id' in h.enemy ? [h.enemy] : []) };
 }

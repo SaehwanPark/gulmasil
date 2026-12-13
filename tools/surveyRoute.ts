@@ -6,9 +6,9 @@ import type { Direction } from '../src/engine/types.ts';
 import type { z } from 'zod';
 
 /** 길을 미리 아는 정책. 관문과 조우 ID는 발밑에서 확인하고 실패한 입력에서 멈춘다. */
-export function surveyRoute(seed: string, read: boolean, forestFirst: boolean) {
+export function surveyRoute(seed: string, read: boolean, forestFirst: boolean, rules?: Parameters<typeof startAdventure>[2]) {
   const pack = getNodeContentPack();
-  let state = startAdventure(createNewRun(seed, pack, undefined, 'mist_march'), pack);
+  let state = startAdventure(createNewRun(seed, pack, undefined, 'mist_march'), pack, rules);
   const checkpoints: (typeof state)[] = [];
   const inputs: z.infer<typeof clockInput>[] = [];
   const view = () => observeExperimentalClock(state, pack).observation;
