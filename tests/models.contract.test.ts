@@ -10,5 +10,5 @@ it.each([
 ])('%s 모델은 공격 계열 대신 장착 정의를 따른다', (id, shape) => {
   const item = pack.items.get(id);
   if (!item) throw new Error(id);
-  expect(weaponShape(item)).toBe(shape);
+  expect(weaponShape({ ...item, defId: id })).toBe(shape);
 });
