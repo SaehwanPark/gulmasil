@@ -1,5 +1,7 @@
 # v2 엔진 및 실행 계약
 
+아래는 버전별 실행 계약이다. 후속 [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [저장과 공개](../hell-stroll/VALIDATION.md#저장과-공개)는 구현 계획이다. 새 규칙은 해당 버전에 기록하고 이전 입력에 소급하지 않는다.
+
 ## v2.31.0 모험 관찰
 
 브라우저·CLI·MCP 모험 관찰에 `combat`의 attackKind(melee, ranged, spell), power, defense와 `routes`를 추가했다. routes는 방문지별 현재 위치, 인장 획득과 공개 관문 links(표시명, 왕복 여부, 방문한 목적지 이름)를 제공한다. 거점에서는 출정 목록 전체가 공개된다. [미니맵 안내](EXPERIENCE.md)는 공개 관찰에서만 파생한다. 규칙 14, 저장과 팩은 유지하고 2.30.0 입력도 복원한다.
