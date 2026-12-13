@@ -1,3 +1,4 @@
+import { heroFor } from '../content/heroes.ts';
 import { safeReturns } from './settlements.ts';
 import type {
   ContentPack,
@@ -67,7 +68,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.43.0';
+export const ENGINE_VERSION = '2.44.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -881,7 +882,7 @@ export function createNewRun(
   unlimitedInventory = false,
 ): GameState {
   const scenario = content.scenarios.get(scenarioId);
-  const classDef = content.classes.get(classId);
+  const classDef = heroFor(content, scenarioId, classId);
   const totalFloors = totalFloorsOverride ?? scenario?.totalFloors ?? 3;
   const relicRequired =
     scenario?.relicRequired ?? Boolean(scenario && totalFloors >= scenario.relicFloor);

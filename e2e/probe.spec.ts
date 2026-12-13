@@ -144,3 +144,24 @@ test('수비대를 지나 종을 울리고 열린 북문에 서서 탈출한다'
   await page.clock.fastForward(100);
   await expect(page.getByRole('heading', { name: '탈출 성공' })).toBeVisible();
 });
+
+test('중정 전용 종족을 다른 모드와 분리하고 정령으로 저장을 재개한다', async ({ page }) => {
+  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  await page.goto('/?mode=adventure&hero=fire_elemental&scenario=deep_campaign');
+  await expect(page.getByRole('alert')).toBeVisible();
+  const scenario = page.getByLabel('시나리오');
+  await scenario.selectOption('bell_court');
+  await page.getByText('고블린 궁수', { exact: true }).click();
+  await page.getByText('클래식', { exact: true }).click();
+  await expect(page.getByRole('radio', { name: '고블린 궁수' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: '방패 전사' })).toBeChecked();
+  await page.getByText('모험', { exact: true }).click();
+  await scenario.selectOption('bell_court');
+  await page.getByText('화염 정령', { exact: true }).click();
+  await page.getByText('모험 시작').click();
+  await expect(page.getByText('화염 정령 Lv.1')).toBeVisible();
+  await page.getByText('모험 저장', { exact: true }).click();
+  await page.getByText('시작 화면').click();
+  await page.getByText('모험 이어하기').click();
+  await expect(page.getByText('화염 정령 Lv.1')).toBeVisible();
+});

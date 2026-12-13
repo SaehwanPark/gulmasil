@@ -10,6 +10,7 @@
 .start fieldset div { display: grid; gap: 7px; margin: 7px auto; }
 .start .modes { grid-template-columns: repeat(2,1fr); margin-bottom: 18px; }
 .start .heroes { grid-template-columns: repeat(5,1fr); }
+.start .heroes:has(label:nth-child(8)) { grid-template-columns: repeat(4,1fr); }
 .start fieldset label { position: relative; display: grid; place-items: center; text-align: center; cursor: pointer; border: 1px solid #414654; padding: 9px 1px; border-radius: 6px; background: #1b202b; font-size: 14px; }
 .start fieldset input { position: absolute; opacity: 0; }
 .start fieldset label:has(:checked) { border-color: #efc783; background: #392e26; color: #ffe0a7; }

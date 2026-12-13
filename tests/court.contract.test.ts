@@ -119,7 +119,7 @@ function restore(state: ExperimentalClockState) {
   return play(saved.state, [{ command: 'resume', at: state.timeMs }]);
 }
 
-it.each(['warrior', 'ranger', 'pyromancer'])('%s는 종을 먼저 울리고 수비대가 남은 북문으로 탈출한다', hero => {
+it.each(['warrior', 'ranger', 'pyromancer', 'goblin_archer', 'orc', 'fire_elemental'])('%s는 종을 먼저 울리고 수비대가 남은 북문으로 탈출한다', hero => {
   const plaza = walk(enter(hero), { x: 12, y: 22 });
   const east = walk(walk(plaza, { x: 17, y: 22 }), { x: 17, y: 4 });
   const bell = walk(east, { x: 18, y: 4 });
@@ -141,4 +141,19 @@ it.each(['warrior', 'ranger', 'pyromancer'])('%s는 종을 먼저 울리고 수�
   expect(replayClock(gate, [{ command: 'jump', at, down: true },
     { command: 'submit', at: at + 100, intent: { kind: 'use_exit' } }], pack).ok).toBe(false);
   expect(interact(gate, 'use_exit').game.status).toBe('victory');
+});
+
+it.each([
+  ['goblin_archer', 'piercing_shot'],
+  ['orc', 'shield_bash'],
+  ['fire_elemental', 'ember'],
+] as const)('%s의 기본 공격만 유지해 동쪽 수비대를 지나며 마나를 소진하지 않는다', (hero, skill) => {
+  const start = enter(hero);
+  const view = observeExperimentalClock(start, pack).observation;
+  expect(view.skills[0]?.id).toBe(skill);
+  const east = walk(walk(start, { x: 12, y: 22 }), { x: 18, y: 22 });
+  const top = walk(east, { x: 18, y: 4 }, true);
+  expect(top.game.player.mana).toBe(start.game.player.mana);
+  expect(top.game.floors[0]?.enemies.map(e => e.kind)).toEqual(['goblin']);
+  expect(restore(top).game.classId).toBe(hero);
 });

@@ -12,10 +12,10 @@ const expanded = [...original, 'golden_abyss', 'forgotten_kingdom', 'seven_citad
 export function compatibleAdventurePack(from: string, to: string, id: string, rules: number) {
   if ((id === 'bell_court' || id === 'pulse_probe') && rules < 19 || id === 'ledge_probe' && rules < 17) return false;
   if (from === to) return true;
-  const probes = ['1.1.6.3.6.1-probe.1', '1.1.6.3.6.1-probe.2', '1.1.6.3.6.1-probe.3', '1.1.6.3.6.1-probe.4'];
+  const probes = ['1.1.6.3.6.1-probe.1', '1.1.6.3.6.1-probe.2', '1.1.6.3.6.1-probe.3', '1.1.6.3.6.1-probe.4', '1.1.6.3.6.1-probe.5'];
   const prior = probes.indexOf(from);
   if (prior >= 0 && probes.indexOf(to) > prior) {
-    return prior >= 2 && id === 'bell_court' || prior >= 1 && id === 'ledge_probe' ||
+    return prior >= 3 && id === 'pulse_probe' || prior >= 2 && id === 'bell_court' || prior >= 1 && id === 'ledge_probe' ||
       id === 'adventure_probe' || id === 'mist_march' || expanded.includes(id);
   }
   if (to === '1.1.6.3.6.1' && from === '1.1.5.2.5.1') return expanded.includes(id);

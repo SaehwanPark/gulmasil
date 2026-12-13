@@ -12,6 +12,8 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
   const [seed, setSeed] = useState('abyss-0');
   const adventure = mode === 'adventure';
   const selected = content.scenarios.get(scenario);
+  const heroes = [...content.classes.values(), ...(scenario === 'bell_court' ? content.courtHeroes?.values() ?? [] : [])];
+  const chosen = heroes.find(cls => cls.id === hero) ?? content.classes.get('warrior');
   return <main className="start">
     <form method="get">
       <header><span>G U L M A S I L</span><h1>굴마실</h1><p>한 번의 탐험, 하나의 목숨</p></header>
@@ -30,14 +32,14 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
         </div>
       </fieldset>
       <fieldset>
-        <legend>직업</legend>
+        <legend>{scenario === 'bell_court' ? '직업 또는 중정 전용 종족' : '직업'}</legend>
         <div className="heroes">
-          {[...content.classes.values()].map(cls => <label key={cls.id}>
-            <input type="radio" name="hero" value={cls.id} checked={hero === cls.id} onChange={() => setHero(cls.id)}/>
+          {heroes.map(cls => <label key={cls.id}>
+            <input type="radio" name="hero" value={cls.id} checked={chosen?.id === cls.id} onChange={() => setHero(cls.id)}/>
             <img src={`./assets/dcss/actor/${cls.id}.png`} alt=""/>{cls.name}
           </label>)}
         </div>
-        <p>{content.classes.get(hero)?.description}</p>
+        <p>{chosen?.description}</p>
       </fieldset>
       <label htmlFor="journey">시나리오</label>
       <select name="scenario" id="journey" value={scenario} onChange={e => setScenario(e.target.value)}>

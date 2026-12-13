@@ -74,7 +74,7 @@ npm run playtest   # Run paired-seed policy balance simulation
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.
 
-The [Adventure test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) runs separately and keeps its own saves and history. The public scenario list stays unchanged. In the ledge, magic dodge and bell courtyard test scenes, Space jumps and P pauses or resumes. In the courtyard, use E to ring the bell and again at the open north gate to escape.
+The [Adventure test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) runs separately and keeps its own saves and history. The public scenario list stays unchanged. In the ledge, magic dodge and bell courtyard test scenes, Space jumps and P pauses or resumes. The courtyard also offers a goblin archer, orc warrior and fire elemental. Use E to ring the bell and again at the open north gate to escape.
 
 Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.
 

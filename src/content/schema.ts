@@ -406,6 +406,7 @@ export interface ContentPack {
   readonly affixes: ReadonlyMap<string, AffixDefinition>;
   readonly encounters: ReadonlyMap<string, EncounterDefinition>;
   readonly scenarios: ReadonlyMap<string, ScenarioDefinition>;
+  readonly courtHeroes?: ReadonlyMap<string, ClassDefinition>;
   readonly classes: ReadonlyMap<string, ClassDefinition>;
 }
 

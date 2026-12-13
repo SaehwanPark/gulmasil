@@ -96,3 +96,13 @@ VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario ledge_probe --seed 
 ### 종 전환 대조
 
 같은 시드의 종 앞에서 저장하고, 수비대 전멸 없이 종을 울린 뒤 북문으로 이동한다. 발동 직전·직후 복원에서 보급 수와 증원 ID, 열린 계단, 북문을 대조한다. 재입력이나 공중 통과로 완료되지 않아야 한다.
+
+### 종족 대조 조건
+
+검증 빌드의 `bell_court`에서 브라우저 주소의 `hero`, CLI의 `--class`, MCP의 `classId`는 `goblin_archer`, `orc`, `fire_elemental`을 추가로 받는다.
+
+```sh
+VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario bell_court --seed court-1 --class fire_elemental --advance 1200 --trace '[{"command":"primary","down":true,"at":0}]'
+```
+
+같은 `court-1` 시드에서 고블린 궁수, 오크 전사, 화염 정령의 시작 장비를 유지한다. 먼저 기본 공격과 지상 이동으로 탈출하고, 다음 시도에서는 각자의 기술로 첫 교전과 추격 대응을 바꾼다. 검증 팩에서도 다른 시나리오와 클래식은 이 구성을 받지 않는다.

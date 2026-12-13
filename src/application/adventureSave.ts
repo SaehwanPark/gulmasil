@@ -1,3 +1,4 @@
+import { heroFor } from '../content/heroes.ts';
 import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/step.ts';
 import { climbMs, reachableLip } from './mantle.ts';
@@ -152,7 +153,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     game.rng.seed !== game.seed || game.rng.state < 0 || game.rng.state > 0xffffffff ||
     game.floors.some(floor => floor.enemies.some(enemy => !content.enemies.has(enemy.kind))) ||
     game.maxFloorReached < game.currentFloor || game.maxFloorReached > game.totalFloors ||
-    !content.classes.has(game.classId) || game.totalFloors !== scenario.totalFloors || !validLayout(game, scenario.graph) ||
+    !heroFor(content, game.scenarioId, game.classId) || game.totalFloors !== scenario.totalFloors || !validLayout(game, scenario.graph) ||
     !game.visible[game.player.pos.y]?.[game.player.pos.x] || clock.resourceTickAt < time ||
     [...clock.statusTicks, ...clock.cooldownTicks].some(t => t.at < time) ||
     clock.queued && clock.queued.floor !== game.currentFloor ||
