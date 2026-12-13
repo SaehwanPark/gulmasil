@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { defaults } from '../src/adventure/options.ts';
 
 test('무음·동작 감소에서 골짜기와 성소를 거쳐 미처치 귀환 후 바로 재출정한다', async ({ page }, info) => {
+  // 37걸음의 실제 버튼 입력과 네 장면 캡처가 CI의 소프트웨어 렌더링에서 30초를 넘길 수 있다.
+  test.slow();
   await page.addInitScript(settings => localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(settings)),
     { ...defaults(true), volume: 0 });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
