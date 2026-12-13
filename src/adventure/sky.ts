@@ -4,7 +4,9 @@ import type { View } from './crypt.ts';
 /** 하늘은 카메라와 같이 이동하며 깊이 버퍼를 쓰지 않는다. 실내에서는 실제 천장이 가린다. */
 export function createSky(scene: THREE.Scene) {
   const geometry = new THREE.SphereGeometry(60, 32, 24);
+  const tint = new THREE.Color(0xffffff);
   const material = new THREE.ShaderMaterial({
+    uniforms: { tint: { value: tint } },
     side: THREE.BackSide, depthWrite: false,
     vertexShader: `
       varying vec3 direction;
@@ -13,6 +15,7 @@ export function createSky(scene: THREE.Scene) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
+      uniform vec3 tint;
       varying vec3 direction;
       void main() {
         vec3 d = normalize(direction);
@@ -27,7 +30,7 @@ export function createSky(scene: THREE.Scene) {
         vec3 horizon = mix(clouds, vec3(.44,.50,.63), 1.-smoothstep(ridge-.003,ridge,d.y));
         horizon = mix(horizon, vec3(.30,.35,.47), 1.-smoothstep(hills-.002,hills,d.y));
         horizon = mix(horizon, vec3(.22,.22,.28), smoothstep(.0,.12,-d.y));
-        gl_FragColor = vec4(horizon, 1.);
+        gl_FragColor = vec4(horizon * tint, 1.);
       }`,
   });
   const sky = new THREE.Mesh(geometry, material);
@@ -35,12 +38,34 @@ export function createSky(scene: THREE.Scene) {
   scene.add(sky);
   const indoor = scene.fog;
   const outdoor = new THREE.FogExp2(0xadb6ca, .031);
+  const night = new THREE.FogExp2(0x263353, .048);
+  const mist = new THREE.FogExp2(0xb8c7ca, .082);
+  const storm = new THREE.FogExp2(0x657993, .052);
+  const line = new THREE.BufferGeometry();
+  const points = [];
+  for (let i = 0; i < 140; i++) {
+    const x = Math.sin(i * 2.4) * (1 + i % 7);
+    const z = Math.cos(i * 2.4) * (1 + i % 7);
+    const y = i * 37 % 101 / 10 - 4;
+    points.push(x, y, z, x + .025, y - .2, z);
+  }
+  line.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  const rain = new THREE.LineSegments(line, new THREE.LineBasicMaterial({
+    color: 0xbbe5ff, transparent: true, opacity: .45, depthWrite: false,
+  }));
+  scene.add(rain);
   return {
-    update(camera: THREE.PerspectiveCamera, view: View) {
+    update(camera: THREE.PerspectiveCamera, view: View, time: number, animate: boolean) {
       const outside = Boolean(view.ground?.some(row => row.some(s => s?.ceiling === null)));
       sky.visible = outside;
       sky.position.copy(camera.position);
-      scene.fog = outside ? outdoor : indoor;
+      const weather = view.campaign?.weather;
+      const fog = weather === '밤' ? night : weather === '비' ? storm : weather === '안개' ? mist : outdoor;
+      scene.fog = outside && (!view.campaign || weather) ? fog : indoor;
+      tint.setHex(weather === '밤' ? 0x5363a0 : weather === '비' ? 0x9ab0cd : 0xffffff);
+      rain.visible = weather === '비';
+      rain.position.copy(camera.position);
+      if (animate) rain.position.y -= time % 500 / 250;
       const far = outside ? 70 : 16;
       if (camera.far !== far) {
         camera.far = far;
@@ -48,6 +73,8 @@ export function createSky(scene: THREE.Scene) {
       }
     },
     dispose() {
+      line.dispose();
+      rain.material.dispose();
       geometry.dispose();
       material.dispose();
     },

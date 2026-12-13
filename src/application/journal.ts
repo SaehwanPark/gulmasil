@@ -37,5 +37,11 @@ export function campaignMap(game: GameState, graph: ScenarioGraphDefinition) {
   }));
   const locals = game.floors[game.currentFloor - 1]?.nodeId === graph.startNodeId ? briefing : [];
   const guide = locals.find(n => Math.hypot(n.x - game.player.pos.x, n.y - game.player.pos.y) <= 1);
-  return { regions, briefing, guide, locals, returns: safeReturns(game, graph) };
+  const floor = game.floors[game.currentFloor - 1];
+  const pos = game.player.pos;
+  const outside = floor?.map.ground?.[pos.y]?.[pos.x]?.ceiling === null;
+  const visits = game.eventLog.filter(e => e.type === 'floor_changed' && e.toFloor === game.currentFloor).length;
+  const offset = createRng(JSON.stringify([game.seed, floor?.nodeId, 'weather'])).state;
+  const weather = outside ? (['낮', '밤', '비', '안개'] as const)[(visits + offset) % 4] : undefined;
+  return { weather, regions, briefing, guide, locals, returns: safeReturns(game, graph) };
 }

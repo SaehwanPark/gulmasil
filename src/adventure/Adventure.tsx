@@ -110,7 +110,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </aside>
       <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId ? view.zoneName : biome + '　' + view.currentFloor + '층'}
         {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
-        <small>{(hud.timeMs / 1000).toFixed(1)} s</small>
+        <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s</small>
       </header>
       {hud.fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
       <MapPanel {...hud}/>
