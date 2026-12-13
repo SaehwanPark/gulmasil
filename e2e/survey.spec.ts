@@ -12,11 +12,12 @@ test('은광 측량도를 들고 수문을 열면 저장 복원 뒤에도 해결
   await page.goto('/?mode=adventure&resume=1');
   await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
-  await page.keyboard.press('p');
-  await page.keyboard.press('e');
+  await page.keyboard.press('i');
   await expect(page.getByRole('article').filter({ hasText: '은광의 측량도' })).toContainText('입구 확인');
-  await page.getByRole('button', { name: /수문 열기/ }).click();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'E 조사', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.clock.fastForward(300);
   await page.clock.fastForward(350);
   await page.keyboard.press('p');
@@ -43,6 +44,10 @@ test('주민 제보와 출정 요약을 정지 상태에서 읽고 취소한다'
   await page.keyboard.press('p');
   await page.getByRole('button', { name: 'A 좌', exact: true }).click();
   await page.clock.fastForward(350);
+  await page.keyboard.press('e');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.clock.fastForward(350);
+  await expect(page.locator('footer')).toContainText('E 대화 · 여관 주인');
   await page.keyboard.press('e');
   await expect(map.locator('strong')).toHaveText('여관 주인');
   await page.getByRole('button', { name: '닫기 Esc' }).click();

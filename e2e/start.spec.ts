@@ -50,8 +50,7 @@ test('모험 거점에서 인장 잠금을 확인하고 성채 이동 예약을 
   await page.clock.fastForward(350);
   await expect(page.locator('header')).toContainText('뼈의 성채 외곽');
   await page.keyboard.press('e');
-  await page.getByRole('article').filter({ hasText: '결사대 거점' }).getByRole('button').click();
-  await page.keyboard.press('p');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.clock.fastForward(350);
   await expect(page.locator('header')).toContainText('결사대 거점');
 });

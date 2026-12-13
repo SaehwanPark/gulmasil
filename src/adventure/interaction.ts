@@ -1,0 +1,47 @@
+import type { ClockIntent } from '../application/experimentalClock.ts';
+import type { View } from './crypt.ts';
+import { lockReason } from './guidance.ts';
+
+/** HUD와 조사 입력이 같은 대상을 가리킨다. 편도 이동은 경고를 읽고 별도로 확정한다. */
+export function interaction(view: View): { label: string; intent?: ClockIntent; confirm?: ClockIntent; blocked?: string } {
+  if (view.relicHere) return {
+    label: view.court ? '종 울리기' : view.street === 'bridge' ? '도개교 내리기' : '유물 회수',
+    intent: { kind: 'pickup' },
+  };
+  if (view.encounterHere) {
+    const [choice] = view.encounterChoicesHere;
+    // 사용 가능 여부로 걸러서 위험을 감수하거나 포기하는 결정을 대신하지 않는다.
+    if (choice && view.encounterChoicesHere.length === 1 && !choice.unavailable) {
+      const hp = choice.hpCost ? ' · HP −' + choice.hpCost : '';
+      const stamina = choice.staminaCost ? ' · ST −' + choice.staminaCost : '';
+      return {
+        label: view.encounterHere.name + ' · ' + choice.label + hp + stamina,
+        intent: { kind: 'field', action: { type: 'interact', choiceId: choice.id } },
+      };
+    }
+    return { label: '조사 · ' + view.encounterHere.name };
+  }
+  if (view.campaign?.guide) return { label: '대화 · ' + view.campaign.guide.speaker };
+  if (view.forgeHere) return { label: '대장간 · 제작 / 출정' };
+  if (view.shopHere) return { label: '상점 · 거래 / 출정' };
+  if (view.isHub) return { label: '관문 선택' };
+  if (view.portalHere) {
+    const portal = view.visiblePortals.find(p => p.id === view.portalHere?.id);
+    const blocked = portal ? lockReason(view, portal) : '관문을 찾을 수 없습니다';
+    if (!portal || blocked) return { label: view.portalHere.label + ' · ' + blocked, blocked };
+    if (portal.bidirectional) return {
+      label: portal.label,
+      intent: { kind: 'portal', action: { type: 'travel_portal', portalId: portal.id } },
+    };
+    return {
+      label: '편도 경로 확인 · ' + portal.label,
+      confirm: { kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: true } },
+    };
+  }
+  if (view.onStairs) {
+    const kind = view.onStairs === 'up' ? 'ascend' : view.onStairs === 'down' ? 'descend' : 'use_exit';
+    return { label: '계단 이용', intent: { kind } };
+  }
+  const item = view.itemsHere[0];
+  return { label: item ? '줍기 · ' + item.name : '', intent: { kind: 'pickup' } };
+}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { defaults, rebind } from '../src/adventure/options.ts';
 
 test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저장을 덮지 않는다', async ({ page }) => {
   const probe = process.env.VITE_GULMASIL_PROBE === '1';
@@ -297,3 +298,27 @@ test('정식 목록의 지옥 마실 한 항목에서 세 종족으로 전편 �
   await page.goto('/?mode=adventure&scenario=hell_stroll&hero=warrior');
   await expect(page.getByRole('alert')).toBeVisible();
 });
+
+for (const [stage, label, result] of [
+  ['03', '감방 빗장 · 빗장 풀기', '빗장 풀기 · 1/2'],
+  ['05', '마력 결정 · 결정 터뜨리기 · HP −2', '중앙문 열림'],
+] as const) {
+  test('연습 중 재지정한 조사 키 한 번으로 ' + label, async ({ page }) => {
+    await page.addInitScript(settings => localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(settings)),
+      rebind(defaults(true), 'KeyE', 'KeyG'));
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.goto('/?mode=adventure&scenario=practice_' + stage + '&hero=orc&seed=street-1');
+    await expect(page.getByText('오크 전사 Lv.1')).toBeVisible();
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await page.keyboard.press('p');
+    await page.keyboard.down('w');
+    for (let i = 0; i < 7; i++) await page.clock.fastForward(300);
+    await expect(page.locator('footer')).toContainText('G ' + label);
+    await page.keyboard.press('g');
+    await page.keyboard.up('w');
+    await page.clock.fastForward(150);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('footer')).toContainText(result);
+    if (stage === '05') await expect(page.locator('aside')).toContainText('HP 30 / 32');
+  });
+}

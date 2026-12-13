@@ -1,3 +1,4 @@
+import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
 import { primaryAttack } from '../application/clockLoot.ts';
 import { jumpInput } from '../application/jump.ts';
@@ -46,6 +47,7 @@ export interface Hud {
   trail: ReturnType<typeof createExperimentalClock>['trail'];
   fixture: boolean;
   packOpen: boolean;
+  choosing: boolean;
   saved: boolean;
   settings: Options;
   flash: boolean;
@@ -62,15 +64,6 @@ export interface Hud {
   phase: string;
   progress: number | undefined;
   timeMs: number;
-}
-
-function interact(view: View): ClockIntent {
-  switch (view.onStairs) {
-    case 'up': return { kind: 'ascend' };
-    case 'down': return { kind: 'descend' };
-    case 'exit': return { kind: 'use_exit' };
-    default: return { kind: 'pickup' };
-  }
 }
 
 /** 벽시계의 정수 ms만 엔진에 전달한다. RAF는 확정된 좌표 사이의 그림만 보간한다. */
@@ -125,6 +118,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let mix: Mix = lab ? labMix(settings.reduced) : effectMix(settings);
   const primary = fixture ? 'KeyF' : primaryAttack(hero).kind === 'ranged' ? 'KeyT' : primaryAttack(hero).kind === 'spell' ? 'Digit1' : 'KeyF';
   let slot = 0;
+  let choosing = false;
   let selection: string | undefined;
   let cursor: Coord | undefined;
   let tactical = false;
@@ -184,7 +178,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state.timeMs >= strike.impactAt && state.timeMs < strike.impactAt + 100);
     const hurt = !mix.off.includes('flash') && mix.level > 0.35 && !state.paused && view.status === 'playing'
       ? Math.max(0, (damageUntil - state.timeMs - 200) / 350) : 0;
-    publish({ view, pin, guide, trail: state.trail, slot, saved, settings, flash, hurt, packOpen, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
+    publish({ view, pin, guide, trail: state.trail, slot, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
   }
   function refresh(redraw = true) {
     const old = view;
@@ -192,6 +186,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const previous = snapshot.timeMs;
     snapshot = observeExperimentalClock(state, pack);
     view = snapshot.observation;
+    if (choosing && (old.currentFloor !== view.currentFloor || old.encounterHere?.id !== view.encounterHere?.id ||
+      old.portalHere?.id !== view.portalHere?.id ||
+      state.paused || view.pendingBossReward || view.lootChoice || view.status !== 'playing')) {
+      choosing = false;
+      if (!state.paused) canvas.focus();
+    }
     if (old.currentFloor !== view.currentFloor) pin = undefined;
     if (guidanceChanged(old, view)) guide = directions();
     if (!view.skills[slot]) slot = 0;
@@ -256,10 +256,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       note = view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, mix);
-      const key = keyName(settings, 'KeyE') + ' ';
-      note = view.relicHere ? key + (view.court ? '종 울리기' : view.street === 'bridge' ? '도개교 내리기' : '유물 회수') : view.encounterHere ? key + view.encounterHere.name
-        : view.forgeHere ? key + '대장간' : view.portalHere ? key + view.portalHere.label
-        : view.shopHere ? key + view.shopHere.name : view.itemsHere.length ? key + '줍기 · ' + view.itemsHere[0]?.name : '';
+      note = '';
     }
     const loot = recent.filter(event => event.type === 'item_equipped' || event.type === 'item_picked_up');
     if (loot.length) {
@@ -316,6 +313,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     refresh();
   }
   function submit(intent: ClockIntent) {
+    // 효과 시각까지 걸어 나가 다른 칸의 같은 선택지를 실행하지 않도록 한다.
+    if (intent.kind === 'field' && intent.action.type === 'interact') stopWalking();
     let result = state.paused ? queueClockIntent(state, intent, pack) : submitClockIntent(state, intent, pack);
     if (!state.paused && !result.ok && result.reason === 'busy') result = queueClockIntent(state, intent, pack);
     if (result.ok) {
@@ -327,6 +326,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     } else note = result.reason === 'busy' ? '행동 중'
       : result.reason === 'gate_sealed' ? '구역 보스를 먼저 쓰러뜨리세요'
       : result.reason === 'objective_incomplete' ? view.relicName + ' 회수가 필요합니다'
+      : result.reason === 'insufficient_resource' ? '체력이나 스태미나가 부족합니다'
       : result.reason === 'inventory_full' ? '가방에 빈자리가 없습니다' : '지금은 할 수 없습니다';
     show();
   }
@@ -455,8 +455,31 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       }
       return;
     }
-    const inspect = view.campaign?.guide || view.shopHere || view.encounterHere || view.forgeHere || view.portalHere || view.isHub;
-    if (!selection && !lab && (code === 'KeyI' || (code === 'KeyE' && !view.relicHere && inspect))) {
+    if (choosing) {
+      choosing = false;
+      canvas.focus();
+      show();
+      if (code === 'Escape' || code === 'KeyE') return;
+    }
+    if (!selection && (code === 'KeyE' || code === 'KeyI')) {
+      if (code === 'KeyE') {
+        const { intent, confirm, blocked } = interaction(view);
+        if (blocked) {
+          note = '관문 잠김';
+          return show();
+        }
+        if (intent) {
+          if (!state.paused || intent.kind === 'field' || intent.kind === 'portal') submit(intent);
+          return;
+        }
+        if (!state.paused && (view.encounterHere || confirm)) {
+          stopWalking();
+          choosing = true;
+          note = '';
+          return show();
+        }
+      }
+      if (lab) return;
       packOpen = true;
       return pause('한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');
     }
@@ -517,7 +540,6 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const dir = headings[(heading(yaw) + offset) % 8];
       if (dir) submit({ kind: 'move', dir });
     } else if (code === 'Escape') pause();
-    else if (code === 'KeyE') submit(interact(view));
     else if (code === 'KeyF' || code === 'KeyT' || code.startsWith('Digit')) {
       const direct = state.rules >= 3 && !lab ? aim(code) : undefined;
       if (direct) return submit(direct);
@@ -744,6 +766,20 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       pin = pin === id ? undefined : id;
       guide = directions();
       show();
+    },
+    confirmTravel(portalId: string) {
+      if (!choosing || view.portalHere?.id !== portalId) return;
+      const { confirm } = interaction(view);
+      choosing = false;
+      canvas.focus();
+      if (confirm) submit(confirm);
+      else show();
+    },
+    choose(encounterId: string, choiceId: string) {
+      if (!choosing || view.encounterHere?.id !== encounterId) return;
+      choosing = false;
+      canvas.focus();
+      submit({ kind: 'field', action: { type: 'interact', choiceId } });
     },
     revisit(portalId: string) {
       reserve({ kind: 'portal', action: { type: 'travel_portal', portalId } });

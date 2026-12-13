@@ -89,9 +89,12 @@ for (const [id, road, choice] of [
       { command: 'advance', at: at + 350 }], pack);
     if (!walk.ok) throw new Error(walk.reason);
     await resume(page, walk.state);
+    await page.keyboard.press('p');
+    await expect(page.locator('footer')).toContainText(choice);
     await page.keyboard.press('e');
-    await page.getByRole('button', { name: new RegExp(choice) }).click();
-    await play(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.clock.fastForward(350);
+    await page.clock.fastForward(350);
     await page.keyboard.press('i');
     await expect(page.getByRole('button', { name: new RegExp(choice) })).toHaveCount(0);
     if (id === 'road') {
@@ -110,7 +113,7 @@ for (const [id, road, choice] of [
 
 test('측량도 읽기 전후의 소식에는 현장의 좌표가 없다', async ({ page }) => {
   await resume(page, surveyRoute('survey-3', true, false).checkpoints[0]);
-  await page.keyboard.press('e');
+  await page.keyboard.press('i');
   await expect(page.locator('.march-map')).not.toContainText('갈라진 물레방아');
   await page.getByRole('button', { name: /옮겨 적기/ }).click();
   await play(page);
@@ -123,12 +126,12 @@ test('측량도 읽기 전후의 소식에는 현장의 좌표가 없다', async
 
 test('측량도 없이 찾은 수로와 열지 않은 수문', async ({ page }) => {
   await resume(page, surveyRoute('survey-3', false, true).checkpoints[0]);
-  await page.keyboard.press('e');
+  await page.keyboard.press('i');
   await expect(page.locator('.march-map article')).toContainText('입구 확인');
   await expect(page.locator('.march-map article')).not.toContainText('측량도');
   await page.keyboard.press('Escape');
   await play(page);
-  await page.keyboard.press('e');
+  await page.keyboard.press('i');
   await expect(page.getByRole('button', { name: /수문 열기/ })).toBeEnabled();
 });
 

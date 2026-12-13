@@ -1,3 +1,4 @@
+import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/index.ts';
 import { Settings } from './Settings.tsx';
@@ -11,7 +12,7 @@ import { connect, type Hud } from './controller.ts';
 import { Casting } from './Casting.tsx';
 import { ThreatHud, Warning } from './ThreatHud.tsx';
 import { dangerTiles } from './threats.ts';
-import { Pack } from './Pack.tsx';
+import { Encounter, Pack } from './Pack.tsx';
 import { Lab } from './Lab.tsx';
 import './adventure.css';
 
@@ -32,8 +33,6 @@ function objective(view: Hud['view']) {
   if (view.court && view.relicHere) return '종을 울려 북문 열기';
   if (view.court) return '동쪽 계단 또는 서쪽 회랑으로 종탑 찾기 · 북문 잠김';
   if (view.gateSealed) return '구역 보스를 쓰러뜨려 관문 열기';
-  if (view.campaign?.guide) return 'E 대화 · ' + view.campaign.guide.speaker;
-  if (view.encounterHere) return 'E 조사 · ' + view.encounterHere.name;
   if (view.journal && view.visitedNodeIds.length === 1) return '북쪽 가도 · 왼쪽 숲 · 오른쪽 구릉';
   if (view.journal && view.sealPending) return '수호자를 처치해 봉인 풀기 · 남쪽으로 퇴각 가능';
   if (view.journal && !view.isExitNode) return view.collectedSeals.length
@@ -45,14 +44,6 @@ function objective(view: Hud['view']) {
   if (view.currentFloor < view.totalFloors) return '아래층 계단 찾기';
   if (view.relicRequired && !view.relicCollected) return view.relicName + ' 찾기';
   return '탈출 계단 찾기';
-}
-
-function interaction(view: Hud['view']) {
-  if (view.forgeHere) return '대장간 · 제작 / 출정';
-  if (view.shopHere) return '상점 · 거래 / 출정';
-  if (view.portalHere || view.isHub) return '관문 선택';
-  if (view.onStairs) return '계단 이용';
-  return '';
 }
 
 function MapPanel({ view, facing, trail, guide, aiming, settings }: Hud) {
@@ -118,7 +109,9 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const key = (action: Action) => hud ? keyName(hud.settings, action) : '';
   const view = hud?.view;
   const player = view?.player;
-  const prompt = view && interaction(view);
+  const prompt = view && interaction(view).label;
+  const encounter = view?.encounterHere;
+  const portal = view?.portalHere;
   const biome = view?.court ? '종탑의 중정' : view && {crypt: '납골당', fungal_cavern: '포자 동굴', obsidian_sanctum: '흑요석 성소'}[view.biome];
   return <main className="crypt">
     <canvas ref={canvas} tabIndex={hud?.paused ? -1 : 0} aria-label="납골당 시점"/>
@@ -175,13 +168,14 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         <p>{hud.note}</p>
+        {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {prompt}</p>}
         {view.grip && <p>재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.</p>}
         <dl className="shortcuts">
           {[
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],
             [key('KeyF'), '근접 공격'], [key('KeyT'), '활 사격'],
             ['휠 / 우클릭', '기술 선택 / 사용'], ['숫자', '기술 단축키'], ['Tab', '조준 중 지도'],
-            [key('KeyE'), view.reforgeShards === null ? '줍기 / 계단' : '줍기 / 이동 / 대장간'], [key('KeyO'), '자동 탐색·줍기'],
+            [key('KeyE'), view.reforgeShards === null ? '장치 / 줍기 / 계단' : '장치 / 줍기 / 이동 / 대장간'], [key('KeyO'), '자동 탐색·줍기'],
             [key('KeyR'), '휴식'], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), '정지'],
             ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), '점프']] : []),
           ].map(([code, action]) => <div key={action}><dt>{code}</dt><dd>{action}</dd></div>)}
@@ -207,7 +201,20 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         {view.isHub && view.ground && <div>서쪽 상점 · 동쪽 대장간{view.forgeSpent && ' (제작 완료)'} · 정복 {view.collectedSeals.length}/7 · 마왕의 성 {view.collectedSeals.length >= (view.requiredSeals ?? 4) ? '개방' : '잠김'} · {key('KeyE')} {prompt} · Esc 닫기</div>}
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (view.isHub && view.ground ? '' : prompt ? key('KeyE') + ' ' + prompt : objective(view))}</p>
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (!prompt && objective(view))}
+          {!hud.choosing && prompt && !(view.isHub && view.ground) && <>
+            {hud.note && ' · '}{key('KeyE')} {prompt}
+            {encounter && <small> · {encounter.description}</small>}
+          </>}
+        </p>
+        {hud.choosing && encounter && <div className="field-choices">
+          <Encounter view={view} reserve={false} onChoice={id => driver.current?.choose(encounter.id, id)}/>
+        </div>}
+        {hud.choosing && !encounter && portal && <div className="field-choices">
+          <p role="alert">{portal.label} · {portal.oneWayWarning ?? '이 관문은 일방통행입니다.'}</p>
+          <button autoFocus onClick={() => driver.current?.confirmTravel(portal.id)}>편도 이동 확정</button>
+          <button onClick={() => driver.current?.command('Escape')}>취소 Esc</button>
+        </div>}
         {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} 사격</button>}
         {view.skills.map((skill, index) => <button className="quick" aria-current={hud.slot === index} key={skill.id} disabled={!skill.usableNow}
           onClick={() => driver.current?.command('Digit' + (index + 1))}>
