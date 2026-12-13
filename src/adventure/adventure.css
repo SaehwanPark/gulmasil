@@ -150,3 +150,4 @@
 .crypt .march-map summary { cursor: pointer; color: #ffda93; }
 .crypt .march-map summary:focus-visible { outline: 2px solid #ffda93; }
 .crypt .march-map p { line-height: 1.55; margin: .4rem 0; }
+.crypt .field-choices { background: #14121bed; width: fit-content; margin: auto; padding: .5rem; border: 1px solid #a08960; }

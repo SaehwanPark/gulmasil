@@ -22,7 +22,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 
 - [The Mist March (안개 너머의 영지)](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=mist_march&seed=survey-3) is exclusive to Adventure. Press I in the village for a briefing. Break one seal along the road, forest or hills route. Clear the northern fort or pass, defeat the lord and escape. The survey map and four side areas are optional.
 - [Golden Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss) spans 20 floors. In all four extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
-- In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Stand on a diamond portal and press E to choose a route. Confirm one-way trips and press P to resume.
+- In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Press E on a diamond portal to travel. For one-way trips, read the warning and press Enter to confirm or Esc to cancel.
 - In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
 - In new Adventures, approach the Storm Citadel along the exposed ridge or through the sheltered valley. Climb the sanctuary dais via the western steps or the eastern ramp. The gate by the entrance lets you retreat before defeating the lord.
 - When a diving wraith marks its landing, sidestep one tile and strike during recovery. Rangers can also aim up at the airborne target.
@@ -41,6 +41,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - New Adventure runs have unlimited inventory. Walk over items to collect them. Press E for relics. Enable the optional 12-slot limit while paused. When full, choose an item to drop or press Esc to leave the find, then press P to resume.
 - Pickups and chosen boss rewards automatically replace gear only for a strict improvement on class-preferred equipment. Weapons compare melee power for warriors, paladins and rogues, ranged power for rangers and spell power for pyromancers. Armor compares defense. Previous gear stays in your bag.
 - O explores and picks up items, R rests and Esc stops. During exploration the camera faces the next step. Threats or damage interrupt automation. I opens inventory and skills. E interacts with items, stairs, shops and encounters.
+- Press E to operate a device directly. Check HP and stamina costs at the bottom of the screen. For multiple choices, time keeps running. Click an option or use Tab and Enter. Press Esc to cancel or I to pause and review your options.
 - Pause to save or adjust bindings, field of view, motion and volume. Saving is also available during reward selection. Resume paused or view Adventure records from the start screen. Classic saves and records stay separate.
 
 During attacks, watch the visible target’s HP alongside windup and recovery progress. An arrow shows the direction of a visible attacker at the moment of impact. [Visual and audio comparison (Korean)](docs/audit/adventure-presence.md)
@@ -74,7 +75,7 @@ npm run playtest   # Run paired-seed policy balance simulation
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.
 
-In [Hell Stroll](docs/hell-stroll/README.md), choose a goblin archer (`goblin_archer`), orc warrior (`orc`) or fire elemental (`fire_elemental`). Play the campaign (`hell_stroll`) or practice a stage (`practice_01` through `practice_10`) with starting gear and separate saves and results. Use E to lower the bridge and ring the bell. Defeat the final guardian, collect the power source, return to the entrance and press E to escape.
+In [Hell Stroll](docs/hell-stroll/README.md), choose a goblin archer (`goblin_archer`), orc warrior (`orc`) or fire elemental (`fire_elemental`). Play the campaign (`hell_stroll`) or practice a stage (`practice_01` through `practice_10`) with starting gear and separate saves and results. Press E once to operate the drawbridge, bell, cell bolts, mine mechanisms or fortress switches. Defeat the final guardian, collect the power source, return to the entrance and press E to escape.
 
 Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 

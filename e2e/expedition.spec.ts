@@ -11,11 +11,10 @@ test('무음·동작 감소에서 골짜기와 성소를 거쳐 미처치 귀환
   await expect(page.locator('header')).toContainText('인장 0/4');
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-  async function travel(name: string, oneWay = false) {
+  async function travel(name: string) {
     await page.keyboard.press('e');
     const route = page.getByRole('article').filter({ hasText: name });
     await route.getByRole('button').click();
-    if (oneWay) await route.getByText('편도 이동 확정').click();
     await page.keyboard.press('p');
     await page.clock.fastForward(350);
   }
@@ -35,12 +34,20 @@ test('무음·동작 감소에서 골짜기와 성소를 거쳐 미처치 귀환
   await walk('D 우', 8);
   await walk('W 전진', 2);
   await expect(page.getByRole('img')).toHaveAccessibleName('지도 14, 4 · 북쪽');
-  await travel('폭풍 기사의 성소로');
+  await page.keyboard.press('e');
+  await page.clock.fastForward(350);
   await expect(page.locator('header')).toContainText('폭풍 기사의 성소');
   await shot('회랑');
   await page.keyboard.press('ArrowLeft');
   await walk('W 전진', 1);
-  await travel('결사대 거점으로 귀환', true);
+  await page.keyboard.press('e');
+  await expect(page.getByRole('alert')).toContainText('결사대 거점으로 귀환');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('e');
+  await page.getByText('편도 이동 확정').click();
+  await page.clock.fastForward(350);
   await expect(page.locator('header')).toContainText('결사대 거점 · 인장 0/4');
   await shot('퇴각 후 광장');
   await travel('폭풍의 성채로');

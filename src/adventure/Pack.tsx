@@ -6,6 +6,27 @@ import { ItemPresentation } from '../ui/ItemPresentation.tsx';
 import type { connect, Hud } from './controller.ts';
 import type { View } from './crypt.ts';
 
+export function Encounter({ view, reserve, onChoice }: {
+  view: View; reserve: boolean; onChoice: (choiceId: string) => void;
+}) {
+  const encounter = view.encounterHere;
+  if (!encounter) return null;
+  const full = !view.unlimitedInventory && view.inventory.length >= MAX_INVENTORY_SIZE;
+  const choices = view.encounterChoicesHere.map(choice => ({
+    ...choice,
+    disabled: choice.unavailable || (full && !!choice.slots) || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina,
+  }));
+  const first = choices.find(choice => !choice.disabled);
+  return <>
+    {reserve ? <h2>{encounter.name}</h2> : <b>{encounter.name} · Tab 선택 · Enter 실행 · Esc 취소</b>}
+    <p>{encounter.description} {encounter.riskHint} {encounter.rewardCategory && ' · ' + encounter.rewardCategory}</p>
+    {choices.map(choice => <button key={choice.id} disabled={choice.disabled} autoFocus={!reserve && choice === first}
+      onClick={() => onChoice(choice.id)}>
+      {choice.label}{choice.hpCost > 0 && ' · HP −' + choice.hpCost}{choice.staminaCost > 0 && ' · ST −' + choice.staminaCost}
+      {full && choice.slots ? ' · 가방 가득 참' : choice.unavailable ? ' · 보스 처치 완료' : reserve && ' 예약'}</button>)}
+  </>;
+}
+
 type Profile = NonNullable<View['meleeProfiles']>['current'];
 const styles = { dagger: '단검', sword: '표준', heavy: '중량' };
 
@@ -180,15 +201,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
         {r.name} · 안전 이동 예약
       </button>)}
       {view.currentNodeId && <Routes view={view} driver={driver}/>}
-      {encounter && <>
-        <h2>{encounter.name}</h2>
-        <p>{encounter.description} {encounter.riskHint} {encounter.rewardCategory && ' · ' + encounter.rewardCategory}</p>
-        {view.encounterChoicesHere.map(choice => <button key={choice.id}
-          disabled={choice.unavailable || (full && !!choice.slots) || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina}
-          onClick={() => driver.field({ type: 'interact', choiceId: choice.id })}>
-          {choice.label}{choice.hpCost > 0 && ' · HP −' + choice.hpCost}{choice.staminaCost > 0 && ' · ST −' + choice.staminaCost}
-          {full && choice.slots ? ' · 가방 가득 참' : choice.unavailable ? ' · 보스 처치 완료' : ' 예약'}</button>)}
-      </>}
+      {encounter && <Encounter view={view} reserve onChoice={choiceId => driver.field({ type: 'interact', choiceId })}/>}
       {tier && <>
         <h2>Lv.{tier.level} 기술 학습</h2>
         {tier.choices.map(skill => <article key={skill.id}>
