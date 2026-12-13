@@ -350,6 +350,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       relicCollected: observation.relicCollected,
       onStairs: observation.onStairs,
       tiles: observation.tiles,
+      ...(observation.ground && { ground: observation.ground }),
       visible: observation.visible,
       player: {
         id: observation.player.id,
@@ -978,7 +979,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
   const path = findPath(actor.pos, goal, floor.map.width, floor.map.height, point => {
     const tile = floor.map.tiles[point.y]?.[point.x];
     return Boolean(tile && tile !== 'wall' && !occupied.some(other => sameCoord(other.pos, point)));
-  });
+  }, floor.map.ground ? (from, to) => Boolean(waypoint(state.game, from, to)) : undefined);
   const player = playerCenter(state);
   const bodies = [player, ...occupied.map(other => enemyCenter(state, other))];
   const clear = (to: GameState['player']['pos']) => {

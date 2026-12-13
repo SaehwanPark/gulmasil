@@ -1,3 +1,4 @@
+import { groundWaypoint, type Ground } from './ground.ts';
 import { z } from 'zod';
 import type {
   ContentPack,
@@ -134,6 +135,7 @@ export interface ObservedSkill {
  * 플레이어와 동등한 관찰(Observation) 객체.
  */
 export interface PlayerObservation {
+  readonly ground?: Ground;
   readonly runId: string;
   readonly version: string;
   readonly contentVersion: string;
@@ -428,6 +430,8 @@ export function projectObservation(
           : null;
 
   const onExit = onStairs === 'exit';
+  const ground = floor.map.ground?.map((row, y) =>
+    row.map((surface, x) => tiles[y]?.[x] === 'unknown' ? null : surface));
   const legalActions: LegalActionSummary[] = [];
   const skills: ObservedSkill[] = [];
 
@@ -537,6 +541,7 @@ export function projectObservation(
       const tile = tiles[dest.y]?.[dest.x];
       if (!tile || tile === 'unknown' || tile === 'wall') continue;
 
+      if (ground && !groundWaypoint(tiles, ground, state.player.pos, dest)) continue;
       const enemy = visibleEnemies.find((e) => sameCoord(e.pos, dest));
       if (enemy) {
         legalActions.push({
@@ -779,6 +784,7 @@ export function projectObservation(
     mapWidth: floor.map.width,
     mapHeight: floor.map.height,
     tiles,
+    ...(ground && { ground }),
     visible: state.visible,
     player: state.player,
     stats: effectiveStats(state.player),
@@ -851,6 +857,7 @@ export function findKnownPath(
       if (sameCoord(c, goal)) return true;
       return !obs.visibleEnemies.some((e) => sameCoord(e.pos, c));
     },
+    obs.ground ? (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to)) : undefined,
   );
 }
 
@@ -926,6 +933,7 @@ export function findNearestExplorationTarget(obs: PlayerObservation): Coord | nu
       if (obs.visibleEnemies.some((e) => e.pos.x === nx && e.pos.y === ny)) {
         continue;
       }
+      if (obs.ground && !groundWaypoint(obs.tiles, obs.ground, current, { x: nx, y: ny })) continue;
       visited.add(key);
       queue.push({ x: nx, y: ny });
     }

@@ -321,8 +321,17 @@ export interface Actor {
   readonly equippedArmor: ItemInstance | null;
 }
 
+/** 모험 보행면. 중심 고도와 동·남 방향 기울기, 절대 천장 고도(null은 하늘). */
+export interface Surface {
+  readonly level: number;
+  readonly riseX: number;
+  readonly riseY: number;
+  readonly ceiling: number | null;
+}
+
 /** 던전 층 맵 구조 */
 export interface DungeonMap {
+  readonly ground?: readonly (readonly Surface[])[] | undefined;
   readonly width: number;
   readonly height: number;
   readonly tiles: readonly (readonly TileKind[])[];

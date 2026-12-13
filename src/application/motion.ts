@@ -1,3 +1,4 @@
+import { groundWaypoint, headroom } from './ground.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import { applyTerrainEffectDetailed } from '../engine/tactics.ts';
@@ -15,10 +16,14 @@ export function cell(point: Coord): Coord {
 export function fits(game: GameState, point: Coord) {
   const floor = getCurrentFloorState(game);
   const center = cell(point);
+  const { tiles, ground } = floor.map;
+  const surface = ground?.[center.y]?.[center.x];
+  if (surface && !headroom(surface)) return false;
   for (let y = center.y - 1; y <= center.y + 1; y++) {
     for (let x = center.x - 1; x <= center.x + 1; x++) {
       const tile = floor.map.tiles[y]?.[x];
-      if (tile && tile !== 'wall') continue;
+      if (tile && tile !== 'wall' && (!ground || x === center.x && y === center.y ||
+        groundWaypoint(tiles, ground, center, { x, y }))) continue;
       const dx = Math.max(0, Math.abs(point.x - x) - 0.5);
       const dy = Math.max(0, Math.abs(point.y - y) - 0.5);
       if (dx * dx + dy * dy < bodyRadius ** 2) return false;
@@ -62,14 +67,8 @@ export function crossCell(game: GameState, to: Coord): GameState {
 
 /** 한 걸음도 직선이 벽 모서리를 스치면 열린 옆 칸을 경유한다. 양쪽이 막히면 거부한다. */
 export function waypoint(game: GameState, start: Coord, end: Coord): Coord | undefined {
-  const { tiles } = getCurrentFloorState(game).map;
-  const open = ({ x, y }: Coord) => Boolean(tiles[y]?.[x] && tiles[y]?.[x] !== 'wall');
-  if (!open(end)) return undefined;
-  const a = { x: start.x, y: end.y };
-  const b = { x: end.x, y: start.y };
-  if (!open(a)) return open(b) ? b : undefined;
-  if (!open(b)) return a;
-  return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  const { tiles, ground } = getCurrentFloorState(game).map;
+  return groundWaypoint(tiles, ground, start, end);
 }
 
 /** 논리 시간 비율만 사용한다. 표시와 충돌·명중에서 동일한 경로를 평가한다. */
