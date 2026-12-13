@@ -66,7 +66,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.18.2';
+export const ENGINE_VERSION = '2.19.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -2795,7 +2795,8 @@ function resolvePlayerAction(
       }
 
       encounters = encounters.map((e, idx) =>
-        idx === encIdx ? { ...e, resolved: true } : e,
+        idx === encIdx ? { ...e, resolved: true,
+          ...(content.scenarios.get(state.scenarioId)?.graph?.clues && { choiceId: choice.id }) } : e,
       );
       turnEvents.push({
         type: 'encounter_resolved',

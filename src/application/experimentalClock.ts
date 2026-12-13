@@ -1,3 +1,4 @@
+import { journal } from './journal.ts';
 import { supportsMode } from './scenarioAccess.ts';
 import { startVillage } from './village.ts';
 import { enterExpedition } from './expedition.ts';
@@ -334,6 +335,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ? state.game.citadelStages?.[target.citadelId] ?? observation.collectedSeals.length + 1 : undefined;
         return { ...portal, stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
       }),
+      ...(scenario?.graph?.clues && { journal: journal(state.game, scenario.graph.clues) }),
       portalHere: observation.portalHere,
       visitedNodeIds: observation.visitedNodeIds,
       collectedSeals: observation.collectedSeals,

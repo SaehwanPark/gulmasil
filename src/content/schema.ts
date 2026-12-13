@@ -1,3 +1,4 @@
+import { clues, clueError } from './clues.ts';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
@@ -310,6 +311,7 @@ export const ScenarioEdgeSchema = z.object({
 });
 
 export const ScenarioGraphSchema = z.object({
+  clues: clues.optional(),
   startNodeId: z.string().min(1),
   nodes: z.array(ScenarioNodeSchema).min(1),
   edges: z.array(ScenarioEdgeSchema),
@@ -981,6 +983,11 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             );
           }
         }
+      }
+
+      if (sc.graph.clues) {
+        const error = sc.classic === false ? clueError(sc.graph, encounters) : '모험 전용 그래프에만 단서를 둡니다.';
+        if (error) throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.clues`, error);
       }
 
       // 그래프 도달 가능성 검증 (인장 획득 및 관문 조건 포함)
