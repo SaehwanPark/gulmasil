@@ -5,7 +5,7 @@ test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저�
   await page.goto('/?mode=classic&scenario=adventure_probe');
   await expect(page.getByRole('alert')).toBeVisible();
   const scenes = page.getByLabel('시나리오');
-  await expect(scenes.locator('option')).toHaveCount(probe ? 10 : 7);
+  await expect(scenes.locator('option')).toHaveCount(probe ? 11 : 7);
   await page.getByText('클래식', { exact: true }).click();
   await expect(scenes.locator('option')).toHaveCount(6);
   if (!probe) {
@@ -93,4 +93,24 @@ test('중정 입구에서 잠긴 북문과 두 길을 안내하고 저장을 복
   await page.getByText('시작 화면').click();
   await page.getByText('모험 이어하기').click();
   await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
+});
+
+test('무음·동작 감소에서도 충격파와 마력구를 구분한다', async ({ page }) => {
+  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=pulse_probe&seed=pulse-1');
+  const start = page.getByRole('button', { name: '탐험 시작' });
+  await expect(start).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await start.click();
+  const header = page.locator('header');
+  await expect(header).toContainText('지면 충격파 · 점프 · 현재 줄까지 1.9 s');
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(400);
+  await page.keyboard.press('Space');
+  await page.clock.fastForward(300);
+  await expect(header).toContainText(/상승|낙하/);
+  await page.clock.fastForward(400);
+  await page.clock.fastForward(400);
+  await expect(header).toContainText('마력구 · 옆으로');
 });

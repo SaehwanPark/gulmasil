@@ -1,0 +1,58 @@
+import type { ContentPack } from '../content/schema.ts';
+import { groundHeight, surfaceHit } from '../engine/elevation.ts';
+import { getCurrentFloorState } from '../engine/step.ts';
+import { effectiveDefense } from '../engine/tactics.ts';
+import type { Coord, GameEvent, GameState } from '../engine/types.ts';
+import { bodyRadius, cell, motionMs } from './motion.ts';
+import type { ExperimentalClockState } from './experimentalClock.ts';
+
+/** 북쪽 발사대에서 남쪽으로 초당 4칸 전진한다. 반지름보다 작은 0.04칸 단위로 접촉을 검사한다. */
+export type Pulse = { kind: 'wave' | 'orb'; at: number };
+const launch = { wave: 500, orb: 3500 };
+const speed = .004;
+const radius = .15;
+
+export function pulseView(pulse: Pulse, player: Coord) {
+  const { kind, at } = pulse;
+  const start = launch[kind];
+  const y = 2 + Math.max(0, at - motionMs - start) * speed;
+  const height = kind === 'wave' ? .1 : .98;
+  const arrives = start + Math.ceil((player.y - 2 - bodyRadius - radius) / speed / motionMs) * motionMs;
+  return { kind, x: 5, y, height, start, arrives };
+}
+
+function impact(game: GameState, pulse: Pulse, content: ContentPack) {
+  const actor = game.player;
+  const attackerName = pulse.kind === 'wave' ? '지면 충격파' : '마력구';
+  const damage = Math.max(1, 9 - effectiveDefense(actor, content));
+  const hp = Math.max(0, actor.hp - damage);
+  const events: GameEvent[] = [{ type: 'attacked', attackerId: pulse.kind, attackerName,
+    targetId: actor.id, targetName: actor.name, damage, targetHpAfter: hp, isRanged: true }];
+  if (!hp) events.push({ type: 'actor_died', actorId: actor.id, actorName: actor.name, byActorId: pulse.kind },
+    { type: 'defeat_slain', turn: game.turn });
+  const next: GameState = { ...game, player: { ...actor, hp }, eventLog: [...game.eventLog, ...events],
+    ...(!hp && { status: 'defeat', deathCause: { kind: 'direct_attack', attackerId: pulse.kind, attackerName, damage, isRanged: true } }) };
+  return { game: next, events };
+}
+
+/** 한 발은 최초 차폐·접촉에서 소멸한다. 매 틱 현재 지형을 읽고 착지와 같은 시각이면 착지 뒤에 판정한다. */
+export function tickPulse(state: ExperimentalClockState, player: Coord, pack: ContentPack): ExperimentalClockState {
+  const pulse = state.pulse;
+  if (!pulse) return state;
+  const { tiles, ground } = getCurrentFloorState(state.game).map;
+  const next: Pulse = { ...pulse, at: state.timeMs + motionMs };
+  const from = pulseView(pulse, player), to = pulseView(next, player);
+  const point = cell({ x: to.x, y: to.y + radius });
+  const blocked = tiles[point.y]?.[point.x] === 'wall' || !tiles[point.y]?.[point.x] ||
+    ground && surfaceHit(ground, from, to, from.height, to.height);
+  const foot = state.air?.foot ?? groundHeight(ground, player);
+  const overlaps = pulse.kind === 'wave'
+    ? Math.abs(to.x - player.x) <= 1.5 + bodyRadius && Math.abs(to.y - player.y) <= radius + bodyRadius + 1e-9
+    : Math.hypot(to.x - player.x, to.y - player.y) <= radius + bodyRadius + 1e-9;
+  const hit = !blocked && overlaps && foot <= to.height + radius && foot + 1.3 >= to.height - radius;
+  if (!blocked && !hit && to.y < 10) return { ...state, pulse: next };
+  const following: Pulse | undefined = pulse.kind === 'wave' ? { kind: 'orb', at: launch.orb } : undefined;
+  if (!hit) return { ...state, pulse: following };
+  const { game, events } = impact(state.game, pulse, pack);
+  return { ...state, game, pulse: following, publicEvents: [...state.publicEvents, ...events] };
+}

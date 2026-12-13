@@ -10,14 +10,13 @@ const expanded = [...original, 'golden_abyss', 'forgotten_kingdom', 'seven_citad
 
 /** 이전 팩이 실제로 지원했던 모험만 승격한다. 최초 두 팩은 브라우저 규칙 1 전용이다. */
 export function compatibleAdventurePack(from: string, to: string, id: string, rules: number) {
-  if (id === 'bell_court' && rules < 19) return false;
-  if (id === 'ledge_probe' && rules < 17) return false;
+  if ((id === 'bell_court' || id === 'pulse_probe') && rules < 19 || id === 'ledge_probe' && rules < 17) return false;
   if (from === to) return true;
-  if (to === '1.1.6.3.6.1-probe.3' && from === '1.1.6.3.6.1-probe.2') {
-    return id === 'ledge_probe' || id === 'adventure_probe' || id === 'mist_march' || expanded.includes(id);
-  }
-  if (from === '1.1.6.3.6.1-probe.1' && (to === '1.1.6.3.6.1-probe.2' || to === '1.1.6.3.6.1-probe.3')) {
-    return id === 'adventure_probe' || id === 'mist_march' || expanded.includes(id);
+  const probes = ['1.1.6.3.6.1-probe.1', '1.1.6.3.6.1-probe.2', '1.1.6.3.6.1-probe.3', '1.1.6.3.6.1-probe.4'];
+  const prior = probes.indexOf(from);
+  if (prior >= 0 && probes.indexOf(to) > prior) {
+    return prior >= 2 && id === 'bell_court' || prior >= 1 && id === 'ledge_probe' ||
+      id === 'adventure_probe' || id === 'mist_march' || expanded.includes(id);
   }
   if (to === '1.1.6.3.6.1' && from === '1.1.5.2.5.1') return expanded.includes(id);
   if (to !== '1.1.6.3.6.1' && to !== '1.1.5.2.5.1' && to !== '1.1.5.2.4.1') return false;

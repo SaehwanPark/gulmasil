@@ -169,6 +169,12 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     blocks.count = lights.count = 0;
     for (const draw of [drawKeep, drawCourt]) draw(view, (x, y, z, w, h, d, tint, lit) =>
       box(x, y - groundHeight(ground, { x, y: z }), z, w, h, d, tint, lit));
+    if (view.pulse) {
+      const { x, y, height, kind } = view.pulse;
+      const wave = kind === 'wave';
+      box(x, height, y, wave ? 3 : .3, wave ? .2 : .3, .3, wave ? 0xffb832 : 0x72dfff, true);
+      box(x, height, y, wave ? 2.9 : .15, .08, .32, 0xffffff, true);
+    }
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
     const flames: THREE.Vector3[] = [];
