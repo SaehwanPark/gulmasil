@@ -1,3 +1,4 @@
+import { withAdventureProbe } from '../src/content/probe.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { GameSession } from '../src/application/session.ts';
 import { serializeSave } from '../src/engine/save.ts';
@@ -38,10 +39,10 @@ const record = {
 };
 
 it('검증 팩의 모험 전용 시나리오는 클래식 시작·재시작·복원과 이전 팩에서 거부한다', () => {
-  const original = content.scenarios.get(record.scenarioId);
-  if (!original) throw new Error('시련 정의 누락');
-  const scenario = { ...original, id: 'probe', classic: false };
-  const pack = { ...content, scenarios: new Map(content.scenarios).set(scenario.id, scenario) };
+  const pack = withAdventureProbe(content);
+  const scenario = pack.scenarios.get('adventure_probe');
+  if (!scenario) throw new Error('검증 장면 누락');
+  expect(content.scenarios.has(scenario.id)).toBe(false);
   const query = new URLSearchParams({ scenario: scenario.id, mode: 'classic' });
   expect(parseLaunch(query, pack)).toBeUndefined();
   query.set('mode', 'adventure');
@@ -50,6 +51,10 @@ it('검증 팩의 모험 전용 시나리오는 클래식 시작·재시작·복
   expect(openClockSession(probe, pack, false)).toBeUndefined();
   const session = openClockSession({ ...probe, version: ENGINE_VERSION, contentVersion: pack.version }, pack, false);
   if (!session) throw new Error('검증 모험 시작 실패');
+  expect(openClockSession(session.save, content, false)).toBeUndefined();
+  const raw = encodeAdventure(session.state, 0, 0);
+  expect(decodeAdventure(raw, pack)?.state.game.scenarioId).toBe(scenario.id);
+  expect(decodeAdventure(raw, content)).toBeUndefined();
   expect(() => new GameSession('probe', pack, undefined, scenario.id)).toThrow('클래식');
   const classic = new GameSession('keep', pack);
   const before = classic.observe();

@@ -17,7 +17,7 @@ const schema = z.object({
   scenario: z.string().min(1).optional(),
   class: z.string().min(1).default('warrior'),
   trace: z.string().optional(),
-  seed: z.string().min(1).default('clock-demo'),
+  seed: z.string().trim().min(1).max(256).default('clock-demo'),
   advance: z.coerce.number().int().min(0).max(replayLimit.timeMs).default(1200),
   move: z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']).optional(),
   target: z.string().min(1).optional(),

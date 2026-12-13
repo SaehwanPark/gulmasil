@@ -75,6 +75,8 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 긴 모험 입력은 `--trace -`로 표준 입력에서 읽습니다. 최대 65,536건, 논리 시간 2시간까지 재생하며 60초가 넘는 공백은 `advance`로 나눕니다.
 
+개발용 [모험 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)은 별도로 실행합니다. 정식 빌드의 시나리오 목록과 저장은 그대로 유지됩니다.
+
 ## 지향점
 
 DCSS의 RPG적 깊이, Barony의 1인칭 공간적 몰입, Minecraft Dungeons의 접근성과 시청각 완성도를 장기 품질 기준으로 삼는다. 게임의 깊이가 아니라 플레이의 불필요한 마찰을 줄이는 것이 목표다. [품질 기준](docs/v2/QUALITY_BENCHMARKS.md) · [MVP 이후 개선 방향](docs/v2/POST_MVP_DIRECTION.md).

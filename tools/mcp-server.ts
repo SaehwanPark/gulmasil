@@ -87,12 +87,12 @@ export function createGulmasilMcpServer(): McpServer {
     '지정한 시드, 시나리오, 직업으로 새로운 굴마실 던전 런 세션을 생성합니다.',
     {
       mode: z.enum(['classic', 'adventure']).default('classic'),
-      seed: z.string().min(1).default('abyss-0'),
+      seed: z.string().trim().min(1).max(256).default('abyss-0'),
       scenarioId: z.string().min(1).default('deep_campaign'),
       classId: z.string().min(1).default('warrior'),
     },
     async ({ seed, scenarioId, classId, mode }) => {
-      if (!supportsMode(pack.scenarios.get(scenarioId), mode)) return clockReply({ reason: 'invalid_run' }, true);
+      if (!pack.classes.has(classId) || !supportsMode(pack.scenarios.get(scenarioId), mode)) return clockReply({ reason: 'invalid_run' }, true);
       const sessionId = `session-${nextSessionCounter}`;
       nextSessionCounter += 1;
       if (mode === 'adventure') {
