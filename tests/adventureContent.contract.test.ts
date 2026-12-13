@@ -44,7 +44,7 @@ it('모험 생성 지점에 연결된 경로가 있고 등장 적과 소환수�
 
 it('적 실루엣 추가 직전 모험 저장의 게임플레이와 논리 시각을 그대로 복원한다', () => {
   const game = createNewRun('audit-0', content, undefined, 'deep_campaign');
-  const old = createExperimentalClock({ ...game, contentVersion: '1.1.3.2.2.1' });
+  const old = createExperimentalClock({ ...game, contentVersion: '1.1.3.2.2.1' }, 1);
   const restored = decodeAdventure(encodeAdventure({ ...old, rules: 1 }, 0, 0), content);
   expect(restored?.state).toEqual({ ...old, game, rules: 1, paused: true });
 });

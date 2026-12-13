@@ -1,3 +1,4 @@
+import { resolveLoot, setBagLimit } from '../application/clockLoot.ts';
 import { flightMs, type Flight } from './stairs.ts';
 import { projectilePath } from '../application/projectile.ts';
 import { contacts, type Direct } from '../application/direct.ts';
@@ -229,9 +230,16 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
         : view.forgeHere ? key + '대장간' : view.portalHere ? key + view.portalHere.label
         : view.shopHere ? key + view.shopHere.name : view.itemsHere.length ? key + '줍기 · ' + view.itemsHere[0]?.name : '';
     }
+    const loot = recent.filter(event => event.type === 'item_equipped' || event.type === 'item_picked_up');
+    if (loot.length) {
+      const equipped = new Set(loot.filter(event => event.type === 'item_equipped').map(event => event.itemId));
+      note = loot.filter(event => event.type === 'item_equipped' || !equipped.has(event.itemId))
+        .map(event => event.itemName + (event.type === 'item_equipped' ? ' 장착' : ' 획득')).join(' · ');
+    }
     if (flight && (state.paused || view.pendingBossReward || view.status !== 'playing' || received ||
       view.visibleTelegraphs.length || view.visibleEnemies.some(enemy => enemy.warning?.danger))) flight = undefined;
-    if (view.pendingBossReward || view.status !== 'playing') {
+    if (view.lootChoice) auto = undefined;
+    if (view.lootChoice || view.pendingBossReward || view.status !== 'playing') {
       clearSelection();
       stopWalking();
       if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -388,7 +396,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       }
       return;
     }
-    if (view.pendingBossReward || view.status !== 'playing') return;
+    if (view.lootChoice || view.pendingBossReward || view.status !== 'playing') return;
     if (packOpen) {
       if (code === 'Escape' || code === 'KeyI') {
         packOpen = false;
@@ -468,11 +476,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const abort = new AbortController();
   const options = { signal: abort.signal };
   window.addEventListener('keydown', (event) => {
-    if (event.target instanceof Element && event.target.closest('.options')) return;
+    if (view.lootChoice || event.target instanceof Element && event.target.closest('.options')) return;
     if (event.code === 'Tab' && state.paused && !selection && !packOpen && !view.pendingBossReward) return trapDialogTab(event);
     const code = inputCode(settings, event.code);
     if (view.pendingBossReward || (packOpen && code !== 'KeyI')) return;
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+    if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
+      event.target instanceof HTMLSelectElement) return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && code === 'Space') return;
     if (code === 'Tab' && (!selection || event.shiftKey || event.target !== canvas)) return;
     if (code === 'Enter' && (!selection || event.target instanceof HTMLButtonElement)) return;
@@ -639,7 +648,23 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     note = storeOptions(settings) ? '설정 적용 완료' : '설정 저장 실패 · 이번 탐험에만 적용합니다';
     show();
   }
-  return { command, save, configure, manage, field(action: FieldAction) { reserve({ kind: 'field', action }); },
+  function limitBag(limited: boolean) {
+    const next = setBagLimit(state, limited);
+    if (!next) return;
+    state = next;
+    saved = false;
+    note = limited ? '가방 제한 적용' : '가방 제한 해제';
+    refresh();
+  }
+  function loot(dropId?: string) {
+    const next = resolveLoot(state, pack, dropId);
+    if (!next) return;
+    state = next;
+    saved = false;
+    note = dropId ? '교환 완료' : '물건을 발밑에 남겼습니다';
+    refresh();
+  }
+  return { command, save, configure, manage, limitBag, loot, field(action: FieldAction) { reserve({ kind: 'field', action }); },
     travel(portal: View['visiblePortals'][number]) {
       reserve({ kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: !portal.bidirectional } });
     },

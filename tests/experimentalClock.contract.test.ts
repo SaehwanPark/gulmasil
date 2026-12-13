@@ -31,7 +31,7 @@ function arena() {
   }
   return {
     ...state,
-    player: { ...state.player, pos: { x: 5, y: 5 }, hp: 100, maxHp: 100 },
+    player: { ...state.player, pos: { x: 5, y: 5 }, hp: 100, maxHp: 100, baseMaxHp: 100 },
     floors: [{ ...floor, map: { ...floor.map, tiles }, enemies: [
       { ...template, id: 'a', kind: 'skeleton', pos: { x: 5, y: 6 }, attack: 5, fovRadius: 8, statuses: [], cooldowns: {} },
     ] }],
@@ -572,7 +572,7 @@ describe('실험용 독립 가상 시계', () => {
     if (!attack.ok) return;
     expect(attack.state.game.rng).toEqual(initial.game.rng);
     expect(submitExperimentalMelee(attack.state, 'a', content)).toEqual({ ok: false, reason: 'busy' });
-    expect(advance(attack.state, 199).game).toEqual(game);
+    expect(advance(attack.state, 199).game).toEqual(initial.game);
     const hit = advance(attack.state, 200);
     expect(getCurrentFloorState(hit.game).enemies).toEqual(preview.floor.enemies);
     expect(hit.game.rng).toEqual(preview.rng);

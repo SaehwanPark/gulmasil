@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_SIZE } from '../engine/step.ts';
 import { cell, fits } from './motion.ts';
 import { sameCoord } from '../engine/types.ts';
 import { z } from 'zod';
@@ -9,7 +10,7 @@ import { direction, field, intent, portal, ranged, travel } from './clockReplay.
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 저장 형식과 별도로 시간 규칙이 바뀔 때 올려 기록 순위와 복원 호환성을 구분한다. */
-const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9)]);
+const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10)]);
 const at = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 60_000);
 const id = z.string().min(1);
 const ticks = z.array(z.strictObject({ id, at }));
@@ -35,6 +36,7 @@ const pending = z.discriminatedUnion('kind', [
 ]);
 const outcome = z.strictObject({ outcome: z.enum(['resolved', 'hit', 'miss', 'interrupted']), timeMs: at });
 const snapshot = z.strictObject({
+  lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
   ...schedule, timeMs: at, playerReadyAt: at, resourceTickAt: at, statusTicks: ticks, cooldownTicks: ticks,
@@ -109,6 +111,12 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     ? { ...decoded.state, contentVersion: content.version } : decoded.state;
   const scenario = content.scenarios.get(game.scenarioId);
   const time = clock.timeMs;
+  if (clock.lootIds) {
+    const here = game.floors[game.currentFloor - 1]?.groundItems.filter(entry => sameCoord(entry.pos, game.player.pos));
+    if (parsed.data.rules < 10 || game.unlimitedInventory || game.player.inventory.length !== MAX_INVENTORY_SIZE ||
+      game.pendingBossReward || clock.queued || new Set(clock.lootIds).size !== clock.lootIds.length ||
+      clock.lootIds.some(id => !here?.some(entry => entry.item.id === id))) return undefined;
+  }
   if (!scenario?.adventure || game.contentVersion !== content.version || game.status !== 'playing' ||
     game.rng.seed !== game.seed || game.rng.state < 0 || game.rng.state > 0xffffffff ||
     game.floors.some(floor => floor.enemies.some(enemy => !content.enemies.has(enemy.kind))) ||

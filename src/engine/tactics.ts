@@ -182,6 +182,14 @@ export function equipEquipmentOnActor(
   };
 }
 
+/** 가방 속 장비를 장착하고 기존 장비를 가방으로 돌려보낸다. */
+export function equipFromBag(actor: Actor, item: EquipmentItemInstance): Actor {
+  const previous = item.kind === 'weapon' ? actor.equippedWeapon : actor.equippedArmor;
+  const inventory = actor.inventory.filter(entry => entry.id !== item.id);
+  if (previous) inventory.push(previous);
+  return { ...equipEquipmentOnActor(actor, item), inventory };
+}
+
 export function effectiveDefense(actor: Actor, content: ContentPack): number {
   let bonus = actor.equippedArmor?.defenseBonus ?? 0;
   bonus += actor.equippedWeapon?.defenseBonus ?? 0;

@@ -1,3 +1,4 @@
+import { resolveLoot, setBagLimit } from './clockLoot.ts';
 import { z } from 'zod';
 import type { ContentPack } from '../content/schema.ts';
 import {
@@ -43,6 +44,8 @@ export const intent = z.discriminatedUnion('kind', [
 ]);
 const at = z.number().int().nonnegative();
 export const clockInput = z.discriminatedUnion('command', [
+  z.strictObject({ at, command: z.literal('loot'), dropId: id.optional() }),
+  z.strictObject({ at, command: z.literal('bagLimit'), limited: z.boolean() }),
   z.strictObject({ at, command: z.literal('steer'), yaw: z.number().finite().nullable() }),
   z.strictObject({ at, command: z.literal('submit'), intent }),
   z.strictObject({ at, command: z.literal('queue'), intent }),
@@ -63,6 +66,13 @@ export function replayClock(initial: ExperimentalClockState, inputs: readonly z.
     state = advanced.state;
     if (state.timeMs !== input.at) return { ok: false, index, reason: 'clock_stopped' } as const;
     switch (input.command) {
+      case 'loot':
+      case 'bagLimit': {
+        const next = input.command === 'loot' ? resolveLoot(state, content, input.dropId) : setBagLimit(state, input.limited);
+        if (!next) return { ok: false, index, reason: 'unavailable' } as const;
+        state = next;
+        break;
+      }
       case 'steer': {
         const next = steer(state, input.yaw);
         if (next === state) return { ok: false, index, reason: 'unavailable' } as const;
@@ -73,6 +83,7 @@ export function replayClock(initial: ExperimentalClockState, inputs: readonly z.
         break;
       case 'pause':
       case 'resume':
+        if (input.command === 'resume' && state.lootIds) return { ok: false, index, reason: 'unavailable' } as const;
         state = setExperimentalPaused(state, input.command === 'pause');
         break;
       case 'cancel':

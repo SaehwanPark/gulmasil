@@ -19,7 +19,7 @@ export interface Trial {
   seed: string;
   policy: PolicyName;
   delay: number;
-  rules: 1 | 2 | 6 | 7 | 8 | 9;
+  rules: 1 | 2 | 6 | 7 | 8 | 9 | 10;
   overlap?: boolean;
 }
 
@@ -85,7 +85,7 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
 
 function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory: Memory): Input[] {
   if (obs.pendingBossReward) {
-    const drop = obs.player.inventory.length >= 12
+    const drop = !obs.unlimitedInventory && obs.player.inventory.length >= 12
       ? obs.player.inventory.find(item => item.kind !== 'consumable') ?? obs.player.inventory[0] : undefined;
     const choice = choose({ ...obs, unlimitedInventory: true }, policy, memory);
     const index = choice?.type === 'claim_boss_reward'
@@ -195,7 +195,7 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
 export function simulateAdventure(trial: Trial, content: ContentPack, limit = 3000) {
   const { seed, scenario, hero, policy, delay } = trial;
   if (!content.scenarios.get(scenario)?.adventure || !content.classes.has(hero)) throw new Error('지원하지 않는 설정');
-  let state: ExperimentalClockState = { ...createExperimentalClock(createNewRun(seed, content, undefined, scenario, hero)), rules: trial.rules };
+  let state: ExperimentalClockState = createExperimentalClock(createNewRun(seed, content, undefined, scenario, hero), trial.rules);
   const memory: Memory = { plan: { mode: 'explore', steps: 0 } };
   const inputs: Input[] = [];
   let idle = 0;

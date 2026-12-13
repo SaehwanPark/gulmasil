@@ -20,7 +20,7 @@ it.each(['golden_abyss', 'forgotten_kingdom', 'seven_citadels'])(
     // 방향키를 누른 채 저장하면 재개 시 해제된다. 전투 입력 직전에 정지한다.
     const split = inputs.findIndex((input, i) => i > inputs.length / 2 && input.command === 'submit' && input.intent.kind === 'aim');
     expect(split).toBeGreaterThan(0);
-    const initial = createExperimentalClock(createNewRun(seed, content, undefined, scenario, hero));
+    const initial = createExperimentalClock(createNewRun(seed, content, undefined, scenario, hero), 8);
     const first = replayClock(initial, inputs.slice(0, split), content);
     if (!first.ok) throw new Error(first.reason);
     const restored = decodeAdventure(encodeAdventure(first.state, 0, 0), content);

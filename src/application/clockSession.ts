@@ -7,7 +7,7 @@ import { clockTrace, replayClock, replayLimit } from './clockReplay.ts';
 export const clockSave = z.strictObject({
   schema: z.literal(1),
   mode: z.literal('adventure'),
-  version: z.union([z.literal(ENGINE_VERSION), z.literal('2.9.0'), z.literal('2.8.5')]),
+  version: z.union([z.literal(ENGINE_VERSION), z.literal('2.10.0'), z.literal('2.9.0'), z.literal('2.8.5')]),
   contentVersion: z.string(),
   seed: z.string().min(1).max(256),
   scenarioId: z.string(),
@@ -43,8 +43,8 @@ export function openClockSession(raw: unknown, content: ContentPack, restore: bo
   if (save.contentVersion !== content.version || !content.classes.has(save.classId) ||
     !content.scenarios.get(save.scenarioId)?.adventure || save.inputs.some((input) => input.at > save.timeMs)) return undefined;
   const game = createNewRun(save.seed, content, undefined, save.scenarioId, save.classId);
-  const initial = createExperimentalClock(game);
-  const replay = replayClock(save.version === ENGINE_VERSION ? initial : { ...initial, rules: 8 }, save.inputs, content);
+  const initial = createExperimentalClock(game, save.version === ENGINE_VERSION ? 10 : save.version === '2.10.0' ? 9 : 8);
+  const replay = replayClock(initial, save.inputs, content);
   if (!replay.ok || replay.state.timeMs !== save.timeMs) return undefined;
   if (!restore || replay.state.paused) return { state: replay.state, save };
   if (save.inputs.length >= replayLimit.entries) return undefined;

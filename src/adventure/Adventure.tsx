@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_SIZE } from '../engine/index.ts';
 import { Settings } from './Settings.tsx';
 import { keyName, labels, type Action } from './options.ts';
 import { decodeAdventure } from '../application/adventureSave.ts';
@@ -117,8 +118,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {hud.progress !== undefined && <progress aria-label="공격 진행" value={hud.progress} max={1}/>}
       </div>}
       <strong aria-hidden="true" className={hud.flash ? "hit" : ""}>＋</strong>
-      {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.pendingBossReward || hud.packOpen) && driver.current
-        ? <Pack hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>다시 탐험</a>　<a href="?">시작 화면</a></section>
+      {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.lootChoice || view.pendingBossReward || hud.packOpen) && driver.current
+        ? <Pack key={view.lootChoice?.id} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>다시 탐험</a>　<a href="?">시작 화면</a></section>
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>
       : hud.paused ? <section className="pause" role="dialog" aria-modal="true" aria-label="탐험 정지">
         <b>G U L M A S I L · 3D 모험</b>
@@ -140,6 +141,11 @@ export default function Adventure({ launch }: { launch: Launch }) {
           <button key={skill.id} onClick={() => driver.current?.command('Digit' + (index + 1))}>{skill.name} 예약</button>)}</div>}
         <div className="pause-actions">
           <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방·기술{view.currentNodeId && '·관문'}</button>
+          {view.rules >= 10 && <label>
+            <input type="checkbox" checked={!view.unlimitedInventory} disabled={view.inventory.length > MAX_INVENTORY_SIZE}
+              onChange={event => driver.current?.limitBag(event.target.checked)}/>
+            가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
+          </label>}
           <Settings initial={hud.settings} apply={value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={() => driver.current?.save()}>모험 저장</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
