@@ -28,8 +28,12 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     ...scene, id: 'ash_market', adventureCourse: 'market', name: '04 잿빛 시장',
     description: '지붕이나 골목을 지나 북쪽에서 인장을 되찾고 출발한 문으로 돌아오세요.', relicName: '상단의 인장',
   });
+  const route = ScenarioDefinitionSchema.parse({
+    ...bridge, id: 'stroll_route', adventureCourse: 'route', name: '지옥 마실 · 세 전장 검증', totalFloors: 3,
+    description: '도개교를 건너 중정에서 종을 울리고 시장의 인장을 되찾아 돌아오세요.',
+  });
   const scenarios = new Map(base.scenarios);
-  for (const entry of [scene, ledge, court, pulse, bridge, market]) {
+  for (const entry of [scene, ledge, court, pulse, bridge, market, route]) {
     if (scenarios.has(entry.id)) throw new Error('검증 장면 ID 중복');
     scenarios.set(entry.id, entry);
   }
@@ -41,6 +45,6 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
   });
   if (skills.has(ember.id)) throw new Error('검증 기술 ID 중복');
   skills.set(ember.id, ember);
-  const pack = { ...base, version: base.version + '-probe.6', scenarios, skills };
+  const pack = { ...base, version: base.version + '-probe.7', scenarios, skills };
   return { ...pack, courtHeroes: courtHeroes(pack) };
 }

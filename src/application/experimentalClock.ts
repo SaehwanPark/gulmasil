@@ -1,3 +1,4 @@
+import { activeCourse, arriveRoute, onward, startRoute } from './stroll.ts';
 import { enterStreet, lowerBridge } from './streets.ts';
 import { pulseView, tickPulse, type Pulse } from './pulse.ts';
 import { courtLandmarks, enterCourt, ringBell } from './court.ts';
@@ -194,6 +195,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 20, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
+  if (course === 'route') return { ...createExperimentalClock(startRoute(game, pack), rules), gripEnabled };
   if (course === 'bridge' || course === 'market') {
     return { ...createExperimentalClock(enterStreet(game, pack, course === 'market'), rules), gripEnabled };
   }
@@ -317,6 +319,7 @@ function searchDeadline(state: ExperimentalClockState) {
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content);
   const scenario = content.scenarios.get(state.game.scenarioId);
+  const course = activeCourse(scenario, state.game.currentFloor);
   const node = scenario?.graph?.nodes.find(entry => entry.id === observation.currentNodeId);
   const routes = scenario?.graph ? routeGraph(state.game) : [];
   const attackKind = primaryAttack(observation.classId).kind;
@@ -395,11 +398,11 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
-      ...(scenario?.adventureCourse === 'bridge' || scenario?.adventureCourse === 'market'
-        ? { street: scenario.adventureCourse } : {}),
+      ...(course === 'bridge' || course === 'market'
+        ? { street: course } : {}),
       ...(state.pulse && { pulse: pulseView(state.pulse, origin) }),
       ...(scenario?.adventureCourse && { jumpEnabled: true }),
-      ...(scenario?.adventureCourse === 'court' && { court: courtLandmarks(floor.map, origin, state.air?.foot) }),
+      ...(course === 'court' && { court: courtLandmarks(floor.map, origin, state.air?.foot) }),
       ...(state.air?.grip && { grip: state.timeMs - state.air.grip.since < holdMs ? 'hanging' as const : 'pulling' as const }),
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
@@ -1054,10 +1057,14 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     const events: readonly GameEvent[] = result.kind === 'victory' ? [{ type: 'victory_escaped', turn }] : result.events;
     const arrived: GameState = { ...state.game, turn, eventLog: [...state.game.eventLog, ...events],
       ...(result.kind === 'victory' ? { status: 'victory' } : result.changes) };
-    const game = state.rules >= 11 && arrived.floors.length > state.game.floors.length
+    const growth: GameEvent[] = [];
+    const game = arrived.scenarioId === 'stroll_route' && result.kind === 'floor_transition'
+      ? arriveRoute(arrived, content, growth)
+      : state.rules >= 11 && arrived.floors.length > state.game.floors.length
       ? enterExpedition(arrived, content, state.rules, getCurrentFloorState(state.game).nodeId) : arrived;
-    const next = result.kind === 'victory' ? { ...cleared, game, queued: undefined } : enterFloor(cleared, game);
-    return { ...next, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
+    const entered = growth.length ? { ...game, eventLog: [...game.eventLog, ...growth] } : game;
+    const next = result.kind === 'victory' ? { ...cleared, game, queued: undefined } : enterFloor(cleared, entered);
+    return { ...next, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, entered, [...events, ...growth])] };
   }
   if (!result || 'ok' in result || result.kind !== 'turn') {
     if (pending.kind === 'ranged' && !directMelee) return {
@@ -1069,13 +1076,15 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
       : cleared;
   }
   const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
-  const course = content.scenarios.get(state.game.scenarioId)?.adventureCourse;
+  const course = activeCourse(content.scenarios.get(state.game.scenarioId), state.game.currentFloor);
   const triggered = result.relicCollected && !state.game.relicCollected;
   const ring = triggered && state.rules >= 20 && course === 'court';
-  const changed = ring ? ringBell(result.floor, content)
+  const activated = ring ? ringBell(result.floor, content)
     : triggered && course === 'bridge' ? lowerBridge(result.floor)
     : stairs && result.events.some(e => e.type === 'encounter_resolved' && e.choiceId === stairs)
     ? lowerStairs(result.floor) : result.floor;
+  const changed = triggered && state.game.scenarioId === 'stroll_route' && state.game.currentFloor < state.game.totalFloors
+    ? onward(activated) : activated;
   const visible = computeFov(changed.map, result.player.pos, result.player.fovRadius);
   const floor = { ...changed, explored: mergeExplored(changed.explored, visible) };
   const died = result.player.hp <= 0;

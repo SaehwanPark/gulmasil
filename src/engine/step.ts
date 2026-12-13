@@ -68,7 +68,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.45.0';
+export const ENGINE_VERSION = '2.46.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -598,7 +598,8 @@ function awardGold(
   return { ...player, gold: totalGold };
 }
 
-function awardXp(
+/** 공통 성장 전이. 획득과 레벨 상승 사건을 호출자의 사건 목록에 덧붙인다. */
+export function awardXp(
   player: Actor,
   amount: number,
   events: GameEvent[],
@@ -610,7 +611,7 @@ function awardXp(
   events.push({ type: 'xp_gained', amount, totalXp: updated.xp });
 
   const classDef =
-    content && classId ? content.classes.get(classId) : undefined;
+    content && classId ? content.classes.get(classId) ?? content.courtHeroes?.get(classId) : undefined;
   const progression = classDef?.skillProgression;
   const statGrowth = classDef?.statGrowth ?? { str: 1, dex: 1, int: 0 };
 

@@ -5,7 +5,7 @@ test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저�
   await page.goto('/?mode=classic&scenario=adventure_probe');
   await expect(page.getByRole('alert')).toBeVisible();
   const scenes = page.getByLabel('시나리오');
-  await expect(scenes.locator('option')).toHaveCount(probe ? 13 : 7);
+  await expect(scenes.locator('option')).toHaveCount(probe ? 14 : 7);
   await page.getByText('클래식', { exact: true }).click();
   await expect(scenes.locator('option')).toHaveCount(6);
   if (!probe) {
@@ -169,6 +169,7 @@ test('중정 전용 종족을 다른 모드와 분리하고 정령으로 저장�
 for (const [scenario, hero, goal] of [
   ['broken_gate', 'goblin_archer', '도개교 손잡이'],
   ['ash_market', 'orc', '북쪽 인장'],
+  ['stroll_route', 'fire_elemental', '도개교 손잡이'],
 ] as const) {
   test(scenario + '의 목표를 읽고 지상 경로로 탈출한다', async ({ page }, info) => {
     test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
@@ -179,18 +180,23 @@ for (const [scenario, hero, goal] of [
     await expect(page.getByText(goal, { exact: false }).first()).toBeVisible();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await start.click();
-    const market = scenario === 'ash_market';
-    const approach = market ? 'aaaaa' + 'w'.repeat(17) + 'ddddd' : 'aaaa' + 'w'.repeat(7) + 'a' + 'w'.repeat(6) + 'ddddd';
-    const escape = market ? 'aaaaa' + 's'.repeat(17) + 'ddddd' : 'wwwww';
-    for (const route of [approach, escape]) {
+    const gate = ['aaaa' + 'w'.repeat(7) + 'a' + 'w'.repeat(6) + 'ddddd', 'wwwww'];
+    const court = ['wwddddd' + 'w'.repeat(18) + 'd', 'wwaaaaaa'];
+    const market = ['aaaaa' + 'w'.repeat(17) + 'ddddd', 'aaaaa' + 's'.repeat(17) + 'ddddd'];
+    const routes = scenario === 'stroll_route' ? [...gate, ...court, ...market] : scenario === 'broken_gate' ? gate : market;
+    for (const [index, route] of routes.entries()) {
       for (const key of route) {
         await page.keyboard.down(key);
         await page.clock.fastForward(300);
         await page.keyboard.up(key);
       }
-      await info.attach(route === approach ? '목표' : '출구', { body: await page.screenshot(), contentType: 'image/png' });
+      await info.attach((index % 2 ? '출구 ' : '목표 ') + index, { body: await page.screenshot(), contentType: 'image/png' });
       await page.keyboard.press('e');
       await page.clock.fastForward(100);
+      if (scenario === 'stroll_route' && (index === 1 || index === 3)) {
+        await expect(page.locator('header')).toContainText(index === 1 ? '종탑의 중정' : '잿빛 시장');
+        await expect(page.getByText('화염 정령 Lv.2')).toBeVisible();
+      }
     }
     await expect(page.getByRole('heading', { name: '탈출 성공' })).toBeVisible();
   });
