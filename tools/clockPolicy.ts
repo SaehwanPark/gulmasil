@@ -1,3 +1,5 @@
+import { groundWaypoint } from '../src/application/ground.ts';
+import { groundHeight } from '../src/engine/elevation.ts';
 import { z } from 'zod';
 import { clearPath, contacts } from '../src/application/direct.ts';
 import { previewSkill } from '../src/application/skillPreview.ts';
@@ -152,7 +154,19 @@ function policyObservation(state: ExperimentalClockState, content: ContentPack):
 function spatialCommands(batch: Input[], state: ExperimentalClockState, content: ContentPack, obs: PlayerObservation): Input[] {
   if (state.rules < 6) return batch;
   const input = batch[0];
-  if (input?.command !== 'submit' || !('targetId' in input.intent || input.intent.kind === 'cast')) return batch;
+  if (input?.command !== 'submit') return batch;
+  if (input.intent.kind === 'move' && state.rules >= 14) {
+    const goal = offsetCoord(obs.player.pos, input.intent.dir);
+    if (groundWaypoint(obs.tiles, obs.ground, obs.player.pos, goal)) return batch;
+    const view = observeExperimentalClock(state, content).observation;
+    const target = view.visibleEnemies.find(e => view.meleeTargets.includes(e.id));
+    if (target) return [{ ...input, intent: { kind: 'aim', attack: 'melee',
+      yaw: Math.atan2(target.pos.x - view.position.x, view.position.y - target.pos.y) } }];
+    const next = findKnownPath(obs, goal)?.[0];
+    const dir = next && directionBetween(obs.player.pos, next);
+    if (dir) return [{ ...input, intent: { kind: 'move', dir } }];
+  }
+  if (!('targetId' in input.intent || input.intent.kind === 'cast')) return batch;
   const intent = input.intent;
   const view = observeExperimentalClock(state, content).observation;
   const enemy = view.visibleEnemies.find(e => intent.kind === 'cast'
@@ -171,22 +185,30 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   const reach = skill?.range ?? view.shootRange;
   const shape = intent.kind === 'melee' ? view.meleeArc : { reach: reach ?? 0, halfAngle: 0 };
   const hit = (angle: number, arc: typeof shape) =>
-    contacts(view.tiles, view.position, angle, arc, view.visibleEnemies).length > 0;
+    contacts(view.tiles, view.position, angle, arc, view.visibleEnemies, view.ground).length > 0;
   if (intent.kind !== 'cast' && hit(yaw, shape)) {
+    const pitch = view.ground ? Math.atan2(groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0) -
+      groundHeight(view.ground, view.position), Math.hypot(dx, dy)) : undefined;
+    const aim = pitch === undefined ? { yaw } : { yaw, pitch };
     return [{ ...input, intent: intent.kind === 'skill'
-      ? { kind: 'aim', attack: 'skill', skillId: intent.skillId, yaw }
-      : { kind: 'aim', attack: intent.kind, yaw } }];
+      ? { kind: 'aim', attack: 'skill', skillId: intent.skillId, ...aim }
+      : { kind: 'aim', attack: intent.kind, ...aim } }];
   }
   // 모서리에서 보이는 몸체 끝에 닿는지 검사하고, 사거리 밖이라면 접근한 뒤 다시 관찰한다.
   const angle = [yaw, yaw - view.meleeArc.halfAngle - 0.1, yaw + view.meleeArc.halfAngle + 0.1]
     .find(candidate => hit(candidate, view.meleeArc));
   if (angle !== undefined) return [{ ...input, intent: { kind: 'aim', attack: 'melee', yaw: angle } }];
   // 적이 벽 너머에서 기다리는 경우 같은 벽을 향해 계속 걷지 않는다.
-  if (state.rules >= 7 && !clearPath(view.tiles, view.position, enemy.pos)) {
+  if (view.ground || state.rules >= 7 && !clearPath(view.tiles, view.position, enemy.pos)) {
     const goal = cell(enemy.pos);
     const next = findKnownPath(obs, goal)?.[0];
     const dir = next && !sameCoord(next, goal) && directionBetween(obs.player.pos, next);
     if (dir) return [{ ...input, intent: { kind: 'move', dir } }];
+  }
+  if (view.ground && view.meleeTargets.length) {
+    const target = view.visibleEnemies.find(e => view.meleeTargets.includes(e.id));
+    if (target) return [{ ...input, intent: { kind: 'aim', attack: 'melee',
+      yaw: Math.atan2(target.pos.x - view.position.x, view.position.y - target.pos.y) } }];
   }
   return [{ command: 'steer', at: input.at, yaw }, { command: 'steer', at: input.at + 120, yaw: null }];
 }

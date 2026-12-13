@@ -4,10 +4,10 @@ import { createNewRun } from '../../src/engine/step.ts';
 import { makeEnemy, makeOpenArena } from './openArena.ts';
 
 const content = getNodeContentPack();
-const base = createNewRun('travel-1', content, undefined, 'deep_gauntlet', 'warrior');
 
 /** 동쪽 단상으로 북쪽 경사 또는 남쪽 네 계단을 거쳐 오른다. */
-export function terrace(y: number, pursuit = false) {
+export function terrace(y: number, pursuit = false, hero = 'warrior') {
+  const base = createNewRun('travel-1', content, undefined, 'deep_gauntlet', hero);
   const room = makeOpenArena(base, { x: 4, y }, pursuit ? [makeEnemy('guard', 7, 4)] : []);
   const floors = room.floors.map(floor => {
     const ground = floor.map.tiles.map((row, j) => row.map((_, x) => ({

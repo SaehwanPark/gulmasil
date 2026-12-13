@@ -159,7 +159,9 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       if (tile === 'wall') {
         const wall = ground?.[z]?.[x];
         const height = wall ? (wall.ceiling ?? wall.level + 3) - wall.level : 1.8;
-        box(x, height / 2, z, 0.96, height, 0.96, 0x312e39);
+        // 골짜기에서 올려다볼 때 높은 벽 아래로 하늘이 비치지 않게 바닥과 같은 깊이로 내린다.
+        const base = wall ? 4 : 0;
+        box(x, (height - base) / 2, z, .96, height + base, .96, 0x312e39);
         for (let j = 0; j < 6; j++) {
           for (const side of [-1, 1]) {
             const shade = (fungal ? 0x36305a : volcanic ? 0x392f37 : 0x746d74) + ((seed + j * 3 + side) % 5) * 0x060605;
