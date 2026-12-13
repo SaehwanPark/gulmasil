@@ -153,6 +153,7 @@ export const ItemDefinitionSchema = z.object({
   name: z.string().min(1),
   kind: z.enum(['consumable', 'weapon', 'armor']),
   weaponType: z.enum(['melee', 'dagger', 'bow', 'staff']).optional(),
+  buoyant: z.literal(true).optional(),
   armorWeight: z.enum(['light', 'medium', 'heavy', 'robe']).optional(),
   range: z.number().int().min(1).optional(),
   isUnique: z.boolean().optional(),
@@ -270,6 +271,7 @@ export const ScenarioZoneSchema = z.object({
 
 const room = z.enum(['hall', 'workshop', 'camp']);
 export const ScenarioNodeSchema = z.object({
+  crossing: z.literal(true).optional(),
   settlement: z.boolean().optional(),
   sideEntry: z.string().min(1).optional(),
   rooms: z.tuple([room, room]).optional(),
@@ -607,7 +609,10 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
   });
   const scenariosDoc = parseYamlFile('scenarios.yaml', raw.scenariosYaml, scenarioFile);
   if (raw.previewYaml !== undefined) {
-    const preview = parseYamlFile('march.yaml', raw.previewYaml, scenarioFile);
+    const preview = parseYamlFile('march.yaml', raw.previewYaml, scenarioFile.extend({
+      equipment: z.array(ItemDefinitionSchema).optional(),
+    }));
+    itemsDoc.items.push(...preview.equipment ?? []);
     if (preview.version <= scenariosDoc.version) throw new ContentValidationError('march.yaml', 'version', '검증 팩 버전을 올려 주세요.');
     scenariosDoc.version = preview.version;
     scenariosDoc.scenarios.push(...preview.scenarios);
@@ -941,6 +946,10 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
           sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '성소는 21×22 이상, 군주와 귀환로 및 양방향 입구 하나씩이 필요합니다.');
+        }
+        if (node.crossing && (!node.rooms || node.rooms[1] !== 'hall' || node.settlement)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].crossing`,
+            '부유 길은 남쪽 함몰 전당에만 둡니다.');
         }
         if (node.settlement && (!node.rooms || node.enemyBudget !== 0 || node.hazardBudget !== 0 || node.bossEnemyId ||
           node.isExit || !sc.graph.clues)) {

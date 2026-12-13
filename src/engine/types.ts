@@ -77,6 +77,7 @@ export interface ItemInstance {
   readonly name: string;
   readonly kind: ItemKind;
   readonly weaponType?: WeaponType | undefined;
+  readonly buoyant?: true | undefined;
   readonly armorWeight?: ArmorWeight | undefined;
   readonly range?: number | undefined;
   readonly rarity?: ItemRarity | undefined;
@@ -326,6 +327,7 @@ export interface Actor {
 /** 모험 보행면. 중심 고도와 동·남 방향 기울기, 절대 천장 고도(null은 하늘). */
 export interface Surface {
   readonly level: number;
+  readonly crossing?: true | undefined;
   readonly riseX: number;
   readonly riseY: number;
   readonly ceiling: number | null;

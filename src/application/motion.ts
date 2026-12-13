@@ -23,7 +23,7 @@ export function fits(game: GameState, point: Coord) {
     for (let x = center.x - 1; x <= center.x + 1; x++) {
       const tile = floor.map.tiles[y]?.[x];
       if (tile && tile !== 'wall' && (!ground || x === center.x && y === center.y ||
-        groundWaypoint(tiles, ground, center, { x, y }))) continue;
+        groundWaypoint(tiles, ground, center, { x, y }, 0, game.player.equippedArmor?.buoyant))) continue;
       const dx = Math.max(0, Math.abs(point.x - x) - 0.5);
       const dy = Math.max(0, Math.abs(point.y - y) - 0.5);
       if (dx * dx + dy * dy < bodyRadius ** 2) return false;
@@ -51,7 +51,8 @@ export function crossCell(game: GameState, to: Coord): GameState {
   const tile = floor.map.tiles[to.y]?.[to.x];
   if (!tile || tile === 'wall') throw new Error('이동 가능한 지형이 필요합니다');
   const events: GameEvent[] = [{ type: 'moved', actorId: game.player.id, from: game.player.pos, to }];
-  const { actor, lethalCause } = applyTerrainEffectDetailed({ ...game.player, pos: to }, tile, events);
+  const floats = game.player.equippedArmor?.buoyant && floor.map.ground?.[to.y]?.[to.x]?.crossing;
+  const { actor, lethalCause } = applyTerrainEffectDetailed({ ...game.player, pos: to }, floats ? 'floor' : tile, events);
   const visible = computeFov(floor.map, to, actor.fovRadius);
   const turn = game.turn + 1;
   if (lethalCause) events.push(
@@ -66,13 +67,13 @@ export function crossCell(game: GameState, to: Coord): GameState {
 }
 
 /** 한 걸음도 직선이 벽 모서리를 스치면 열린 옆 칸을 경유한다. 양쪽이 막히면 거부한다. */
-export function waypoint(game: GameState, start: Coord, end: Coord, lift = 0): Coord | undefined {
+export function waypoint(game: GameState, start: Coord, end: Coord, lift?: number): Coord | undefined {
   const { tiles, ground } = getCurrentFloorState(game).map;
-  return groundWaypoint(tiles, ground, start, end, lift);
+  return groundWaypoint(tiles, ground, start, end, lift, lift === undefined && game.player.equippedArmor?.buoyant);
 }
 
 /** 논리 시간 비율만 사용한다. 표시와 충돌·명중에서 동일한 경로를 평가한다. */
-export function follow(game: GameState, from: Coord, to: Coord, fraction: number, lift = 0): Coord {
+export function follow(game: GameState, from: Coord, to: Coord, fraction: number, lift?: number): Coord {
   const middle = waypoint(game, cell(from), to, lift);
   if (!middle || fraction <= 0) return from;
   if (fraction >= 1) return to;

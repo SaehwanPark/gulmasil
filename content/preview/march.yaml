@@ -1,4 +1,4 @@
-version: 8
+version: 9
 scenarios:
   - id: mist_march
     name: 안개 너머의 영지
@@ -21,9 +21,9 @@ scenarios:
         - { speaker: 대장장이, kind: 장비, x: 12, y: 19, message: 높은 턱은 돌아가세요. 두 발로 오를 수 있는 계단이 양옆에 있습니다. }
       nodes:
         - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true, placeForge: true, settlement: true }
-        - { id: road, name: 북쪽 가도, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: road, name: 북쪽 가도, encounterIds: [boots], rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: village, name: 광산촌, settlement: true, encounterIds: [rubbing], rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 0 }
-        - { id: silver, name: 은광, rooms: [workshop, hall], enemyBudget: 0, hazardBudget: 0, encounterIds: [survey], bossEnemyId: ga_mine_guardian, grantsSealId: silver_seal }
+        - { id: silver, name: 은광, crossing: true, rooms: [workshop, hall], enemyBudget: 0, hazardBudget: 0, encounterIds: [survey], bossEnemyId: ga_mine_guardian, grantsSealId: silver_seal }
         - { id: forest, name: 서쪽 숲, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: abbey, name: 숲속 수도원, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0, settlement: true, encounterIds: [herbs] }
         - { id: channel, name: 옛 수로, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [sluice] }
@@ -59,7 +59,15 @@ scenarios:
         sources:
           - { node: village, encounter: rubbing, choice: trace, kind: report, destinations: [cache] }
           - { node: silver, encounter: survey, choice: read, kind: report, destinations: [channel, cache] }
+equipment:
+  - { id: floating_boots, name: 부유의 장화, kind: armor, armorWeight: light, minDepth: 99, buoyant: true, description: 푸른 턱의 가시를 피하고 단차를 넘는다. }
 encounters:
+  - id: boots
+    name: 길잡이의 장비함
+    description: 방어구 대신 부유의 장화를 신으면 은광의 푸른 단차를 넘을 수 있다.
+    targetFloor: 1
+    choices:
+      - { id: take, label: 부유의 장화 받기, hpCost: 0, staminaCost: 0, xpReward: 0, grantItemIds: [floating_boots] }
   - id: survey
     name: 은광의 측량도
     description: 광부가 기록한 다른 지역의 지형을 확인한다.

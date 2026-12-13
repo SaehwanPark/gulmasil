@@ -17,6 +17,8 @@ function Comparison({ view, item }: { view: View; item: ItemInstance }) {
   const profiles = view.meleeProfiles;
   const next = profiles?.candidates.find(entry => entry.itemId === item.id);
   return <>
+    {item.buoyant && <p>부유 · 푸른 턱 직행 및 가시 회피 · 일반 장비는 양옆 계단 이용</p>}
+    {view.armor?.buoyant && item.kind === 'armor' && !item.buoyant && <p>교체하면 부유 길을 잃습니다. 양옆 계단을 이용하세요.</p>}
     <ItemPresentation item={item} classId={view.classId}
       preview={view.equipmentPreviews.find(preview => preview.itemId === item.id)}/>
     {profiles && next && <div className="melee-comparison">

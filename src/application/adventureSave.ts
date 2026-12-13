@@ -113,6 +113,9 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if (scenario?.graph?.clues && game.floors.some(floor => floor.encounters.some(entry =>
     entry.resolved ? !content.encounters.get(entry.defId)?.choices.some(choice => choice.id === entry.choiceId)
       : entry.choiceId !== undefined))) return undefined;
+  const armor = game.player.equippedArmor;
+  if ([...game.player.inventory, ...(armor ? [armor] : [])].some(item =>
+    Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
   if (clock.lootIds) {
     const here = game.floors[game.currentFloor - 1]?.groundItems.filter(entry => sameCoord(entry.pos, game.player.pos));

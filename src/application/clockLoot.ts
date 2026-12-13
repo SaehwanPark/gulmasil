@@ -8,6 +8,7 @@ import type { ExperimentalClockState } from './experimentalClock.ts';
 /** 직업 주 공격력 또는 방어력이 같으면 수동으로 고른 장비를 유지한다. */
 export function upgrade(game: GameState, item: ItemInstance, content: ContentPack): GameState {
   if (!isEquipmentItemInstance(item) || !isClassPreferredItem(item, game.classId)) return game;
+  if (item.kind === 'armor' && game.player.equippedArmor?.buoyant) return game;
   const player = equipFromBag(game.player, item);
   const score = item.kind === 'armor' ? effectiveDefense
     : game.classId === 'pyromancer' ? effectiveSpellPower
