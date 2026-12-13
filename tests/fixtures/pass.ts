@@ -29,3 +29,19 @@ export function pass(x: number, indoor = false) {
   return createExperimentalClock({ ...game, player: { ...game.player, pos }, visible,
     floors: [outside, ...game.floors.slice(1)] });
 }
+
+/** 30칸 북쪽 끝 벽, 15칸 앞의 문틀. 문 뒤 계단은 아직 발견하지 않았다. */
+export function corridor(closed = false) {
+  const { game } = pass(10, true);
+  const floor = getCurrentFloorState(game);
+  const pos = { x: 3, y: 30 };
+  const tiles = Array.from({ length: 34 }, (_, y) => Array.from({ length: 7 }, (_, x): TileKind => {
+    if (!y || y === 33 || !x || x === 6 || (y === 15 && (closed || x !== 3))) return 'wall';
+    return y === 2 && x === 3 ? 'stairs_down' : 'floor';
+  }));
+  const map = { width: 7, height: 34, startPos: pos, tiles };
+  const visible = computeFov(map, pos, game.player.fovRadius);
+  const room = { ...floor, portals: [], enemies: [], explored: visible, map };
+  return createExperimentalClock({ ...game, player: { ...game.player, pos }, visible,
+    floors: [room, ...game.floors.slice(1)] });
+}
