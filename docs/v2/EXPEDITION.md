@@ -21,7 +21,7 @@
 
 ## 왜 폭풍의 성채부터 시작하는가
 
-[거점](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L575-L590)은 안전하며 상점과 대장간이 있다. [외곽과 성소](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L655-L686)는 현재 모두 `crypt`이고, 외곽에는 망령과 두 종류의 궁수가 등장할 수 있다. [기존 경로](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L884-L899)로 외곽과 성소를 오가고 성소에서 곧장 귀환할 수도 있다. 따라서 지역 수와 보상 예산을 유지한 채 공간이 만든 차이를 비교하기 좋다.
+[거점](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L575-L590)은 안전하며 상점과 대장간이 있다. [외곽과 성소](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L655-L686)는 v2.11.0의 기본 팩에서 모두 `crypt`이고, 외곽에는 망령과 두 종류의 궁수가 등장할 수 있다. [기존 경로](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/content/base/scenarios.yaml#L884-L899)로 외곽과 성소를 오가고 성소에서 곧장 귀환할 수도 있다. 따라서 지역 수와 보상 예산을 유지한 채 공간이 만든 차이를 비교하기 좋다.
 
 | 기존 지역 | 첫 구현의 변화 | 지켜야 할 선택 |
 | --- | --- | --- |
