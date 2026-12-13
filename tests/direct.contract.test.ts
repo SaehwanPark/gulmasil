@@ -79,3 +79,15 @@ it('공개 사격 예고를 정지 저장해도 방향이 유지되고 회피 �
     expect(observeExperimentalClock(result.state, pack).observation.visibleEnemies[0]?.warning).toBeUndefined();
   }
 });
+
+it.each(['ranger', 'pyromancer'])('%s 직선 공격이 8칸 앞의 보이는 적까지 닿는다', hero => {
+  const base = createNewRun('travel-1', pack, undefined, 'deep_gauntlet', hero);
+  const start = createExperimentalClock(makeOpenArena(base, { x: 1, y: 4 }, [makeEnemy('far', 9, 4)]));
+  const intent = hero === 'ranger' ? { kind: 'aim', attack: 'shoot', yaw: Math.PI / 2 }
+    : { kind: 'aim', attack: 'skill', skillId: 'firebolt', yaw: Math.PI / 2 };
+  const result = replayClock(start, clockTrace.parse([
+    { command: 'submit', at: 0, intent }, { command: 'advance', at: 300 },
+  ]), pack);
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.state.publicEvents.filter(e => e.type === 'attacked')).toMatchObject([{ targetId: 'far' }]);
+});
