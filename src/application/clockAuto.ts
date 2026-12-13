@@ -29,7 +29,8 @@ export function decideAuto(obs: PlayerObservation, plan: AutoPlan): Decision {
   }
   if (obs.relicHere || plan.steps > 0 && (obs.onStairs || obs.encounterHere || obs.shopHere || obs.forgeHere || obs.portalHere)) return { stop: 'E 조사 가능' };
   // 모퉁이에서 물건이 잠시 가려져도 직전에 확인한 좌표까지 가야 두 칸을 왕복하지 않는다.
-  const pickup = plan.pickupTarget ?? findNearestVisiblePickupTarget(obs);
+  const pickup = plan.pickupTarget && !sameCoord(plan.pickupTarget, obs.player.pos)
+    ? plan.pickupTarget : findNearestVisiblePickupTarget(obs);
   if (pickup && sameCoord(pickup, obs.player.pos)) return { plan: next, intent: { kind: 'pickup' } };
   const target = pickup ?? findNearestExplorationTarget(obs);
   if (!target) return { stop: '안전한 탐색 경로 없음' };

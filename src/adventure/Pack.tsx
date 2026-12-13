@@ -72,7 +72,21 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
   const encounter = view.encounterHere;
   const tier = view.pendingSkillChoices[0];
   const danger = view.visibleEnemies.length > 0;
-  const full = view.inventory.length >= MAX_INVENTORY_SIZE;
+  if (view.lootChoice) return <dialog ref={dialog} className="pack" aria-label="가방이 가득 찼습니다"
+    onCancel={event => { event.preventDefault(); driver.loot(); }}>
+    <div className="pack-top">
+      <b>가방이 가득 찼습니다 · 시간 정지</b>
+      <button onClick={() => driver.loot()}>획득 포기 Esc</button>
+    </div>
+    <h2>{view.lootChoice.name}</h2>
+    <Comparison view={view} item={view.lootChoice}/>
+    <p>교환할 물건을 고르면 발밑에 내려놓습니다.</p>
+    {view.inventory.map((item, index) => <article key={item.id}>
+      <button onClick={() => driver.loot(item.id)}>{index + 1}. {item.name} 내려놓고 획득</button>
+      <Comparison view={view} item={item}/>
+    </article>)}
+  </dialog>;
+  const full = !view.unlimitedInventory && view.inventory.length >= MAX_INVENTORY_SIZE;
   return <dialog ref={dialog} className="pack" aria-label={reward ? '보상 선택' : '가방과 성장'}
     onCancel={event => { event.preventDefault(); if (!reward) driver.command('Escape'); }}>
     <div className="pack-top">
@@ -144,7 +158,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
           {skill.description}
         </article>)}
       </>}
-      <h2>가방 {view.inventory.length}/{MAX_INVENTORY_SIZE}</h2>
+      <h2>가방 {view.inventory.length}/{view.unlimitedInventory ? '무제한' : MAX_INVENTORY_SIZE}</h2>
       <p>장착 중 · {view.weapon?.name ?? '맨손'} / {view.armor?.name ?? '갑옷 없음'}</p>
       {view.itemsHere.length > 0 && <button onClick={driver.pickup}>줍기 예약 · {view.itemsHere.map(i => i.name).join(', ')}</button>}
       {view.inventory.map(item => <article key={item.id}>

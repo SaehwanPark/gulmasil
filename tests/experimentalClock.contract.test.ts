@@ -572,7 +572,7 @@ describe('실험용 독립 가상 시계', () => {
     if (!attack.ok) return;
     expect(attack.state.game.rng).toEqual(initial.game.rng);
     expect(submitExperimentalMelee(attack.state, 'a', content)).toEqual({ ok: false, reason: 'busy' });
-    expect(advance(attack.state, 199).game).toEqual(game);
+    expect(advance(attack.state, 199).game).toEqual(initial.game);
     const hit = advance(attack.state, 200);
     expect(getCurrentFloorState(hit.game).enemies).toEqual(preview.floor.enemies);
     expect(hit.game.rng).toEqual(preview.rng);

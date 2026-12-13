@@ -82,8 +82,10 @@ it('가방 만석에서 보상과 교환한 물건은 같은 시각 발밑에 �
     pendingBossReward: { bossId: 'boss', bossName: '파수꾼', choices: [item] },
   });
   const claim = { at: 0, command: 'claim', index: 0 };
-  expect(replayClock(initial, clockTrace.parse([claim]), content)).toMatchObject({ ok: false, reason: 'inventory_full' });
-  const result = replayClock(initial, clockTrace.parse([{ ...claim, dropId: 'bag-2' }]), content);
+  expect(replayClock(initial, clockTrace.parse([claim]), content)).toMatchObject({ ok: true });
+  const limited = createExperimentalClock({ ...initial.game, unlimitedInventory: false }, 9);
+  expect(replayClock(limited, clockTrace.parse([claim]), content)).toMatchObject({ ok: false, reason: 'inventory_full' });
+  const result = replayClock(limited, clockTrace.parse([{ ...claim, dropId: 'bag-2' }]), content);
   if (!result.ok) throw new Error(result.reason);
   const view = observeExperimentalClock(result.state, content).observation;
   expect(view.pendingBossReward).toBeNull();

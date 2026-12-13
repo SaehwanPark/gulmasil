@@ -678,7 +678,8 @@ export function getItemSellPrice(item: ItemInstance): number {
   return Math.max(1, Math.min(buy - 1, Math.floor(buy * 0.4)));
 }
 
-function isClassPreferredItem(def: ContentItemDefinition, classId: string): boolean {
+/** 보상 후보와 자동 장착에서 같은 직업 선호를 사용한다. */
+export function isClassPreferredItem(def: Pick<ContentItemDefinition, 'kind' | 'weaponType' | 'armorWeight'>, classId: string): boolean {
   if (def.kind === 'consumable') return true;
   if (def.kind === 'weapon') {
     if (classId === 'ranger') return def.weaponType === 'bow';

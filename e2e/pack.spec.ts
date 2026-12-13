@@ -43,3 +43,33 @@ test('성기사의 철퇴는 기본 근접의 중량 범위와 주기를 표시�
   await expect(pack.locator('article').filter({ hasText: '강철 창' })).toContainText(
     '교체 후 · 표준 · 거리 1.2칸 · 폭 80° · 타격 200ms · 주기 600ms');
 });
+
+test('12칸 제한에서 발밑 물건을 하나 교환하고 다음 물건은 Esc로 남긴다', async ({ page }) => {
+  const game = createNewRun('travel-1', getNodeContentPack(), undefined, 'deep_gauntlet');
+  const potion = game.player.inventory[0];
+  if (!potion) throw new Error('시작 물약 누락');
+  const inventory = Array.from({ length: 12 }, (_, index) => ({ ...potion, id: 'bag-' + index }));
+  const pos = { x: game.player.pos.x - 1, y: game.player.pos.y - 1 };
+  const groundItems = ['첫 물약', '둘째 물약'].map(name => ({ pos, item: { ...potion, id: name, name } }));
+  const clock = createExperimentalClock({ ...game, player: { ...game.player, inventory },
+    floors: game.floors.map((floor, index) => index ? floor : { ...floor, groundItems }) });
+  await page.addInitScript(raw => localStorage.setItem('gulmasil:adventure:save:v1', raw), encodeAdventure(clock, -Math.PI / 4, 0));
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&resume=1');
+  const limit = page.getByRole('checkbox', { name: '가방 12칸 제한' });
+  await expect(limit).not.toBeChecked();
+  await limit.check();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await page.keyboard.press('w');
+  await page.clock.fastForward(200);
+  const dialog = page.getByRole('dialog', { name: '가방이 가득 찼습니다' });
+  await expect(dialog.getByRole('heading')).toHaveText('첫 물약');
+  await dialog.getByRole('button', { name: /내려놓고 획득/ }).first().click();
+  await expect(dialog.getByRole('heading')).toHaveText('둘째 물약');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('탐험 계속')).toBeFocused();
+  await page.keyboard.press('i');
+  await expect(page.getByRole('dialog')).toContainText('가방 12/12');
+  await expect(page.getByRole('button', { name: /줍기 예약/ })).toContainText('둘째 물약, 치유 물약');
+});

@@ -29,7 +29,7 @@ import {
   computeCombatDamage,
   computeDerivedResourceCaps,
   effectiveDefense,
-  equipEquipmentOnActor,
+  equipFromBag,
   getEffectiveSkillAoe,
   getPlayerShootRange,
   inferSkillDelivery,
@@ -66,7 +66,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.10.0';
+export const ENGINE_VERSION = '2.11.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -151,7 +151,7 @@ function rewardHistoryFromState(state: GameState): MajorRewardHistory {
   return state.rewardHistory ?? createEmptyMajorRewardHistory();
 }
 
-function isInventoryFull(state: GameState, player: Actor): boolean {
+export function isInventoryFull(state: GameState, player: Actor): boolean {
   return !state.unlimitedInventory && player.inventory.length >= MAX_INVENTORY_SIZE;
 }
 
@@ -2847,16 +2847,7 @@ function resolvePlayerAction(
       return reject('item_not_equippable', '장착할 수 없는 아이템입니다.');
     }
 
-    const remainingInventory = player.inventory.filter((i) => i.id !== item.id);
-    if (item.kind === 'weapon') {
-      if (player.equippedWeapon) remainingInventory.push(player.equippedWeapon);
-    } else {
-      if (player.equippedArmor) remainingInventory.push(player.equippedArmor);
-    }
-    player = {
-      ...equipEquipmentOnActor(player, item),
-      inventory: remainingInventory,
-    };
+    player = equipFromBag(player, item);
     turnEvents.push({
       type: 'item_equipped',
       itemId: item.id,

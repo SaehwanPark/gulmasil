@@ -1,3 +1,4 @@
+import { collectOnEntry, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
 import { projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
@@ -97,7 +98,8 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  readonly lootIds?: readonly string[] | undefined;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
@@ -120,10 +122,10 @@ export interface ExperimentalClockState {
   readonly enemyTimers: readonly EnemyTimer[];
 }
 
-export function createExperimentalClock(game: GameState): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 10): ExperimentalClockState {
   const initial: ExperimentalClockState = {
-    game,
-    rules: 9,
+    game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
+    rules,
     frozen: [],
     publicEvents: publicExperimentalEvents(game, game, game.eventLog),
     timeMs: 0,
@@ -265,7 +267,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     pendingField: state.pendingAction?.kind === 'field' ? state.pendingAction.action : undefined,
     pendingTravel: state.pendingAction?.kind === 'travel' ? state.pendingAction.action : undefined,
     pendingMove: state.pendingAction?.kind === 'move',
-    decisionPending: Boolean(state.game.pendingBossReward),
+    decisionPending: Boolean(state.game.pendingBossReward || state.lootIds),
     attack,
     eventCount: state.publicEvents.length,
     pendingSkill: pending?.kind === 'ranged' && 'skillId' in pending.intent ? pending.intent.skillId : undefined,
@@ -279,6 +281,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     observation: {
       version: observation.version,
       rules: state.rules,
+      unlimitedInventory: observation.unlimitedInventory,
+      lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: playerCenter(state),
       heading: state.steering?.yaw ?? null,
       bodyRadius,
@@ -412,6 +416,7 @@ export function steer(state: ExperimentalClockState, yaw: number | null): Experi
 }
 
 export function setExperimentalPaused(state: ExperimentalClockState, paused: boolean): ExperimentalClockState {
+  if (state.lootIds && !paused) return state;
   return { ...state, paused, steering: paused ? undefined : state.steering };
 }
 
@@ -570,7 +575,7 @@ export function submitClockIntent(
 export function queueClockIntent(
   state: ExperimentalClockState, intent: ClockIntent, content: ContentPack,
 ): ReturnType<typeof submitClockIntent> {
-  if (state.pendingAction?.kind === 'move' || state.queued || (!state.paused && (state.playerReadyAt <= state.timeMs ||
+  if (state.lootIds || state.pendingAction?.kind === 'move' || state.queued || (!state.paused && (state.playerReadyAt <= state.timeMs ||
     state.playerReadyAt - state.timeMs > bufferMs))) return { ok: false, reason: 'busy' };
   const preview = submitClockIntent({ ...state, paused: false, playerReadyAt: state.timeMs,
     pendingAction: undefined }, intent, content);
@@ -599,10 +604,13 @@ function applyFreeAction(
   const result = applyPlayerAction(state.game, action, content);
   if (!('ok' in result)) return { ok: false, reason: 'unsupported' };
   if (!result.ok) return { ok: false, reason: result.reason };
+  const reward = state.rules >= 10 && action.type === 'claim_boss_reward'
+    ? result.state.player.inventory.find(item => item.id === action.itemId) : undefined;
+  const game = reward ? upgrade(result.state, reward, content) : result.state;
   return { ok: true, state: syncPlayerTimers(state, {
-    ...state,
-    game: result.state,
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, result.state, result.events)],
+    ...state, game,
+    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, result.events),
+      ...game.eventLog.slice(result.state.eventLog.length)],
   }) };
 }
 
@@ -613,7 +621,7 @@ export function manageClock(
   if (action.type === 'claim_boss_reward_shards' && state.game.pendingBossReward && state.game.status === 'playing') {
     return applyFreeAction(state, action, content);
   }
-  if (!state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
+  if (state.lootIds || !state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.pendingAction || state.queued) return { ok: false, reason: 'busy' };
   return applyFreeAction(state, action, content);
 }
@@ -898,6 +906,11 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     floors: state.game.floors.map((entry, index) => index === state.game.currentFloor - 1 ? floor : entry),
     eventLog: [...state.game.eventLog, ...events],
   };
+  if (state.rules >= 10 && pending.kind === 'travel' && pending.action === 'pickup') {
+    const picked = events.find(event => event.type === 'item_picked_up');
+    const item = picked && game.player.inventory.find(entry => entry.id === picked.itemId);
+    if (item) game = upgrade(game, item, content);
+  }
   if (pending.kind === 'melee' || pending.kind === 'ranged') {
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
     game = { ...settled.state, eventLog: [...game.eventLog, ...settled.events] };
@@ -1093,7 +1106,7 @@ export function advanceExperimentalClock(
   if (targetMs - initial.timeMs > 60_000) return { ok: false, reason: 'time_budget' };
   if (initial.paused || initial.game.pendingBossReward || initial.game.status !== 'playing') return { ok: true, state: initial };
   let state = initial;
-  while (state.game.status === 'playing' && !state.game.pendingBossReward) {
+  while (!state.paused && state.game.status === 'playing' && !state.game.pendingBossReward) {
     const candidates = [
       ...(state.steering ? [{ at: state.steering.at, priority: 2, id: '' }] : []),
       ...(state.queued ? [{ at: Math.max(state.timeMs, state.playerReadyAt), priority: 8, id: '' }] : []),
@@ -1141,6 +1154,9 @@ export function advanceExperimentalClock(
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
     }
     if (previousGame.currentFloor !== state.game.currentFloor || !sameCoord(previousGame.player.pos, state.game.player.pos)) {
+      if (state.rules >= 10 && state.game.status === 'playing' && !state.game.pendingBossReward) {
+        state = collectOnEntry(state, content);
+      }
       const trail = state.trail ?? [{ depth: previousGame.currentFloor, ...previousGame.player.pos }];
       const depth = state.game.currentFloor;
       if (!trail.some(p => p.depth === depth && sameCoord(p, state.game.player.pos))) {
@@ -1151,5 +1167,5 @@ export function advanceExperimentalClock(
       isActorStunned(state.game.player, content) || state.game.currentFloor !== state.queued.floor ||
       !sameCoord(state.game.player.pos, state.queued.origin))) state = cancelClockIntent(state);
   }
-  return { ok: true, state: state.game.status === 'playing' && !state.game.pendingBossReward ? { ...state, timeMs: targetMs } : { ...state, steering: undefined } };
+  return { ok: true, state: !state.paused && state.game.status === 'playing' && !state.game.pendingBossReward ? { ...state, timeMs: targetMs } : { ...state, steering: undefined } };
 }
