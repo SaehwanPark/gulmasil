@@ -1,5 +1,5 @@
 import { pulseView, tickPulse, type Pulse } from './pulse.ts';
-import { courtLandmarks, enterCourt } from './court.ts';
+import { courtLandmarks, enterCourt, ringBell } from './court.ts';
 import { holdMs, mantle } from './mantle.ts';
 import { drift, jumpInput, type Air } from './jump.ts';
 import { enterLedge } from './ledge.ts';
@@ -111,7 +111,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   /** 플레이어가 확인한 원거리 명중 시각. 숨은 적의 생존·위치로 갱신하지 않는다. */
@@ -160,7 +160,7 @@ function entryGaze(game: GameState, first: boolean) {
   return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 19): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 20): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -190,12 +190,12 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 19, gripEnabled = true) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 20, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
   if (course === 'pulse') return { ...createExperimentalClock(enterLedge(game, true), rules),
     pulse: { kind: 'wave' as const, at: 500 } };
-  if (course === 'court') return { ...createExperimentalClock(enterCourt(game, pack), rules), gripEnabled };
+  if (course === 'court') return { ...createExperimentalClock(enterCourt(game, pack, rules >= 20), rules), gripEnabled };
   if (course === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
@@ -1063,7 +1063,9 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
       : cleared;
   }
   const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
-  const changed = stairs && result.events.some(e => e.type === 'encounter_resolved' && e.choiceId === stairs)
+  const ring = state.rules >= 20 && content.scenarios.get(state.game.scenarioId)?.adventureCourse === 'court'
+    && result.relicCollected && !state.game.relicCollected;
+  const changed = ring ? ringBell(result.floor, content) : stairs && result.events.some(e => e.type === 'encounter_resolved' && e.choiceId === stairs)
     ? lowerStairs(result.floor) : result.floor;
   const visible = computeFov(changed.map, result.player.pos, result.player.fovRadius);
   const floor = { ...changed, explored: mergeExplored(changed.explored, visible) };
@@ -1102,6 +1104,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' ? alertWitnesses(cleared, result.events) : cleared),
+    ...(ring && state.trail && { trail: state.trail.filter(p => p.depth !== game.currentFloor || floor.explored[p.y]?.[p.x]) }),
     position: pending.kind === 'move' ? undefined : state.position,
     game,
     publicEvents: [...state.publicEvents, ...publicExperimentalEvents(

@@ -105,3 +105,40 @@ it('연속 도약을 직접 입력해 석상과 좌판에서 지붕 턱을 잡�
   expect(caught).toBe(true);
   expect([...heights]).toEqual([0, .45, .8, 1.6, 2]);
 });
+
+function interact(state: ExperimentalClockState, kind: 'pickup' | 'use_exit') {
+  return play(state, [
+    { command: 'submit', at: state.timeMs, intent: { kind } },
+    { command: 'advance', at: state.timeMs + 100 },
+  ]);
+}
+
+function restore(state: ExperimentalClockState) {
+  const saved = decodeAdventure(encodeAdventure(state), pack);
+  if (!saved) throw new Error('중정 복원 실패');
+  return play(saved.state, [{ command: 'resume', at: state.timeMs }]);
+}
+
+it.each(['warrior', 'ranger', 'pyromancer'])('%s는 종을 먼저 울리고 수비대가 남은 북문으로 탈출한다', hero => {
+  const plaza = walk(enter(hero), { x: 12, y: 22 });
+  const east = walk(walk(plaza, { x: 17, y: 22 }), { x: 17, y: 4 });
+  const bell = walk(east, { x: 18, y: 4 });
+  expect(observeExperimentalClock(bell, pack).observation.relicHere).toBe(true);
+  const opened = interact(bell, 'pickup');
+  expect(interact(restore(bell), 'pickup').game).toEqual(opened.game);
+  const floor = opened.game.floors[0];
+  expect(floor?.enemies).toHaveLength(4);
+  expect(floor?.groundItems).toHaveLength(2);
+  const view = observeExperimentalClock(opened, pack).observation;
+  expect(view.tiles[18]?.[11]).toBe('unknown');
+  expect(view.loot.some(item => sameCoord(item.pos, { x: 3, y: 3 }))).toBe(false);
+  expect(floor?.map.ground?.[6]?.[12]?.level).toBe(3.25);
+  expect(floor?.map.tiles[18]?.[11]).toBe('floor');
+  expect(replayClock(opened, [{ command: 'submit', at: opened.timeMs, intent: { kind: 'pickup' } }], pack).ok).toBe(false);
+  const gate = walk(walk(restore(opened), { x: 18, y: 2 }), { x: 12, y: 2 });
+  expect(gate.game.status).toBe('playing');
+  const at = gate.timeMs;
+  expect(replayClock(gate, [{ command: 'jump', at, down: true },
+    { command: 'submit', at: at + 100, intent: { kind: 'use_exit' } }], pack).ok).toBe(false);
+  expect(interact(gate, 'use_exit').game.status).toBe('victory');
+});

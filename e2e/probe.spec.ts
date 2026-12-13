@@ -114,3 +114,33 @@ test('무음·동작 감소에서도 충격파와 마력구를 구분한다', as
   await page.clock.fastForward(400);
   await expect(header).toContainText('마력구 · 옆으로');
 });
+
+test('수비대를 지나 종을 울리고 열린 북문에 서서 탈출한다', async ({ page }, info) => {
+  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=bell_court&hero=ranger&seed=court-1');
+  const start = page.getByRole('button', { name: '탐험 시작' });
+  await expect(start).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await start.click();
+  async function walk(key: string, cells: number) {
+    await page.keyboard.down(key);
+    for (let i = 0; i < cells; i++) await page.clock.fastForward(300);
+    await page.keyboard.up(key);
+  }
+  await walk('w', 2);
+  await walk('d', 5);
+  await walk('w', 18);
+  await walk('d', 1);
+  await expect(page.getByRole('img')).toHaveAccessibleName(/지도 18, 4/);
+  await page.keyboard.press('e');
+  await page.clock.fastForward(100);
+  await expect(page.getByText(/북문 개방 · 중앙 계단/).first()).toBeVisible();
+  await info.attach('종 발동', { body: await page.screenshot(), contentType: 'image/png' });
+  await walk('w', 2);
+  await walk('a', 6);
+  await expect(page.getByRole('img')).toHaveAccessibleName(/지도 12, 2/);
+  await page.keyboard.press('e');
+  await page.clock.fastForward(100);
+  await expect(page.getByRole('heading', { name: '탈출 성공' })).toBeVisible();
+});

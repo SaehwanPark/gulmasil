@@ -4,7 +4,7 @@ import { computeFov } from '../engine/fov.ts';
 import { createBaseItemInstance } from '../engine/loot.ts';
 import { createRng, nextInt } from '../engine/rng.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
-import type { Actor, Coord, DungeonMap, GameState, TileKind } from '../engine/types.ts';
+import type { Actor, Coord, DungeonMap, FloorState, GameState, TileKind } from '../engine/types.ts';
 import { clearPath } from './direct.ts';
 import { groundWaypoint } from './ground.ts';
 
@@ -65,10 +65,14 @@ function validate(map: DungeonMap, enemies: readonly Actor[], seed: string) {
   }
 }
 
-export function enterCourt(game: GameState, pack: ContentPack): GameState {
+export function enterCourt(game: GameState, pack: ContentPack, active: boolean): GameState {
   const floor = getCurrentFloorState(game);
   const width = 25, height = 27;
   const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => tile(x, y)));
+  if (active) {
+    const gate = tiles[northGate.y];
+    if (gate) gate[northGate.x] = 'wall';
+  }
   const ground = tiles.map((row, y) => row.map((_, x) => ({
     level: elevation(x, y), riseX: 0, riseY: 0, ceiling: null,
   })));
@@ -84,17 +88,50 @@ export function enterCourt(game: GameState, pack: ContentPack): GameState {
   const groundItems = [{ pos: supply, item: createBaseItemInstance(potion, 'court-supply') }];
   const visible = computeFov(map, startPos, game.player.fovRadius);
   const next = { ...floor, map, enemies, groundItems, encounters: [], explored: visible,
-    relicPos: undefined, respawnEnabled: false, shop: undefined, forge: undefined };
+    relicPos: active ? bell : undefined, respawnEnabled: false, shop: undefined, forge: undefined };
   return { ...game, visible, player: { ...game.player, pos: startPos }, floors: [next] };
+}
+
+/**
+ * 종 상호작용이 확정된 턴에만 호출한다. 기존 수비대는 새 지면 위에 그대로 선다.
+ * 비어 있는 지점에만 증원을 배치하며 주변 후보가 모두 막혀도 출구는 열린다.
+ */
+export function ringBell(floor: FloorState, pack: ContentPack): FloorState {
+  const tiles = floor.map.tiles.map((row, y) => row.map((tile, x): TileKind => {
+    if (x === northGate.x && y === northGate.y) return 'stairs_exit';
+    return x === 11 && y === 18 ? 'floor' : tile;
+  }));
+  const ground = floor.map.ground?.map((row, y) => row.map((cell, x) =>
+    x === 12 && y > 5 && y < 19 ? { ...cell, level: (19 - y) / 4 } : cell));
+  const enemies = [...floor.enemies];
+  const occupied = (x: number, y: number) => enemies.some(e => e.pos.x === x && e.pos.y === y);
+  const dive = [15, 16, 14].find(x => !occupied(x, 3));
+  if (dive !== undefined) enemies.push({ ...guard(pack, 'wraith', { x: dive, y: 3 }),
+    flight: 'dive', name: '급강하 망령' });
+  const chase = [6, 7, 8].find(y => !occupied(12, y));
+  if (chase !== undefined) enemies.push({ ...guard(pack, 'goblin', { x: 12, y: chase }), id: 'court-chase' });
+  const potion = pack.items.get('greater_healing_potion');
+  if (!potion) throw new Error('중정 성벽 보상 누락');
+  const bonus = { pos: { x: 3, y: 3 }, item: createBaseItemInstance(potion, 'court-bonus') };
+  // 변한 칸과 새 보상은 다시 보일 때까지 지도에서 보류한다.
+  const explored = floor.explored.map((row, y) => row.map((known, x) => known &&
+    tiles[y]?.[x] === floor.map.tiles[y]?.[x] && ground?.[y]?.[x] === floor.map.ground?.[y]?.[x] &&
+    (x !== bonus.pos.x || y !== bonus.pos.y)));
+  return { ...floor, explored, enemies, groundItems: [...floor.groundItems, bonus],
+    map: { ...floor.map, tiles, ground, exitPos: northGate } };
 }
 
 /** 노출된 구조물만 전달한다. 석상의 소모품과 수비대는 일반 관찰을 따른다. */
 export function courtLandmarks(map: DungeonMap, from: Coord, foot = groundHeight(map.ground, from)) {
+  // 잠긴 문도 표면은 보인다. 시선이 문에 들어가기 직전까지만 차폐를 확인한다.
+  const dx = from.x - northGate.x, dy = from.y - northGate.y;
+  const fraction = .50001 / Math.max(.50001, Math.abs(dx), Math.abs(dy));
+  const face = { x: northGate.x + dx * fraction, y: northGate.y + dy * fraction };
   const eye = eyeHeight + (foot - groundHeight(map.ground, from));
   return [
     { ...bell, kind: 'bell' as const, height: 4.5 },
     { ...northGate, kind: 'gate' as const, height: 4 },
     { ...statue, kind: 'statue' as const, height: .6 },
-  ].flatMap(point => clearPath(map.tiles, from, point) && exposed(map.ground, from, point, eye, point.height)
+  ].flatMap(point => clearPath(map.tiles, from, point.kind === 'gate' ? face : point) && exposed(map.ground, from, point, eye, point.height)
     ? [{ ...point, level: groundHeight(map.ground, point) }] : []);
 }

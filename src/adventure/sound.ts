@@ -107,6 +107,9 @@ export function createSound() {
       previousGain = gain;
       ambience.gain.setTargetAtTime(gain, context.currentTime, gain ? 0.35 : 0.012);
     },
+    bell(mix: Mix) {
+      for (const hz of [392, 784, 1180]) voice(hz, hz * .99, 1.6, level(mix) * .06, 0, 'sine');
+    },
     step(biome: View['biome'], mix: Mix) {
       if (voices.size > 4 || !level(mix)) return;
       side *= -1;

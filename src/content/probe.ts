@@ -11,8 +11,8 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     description: '북쪽 마당의 인장을 회수하고 동쪽 계단으로 돌아오세요. 바로 아래에는 가시가 있습니다.',
   });
   const court = ScenarioDefinitionSchema.parse({
-    ...scene, id: 'bell_court', adventureCourse: 'court', name: '02 종탑의 중정 · 지형 검증',
-    description: '동쪽 계단과 서쪽 회랑으로 종탑을 찾아보세요. 북문은 잠겨 있습니다.',
+    ...scene, id: 'bell_court', adventureCourse: 'court', name: '02 종탑의 중정 · 탈출 검증',
+    description: '동쪽 계단과 서쪽 회랑으로 종탑을 찾아 종을 울리고 북문으로 탈출하세요.',
     relicName: '종탑의 종',
   });
   const pulse = ScenarioDefinitionSchema.parse({
