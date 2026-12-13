@@ -343,6 +343,7 @@ export interface DungeonMap {
 
 /** 비선형 그래프 연결 포탈/계단 */
 export interface FloorPortal {
+  readonly landmark?: 'keep' | undefined;
   readonly id: string;
   readonly edgeId: string;
   readonly label: string;

@@ -1,3 +1,4 @@
+import { createSky, drawKeep } from './sky.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
@@ -21,6 +22,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x100e15);
   scene.fog = new THREE.FogExp2(0x201c2b, 0.135);
+  const sky = createSky(scene);
   const camera = new THREE.PerspectiveCamera(72, 1, 0.025, 16);
   const lantern = new THREE.PointLight(0xffcf94, 2.6, 6, 1.5);
   // 광원 수를 고정해 시전마다 셰이더를 다시 컴파일하지 않는다.
@@ -144,6 +146,8 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     for (const torch of torches) torch.color.setHex(fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e);
     dirty = true;
     blocks.count = lights.count = 0;
+    drawKeep(view, (x, y, z, w, h, d, tint, lit) =>
+      box(x, y - groundHeight(ground, { x, y: z }), z, w, h, d, tint, lit));
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
     const flames: THREE.Vector3[] = [];
@@ -453,6 +457,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       camera.position.set(x, eye + (motion?.shake ?? 0), z);
       camera.rotation.set(travel?.pitch ?? pitch, -yaw, 0, 'YXZ');
       lantern.position.copy(camera.position);
+      sky.update(camera, view);
       renderer.render(scene, camera);
       if (flight && travel) {
         stairs.draw(renderer, camera, flight.down, travel);
@@ -465,6 +470,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     dispose() {
       resize.disconnect();
       landing?.dispose();
+      sky.dispose();
       stairs.dispose();
       rig.dispose();
       for (const mesh of fades) { mesh.dispose(); mesh.material.dispose(); }
