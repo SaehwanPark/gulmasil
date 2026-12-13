@@ -200,8 +200,38 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 성문 직선과 서�
   }
 });
 
-it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 세 전장 원정은 성장을 이어가고 전장마다 목표를 새로 확인한다', hero => {
-  const start = startAdventure(createNewRun('route-1', pack, undefined, 'stroll_route', hero), pack);
+function useDevice(state: ExperimentalClockState, choiceId: string) {
+  const at = state.timeMs;
+  return play(state, [
+    { command: 'submit', at, intent: { kind: 'field', action: { type: 'interact', choiceId } } },
+    { command: 'advance', at: at + 650 },
+  ]);
+}
+
+function escapePrison(start: ExperimentalClockState) {
+  const center = useDevice(walk(start, { x: 9, y: 12 }), 'cell_bolt');
+  const saved = restore(center);
+  expect(observeExperimentalClock(saved, pack).observation.switches).toBe(1);
+  expect(replayClock(saved, [{ command: 'submit', at: saved.timeMs,
+    intent: { kind: 'field', action: { type: 'interact', choiceId: 'cell_bolt' } } }], pack).ok).toBe(false);
+  const corner = walk(walk(saved, { x: 9, y: 16 }), { x: 4, y: 16 });
+  const west = useDevice(walk(corner, { x: 4, y: 12 }), 'cell_bolt');
+  const door = walk(walk(walk(west, { x: 4, y: 6 }), { x: 9, y: 6 }), { x: 9, y: 2 });
+  return restore(interact(door, 'descend'));
+}
+
+function crossMine(start: ExperimentalClockState, crystal: boolean) {
+  const x = crystal ? 9 : 4;
+  const lever = walk(walk(start, { x, y: 19 }), { x, y: 12 });
+  const open = useDevice(lever, crystal ? 'mine_crystal' : 'mine_winch');
+  const toward = walk(open, { x, y: 5 }, true);
+  const middle = x === 9 ? toward : walk(toward, { x: 9, y: 5 });
+  const exit = walk(middle, { x: 9, y: 2 });
+  return restore(interact(exit, 'descend'));
+}
+
+function throughMarket(hero: string, scenario: string) {
+  const start = startAdventure(createNewRun('route-1', pack, undefined, scenario, hero), pack);
   const west = walk(walk(start, { x: 5, y: 20 }), { x: 5, y: 13 });
   const bend = walk(walk(west, { x: 4, y: 13 }), { x: 4, y: 7 });
   const gate = walk(interact(walk(bend, { x: 9, y: 7 }), 'pickup'), { x: 9, y: 2 });
@@ -215,14 +245,25 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 세 전장 원정은 
   const east = walk(walk(trained, { x: 12, y: 22 }), { x: 17, y: 22 });
   const bell = walk(walk(east, { x: 17, y: 4 }), { x: 18, y: 4 });
   const north = walk(walk(interact(bell, 'pickup'), { x: 18, y: 2 }), { x: 12, y: 2 });
-  const market = restore(interact(north, 'descend'));
-  expect(market.game).toMatchObject({ currentFloor: 3, relicCollected: false, player: { level: 2 } });
+  const next = restore(interact(north, 'descend'));
+  const market = scenario === 'stroll_route' ? next : escapePrison(next);
+  expect(market.game).toMatchObject({ currentFloor: scenario === 'stroll_route' ? 3 : 4, relicCollected: false, player: { level: 2 } });
   expect(market.game.player.learnedSkills).toContain(skillId);
   expect(market.timeMs).toBeGreaterThan(at);
   expect(replayClock(market, [{ command: 'submit', at: market.timeMs, intent: { kind: 'use_exit' } }], pack).ok).toBe(false);
   const alley = walk(walk(market, { x: 4, y: 20 }), { x: 4, y: 3 });
   const seal = interact(walk(alley, { x: 9, y: 3 }), 'pickup');
   const back = walk(walk(seal, { x: 4, y: 3 }), { x: 4, y: 20 });
-  const home = walk(back, { x: 9, y: 20 });
-  expect(interact(home, 'use_exit').game.status).toBe('victory');
+  return walk(back, { x: 9, y: 20 });
+}
+
+it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 세 전장 원정과 전반부에서 성장과 목표를 분리한다', hero => {
+  expect(interact(throughMarket(hero, 'stroll_route'), 'use_exit').game.status).toBe('victory');
+  const mine = interact(throughMarket(hero, 'stroll_depths'), 'descend');
+  for (const crystal of [false, true]) {
+    const doors = crossMine(mine, crystal);
+    const seal = interact(walk(doors, { x: 9, y: 11 }), 'pickup');
+    const exit = walk(seal, { x: 9, y: 2 });
+    expect(interact(exit, 'use_exit').game.status).toBe('victory');
+  }
 });

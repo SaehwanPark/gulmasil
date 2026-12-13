@@ -16,6 +16,10 @@ import './adventure.css';
 
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
+  if (view.hall && view.relicCollected) return '중앙문 열림 · 북쪽으로 이동';
+  if (view.hall === 'prison') return '세 감방 중 두 곳의 빗장 풀기 · ' + view.switches + '/2';
+  if (view.hall === 'mine') return '서쪽 손잡이 또는 중앙 결정으로 운반로 열기';
+  if (view.hall === 'doors') return '중앙 봉인 해제 · 서쪽 곁방에 보급';
   if (view.street === 'bridge') return view.relicCollected ? '도개교를 건너 북쪽으로 탈출' : '북쪽 도개교 손잡이 찾기 · 서쪽 우회 가능';
   if (view.street === 'market') return view.relicCollected ? '남쪽 상단 문으로 복귀' : '지붕 또는 양옆 골목을 지나 북쪽 인장 찾기';
   if (view.court && view.relicCollected) return '북문 개방 · 중앙 계단과 측면 통로 열림 · 북문에서 탈출';
@@ -133,7 +137,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {hud.damage && <div className="incoming">{hud.damage}</div>}
         <ThreatHud {...hud}/>
       </div>
-      <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court) && view.zoneName ? view.zoneName : biome + '　' + view.currentFloor + '층'}
+      <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? view.zoneName : biome + '　' + view.currentFloor + '층'}
         {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
         <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s
           {view.pulse && <><br/>{view.pulse.kind === 'wave' ? '지면 충격파 · 점프' : '마력구 · 옆으로'}
