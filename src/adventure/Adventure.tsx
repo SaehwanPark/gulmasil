@@ -21,20 +21,23 @@ function objective(view: Hud['view']) {
   return '탈출 계단 찾기';
 }
 
-function MapPanel({ view, facing }: Hud) {
+function MapPanel({ view, facing, trail }: Hud) {
   const { x, y } = view.player.pos;
+  const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
+  visited.add(x + ',' + y);
+  const known = (p: { x: number; y: number }) => visited.has(Math.round(p.x) + ',' + Math.round(p.y));
   return <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={`지도 ${x}, ${y} · ${compass[facing]}쪽`}>
     {view.tiles.map((row, j) => row.map((tile, i) => {
-      if (tile === 'unknown' || Math.abs(i - x) > 6 || Math.abs(j - y) > 6) return null;
+      if (tile === 'unknown' || !known({ x: i, y: j }) || Math.abs(i - x) > 6 || Math.abs(j - y) > 6) return null;
       const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
       return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
     }))}
-    {view.encounters.map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
-    {view.visibleRelicPos && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}
-    {view.shop && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
-    {view.loot.map(({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
-    {dangerTiles(view).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
-    {view.visibleEnemies.map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
+    {view.encounters.filter(known).map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
+    {view.visibleRelicPos && known(view.visibleRelicPos) && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}
+    {view.shop && known(view.shop) && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
+    {view.loot.filter(item => known(item.pos)).map(({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
+    {dangerTiles(view).filter(known).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
+    {view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
     <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
   </svg>;
 }
@@ -75,6 +78,15 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <b>{view.className} Lv.{view.level}</b>　HP {player.hp} / {player.maxHp}
         <div><div style={{ width: `${100 * player.hp / player.maxHp}%` }}/></div>
         <span>MP {player.mana}</span>　<em>ST {player.stamina}</em>
+        {player.statuses.length > 0 && <ul className="conditions" aria-label="상태 효과">
+          {player.statuses.map(({ statusId, remainingTurns }) => {
+            const status = getBrowserContentPack().statuses.get(statusId);
+            const buff = status && status.defenseBonus > 0;
+            return <li key={statusId} data-buff={buff}>
+              {buff ? '↑ 강화' : '↓ 약화'} {status?.name ?? statusId} · {remainingTurns}틱
+            </li>;
+          })}
+        </ul>}
       </aside>
       <header className={view.visibleBoss ? "compact" : ""}>{biome}　{view.currentFloor}층 · {compass[hud.facing]}<br/>
         <small>{(hud.timeMs / 1000).toFixed(1)} s</small>

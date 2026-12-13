@@ -35,6 +35,7 @@ const pending = z.discriminatedUnion('kind', [
 ]);
 const outcome = z.strictObject({ outcome: z.enum(['resolved', 'hit', 'miss', 'interrupted']), timeMs: at });
 const snapshot = z.strictObject({
+  trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
   ...schedule, timeMs: at, playerReadyAt: at, resourceTickAt: at, statusTicks: ticks, cooldownTicks: ticks,
   frozen: z.array(frozen), publicEvents: z.array(GameEventSchema), paused: z.literal(true),
@@ -111,6 +112,10 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     clock.pendingAction?.kind === 'ranged' && clock.pendingAction.intent.kind === 'aim')) return undefined;
   if (clock.position && (parsed.data.rules < 3 || !sameCoord(cell(clock.position), game.player.pos) ||
     !fits(game, clock.position))) return undefined;
+  if (clock.trail?.some(({ depth, x, y }) => {
+    const floor = game.floors[depth - 1];
+    return !floor?.explored[y]?.[x] || floor.map.tiles[y]?.[x] === 'wall';
+  })) return undefined;
   const state: ExperimentalClockState = {
     ...clock, rules: parsed.data.rules, game, pendingAction: clock.pendingAction, queued: clock.queued, respawnTickAt: clock.respawnTickAt,
     lastMeleeOutcome: clock.lastMeleeOutcome, lastRangedOutcome: clock.lastRangedOutcome,

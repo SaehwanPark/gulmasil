@@ -93,6 +93,8 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 export interface ExperimentalClockState {
   readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   readonly position?: GameState['player']['pos'] | undefined;
+  /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
+  readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
   readonly steering?: { readonly yaw: number; readonly at: number } | undefined;
   readonly frozen: readonly FrozenFloor[];
   readonly game: GameState;
@@ -1050,6 +1052,7 @@ export function advanceExperimentalClock(
     ].sort((a, b) => a.at - b.at || a.priority - b.priority || a.id.localeCompare(b.id));
     const next = candidates[0];
     if (!next || next.at > targetMs) break;
+    const previousGame = state.game;
     state = { ...state, timeMs: next.at };
     if (next.priority === 0) {
       state = applyPlayerTick(state, content);
@@ -1078,6 +1081,13 @@ export function advanceExperimentalClock(
         : { id: schedule.id, phase: 'ready', at: state.timeMs + ENEMY_RECOVERY_MS, sighting };
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
+    }
+    if (previousGame.currentFloor !== state.game.currentFloor || !sameCoord(previousGame.player.pos, state.game.player.pos)) {
+      const trail = state.trail ?? [{ depth: previousGame.currentFloor, ...previousGame.player.pos }];
+      const depth = state.game.currentFloor;
+      if (!trail.some(p => p.depth === depth && sameCoord(p, state.game.player.pos))) {
+        state = { ...state, trail: [...trail, { depth, ...state.game.player.pos }] };
+      }
     }
     if (state.queued && (state.game.status !== 'playing' || state.game.pendingBossReward ||
       isActorStunned(state.game.player, content) || state.game.currentFloor !== state.queued.floor ||

@@ -33,6 +33,7 @@ const roles = { melee: '근접', ranged: '원거리', charger: '돌진', summone
 const moves = new Map([['KeyW', 0], ['KeyD', 2], ['KeyS', 4], ['KeyA', 6]]);
 export interface Hud {
   view: View;
+  trail: ReturnType<typeof createExperimentalClock>['trail'];
   fixture: boolean;
   packOpen: boolean;
   saved: boolean;
@@ -162,7 +163,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state.timeMs >= strike.impactAt && state.timeMs < strike.impactAt + 100);
     const hurt = !mix.off.includes('flash') && mix.level > 0.35 && !state.paused && view.status === 'playing'
       ? Math.max(0, (damageUntil - state.timeMs - 200) / 350) : 0;
-    publish({ view, slot, saved, settings, flash, hurt, packOpen, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
+    publish({ view, trail: state.trail, slot, saved, settings, flash, hurt, packOpen, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
   }
   function refresh(redraw = true) {
     const old = view;

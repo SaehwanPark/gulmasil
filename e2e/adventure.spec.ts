@@ -8,12 +8,14 @@ test('모험 시계 정지 및 시점 기준 이동과 안전 정지', async ({ 
   const map = page.getByRole('img');
   await expect(map).toHaveAccessibleName('지도 20, 8 · 북서쪽');
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await expect(map.locator('rect, circle, text')).toHaveCount(1);
   await page.keyboard.press('w');
   await expect(page.locator('header')).toContainText('0.0 s');
   await page.getByText('탐험 시작').click();
   await page.getByText('W 전진').click();
   await page.clock.fastForward(100);
   await expect(map).toHaveAccessibleName('지도 19, 7 · 북서쪽');
+  await expect(map.locator('rect')).toHaveCount(2);
   await page.keyboard.press('ArrowRight');
   await expect(map).toHaveAccessibleName('지도 19, 7 · 북쪽');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -199,4 +201,19 @@ test('crypt-1728 사격 예고 뒤 횡이동으로 사선을 벗어난다', asyn
   await page.keyboard.up('d');
   await expect(page.locator('.warning')).toHaveCount(0);
   await expect(page.locator('aside')).toContainText('HP 24 / 24');
+});
+
+test('철벽 방어가 확정되면 강화 이름과 잔여 틱을 표시한다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure');
+  await page.getByText('탐험 시작').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await page.keyboard.press('2');
+  const effects = page.getByRole('list', { name: '상태 효과' });
+  await expect(effects).toHaveCount(0);
+  await page.clock.fastForward(400);
+  await expect(effects).toContainText(/강화 철벽 · [1-9]틱/);
+  for (let i = 0; i < 10; i++) await page.clock.fastForward(400);
+  await expect(effects).toHaveCount(0);
 });

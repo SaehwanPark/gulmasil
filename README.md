@@ -6,7 +6,7 @@
 
 **바로 플레이:** 별도 설치 없이 [GitHub Pages](https://saehwanpark.github.io/gulmasil/)에서 브라우저로 즉시 실행할 수 있습니다. (오프라인 정적 번들은 [Releases](https://github.com/SaehwanPark/gulmasil/releases)에서 내려받을 수 있습니다.)
 
-## v2.8.0에서 시작하기
+## v2.8.1에서 시작하기
 
 첫 화면은 3D 모험이 기본입니다. 플레이 방식과 직업, 시나리오, 시드를 고릅니다. 같은 런에서는 방식을 바꿀 수 없습니다. 화면의 한국어 안내와 도움말은 두 모드에서 각각 제공됩니다.
 

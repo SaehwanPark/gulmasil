@@ -53,3 +53,9 @@ it('지원하는 전체 캠페인의 RNG와 직업을 보존하며 32비트 범�
   const game = { ...run, rng: { ...run.rng, state: -1 } };
   expect(decodeAdventure(encodeAdventure(createExperimentalClock(game), 0, 0), content)).toBeUndefined();
 });
+
+it('방문 경로는 복원하되 미탐험 좌표는 거부한다', () => {
+  const trail = [{ depth: run.currentFloor, ...run.player.pos }];
+  expect(decodeAdventure(encodeAdventure({ ...initial, trail }, 0, 0), content)?.state.trail).toEqual(trail);
+  expect(decodeAdventure(encodeAdventure({ ...initial, trail: [{ depth: 1, x: 999, y: 999 }] }, 0, 0), content)).toBeUndefined();
+});
