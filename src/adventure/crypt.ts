@@ -1,4 +1,5 @@
 import type { SceneryCell } from '../application/scenery.ts';
+import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
 import { groundHeight } from '../engine/elevation.ts';
@@ -166,7 +167,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     for (const torch of torches) torch.color.setHex(fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e);
     dirty = true;
     blocks.count = lights.count = 0;
-    drawKeep(view, (x, y, z, w, h, d, tint, lit) =>
+    for (const draw of [drawKeep, drawCourt]) draw(view, (x, y, z, w, h, d, tint, lit) =>
       box(x, y - groundHeight(ground, { x, y: z }), z, w, h, d, tint, lit));
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
