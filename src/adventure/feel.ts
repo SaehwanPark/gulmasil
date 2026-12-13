@@ -37,6 +37,16 @@ export const frequencies = { bone: 760, metal: 1280, organic: 220, stone: 410, s
 /** 공개된 시전과 피해 사건만 연출한다. 사망한 적은 직전 공개 위치를 사용한다. */
 export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: Walks): Strike | undefined {
   const { attack, observation: view } = after;
+  const shot = after.shot;
+  if (shot && shot.at !== before.shot?.at) {
+    const { origin, height, distance, yaw, pitch, at } = shot;
+    const hits = view.recentEvents.slice(Math.max(0, view.recentEvents.length - (after.eventCount - before.eventCount)))
+      .flatMap(event => event.type === 'attacked' && event.attackerId === view.player.id
+        ? before.observation.visibleEnemies.filter(e => e.id === event.targetId) : []);
+    return { family: 'bow', origin, hits, targetId: undefined, casting: false, start: at, impactAt: at, ready: after.playerReadyAt,
+      aim: { kind: 'aim', attack: 'shoot', yaw, pitch },
+      path: { origin, height, distance, dx: Math.sin(yaw), dy: -Math.cos(yaw), slope: Math.tan(pitch), impacts: [], targets: [] } };
+  }
   if (attack) return { ...attack,
     path: 'aim' in attack && attack.aim ? projectilePath(view, attack.aim) : undefined,
     cue: after.pendingSkill ? skillCue(after.pendingSkill) : undefined,
@@ -92,7 +102,7 @@ export function pose(strike: Strike, now: number, mix: Mix) {
   const impact = now - strike.impactAt;
   const hit = strike.hits.length > 0 && impact >= 0;
   const stop = hit ? Math.min(120, stopMs[strike.family] * amount('stop')) : 0;
-  const wind = Math.max(0, (now - strike.start) / (strike.impactAt - strike.start));
+  const wind = strike.start === strike.impactAt ? 1 : Math.max(0, (now - strike.start) / (strike.impactAt - strike.start));
   const recovery = Math.min(1, Math.max(0, (impact - stop) / (strike.ready - strike.impactAt - stop)));
   const swing = wind < 0.55 ? -0.32 * Math.sin(wind * Math.PI / 1.1)
     : wind < 1 ? -0.32 + 1.32 * ((wind - 0.55) / 0.45) ** 2

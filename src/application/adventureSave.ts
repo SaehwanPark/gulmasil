@@ -13,7 +13,7 @@ import { direction, field, intent, portal, ranged, travel } from './clockReplay.
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 저장 형식과 별도로 시간 규칙이 바뀔 때 올려 기록 순위와 복원 호환성을 구분한다. */
-const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18)]);
+const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19)]);
 const at = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 60_000);
 const id = z.string().min(1);
 const ticks = z.array(z.strictObject({ id, at }));
@@ -42,6 +42,10 @@ const snapshot = z.strictObject({
   distantHitAt: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
+  shot: z.strictObject({
+    at, origin: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }),
+    height: z.number(), distance: z.number().nonnegative(), yaw: z.number(), pitch: z.number().min(-1.25).max(1.25),
+  }).optional(),
   gripEnabled: z.boolean().optional(),
   air: z.strictObject({
     grip: z.strictObject({
@@ -107,7 +111,7 @@ function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
 export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?.yaw ?? 0, pitch = state.gaze?.pitch ?? 0) {
   const { game, rules, gaze: _gaze, ...clock } = state;
   return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game),
-    clock: { ...clock, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
+    clock: { ...clock, primaryHeld: undefined, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
 }
 
 export function decodeAdventure(raw: string, content: ContentPack) {
@@ -129,6 +133,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if ([...game.player.inventory, ...(armor ? [armor] : [])].some(item =>
     Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
+  if (clock.shot && (parsed.data.rules < 19 || clock.shot.at > time)) return undefined;
   if (clock.distantHitAt !== undefined && (parsed.data.rules < 17 || clock.distantHitAt > time)) return undefined;
   if (clock.lootIds) {
     const here = game.floors[game.currentFloor - 1]?.groundItems.filter(entry => sameCoord(entry.pos, game.player.pos));

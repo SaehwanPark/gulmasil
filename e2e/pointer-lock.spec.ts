@@ -41,3 +41,25 @@ test('crypt-1728 이동 중 휠 선택, 우클릭 조준과 확정 후 기술 �
   await expect(page.locator('aside')).toContainText('MP 13');
   await expect(page.locator('.quick').nth(1)).toContainText('대기');
 });
+
+test('잠금 후 좌클릭을 유지하면 즉시 발사하고 휠 전환 후 반복하지 않는다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&hero=ranger');
+  await page.getByText('탐험 시작').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await page.locator('canvas').click();
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.tagName)).toBe('CANVAS');
+  const recovery = page.getByText('회복 중', { exact: true });
+  await expect(recovery).toHaveCount(0);
+  await page.mouse.down();
+  await expect(recovery).toBeVisible();
+  await page.clock.fastForward(400);
+  await page.clock.fastForward(450);
+  await expect(recovery).toBeVisible();
+  await page.mouse.wheel(0, 100);
+  await page.clock.fastForward(400);
+  await page.clock.fastForward(400);
+  await page.mouse.up();
+  await expect(recovery).toHaveCount(0);
+});
