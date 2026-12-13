@@ -13,6 +13,22 @@ MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark
 
 [후속 개선 방향](POST_MVP_DIRECTION.md)의 작업 순서는 공간 [#189](https://github.com/SaehwanPark/gulmasil/issues/189) → 직접 공격 [#190](https://github.com/SaehwanPark/gulmasil/issues/190) 및 적 행동 [#191](https://github.com/SaehwanPark/gulmasil/issues/191) → 광역·환경 [#193](https://github.com/SaehwanPark/gulmasil/issues/193) → 통합 검증 [#194](https://github.com/SaehwanPark/gulmasil/issues/194)다. 조작·HUD [#192](https://github.com/SaehwanPark/gulmasil/issues/192)는 병행했다. [v2.6.0 통합 검증과 한계](../audit/adventure-space.md)에 단계별 증거와 재현 방법을 정리했다.
 
+## 첫 원정의 작업 순서
+
+[마을·야외·성소 설계](EXPEDITION.md)와 [공간 규칙·검증 계획](EXPEDITION_RULES.md)은 v2.11.0 이후 모험 모드의 후속 목표다. 기존 평면 보행을 한 위치에 보행면 하나를 둔 고저차 지형으로 확장한다. 클래식과 기존 저장 규칙은 보존한다. 진행 상황은 [총괄 #228](https://github.com/SaehwanPark/gulmasil/issues/228)에서 확인한다.
+
+| 작업 | 선행 작업 |
+| --- | --- |
+| [#229](https://github.com/SaehwanPark/gulmasil/issues/229) 같은 층의 계단·경사와 이동 | 바로 착수 가능 |
+| [#230](https://github.com/SaehwanPark/gulmasil/issues/230) 높이에 따른 시야와 전투 판정 | [#229](https://github.com/SaehwanPark/gulmasil/issues/229) |
+| [#231](https://github.com/SaehwanPark/gulmasil/issues/231) 하늘과 야외 원경 | [#229](https://github.com/SaehwanPark/gulmasil/issues/229) |
+| [#232](https://github.com/SaehwanPark/gulmasil/issues/232) 폭풍 기사의 성소 | [#230](https://github.com/SaehwanPark/gulmasil/issues/230) |
+| [#233](https://github.com/SaehwanPark/gulmasil/issues/233) 외곽 능선과 골짜기 | [#230](https://github.com/SaehwanPark/gulmasil/issues/230), [#231](https://github.com/SaehwanPark/gulmasil/issues/231) |
+| [#234](https://github.com/SaehwanPark/gulmasil/issues/234) 결사대 마을과 정복 표시 | [#231](https://github.com/SaehwanPark/gulmasil/issues/231) |
+| [#235](https://github.com/SaehwanPark/gulmasil/issues/235) 저공 부유와 급강하 | [#233](https://github.com/SaehwanPark/gulmasil/issues/233) |
+| [#236](https://github.com/SaehwanPark/gulmasil/issues/236) 브라우저 검증과 [#237](https://github.com/SaehwanPark/gulmasil/issues/237) MCP·헤드리스 검증을 병행 | [#232](https://github.com/SaehwanPark/gulmasil/issues/232), [#233](https://github.com/SaehwanPark/gulmasil/issues/233), [#234](https://github.com/SaehwanPark/gulmasil/issues/234), [#235](https://github.com/SaehwanPark/gulmasil/issues/235) |
+| [#238](https://github.com/SaehwanPark/gulmasil/issues/238) 캠페인별 확대 판단 | [#236](https://github.com/SaehwanPark/gulmasil/issues/236), [#237](https://github.com/SaehwanPark/gulmasil/issues/237) |
+
 ## 제품 의도
 
 기존 굴마실을 없애거나 FPS로 대체하지 않는다. 동일한 절차적 던전과 캐릭터·장비·몬스터·미션·전리품·영구적 죽음이라는 RPG를 두 가지 방식으로 체험한다.
