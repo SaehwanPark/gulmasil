@@ -19,7 +19,7 @@ export interface Air {
 
 /** 키를 새로 누른 순간만 소비한다. 걸어 나간 뒤 100ms와 착지 전 100ms에 한 번의 여유를 준다. */
 export function jumpInput(state: ExperimentalClockState, down: boolean, pack: ContentPack): ExperimentalClockState {
-  if (pack.scenarios.get(state.game.scenarioId)?.adventureCourse !== 'ledge' || state.paused ||
+  if (pack.scenarios.get(state.game.scenarioId)?.adventureCourse === undefined || state.paused ||
     state.game.status !== 'playing' || state.game.pendingBossReward) return state;
   if (!down) return { ...state, jumpHeld: undefined };
   if (state.jumpHeld || isActorStunned(state.game.player, pack) ||

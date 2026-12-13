@@ -81,6 +81,6 @@ it('낙하 중 지면 조작을 거절하고 이전 팩 또는 과거 시각의 
       .toMatchObject({ ok: false, reason: 'unavailable' });
   }
   const raw = encodeAdventure(air);
-  expect(decodeAdventure(raw.replace('-probe.2', '-probe.1'), pack)).toBeUndefined();
+  expect(decodeAdventure(raw.replace(pack.version, '1.1.6.3.6.1-probe.1'), pack)).toBeUndefined();
   expect(decodeAdventure(raw.replace('"at":510', '"at":507'), pack)).toBeUndefined();
 });

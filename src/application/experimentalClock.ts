@@ -1,3 +1,4 @@
+import { courtLandmarks, enterCourt } from './court.ts';
 import { holdMs, mantle } from './mantle.ts';
 import { drift, jumpInput, type Air } from './jump.ts';
 import { enterLedge } from './ledge.ts';
@@ -189,7 +190,9 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
 export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 19, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
-  if (pack.scenarios.get(game.scenarioId)?.adventureCourse === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
+  const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
+  if (course === 'court') return { ...createExperimentalClock(enterCourt(game, pack), rules), gripEnabled };
+  if (course === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
 
@@ -384,7 +387,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
-      ...(scenario?.adventureCourse === 'ledge' && { jumpEnabled: true }),
+      ...(scenario?.adventureCourse && { jumpEnabled: true }),
+      ...(scenario?.adventureCourse === 'court' && { court: courtLandmarks(floor.map, origin, state.air?.foot) }),
       ...(state.air?.grip && { grip: state.timeMs - state.air.grip.since < holdMs ? 'hanging' as const : 'pulling' as const }),
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
@@ -1285,7 +1289,7 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const from = state.position ?? state.game.player.pos;
   const floor = getCurrentFloorState(state.game);
   const ground = floor.map.ground;
-  const ledge = content.scenarios.get(state.game.scenarioId)?.adventureCourse === 'ledge';
+  const ledge = content.scenarios.get(state.game.scenarioId)?.adventureCourse !== undefined;
   const foot = state.air?.foot ?? groundHeight(ground, from);
   const at = state.timeMs + motionMs;
   const steering = input && { ...input, at };

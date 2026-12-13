@@ -10,10 +10,15 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     ...scene, id: 'ledge_probe', adventureCourse: 'ledge', name: '검증용 낙하 마당',
     description: '북쪽 마당의 인장을 회수하고 동쪽 계단으로 돌아오세요. 바로 아래에는 가시가 있습니다.',
   });
+  const court = ScenarioDefinitionSchema.parse({
+    ...scene, id: 'bell_court', adventureCourse: 'court', name: '02 종탑의 중정 · 지형 검증',
+    description: '동쪽 계단과 서쪽 회랑으로 종탑을 찾아보세요. 북문은 잠겨 있습니다.',
+    relicName: '종탑의 종',
+  });
   const scenarios = new Map(base.scenarios);
-  for (const entry of [scene, ledge]) {
+  for (const entry of [scene, ledge, court]) {
     if (scenarios.has(entry.id)) throw new Error('검증 장면 ID 중복');
     scenarios.set(entry.id, entry);
   }
-  return { ...base, version: base.version + '-probe.2', scenarios };
+  return { ...base, version: base.version + '-probe.3', scenarios };
 }

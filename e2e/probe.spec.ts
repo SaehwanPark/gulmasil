@@ -5,7 +5,7 @@ test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저�
   await page.goto('/?mode=classic&scenario=adventure_probe');
   await expect(page.getByRole('alert')).toBeVisible();
   const scenes = page.getByLabel('시나리오');
-  await expect(scenes.locator('option')).toHaveCount(probe ? 9 : 7);
+  await expect(scenes.locator('option')).toHaveCount(probe ? 10 : 7);
   await page.getByText('클래식', { exact: true }).click();
   await expect(scenes.locator('option')).toHaveCount(6);
   if (!probe) {
@@ -78,4 +78,19 @@ test('낙하 마당에서 정면으로 도약하면 턱 잡기와 등반을 소�
   await page.keyboard.up('Space');
   await page.keyboard.up('w');
   await expect(page.getByRole('img')).toHaveAccessibleName(/지도 6, 7/);
+});
+
+test('중정 입구에서 잠긴 북문과 두 길을 안내하고 저장을 복원한다', async ({ page }, info) => {
+  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  await page.goto('/?mode=adventure&scenario=bell_court&hero=ranger&seed=court-1');
+  await expect(page.getByText(/동쪽 계단 또는 서쪽 회랑/).first()).toBeVisible();
+  await page.keyboard.press('p');
+  await expect(page.getByRole('img')).toHaveAccessibleName(/지도 12, 24/);
+  await info.attach('중정 입구', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.keyboard.press('p');
+  await page.getByText('모험 저장', { exact: true }).click();
+  await expect(page.getByText('모험 저장 완료')).toBeVisible();
+  await page.getByText('시작 화면').click();
+  await page.getByText('모험 이어하기').click();
+  await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
 });

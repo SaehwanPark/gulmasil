@@ -50,9 +50,9 @@ const snapshot = z.strictObject({
   air: z.strictObject({
     grip: z.strictObject({
       target: z.strictObject({ x: z.number().int().nonnegative(), y: z.number().int().nonnegative() }),
-      resumeUntil: at.optional(), since: at, startFoot: z.number().nonnegative(),
+      resumeUntil: at.optional(), since: at, startFoot: z.number().min(-1.5).max(4.14),
     }).optional(),
-    foot: z.number().nonnegative().max(1.64), speed: z.number().min(-7).max(4.2), at,
+    foot: z.number().min(-1.5).max(4.14), speed: z.number().min(-13).max(4.2), at,
     launch: z.number().nullable().optional(), graceUntil: at.optional(), bufferUntil: at.optional(),
   }).optional(),
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
@@ -158,12 +158,13 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     entry.windup !== undefined && (parsed.data.rules < 4 || entry.phase !== 'impact')))) return undefined;
   if (parsed.data.rules < 3 && (clock.queued?.intent.kind === 'aim' ||
     clock.pendingAction?.kind === 'ranged' && clock.pendingAction.intent.kind === 'aim')) return undefined;
-  const ledge = scenario.adventureCourse === 'ledge';
+  const ledge = scenario.adventureCourse !== undefined;
   const level = groundHeight(game.floors[game.currentFloor - 1]?.map.ground, clock.position ?? game.player.pos);
   const grip = clock.air?.grip;
   if (clock.gripEnabled && !ledge || grip && (!clock.gripEnabled || !clock.position ||
     grip.since > time || grip.resumeUntil !== undefined && grip.resumeUntil > time + 100 || time - grip.since >= climbMs || !reachableLip(game, clock.position, grip) ||
     clock.pendingAction || clock.queued || clock.air?.speed !== 0)) return undefined;
+  if (clock.air && scenario.adventureCourse === 'ledge' && (clock.air.foot > 1.64 || clock.air.speed < -7)) return undefined;
   if (clock.air && (!ledge || !clock.position || clock.air.at <= time || clock.air.at > time + motionMs ||
     clock.air.foot < level || clock.air.foot === level && clock.air.speed <= 0 ||
     clock.air.speed > 0 && clock.air.launch === undefined ||

@@ -16,6 +16,7 @@ import './adventure.css';
 
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
+  if (view.court) return '동쪽 계단 또는 서쪽 회랑으로 종탑 찾기 · 북문 잠김';
   if (view.gateSealed) return '구역 보스를 쓰러뜨려 관문 열기';
   if (view.campaign?.guide) return 'E 대화 · ' + view.campaign.guide.speaker;
   if (view.encounterHere) return 'E 조사 · ' + view.encounterHere.name;
@@ -98,7 +99,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const view = hud?.view;
   const player = view?.player;
   const prompt = view && interaction(view);
-  const biome = view && {crypt: '납골당', fungal_cavern: '포자 동굴', obsidian_sanctum: '흑요석 성소'}[view.biome];
+  const biome = view?.court ? '종탑의 중정' : view && {crypt: '납골당', fungal_cavern: '포자 동굴', obsidian_sanctum: '흑요석 성소'}[view.biome];
   return <main className="crypt">
     <canvas ref={canvas} tabIndex={hud?.paused ? -1 : 0} aria-label="납골당 시점"/>
     {error && <section>WebGL 2를 사용할 수 없습니다. <a href="?">시작 화면</a></section>}

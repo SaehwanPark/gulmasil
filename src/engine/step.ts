@@ -67,7 +67,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.40.0';
+export const ENGINE_VERSION = '2.41.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -321,7 +321,7 @@ function resolvePlayerEnemyKill(ctx: {
   const baseXp = dead.isRespawned
     ? Math.max(1, Math.round((dead.xpValue ?? 10) * 0.35))
     : (dead.xpValue ?? 10);
-  const xpAmount = Math.max(1, Math.round(baseXp * xpMult));
+  const xpAmount = scenario?.adventureCourse === 'court' ? 0 : Math.max(1, Math.round(baseXp * xpMult));
   player = awardXp(player, xpAmount, turnEvents, content, classId);
   return {
     player,

@@ -25,7 +25,7 @@ export function reachableLip(game: GameState, from: Coord, grip: Grip) {
     (from.x - base.x) * dx + (from.y - base.y) * dy < .42) return false;
   const top = groundHeight(ground, target);
   const ceiling = ground?.[base.y]?.[base.x]?.ceiling;
-  return top > startFoot && top - startFoot <= .65 && top - groundHeight(ground, from) <= 1.1 &&
+  return top - startFoot > .25 && top - startFoot <= .65 && top - groundHeight(ground, from) <= 1.1 &&
     (ceiling == null || top + 1.3 <= ceiling) && fits(game, target, top);
 }
 
