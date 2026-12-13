@@ -2,7 +2,7 @@
 
 [원정 경험과 범위](EXPEDITION.md) · [기존 엔진 계약](ENGINE.md) · [품질 기준](QUALITY_BENCHMARKS.md) · [캠페인 검증](../campaign-expansion/VALIDATION.md)
 
-2026-12-13 · 모험 모드 후속 구현 기준. 아래 구현 진단은 [v2.11.0](https://github.com/SaehwanPark/gulmasil/commit/84a7851ec129bf9e50fa7a746934e1daa5b8d74c) 소스 검토에 근거한다. 플레이 결과와 성능은 아직 측정하지 않았다. 각 변경의 구체적인 자료 구조, 알고리즘과 수치는 대표 장면을 재현한 뒤 정한다.
+2026-12-13 · 모험 모드 후속 구현 기준. 아래 구현 진단은 [v2.11.0](https://github.com/SaehwanPark/gulmasil/commit/84a7851ec129bf9e50fa7a746934e1daa5b8d74c) 소스 검토에 근거한다. 이후 적용한 수치와 버전 경계는 [엔진 계약](ENGINE.md), 시드별 플레이 결과와 성능은 [첫 원정 검증](../audit/expedition.md)에 기록했다.
 
 ## 현재 구현과 바뀌어야 할 경험
 
