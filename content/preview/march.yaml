@@ -1,4 +1,4 @@
-version: 6
+version: 7
 scenarios:
   - id: mist_march
     name: 안개 너머의 영지
@@ -14,6 +14,10 @@ scenarios:
     encounterIds: []
     graph:
       startNodeId: border
+      briefing:
+        - { speaker: 여관 주인, kind: 소문, x: 8, y: 19, message: 서쪽 숲에 물이 빠진 자리가 있다더군요. 북쪽 은광의 측량도를 살펴보세요. }
+        - { speaker: 정찰병, kind: 지형, x: 10, y: 17, message: 북쪽 가도는 곧장 가면 광산촌입니다. 작업장 양옆 계단은 멀지만 기둥 뒤에서 쉬어 갈 수 있어요. }
+        - { speaker: 대장장이, kind: 장비, x: 12, y: 19, message: 높은 턱은 돌아가세요. 두 발로 오를 수 있는 계단이 양옆에 있습니다. }
       nodes:
         - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true }
         - { id: road, name: 북쪽 가도, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }

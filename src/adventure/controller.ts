@@ -408,7 +408,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       }
       return;
     }
-    const inspect = view.shopHere || view.encounterHere || view.forgeHere || view.portalHere || view.isHub;
+    const inspect = view.campaign?.guide || view.shopHere || view.encounterHere || view.forgeHere || view.portalHere || view.isHub;
     if (!selection && !lab && (code === 'KeyI' || (code === 'KeyE' && !view.relicHere && inspect))) {
       packOpen = true;
       return pause('한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');

@@ -1,3 +1,4 @@
+import { MarchMap } from './MarchMap.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { getReforgeShardValue, getItemSellPrice, itemPerformanceSignature, MAX_INVENTORY_SIZE, type ItemInstance } from '../engine/index.ts';
 import { ItemPresentation } from '../ui/ItemPresentation.tsx';
@@ -141,10 +142,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
           <Comparison view={view} item={item}/>
         </article>)}
       </>}
-      {view.journal?.map(fact => <article key={fact.destination}>
-        <b>{fact.status === 'solved' ? '해결' : fact.status === 'found' ? '입구 확인' : fact.status === 'report' ? '기록' : '소문'}</b>
-        {' · '}{fact.hint} {fact.sources.map(s => s.source).join(' · ')}
-      </article>)}
+      <MarchMap view={view}/>
       {view.currentNodeId && <Routes view={view} driver={driver}/>}
       {encounter && <>
         <h2>{encounter.name}</h2>

@@ -66,7 +66,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.21.0';
+export const ENGINE_VERSION = '2.22.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -2388,7 +2388,7 @@ function resolvePlayerAction(
       return reject('invalid_command', '비선형 그래프 시나리오가 아닙니다.');
     }
     const portal = floor.portals?.find((p) => p.id === action.portalId);
-    if (!portal) {
+    if (!portal || graph.clues && !floor.explored[portal.pos.y]?.[portal.pos.x]) {
       return reject('no_stairs', '지정한 연결 통로를 찾을 수 없습니다.');
     }
     if (!floor.isHub && !sameCoord(player.pos, portal.pos)) {

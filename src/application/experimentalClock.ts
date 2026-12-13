@@ -1,4 +1,4 @@
-import { journal } from './journal.ts';
+import { campaignMap, journal } from './journal.ts';
 import { supportsMode } from './scenarioAccess.ts';
 import { startVillage } from './village.ts';
 import { enterExpedition } from './expedition.ts';
@@ -336,7 +336,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const landmark = scenario?.graph?.clues?.sites.find(s => s.destination === portal.targetNodeId)?.landmark;
         return { ...portal, ...(landmark && { landmark }), stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
       }),
-      ...(scenario?.graph?.clues && { journal: journal(state.game, scenario.graph.clues) }),
+      ...(scenario?.graph?.clues && { journal: journal(state.game, scenario.graph.clues), campaign: campaignMap(state.game, scenario.graph) }),
       portalHere: observation.portalHere,
       visitedNodeIds: observation.visitedNodeIds,
       collectedSeals: observation.collectedSeals,
