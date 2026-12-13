@@ -113,6 +113,8 @@ test('무음·동작 감소에서도 충격파와 마력구를 구분한다', as
   await page.clock.fastForward(400);
   await page.clock.fastForward(400);
   await expect(header).toContainText('마력구 · 옆으로');
+  for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
+  await expect(header).toContainText('높은 불기둥 · 옆으로');
 });
 
 test('수비대를 지나 종을 울리고 열린 북문에 서서 탈출한다', async ({ page }, info) => {

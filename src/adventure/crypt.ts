@@ -172,7 +172,8 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     if (view.pulse) {
       const { x, y, height, kind } = view.pulse;
       const wave = kind === 'wave';
-      box(x, height, y, wave ? 3 : .3, wave ? .2 : .3, .3, wave ? 0xffb832 : 0x72dfff, true);
+      if (kind === 'flame') box(x, height, y, .3, 3, .3, 0xff4811, true);
+      else box(x, height, y, wave ? 3 : .3, wave ? .2 : .3, .3, wave ? 0xffb832 : 0x72dfff, true);
       box(x, height, y, wave ? 2.9 : .15, .08, .32, 0xffffff, true);
     }
     illuminate(strike, time, mix);

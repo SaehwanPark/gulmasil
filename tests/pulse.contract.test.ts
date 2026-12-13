@@ -47,7 +47,8 @@ it('비행 중 복원과 분할 진행은 착지와 겹친 충격파 피해를 �
   for (let at = 1680; at <= 5500; at += 10) state = advance(state, at);
   expect(state.game).toEqual(advance(start, 5500).game);
   expect(state.game.eventLog.filter(e => e.type === 'attacked')).toHaveLength(2);
-  expect(state.pulse).toBeUndefined();
+  expect(state.pulse?.kind).toBe('flame');
+  expect(advance({ ...start, rules: 20 }, 5500).pulse).toBeUndefined();
 });
 
 it('발사 뒤 비행 경로의 현재 벽만 충돌을 막는다', () => {
@@ -62,4 +63,17 @@ it('발사 뒤 비행 경로의 현재 벽만 충돌을 막는다', () => {
   expect(advance(wall, 1900).game.player.hp).toBe(start.game.player.hp);
   const open = barrier(advance(wall, 1000), 'floor');
   expect(advance(open, 1900).game.player.hp).toBeLessThan(start.game.player.hp);
+});
+
+it('높은 불기둥을 복원한 뒤 도약은 맞고 횡이동은 피한다', () => {
+  const state = advance(enter('warrior'), 7211);
+  const saved = decodeAdventure(encodeAdventure(state), pack);
+  if (!saved) throw new Error('불기둥 복원 실패');
+  const restored = setExperimentalPaused(saved.state, false);
+  const jump = advance(leap(restored, 7600), 7900);
+  expect(jump.air?.foot).toBeGreaterThan(.25);
+  expect(jump.game.player.hp).toBeLessThan(state.game.player.hp);
+  expect(jump.game).toEqual(advance(leap(state, 7600), 7900).game);
+  const side = play(restored, [{ command: 'steer', yaw: Math.PI / 2, at: 7600 }]);
+  expect(advance(side, 8500).game.player.hp).toBe(state.game.player.hp);
 });

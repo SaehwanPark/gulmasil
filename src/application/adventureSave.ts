@@ -5,6 +5,7 @@ import { climbMs, reachableLip } from './mantle.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { cell, fits, motionMs } from './motion.ts';
 import { sameCoord } from '../engine/types.ts';
+import { launch } from './pulse.ts';
 import { z } from 'zod';
 import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
 import { GameEventSchema } from '../engine/events.ts';
@@ -14,7 +15,7 @@ import { direction, field, intent, portal, ranged, travel } from './clockReplay.
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 저장 형식과 별도로 시간 규칙이 바뀔 때 올려 기록 순위와 복원 호환성을 구분한다. */
-const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19), z.literal(20)]);
+const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19), z.literal(20), z.literal(21)]);
 const at = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 60_000);
 const id = z.string().min(1);
 const ticks = z.array(z.strictObject({ id, at }));
@@ -43,7 +44,7 @@ const snapshot = z.strictObject({
   distantHitAt: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
-  pulse: z.strictObject({ kind: z.enum(['wave', 'orb']), at }).optional(),
+  pulse: z.strictObject({ kind: z.enum(['wave', 'orb', 'flame']), at }).optional(),
   shot: z.strictObject({
     at, origin: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }),
     height: z.number(), distance: z.number().nonnegative(), yaw: z.number(), pitch: z.number().min(-1.25).max(1.25),
@@ -135,9 +136,10 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if ([...game.player.inventory, ...(armor ? [armor] : [])].some(item =>
     Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
-  if (scenario?.adventureCourse === 'pulse' && time < 3500 && !clock.pulse) return undefined;
+  if (scenario?.adventureCourse === 'pulse' && time < (parsed.data.rules >= 21 ? launch.flame : launch.orb) && !clock.pulse) return undefined;
   if (clock.pulse) {
-    const start = clock.pulse.kind === 'wave' ? 500 : 3500;
+    if (clock.pulse.kind === 'flame' && (parsed.data.rules < 21 || time < launch.orb)) return undefined;
+    const start = launch[clock.pulse.kind];
     if (scenario?.adventureCourse !== 'pulse' || clock.pulse.at < start || clock.pulse.at > start + 2000 ||
       clock.pulse.at % motionMs || clock.pulse.at <= time || clock.pulse.at > Math.max(start, time + motionMs)) return undefined;
   }
