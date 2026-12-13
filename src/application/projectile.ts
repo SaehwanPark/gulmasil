@@ -2,8 +2,10 @@ import { obstruction, type Direct } from './direct.ts';
 import type { observeExperimentalClock } from './experimentalClock.ts';
 import { bodyRadius } from './motion.ts';
 
+import { eyeHeight, groundHeight, surfaceHit } from '../engine/elevation.ts';
+export { eyeHeight };
+
 type View = ReturnType<typeof observeExperimentalClock>['observation'];
-export const eyeHeight = 0.86;
 
 /** 평상시 모델 크기와 조준 몸체가 공유하는 배율이다. */
 export function enemyScale(enemy: View['visibleEnemies'][number]) {
@@ -21,9 +23,11 @@ export function projectilePath(view: View, intent: Direct) {
   const dx = Math.sin(intent.yaw), dy = -Math.cos(intent.yaw);
   const slope = Math.tan(intent.pitch ?? 0);
   const plane = slope > 0 ? (1.79 - eyeHeight) / slope : slope < 0 ? -eyeHeight / slope : Infinity;
-  const length = Math.min(plane, view.tiles.length + (view.tiles[0]?.length ?? 0));
+  const height = groundHeight(view.ground, origin) + eyeHeight;
+  const length = Math.min(view.ground ? Infinity : plane, view.tiles.length + (view.tiles[0]?.length ?? 0));
   const end = { x: origin.x + length * dx, y: origin.y + length * dy };
-  const reach = length * (obstruction(view.tiles, origin, end, view.visible) ?? 1);
+  const hit = view.ground && surfaceHit(view.ground, origin, end, height, height + slope * length);
+  const reach = length * Math.min(hit?.fraction ?? 1, obstruction(view.tiles, origin, end, view.visible) ?? 1);
   const hits = view.visibleEnemies.flatMap(enemy => {
     const x = enemy.pos.x - origin.x, y = enemy.pos.y - origin.y;
     const scale = enemyScale(enemy);
@@ -32,9 +36,16 @@ export function projectilePath(view: View, intent: Direct) {
     const chord = radius ** 2 - (dy * x - dx * y) ** 2;
     if (chord < -1e-9 || along <= 0) return [];
     const half = Math.sqrt(Math.max(0, chord));
-    const distance = Math.max(0, along - half);
-    if (distance >= reach || eyeHeight + slope * distance > 1.3 * scale) return [];
+    let distance = Math.max(0, along - half);
+    const foot = groundHeight(view.ground, enemy.pos);
+    if (view.ground && slope) {
+      // 수평 원 안에 먼저 들어간 뒤 머리나 발을 통과할 수도 있다.
+      const entry = ((slope > 0 ? foot : foot + 1.3 * scale) - height) / slope;
+      distance = Math.max(distance, entry);
+    }
+    const above = height + slope * distance - foot;
+    if (distance >= reach || distance > along + half || above < -1e-9 || above > 1.3 * scale + 1e-9) return [];
     return [{ enemy, distance }];
   }).sort((a, b) => a.distance - b.distance || (a.enemy.id < b.enemy.id ? -1 : 1)).slice(0, limit);
-  return { origin, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, targets: hits.map(h => h.enemy) };
+  return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, targets: hits.map(h => h.enemy) };
 }

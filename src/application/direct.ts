@@ -1,3 +1,4 @@
+import { exposed, groundHeight, type Ground } from '../engine/elevation.ts';
 import type { Coord } from '../engine/types.ts';
 import { bodyRadius, cell } from './motion.ts';
 
@@ -45,13 +46,18 @@ interface Target { readonly pos: Coord; readonly id: string }
 /** 근접 부채꼴과 원거리 선분에 몸체가 닿는 후보를 가까운 순으로 돌려준다. */
 export function contacts<T extends Target>(
   tiles: Tiles, origin: Coord, yaw: number, shape: { reach: number; halfAngle: number },
-  candidates: readonly T[],
+  candidates: readonly T[], ground?: Ground,
 ) {
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   return candidates.flatMap(target => {
     const dx = target.pos.x - origin.x, dy = target.pos.y - origin.y;
     const distance = Math.hypot(dx, dy);
     if (distance > shape.reach + bodyRadius + 1e-9) return [];
+    if (ground) {
+      const rise = groundHeight(ground, target.pos) - groundHeight(ground, origin);
+      if (shape.halfAngle && Math.hypot(distance, rise) > shape.reach + bodyRadius) return [];
+      if (!exposed(ground, origin, target.pos)) return [];
+    }
     const along = dx * sin - dy * cos;
     const lateral = dx * cos + dy * sin;
     const across = Math.abs(lateral);
@@ -70,7 +76,7 @@ export function contacts<T extends Target>(
 }
 
 /** 원형 효과는 몸체 가장자리까지 포함하고, 중심과 몸체 사이의 벽을 검사한다. */
-export function inBlast(tiles: Tiles, center: Coord, radius: number, target: Coord) {
+export function inBlast(tiles: Tiles, center: Coord, radius: number, target: Coord, ground?: Ground) {
   return Math.hypot(target.x - center.x, target.y - center.y) <= radius + bodyRadius &&
-    clearPath(tiles, center, target);
+    clearPath(tiles, center, target) && exposed(ground, center, target, 0.1, 0.65);
 }

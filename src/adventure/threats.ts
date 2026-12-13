@@ -10,7 +10,7 @@ export const traits = {
 };
 
 export function threatened(view: View, tile: Coord) {
-  return view.visibleTelegraphs.some(t => view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, tile) : chebyshevDistance(tile, t.targetPos) <= t.radius);
+  return view.visibleTelegraphs.some(t => view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, tile, view.ground) : chebyshevDistance(tile, t.targetPos) <= t.radius);
 }
 
 /** 규칙 5부터 예고의 거리와 벽 차단을 피해 판정과 공유한다. */
@@ -23,7 +23,7 @@ export function dangerTiles(view: View): Coord[] {
       if (!row) continue;
       for (let x = targetPos.x - radius; x <= targetPos.x + radius; x++) {
         const tile = row[x];
-        if (view.rules >= 5 && !inBlast(view.tiles, targetPos, radius, { x, y })) continue;
+        if (view.rules >= 5 && !inBlast(view.tiles, targetPos, radius, { x, y }, view.ground)) continue;
         const index = y * row.length + x;
         if (!tile || tile === 'unknown' || tile === 'wall' || marked.has(index)) continue;
         result.push({ x, y });
@@ -43,7 +43,7 @@ export function relativeArrow(origin: Coord, source: Coord, facing: number) {
 export function warning(view: View, now: number, facing: number) {
   const origin = view.player.pos;
   const entries = view.visibleTelegraphs.map(t => {
-    const danger = view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, view.position) : chebyshevDistance(origin, t.targetPos) <= t.radius;
+    const danger = view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, view.position, view.ground) : chebyshevDistance(origin, t.targetPos) <= t.radius;
     const arrow = relativeArrow(origin, t.targetPos, facing);
     const ms = t.earliestImpactAt === null ? Infinity : Math.max(0, t.earliestImpactAt - now);
     const time = Number.isFinite(ms) ? `최단 ${(Math.ceil(ms / 100) / 10).toFixed(1)}초` : '대기';

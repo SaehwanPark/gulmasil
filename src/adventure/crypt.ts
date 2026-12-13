@@ -1,4 +1,4 @@
-import { groundHeight } from '../application/ground.ts';
+import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
 import { stoneMap } from './stone.ts';
@@ -65,12 +65,14 @@ export function createCrypt(canvas: HTMLCanvasElement) {
   function drawShot(strike: Strike, time: number, mix: Mix) {
     const path = strike.path;
     if (!path || time >= strike.impactAt) return;
+    const shotHeight = (d: number) => path.height + path.slope * d -
+      groundHeight(ground, { x: path.origin.x + path.dx * d, y: path.origin.y + path.dy * d });
     const progress = (time - strike.start) / (strike.impactAt - strike.start);
     const head = path.distance * progress;
     const bolt = strike.cue?.[0] === 'bolt' || strike.cue?.[0] === 'lance';
     const tint = strike.cue?.[1] ?? 0xffdf96;
     if (bolt && mix.level > .35) {
-      magic.position.set(path.origin.x + path.dx * head, eyeHeight + path.slope * head, path.origin.y + path.dy * head);
+      magic.position.set(path.origin.x + path.dx * head, path.height + path.slope * head, path.origin.y + path.dy * head);
       magic.intensity = Math.min(1.5, mix.level) * 2.2;
     }
     for (let i = 0; i < 12; i++) {
@@ -81,10 +83,10 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         const angle = i * 2.4 + progress * 4;
         const offset = Math.min(1, d) * (bolt ? .09 : .04) * Math.sin(angle);
         const spark = size * .48;
-        box(path.origin.x + path.dx * d - path.dy * offset, eyeHeight + path.slope * d + .07 * Math.cos(angle),
+        box(path.origin.x + path.dx * d - path.dy * offset, shotHeight(d) + .07 * Math.cos(angle),
           path.origin.y + path.dy * d + path.dx * offset, spark, spark, spark, tint, true);
       }
-      box(path.origin.x + path.dx * d, eyeHeight + path.slope * d, path.origin.y + path.dy * d,
+      box(path.origin.x + path.dx * d, shotHeight(d), path.origin.y + path.dy * d,
         size, size, size, i === 0 ? 0xfff7dc : tint, true);
     }
   }
