@@ -11,7 +11,7 @@ import { direction, field, intent, portal, ranged, travel } from './clockReplay.
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 저장 형식과 별도로 시간 규칙이 바뀔 때 올려 기록 순위와 복원 호환성을 구분한다. */
-const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16)]);
+const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17)]);
 const at = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 60_000);
 const id = z.string().min(1);
 const ticks = z.array(z.strictObject({ id, at }));
@@ -21,7 +21,7 @@ const timers = z.strictObject({
 }).transform(t => ({ ...t, regenAt: t.regenAt, telegraphAt: t.telegraphAt, queenRegenAt: t.queenRegenAt, stunImmunityAt: t.stunImmunityAt }));
 const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
-    sighting: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
+    sighting: z.strictObject({ impact: z.literal(true).optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
     windup: z.strictObject({ slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
@@ -37,6 +37,7 @@ const pending = z.discriminatedUnion('kind', [
 ]);
 const outcome = z.strictObject({ outcome: z.enum(['resolved', 'hit', 'miss', 'interrupted']), timeMs: at });
 const snapshot = z.strictObject({
+  distantHitAt: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
@@ -117,6 +118,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if ([...game.player.inventory, ...(armor ? [armor] : [])].some(item =>
     Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
+  if (clock.distantHitAt !== undefined && (parsed.data.rules < 17 || clock.distantHitAt > time)) return undefined;
   if (clock.lootIds) {
     const here = game.floors[game.currentFloor - 1]?.groundItems.filter(entry => sameCoord(entry.pos, game.player.pos));
     if (parsed.data.rules < 10 || game.unlimitedInventory || game.player.inventory.length !== MAX_INVENTORY_SIZE ||
@@ -136,7 +138,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     new Set(clock.frozen.map(f => f.depth)).size !== clock.frozen.length ||
     clock.frozen.some(f => f.depth === game.currentFloor || f.leftAt > time || !validFloor(game, f.depth, f.leftAt, f))) return undefined;
   if ([clock, ...clock.frozen].some(layer => layer.enemies.some(entry =>
-    entry.sighting && parsed.data.rules < 7 || entry.from && parsed.data.rules < (entry.phase === 'impact' ? 8 : 6) ||
+    entry.sighting?.impact && parsed.data.rules < 17 || entry.sighting && parsed.data.rules < 7 || entry.from && parsed.data.rules < (entry.phase === 'impact' ? 8 : 6) ||
     entry.windup !== undefined && (parsed.data.rules < 4 || entry.phase !== 'impact')))) return undefined;
   if (parsed.data.rules < 3 && (clock.queued?.intent.kind === 'aim' ||
     clock.pendingAction?.kind === 'ranged' && clock.pendingAction.intent.kind === 'aim')) return undefined;
