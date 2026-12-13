@@ -1,3 +1,4 @@
+import type { Grip } from './mantle.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
@@ -11,6 +12,7 @@ export interface Air {
   readonly speed: number;
   readonly at: number;
   readonly launch?: number | null | undefined;
+  readonly grip?: Grip | undefined;
   readonly graceUntil?: number | undefined;
   readonly bufferUntil?: number | undefined;
 }
@@ -23,6 +25,7 @@ export function jumpInput(state: ExperimentalClockState, down: boolean, pack: Co
   if (state.jumpHeld || isActorStunned(state.game.player, pack) ||
     state.pendingAction?.kind === 'move' || state.pendingAction?.kind === 'travel') return state;
   const { air, timeMs } = state;
+  if (air?.grip) return { ...state, jumpHeld: true, air: { ...air, grip: { ...air.grip, resumeUntil: undefined } } };
   if (air && (air.graceUntil === undefined || timeMs > air.graceUntil)) {
     return { ...state, jumpHeld: true, air: { ...air, bufferUntil: timeMs + 100 } };
   }

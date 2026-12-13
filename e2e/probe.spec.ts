@@ -52,3 +52,30 @@ test('낙하 마당에서 Space 재개와 점프를 구분하고 공중 정지 �
   await page.clock.runFor(100);
   await expect(header).toContainText('상승');
 });
+
+test('낙하 마당에서 정면으로 도약하면 턱 잡기와 등반을 소리 없이 구별한다', async ({ page }) => {
+  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=ledge_probe&seed=ledge-1');
+  await expect(page.getByRole('button', { name: '탐험 시작' })).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.getByRole('button', { name: '탐험 시작' }).click();
+  await page.keyboard.down('d');
+  await page.clock.fastForward(300);
+  await page.keyboard.up('d');
+  await page.keyboard.down('w');
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(300);
+  await page.keyboard.up('w');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.down('w');
+  await page.keyboard.down('Space');
+  await page.clock.fastForward(460);
+  const header = page.locator('header');
+  await expect(header).toContainText('턱 잡음');
+  await page.clock.fastForward(150);
+  await expect(header).toContainText('올라가는 중');
+  await page.clock.fastForward(250);
+  await page.keyboard.up('Space');
+  await page.keyboard.up('w');
+  await expect(page.getByRole('img')).toHaveAccessibleName(/지도 6, 7/);
+});

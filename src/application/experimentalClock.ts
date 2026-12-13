@@ -1,3 +1,4 @@
+import { holdMs, mantle } from './mantle.ts';
 import { drift, jumpInput, type Air } from './jump.ts';
 import { enterLedge } from './ledge.ts';
 import { lowerStairs } from './rooms.ts';
@@ -118,6 +119,7 @@ export interface ExperimentalClockState {
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
   readonly air?: Air | undefined;
+  readonly gripEnabled?: boolean | undefined;
   readonly jumpHeld?: boolean | undefined;
   readonly steering?: { readonly yaw: number; readonly at: number } | undefined;
   readonly frozen: readonly FrozenFloor[];
@@ -182,9 +184,9 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 17) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 17, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
-  if (pack.scenarios.get(game.scenarioId)?.adventureCourse === 'ledge') return createExperimentalClock(enterLedge(game), rules);
+  if (pack.scenarios.get(game.scenarioId)?.adventureCourse === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
 
@@ -316,7 +318,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const active = !state.paused && !state.game.pendingBossReward && !state.pendingAction &&
     state.game.status === 'playing' && !isActorStunned(state.game.player, content);
   const canAct = active && state.timeMs >= state.playerReadyAt;
-  const canAim = canAct || active && canBufferAttack(state);
+  const canAim = !state.air?.grip && (canAct || active && canBufferAttack(state));
   const origin = playerCenter(state);
   const keep = visibleKeep(state);
   const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(observation.ground, origin) : 0);
@@ -375,6 +377,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
       ...(scenario?.adventureCourse === 'ledge' && { jumpEnabled: true }),
+      ...(state.air?.grip && { grip: state.timeMs - state.air.grip.since < holdMs ? 'hanging' as const : 'pulling' as const }),
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
       ...(outlines.length && { outlines, sight }),
@@ -525,6 +528,10 @@ export function steer(state: ExperimentalClockState, yaw: number | null): Experi
 
 export function setExperimentalPaused(state: ExperimentalClockState, paused: boolean): ExperimentalClockState {
   if (state.lootIds && !paused) return state;
+  if (state.paused && !paused && state.air?.grip) {
+    const grip = state.air.grip;
+    return { ...state, paused, air: { ...state.air, grip: { ...grip, resumeUntil: grip.resumeUntil ?? state.timeMs + 100 } } };
+  }
   return { ...state, paused, jumpHeld: paused ? undefined : state.jumpHeld, steering: paused ? undefined : state.steering };
 }
 
@@ -643,7 +650,7 @@ function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastI
 export function submitClockIntent(
   state: ExperimentalClockState, intent: ClockIntent, content: ContentPack,
 ): ReturnType<typeof submitExperimentalMove> {
-  if (state.air && intent.kind !== 'aim') return { ok: false, reason: 'unavailable' };
+  if (state.air?.grip || state.air && intent.kind !== 'aim') return { ok: false, reason: 'unavailable' };
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
   // 높이가 있는 지도에서는 대상 ID 명령도 준비 시점에 방향을 확정한다.
   if ('targetId' in intent && getCurrentFloorState(state.game).map.ground) {
@@ -1264,7 +1271,8 @@ function applyTelegraphTick(state: ExperimentalClockState, id: string, content: 
 }
 
 function applyMotion(state: ExperimentalClockState, content: ContentPack): ExperimentalClockState {
-  const input = isActorStunned(state.game.player, content) ? undefined : state.steering;
+  const stunned = isActorStunned(state.game.player, content);
+  const input = stunned ? undefined : state.steering;
   if (!input && !state.air) return { ...state, steering: undefined };
   const from = state.position ?? state.game.player.pos;
   const floor = getCurrentFloorState(state.game);
@@ -1284,7 +1292,11 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
     Math.cos(input.yaw - (state.gaze?.yaw ?? 0)) < -1e-8) return { ...state, steering };
   // 단차를 벗어난 시각부터 고정된 물리 간격으로 중력 14칸/초²을 적분한다.
   let air = state.air;
-  if (air) {
+  const climb = state.gripEnabled && air && mantle(state, from, air, input?.yaw, stunned);
+  if (climb) {
+    position = climb.position;
+    air = climb.air;
+  } else if (air) {
     const dt = motionMs / 1000;
     const velocity = air.speed - 14 * dt;
     const speed = Math.abs(velocity) < 1e-9 ? 0 : velocity;
