@@ -31,12 +31,35 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
     context.drawImage(canvas, canvas.width / 2 - 6, canvas.height / 2 - 6, 12, 12, 0, 0, 12, 12);
     return crop.toDataURL();
   };
+  // 문틀 (2,15)의 남쪽 면을 정면에서 본다. 지도 기억만 바꾸거나 9칸 경계를 왕복한다.
+  function lamp(distance: number, known: boolean, fungal: boolean) {
+    const { view, floor } = open;
+    const position = { ...view.position, x: 2, y: 15 + distance };
+    draw({
+      view: { ...view, position, biome: fungal ? 'fungal_cavern' : view.biome,
+        tiles: known ? floor.map.tiles : view.tiles },
+      floor: known ? { ...floor, explored: floor.explored.map(row => row.map(() => true)) } : floor,
+    }, 0);
+    const crop = document.createElement('canvas');
+    const context = crop.getContext('2d');
+    if (!context) throw new Error('등불 표본을 읽을 수 없습니다');
+    context.drawImage(canvas, 470, 246, 20, 20, 0, 0, 20, 20);
+    const pixels = context.getImageData(0, 0, 20, 20).data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i] ?? 0, g = pixels[i + 1] ?? 0, b = pixels[i + 2] ?? 0;
+      if (fungal ? b > 200 && g > 170 && r < 130 : r > 210 && g > 100 && b < 160) return true;
+    }
+    return false;
+  }
   try {
     await frame();
     await frame();
     const before = center(closed);
     const changed = center(open) !== before;
     const restored = center(closed) === before;
+    const lamps = [false, true].map(fungal => [
+      lamp(12, false, fungal), lamp(9.01, true, fungal), lamp(8.99, true, fungal), lamp(12, true, fungal),
+    ]);
     const timings = [];
     for (const fov of [55, 95]) {
       scene.setFov(fov);
@@ -54,7 +77,7 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
         timings.push({ fov, action, median: intervals[9], p95: intervals[18], max: intervals[19] });
       }
     }
-    return { changed, restored, timings };
+    return { changed, restored, lamps, timings };
   } finally {
     scene.dispose();
   }
