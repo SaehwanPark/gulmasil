@@ -669,6 +669,7 @@ scenarios:
           riskHint: "망령·궁수"
           rewardHint: "폭풍의 인장 (사격/기동)"
         - id: sc_storm_2
+          adventureLayout: sanctuary
           name: "폭풍 기사의 성소"
           biome: crypt
           depthLevel: 4
