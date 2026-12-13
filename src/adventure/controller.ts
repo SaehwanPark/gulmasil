@@ -26,7 +26,8 @@ import { guidance, guidanceChanged } from './guidance.ts';
 import type { Coord } from '../engine/types.ts';
 import { pickTarget } from './target.ts';
 import { getBrowserContentPack } from '../content/browserPack.ts';
-import { createNewRun } from '../engine/step.ts';
+import { distantScenery } from '../application/scenery.ts';
+import { createNewRun, getCurrentFloorState } from '../engine/step.ts';
 import { createCrypt, type View } from './crypt.ts';
 
 const headings = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
@@ -619,7 +620,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const bob = settings.bob ? 0.016 * Math.sin(phase * Math.PI) ** 2 : 0;
     const kick = mix.off.includes('shake') ? 0 : 0.03 * Math.max(0, (damageUntil - now - 350) / 200) ** 2;
     if (flight && now >= flight.start + flightMs) flight = undefined;
-    scene.draw(p.x, p.y, yaw, pitch, view, state.timeMs, mix, walks, reactions, now, strike, bob - kick, flight);
+    const floor = getCurrentFloorState(state.game);
+    scene.draw(p.x, p.y, yaw, pitch, view, () => distantScenery(floor.map, view.position, floor.explored), state.timeMs, mix, walks, reactions, now, strike, bob - kick, flight);
     frame = requestAnimationFrame(draw);
   }
   refresh();

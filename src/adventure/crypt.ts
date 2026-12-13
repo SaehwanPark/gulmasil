@@ -1,3 +1,4 @@
+import type { SceneryCell } from '../application/scenery.ts';
 import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
 import { groundHeight } from '../engine/elevation.ts';
@@ -22,9 +23,9 @@ export function createCrypt(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x100e15);
-  scene.fog = new THREE.FogExp2(0x201c2b, 0.135);
+  scene.fog = new THREE.FogExp2(0x201c2b, 0.035);
   const sky = createSky(scene);
-  const camera = new THREE.PerspectiveCamera(72, 1, 0.025, 16);
+  const camera = new THREE.PerspectiveCamera(72, 1, 0.025, 64);
   const lantern = new THREE.PointLight(0xffcf94, 2.6, 6, 1.5);
   // 광원 수를 고정해 시전마다 셰이더를 다시 컴파일하지 않는다.
   const magic = new THREE.PointLight(0xffffff, 0, 3.25, 1.5);
@@ -140,7 +141,23 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     area = next;
     dirty = true;
   }
-  function update(view: View, walks: Walks, reactions: Reactions, now: number, mix: Mix, strike?: Strike, flinch = 0, time = 0) {
+  /** 먼 표면은 벽돌과 소품 없이 이음새가 없는 한 덩어리로 그린다. */
+  function plain({ x, y: z, wall, surface }: SceneryCell) {
+    const level = surface?.level ?? 0;
+    const offset = level - groundHeight(ground, { x, y: z });
+    const ceiling = surface ? surface.ceiling : 1.79;
+    if (wall) {
+      const height = (ceiling ?? level + 3) - level;
+      box(x, offset + (height - 4) / 2, z, 1, height + 4, 1, 0x746d74);
+      return;
+    }
+    matrix.set(1, 0, 0, x, surface?.riseX ?? 0, 4, surface?.riseY ?? 0, level - 2,
+      0, 0, 1, z, 0, 0, 0, 1);
+    blocks.setMatrixAt(blocks.count, matrix);
+    blocks.setColorAt(blocks.count++, color.setHex(0x706967));
+    if (ceiling !== null) box(x, offset + ceiling - level + .06, z, 1, .12, 1, 0x483e50);
+  }
+  function update(view: View, scenery: readonly SceneryCell[], walks: Walks, reactions: Reactions, now: number, mix: Mix, strike?: Strike, flinch = 0, time = 0) {
     ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
     const volcanic = view.biome === 'obsidian_sanctum';
@@ -154,8 +171,13 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     if (strike) drawShot(strike, time, mix);
     const flames: THREE.Vector3[] = [];
     const p = view.player.pos;
+    scenery.forEach(plain);
     view.tiles.forEach((row, z) => row.forEach((tile, x) => {
-      if (tile === 'unknown' || Math.max(Math.abs(x - p.x), Math.abs(z - p.y)) > 9) return;
+      if (tile === 'unknown') return;
+      if (Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y)) > 9) {
+        plain({ x, y: z, wall: tile === 'wall', surface: ground?.[z]?.[x] ?? undefined });
+        return;
+      }
       const seed = (x * 73 + z * 37 + x * z * 17) % 13;
       if (tile === 'wall') {
         const wall = ground?.[z]?.[x];
@@ -458,7 +480,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       camera.updateProjectionMatrix();
       dirty = true;
     }, invalidate() { dirty = true; }, mark,
-    draw(x: number, z: number, yaw: number, pitch: number, view: View, time: number, mix: Mix, walks: Walks, reactions: Reactions, now: number, strike?: Strike, bob = 0, flight?: Flight) {
+    draw(x: number, z: number, yaw: number, pitch: number, view: View, scenery: () => readonly SceneryCell[], time: number, mix: Mix, walks: Walks, reactions: Reactions, now: number, strike?: Strike, bob = 0, flight?: Flight) {
       const travel = flight && stairPose(flight, now, pitch);
       const redrawCamera = travelling || Boolean(travel);
       // update가 인스턴스 버퍼를 도착층으로 덮어쓰기 전에 출발층을 한 번만 그린다.
@@ -480,7 +502,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       });
       const dynamic = reactions.size > 0 || Boolean(motion) || moving || animated || walking;
       if (dynamic || dirty) {
-        update(view, walks, reactions, now, mix, strike, motion?.flinch, time);
+        update(view, scenery(), walks, reactions, now, mix, strike, motion?.flinch, time);
         rig.particles(strike, motion);
       }
       moving = Boolean(motion) || walking || reactions.size > 0;

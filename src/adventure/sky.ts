@@ -37,7 +37,7 @@ export function createSky(scene: THREE.Scene) {
   sky.renderOrder = -1;
   scene.add(sky);
   const indoor = scene.fog;
-  const outdoor = new THREE.FogExp2(0xadb6ca, .031);
+  const outdoor = new THREE.FogExp2(0xadb6ca, .019);
   const night = new THREE.FogExp2(0x263353, .048);
   const mist = new THREE.FogExp2(0xb8c7ca, .082);
   const storm = new THREE.FogExp2(0x657993, .052);
@@ -66,7 +66,7 @@ export function createSky(scene: THREE.Scene) {
       rain.visible = weather === '비';
       rain.position.copy(camera.position);
       if (animate) rain.position.y -= time % 500 / 250;
-      const far = outside ? 70 : 16;
+      const far = outside ? 70 : 64;
       if (camera.far !== far) {
         camera.far = far;
         camera.updateProjectionMatrix();
