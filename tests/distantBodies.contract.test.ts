@@ -6,7 +6,10 @@ import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov } from '../src/engine/fov.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { visit } from './fixtures/expedition.ts';
-import { pass } from './fixtures/pass.ts';
+import { createBaseItemInstance } from '../src/engine/loot.ts';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { makeEnemy } from './fixtures/openArena.ts';
+import { corridor, pass } from './fixtures/pass.ts';
 
 const pack = getNodeContentPack();
 const shot = { kind: 'aim', attack: 'shoot', yaw: 0 } as const;
@@ -82,4 +85,28 @@ it('능선 위로 보인 머리에만 닿고 능선 뒤의 지도 기억은 그�
     expect(replayClock(initial, [{ command: 'submit', at: 0, intent: { kind: 'shoot', targetId: 'guard' } }], pack))
       .toMatchObject({ ok: false, reason: 'no_target' });
   }
+});
+
+it('닫힌 복도 뒤의 적과 전리품은 복원·회전·사격 뒤에도 공개 기록을 바꾸지 않는다', () => {
+  const empty = corridor(true);
+  const floor = getCurrentFloorState(empty.game);
+  const potion = pack.items.get('healing_potion');
+  if (!potion) throw new Error('물약 누락');
+  const item = createBaseItemInstance(potion, 'hidden');
+  const hidden = createExperimentalClock({ ...empty.game, floors: [{ ...floor, enemies: [makeEnemy('guard', 3, 9)],
+    groundItems: [{ pos: { x: 3, y: 8 }, item }] }, ...empty.game.floors.slice(1)] });
+  const views = [empty, hidden].map(state => {
+    const restored = decodeAdventure(encodeAdventure(state), pack);
+    if (!restored) throw new Error('복도 복원 실패');
+    const result = replayClock(restored.state, [
+      { at: 0, command: 'resume' }, { at: 0, command: 'steer', yaw: Math.PI / 2 },
+      { at: 60, command: 'look', yaw: .1, pitch: 0 }, { at: 100, command: 'steer', yaw: null },
+      { at: 150, command: 'look', yaw: 0, pitch: 0 }, { at: 150, command: 'primary', down: true },
+      { at: 300, command: 'advance' },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const snapshot = observeExperimentalClock(result.state, pack);
+    return { snapshot, path: projectilePath(snapshot.observation, shot), events: result.state.publicEvents };
+  });
+  expect(views[1]).toEqual(views[0]);
 });
