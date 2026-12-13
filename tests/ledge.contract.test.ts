@@ -84,3 +84,40 @@ it('낙하 중 지면 조작을 거절하고 이전 팩 또는 과거 시각의 
   expect(decodeAdventure(raw.replace(pack.version, '1.1.6.3.6.1-probe.1'), pack)).toBeUndefined();
   expect(decodeAdventure(raw.replace('"at":510', '"at":507'), pack)).toBeUndefined();
 });
+
+/** 진입 변의 높이만 바꾸는 지형 진단이다. 시작점의 발 높이는 1이다. */
+function ramp(level: number, riseY: number, ceiling = 4) {
+  return createExperimentalClock({ ...start.game, floors: start.game.floors.map(floor => ({
+    ...floor, map: { ...floor.map, ground: floor.map.ground?.map((row, y) =>
+      row.map((s, x) => x === 5 && y === 7 ? { ...s, level, riseY, ceiling } : s)) },
+  })) });
+}
+
+it('경사의 중심 높이가 아닌 진입 변의 단차를 검사한다', () => {
+  const climb = advance(steer(ramp(1.5, -1), 0), 300);
+  expect(climb.game.player.pos.y).toBe(7);
+  expect(climb.air).toBeUndefined();
+  expect(advance(steer(ramp(1, 1), 0), 300).game.player.pos.y).toBe(8);
+});
+
+it('낮은 천장과 점유된 착지점에 진입하지 않고 방향을 바꿀 수 있다', () => {
+  const low = advance(steer(ramp(1, 0, 2.29), 0), 300);
+  expect(low.game.player.pos.y).toBe(8);
+  const occupied = createExperimentalClock({ ...start.game, floors: start.game.floors.map(floor =>
+    ({ ...floor, enemies: [makeEnemy('guard', 5, 6)] })) });
+  const edge = advance(steer(occupied, 0), 550);
+  expect(edge.game.player.pos.y).toBe(7);
+  expect(advance(steer(edge, -Math.PI / 2), 900).game.player.pos.x).toBe(4);
+});
+
+it('기절해도 낙하하며 지면 화염은 닿을 때만 발동한다', () => {
+  const flame = createExperimentalClock({ ...start.game, floors: start.game.floors.map(floor => ({
+    ...floor, map: { ...floor.map, tiles: floor.map.tiles.map(row => row.map(tile => tile === 'spike_trap' ? 'fire_trap' as const : tile)) },
+  })) });
+  const falling = advance(steer(flame, 0), 460);
+  const player = { ...falling.game.player, statuses: [{ statusId: 'stunned', remainingTurns: 2 }] };
+  const stunned = { ...falling, game: { ...falling.game, player } };
+  expect(advance(stunned, 839).game.player.hp).toBe(player.hp);
+  expect(advance(stunned, 840).game.player.hp).toBe(player.hp - 5);
+  expect(advance(steer(flame, 0), 900).game.player.hp).toBe(player.hp);
+});
