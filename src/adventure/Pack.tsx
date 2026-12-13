@@ -40,7 +40,7 @@ function Routes({ view, driver }: { view: View; driver: ReturnType<typeof connec
     {view.visiblePortals.map(portal => {
       const here = view.portalHere?.id === portal.id;
       const locked = (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
-      const reason = view.gateSealed ? '보스 처치 필요' : locked ? '인장 부족'
+      const reason = view.gateSealed || portal.bossLocked ? '보스 처치 필요' : locked ? '인장 부족'
         : !here && !view.isHub ? '관문까지 이동하세요' : '';
       const warning = !portal.bidirectional && confirm === portal.id;
       return <article key={portal.id}>

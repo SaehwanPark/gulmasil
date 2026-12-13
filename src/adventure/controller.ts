@@ -255,7 +255,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const tier = victory && view.requiredSeals ? buildRunRecord(game, pack)?.conquestTier : undefined;
       const achievement = tier === 'enhanced_conquest' ? ' · 강화 마왕 격파' : tier === 'full_conquest' ? ' · 완전 정복' : '';
       const seals = view.requiredSeals ? ' · 인장 ' + view.collectedSeals.length + '개' : '';
-      const result = (victory ? '탈출 성공' : formatDeathCause(game.deathCause)) + seals + achievement;
+      const route = view.campaign?.regions.map(r => r.name).join(' → ');
+      const result = (victory ? '탈출 성공' : formatDeathCause(game.deathCause)) + seals + achievement + (route ? ' · 첫 방문 순서 ' + route : '');
       const recorded = finishAdventure({
         mode: 'adventure', rules: state.rules, runId: game.runId, scenario: game.scenarioName,
         regions: view.currentNodeId ? view.visitedNodeIds.length : undefined,

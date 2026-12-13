@@ -335,7 +335,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const stage = target?.citadelId
           ? state.game.citadelStages?.[target.citadelId] ?? observation.collectedSeals.length + 1 : undefined;
         const landmark = scenario?.graph?.clues?.sites.find(s => s.destination === portal.targetNodeId)?.landmark;
-        return { ...portal, ...(landmark && { landmark }), stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
+        const bossLocked = portal.requiredBossIds?.some(b => !observation.defeatedBossIds.some(id =>
+          id === b || id.endsWith('-boss-' + b)));
+        return { ...portal, ...(bossLocked && { bossLocked }), ...(landmark && { landmark }), stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
       }),
       ...(scenario?.graph?.clues && { journal: journal(state.game, scenario.graph.clues), campaign: campaignMap(state.game, scenario.graph) }),
       portalHere: observation.portalHere,
@@ -927,7 +929,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     const arrived: GameState = { ...state.game, turn, eventLog: [...state.game.eventLog, ...events],
       ...(result.kind === 'victory' ? { status: 'victory' } : result.changes) };
     const game = state.rules >= 11 && arrived.floors.length > state.game.floors.length
-      ? enterExpedition(arrived, content, state.rules) : arrived;
+      ? enterExpedition(arrived, content, state.rules, getCurrentFloorState(state.game).nodeId) : arrived;
     const next = result.kind === 'victory' ? { ...cleared, game, queued: undefined } : enterFloor(cleared, game);
     return { ...next, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
   }

@@ -1,12 +1,12 @@
-version: 10
+version: 11
 scenarios:
   - id: mist_march
     name: 안개 너머의 영지
-    description: 변경의 마을에서 북쪽 은광의 측량도를 조사하거나 서쪽 숲에서 물레방아를 찾으세요.
+    description: 은광·왕실 납골당·폐성채 중 하나의 봉인을 풀고 북부 요새나 산길을 넘어 영주를 처치한 뒤 탈출하세요.
     classic: false
     adventure: true
     adventureAttackRecoveryMs: 1600
-    totalFloors: 11
+    totalFloors: 17
     reforgeEnabled: true
     relicRequired: false
     relicFloor: 10
@@ -20,7 +20,7 @@ scenarios:
         - { speaker: 정찰병, kind: 지형, x: 10, y: 17, message: 북쪽 가도는 곧장 가면 광산촌입니다. 작업장 양옆 계단은 멀지만 기둥 뒤에서 쉬어 갈 수 있어요. }
         - { speaker: 대장장이, kind: 장비, x: 12, y: 19, message: 높은 턱은 돌아가세요. 두 발로 오를 수 있는 계단이 양옆에 있습니다. }
       nodes:
-        - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true, placeForge: true, settlement: true }
+        - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true, placeForge: true, settlement: true, encounterIds: [rail] }
         - { id: road, name: 북쪽 가도, encounterIds: [boots], rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: village, name: 광산촌, settlement: true, encounterIds: [rubbing, pulley], stairsChoice: repair, rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: silver, name: 은광, crossing: true, rooms: [workshop, hall], enemyBudget: 0, hazardBudget: 0, encounterIds: [survey], bossEnemyId: ga_mine_guardian, grantsSealId: silver_seal }
@@ -30,7 +30,13 @@ scenarios:
         - { id: hills, name: 동쪽 구릉지, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: cache, name: 숨은 보급 창고, rooms: [workshop, workshop], depthLevel: 2, enemyBudget: 1, eliteGuard: true, enemyPool: [ga_gold_raider], hazardBudget: 0, encounterIds: [stock] }
         - { id: peaks, name: 북부 산맥, rooms: [camp, hall], enemyBudget: 0, hazardBudget: 0 }
-        - { id: fort, name: 수문 요새, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, isExit: true, sideEntry: channel, bossEnemyId: crypt_guardian, gateSealedUntilBossDefeated: true }
+        - { id: fort, name: 수문 요새, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, sideEntry: channel, encounterIds: [watch], bossEnemyId: march_sluice }
+        - { id: crypt, name: 왕실 납골당, rooms: [hall, hall], enemyBudget: 0, hazardBudget: 2, bossEnemyId: march_spirit, grantsSealId: royal_seal }
+        - { id: ruins, name: 폐성채, rooms: [camp, workshop], enemyBudget: 0, hazardBudget: 1, bossEnemyId: march_raider, grantsSealId: ruins_seal }
+        - { id: pass, name: 산길 관문, rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 2, bossEnemyId: march_archer }
+        - { id: assay, name: 폐갱의 측량실, rooms: [workshop, hall], depthLevel: 2, enemyBudget: 1, eliteGuard: true, enemyPool: [ga_gold_raider], hazardBudget: 1, encounterIds: [ledger] }
+        - { id: beacon, name: 봉화굴, rooms: [camp, workshop], enemyBudget: 0, hazardBudget: 3, encounterIds: [signal] }
+        - { id: castle, name: 영주의 성, rooms: [workshop, hall], enemyBudget: 0, hazardBudget: 2, bossEnemyId: mist_lord, isExit: true, gateSealedUntilBossDefeated: true }
       edges:
         - { id: road, fromNodeId: border, toNodeId: road, label: 북쪽 가도 }
         - { id: forest, fromNodeId: border, toNodeId: forest, label: 서쪽 숲 }
@@ -41,7 +47,16 @@ scenarios:
         - { id: abbey, fromNodeId: forest, toNodeId: abbey, label: 숲속 수도원 }
         - { id: cache, fromNodeId: hills, toNodeId: cache, label: 무너진 깃대 아래 창고 }
         - { id: summit, fromNodeId: silver, toNodeId: peaks, label: 북부 산맥, requiredBossIds: [ga_mine_guardian], requiredSealCount: 1 }
-        - { id: fort, fromNodeId: peaks, toNodeId: fort, label: 수문 요새 }
+        - { id: fort, fromNodeId: peaks, toNodeId: fort, label: 수문 요새, riskHint: 좁은 수문과 기둥 사이의 근접전 }
+        - { id: crypt, fromNodeId: abbey, toNodeId: crypt, label: 왕실 납골당 }
+        - { id: ruins, fromNodeId: hills, toNodeId: ruins, label: 폐성채 }
+        - { id: royal, fromNodeId: crypt, toNodeId: peaks, label: 북부 산맥, requiredBossIds: [march_spirit], requiredSealCount: 1 }
+        - { id: east, fromNodeId: ruins, toNodeId: peaks, label: 북부 산맥, requiredBossIds: [march_raider], requiredSealCount: 1 }
+        - { id: pass, fromNodeId: peaks, toNodeId: pass, label: 산길 관문, riskHint: 노출된 오르막에서 궁수의 사격에 주의 }
+        - { id: assay, fromNodeId: village, toNodeId: assay, label: 폐광 궤도 끝의 측량실 }
+        - { id: beacon, fromNodeId: peaks, toNodeId: beacon, label: 꺼진 봉화 아래 동굴 }
+        - { id: west_gate, entrySide: west, fromNodeId: fort, toNodeId: castle, label: 영주의 성 서문, requiredBossIds: [march_sluice], bidirectional: false, oneWayWarning: 서문을 넘으면 돌아갈 수 없습니다. 영주를 처치하고 북쪽 계단으로 탈출하세요. }
+        - { id: east_gate, entrySide: east, fromNodeId: pass, toNodeId: castle, label: 영주의 성 동문, requiredBossIds: [march_archer], bidirectional: false, oneWayWarning: 동문을 넘으면 돌아갈 수 없습니다. 영주를 처치하고 북쪽 계단으로 탈출하세요. }
       clues:
         sites:
           - landmark: mill
@@ -56,7 +71,19 @@ scenarios:
             rumor: 동쪽 구릉에 오래된 창고가 있다.
             report: 동쪽 구릉의 무너진 깃대 아래에서 보급 창고를 찾는다.
             solution: { node: cache, encounter: stock, choice: inspect }
+          - entrance: village
+            destination: assay
+            rumor: 광산촌에 폐쇄된 작업장이 있다.
+            report: 광산촌 서북쪽 궤도 끝의 측량실에서 산적을 피해 장부를 읽을 수 있다.
+            solution: { node: assay, encounter: ledger, choice: study }
+          - entrance: peaks
+            destination: beacon
+            rumor: 산맥에 봉화지기가 살았다.
+            report: 북부 산맥 동북쪽 꺼진 봉화 아래에 성의 수비 기록이 있다.
+            solution: { node: beacon, encounter: signal, choice: study }
         sources:
+          - { node: border, encounter: rail, choice: read, kind: report, destinations: [assay] }
+          - { node: fort, encounter: watch, choice: read, kind: report, destinations: [beacon] }
           - { node: abbey, encounter: diary, choice: recover, kind: report, destinations: [channel] }
           - { node: village, encounter: rubbing, choice: trace, kind: report, destinations: [cache] }
           - { node: silver, encounter: survey, choice: read, kind: report, destinations: [channel, cache] }
@@ -114,3 +141,33 @@ encounters:
     choices:
       - { id: recover, label: 수기 건지기, hpCost: 0, staminaCost: 1, xpReward: 0 }
       - { id: pass, label: 지나가기, hpCost: 0, staminaCost: 0, xpReward: 0 }
+  - id: rail
+    name: 광부의 쪽지
+    description: 광산촌 서북쪽에 폐갱이 있다.
+    targetFloor: 1
+    choices:
+      - { id: read, label: 기록 확인, hpCost: 0, staminaCost: 0, xpReward: 0 }
+  - id: watch
+    name: 성벽의 각인
+    description: 북부 산맥 봉화지기의 위치를 기록한다.
+    targetFloor: 1
+    choices:
+      - { id: read, label: 기록 확인, hpCost: 0, staminaCost: 0, xpReward: 0 }
+  - id: ledger
+    name: 측량 장부
+    description: 은광의 중앙 가시를 피해 양쪽 계단을 쓰자. 광부가 남긴 물약을 챙긴다.
+    targetFloor: 2
+    choices:
+      - { id: study, label: 기록 확인, hpCost: 0, staminaCost: 0, xpReward: 0, grantItemIds: [healing_potion] }
+  - id: signal
+    name: 교대 암호
+    description: 성 서문과 동문 양쪽 계단은 중앙에서 만난다. 영주를 처치하고 북쪽 단상 너머로 나가자.
+    targetFloor: 1
+    choices:
+      - { id: study, label: 기록 확인, hpCost: 0, staminaCost: 0, xpReward: 0 }
+enemies:
+  - { id: march_spirit, name: 왕실의 망령, maxHp: 31, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: spirit, role: melee, telegraphCooldown: 3, telegraphDamage: 7, telegraphRadius: 1 }
+  - { id: march_raider, name: 성채 약탈왕, maxHp: 34, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: shield, role: charger, telegraphCooldown: 3, telegraphDamage: 7, telegraphRadius: 1 }
+  - { id: march_sluice, name: 수문 파수꾼, maxHp: 39, attack: 6, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: guardian, role: charger, telegraphCooldown: 3, telegraphDamage: 8, telegraphRadius: 1 }
+  - { id: march_archer, name: 능선의 감시자, maxHp: 32, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 6, rangedDamage: 3, isBoss: true, silhouette: archer, role: ranged, telegraphCooldown: 3, telegraphDamage: 7, telegraphRadius: 1 }
+  - { id: mist_lord, name: 안개의 영주, maxHp: 58, attack: 7, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: overlord, role: charger, telegraphCooldown: 3, telegraphDamage: 9, telegraphRadius: 1 }

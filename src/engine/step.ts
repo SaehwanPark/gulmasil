@@ -67,7 +67,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.26.0';
+export const ENGINE_VERSION = '2.27.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -765,6 +765,7 @@ function buildGraphNodeFloor(params: {
         edgeId: `${e.id}:return`,
         label: `${srcNode?.name ?? e.fromNodeId}(으)로 귀환`,
         targetNodeId: e.fromNodeId,
+        ...(graph.clues && { requiredBossIds: e.requiredBossIds, requiredSealCount: e.requiredSealCount }),
         bidirectional: true,
         isReturn: true,
       };
@@ -857,7 +858,10 @@ function buildGraphNodeFloor(params: {
       tiles,
     },
     enemies: scaledEnemies,
-    groundItems: generated.groundItems,
+    // 같은 깊이의 조합형 지역에서 얻은 물건도 가방에서 서로 구별한다.
+    groundItems: node.rooms ? generated.groundItems.map(entry => ({
+      ...entry, item: { ...entry.item, id: node.id + '-' + entry.item.id },
+    })) : generated.groundItems,
     encounters: generated.encounters,
     shop: generated.shop,
     forge: generated.forge,

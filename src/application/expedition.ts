@@ -88,7 +88,7 @@ function buildField(floor: FloorState, bend?: number, ledge = false): FloorState
 }
 
 /** 그래프가 방문 순서를 확정한 뒤, 새 전장의 입구에서 시야를 다시 계산한다. */
-export function enterExpedition(game: GameState, content: ContentPack, rules: number): GameState {
+export function enterExpedition(game: GameState, content: ContentPack, rules: number, from?: string): GameState {
   const floor = getCurrentFloorState(game);
   const node = content.scenarios.get(game.scenarioId)?.graph?.nodes.find(n => n.id === floor.nodeId);
   const layout = node?.adventureLayout;
@@ -97,7 +97,10 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
     const next = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, rules, node.id]), node.crossing);
     const clues = content.scenarios.get(game.scenarioId)?.graph?.clues;
     const side = node.sideEntry && clues && journal(game, clues).some(f => f.destination === node.sideEntry && f.status === 'solved');
-    const player = { ...game.player, pos: side ? { x: 2, y: 19 } : next.map.startPos };
+    const approach = content.scenarios.get(game.scenarioId)?.graph?.edges.find(e =>
+      e.fromNodeId === from && e.toNodeId === node.id)?.entrySide;
+    const entry = approach ? { x: approach === 'east' ? 17 : 3, y: 19 } : next.map.startPos;
+    const player = { ...game.player, pos: side ? { x: 2, y: 19 } : entry };
     const visible = computeFov(next.map, player.pos, player.fovRadius);
     return { ...game, player, visible, floors: game.floors.map(f => f === floor ? { ...next, explored: visible } : f) };
   }

@@ -98,6 +98,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
   reserve(map.startPos);
   reserve({ x: 2, y: 19 });
   const gates = [{ x: 10, y: 2 }, { x: 3, y: 2 }, { x: 17, y: 2 }, { x: 3, y: 19 }, { x: 17, y: 19 }];
+  if (floor.portals?.length === 6) gates.splice(3, 0, { x: 10, y: 18 });
   const portals = floor.portals?.map(portal => {
     const back = floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up';
     const pos = back ? gates.pop() : gates.shift();
@@ -113,6 +114,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
   const ground = crossing ? map.ground?.map((row, y) => row.map((s, x) =>
     (y === 17 || y === 18) && x === 10 ? { ...s, crossing: true as const } : s)) : map.ground;
   const second = floor.encounters.length > 1 ? reserve({ x: 11, y: 19 }) : undefined;
+  const guard = floor.enemies.some(e => e.isBoss) && reserve({ x: 10, y: pair[1] === 'camp' ? 13 : 9 });
   const free = tiles.flatMap((row, y) => row.flatMap((tile, x) =>
     tile === 'floor' && y >= 3 && y <= 17 && y !== 10 && y !== 11 && !taken.has(y * width + x) ? [{ x, y }] : []));
   let rng = createRng(seed + '/contents');
@@ -124,7 +126,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
     return reserve(pos, tile);
   }
   const encounters = floor.encounters.map((entry, i) => ({ ...entry, pos: i === 0 && first ? first : i === 1 && second ? second : place() }));
-  const enemies = floor.enemies.map(enemy => ({ ...enemy, pos: place() }));
+  const enemies = floor.enemies.map(enemy => ({ ...enemy, pos: enemy.isBoss && guard ? guard : place() }));
   const groundItems = floor.groundItems.map(item => ({ ...item, pos: place() }));
   for (const row of floor.map.tiles) for (const tile of row) {
     if (tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap') place(tile);

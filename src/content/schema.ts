@@ -314,6 +314,7 @@ export const ScenarioEdgeSchema = z.object({
   label: z.string().min(1),
   bidirectional: z.boolean().default(true),
   oneWayWarning: z.string().min(1).optional(),
+  entrySide: z.enum(['west', 'east']).optional(),
   requiredBossIds: z.array(z.string().min(1)).optional(),
   requiredSealCount: z.number().int().min(1).optional(),
 });
@@ -613,7 +614,9 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
   if (raw.previewYaml !== undefined) {
     const preview = parseYamlFile('march.yaml', raw.previewYaml, scenarioFile.extend({
       equipment: z.array(ItemDefinitionSchema).optional(),
+      enemies: z.array(EnemyDefinitionSchema).optional(),
     }));
+    enemiesDoc.enemies.push(...preview.enemies ?? []);
     itemsDoc.items.push(...preview.equipment ?? []);
     if (preview.version <= scenariosDoc.version) throw new ContentValidationError('march.yaml', 'version', '검증 팩 버전을 올려 주세요.');
     scenariosDoc.version = preview.version;
@@ -972,9 +975,9 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             '옆길은 해결 조건이 있는 곁길과 조합형 지역을 지정해야 합니다.');
         }
         if (node.rooms && (node.adventureLayout || sc.classic !== false ||
-          sc.graph.edges.filter(e => e.fromNodeId === node.id || e.bidirectional && e.toNodeId === node.id).length > 5)) {
+          sc.graph.edges.filter(e => e.fromNodeId === node.id || e.bidirectional && e.toNodeId === node.id).length > 6)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].rooms`,
-            '조합형 지역은 모험 전용이며 전용 배치 없이 관문 다섯 개까지 허용합니다.');
+            '조합형 지역은 모험 전용이며 전용 배치 없이 관문 여섯 개까지 허용합니다.');
         }
         nodeMap.set(node.id, node);
         if (node.bossEnemyId && !enemies.has(node.bossEnemyId)) {
@@ -1020,6 +1023,9 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             `scenarios[${i}].graph.edges[${eIdx}]`,
             `유효하지 않은 그래프 연결입니다: "${edge.fromNodeId}" -> "${edge.toNodeId}"`,
           );
+        }
+        if (edge.entrySide && (edge.bidirectional || !nodeMap.get(edge.toNodeId)?.rooms)) {
+          throw new ContentValidationError('scenarios.yaml', 'entrySide', '조합형 지역의 편도 입구만 방향을 지정합니다.');
         }
         for (const bossId of edge.requiredBossIds ?? []) {
           if (!enemies.has(bossId)) {
