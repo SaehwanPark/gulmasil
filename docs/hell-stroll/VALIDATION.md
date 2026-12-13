@@ -63,3 +63,7 @@
 3. [v2.31.0의 모험 입력 기록](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/clockReplay.ts#L57)은 16,384건과 논리 시간 1시간으로 제한된다. 이 상한은 CLI 재생과 MCP 입력 기록에 해당한다. 브라우저의 상태 저장은 별도로 왕복 검증한다. 한 번의 시간 전진은 최대 60초이므로 긴 공백은 중간에 `advance`를 넣어 나눈다. 시점·홀드·연사와 전편 길이를 반영한 긴 재생을 실행한다. 중간 복원이나 검증 가능한 구간 기록 등으로 끝까지 재현하고 자원 상한과 잘린 입력의 명확한 거절을 유지한다.
 4. [이전 팩](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/scenarioAccess.ts)과 [입력 버전](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/clockSession.ts)에서 실제 지원했던 조합을 유지한다. 새 엔진에서도 2.31.0 입력은 규칙 14로 해석한다. 클래식 여섯 곳, 모험 일곱 곳과 이전부터 허용된 저장·기록을 대조한다. 검증 팩의 자료를 공개 팩에 무조건 승격하지 않는다.
 5. [감사 기록의 선례](../audit/march.md)처럼 버전·규칙·팩·조건·명령과 대표 성공·실패, 처음 갈라진 시각, 수정 후 결과와 한계를 남긴다. 재현된 정보 누설, 봉인 우회, 복원 불일치, 진행 차단은 수정하고 다시 확인한다. [버전 정책](../../CHANGELOG.md)에 맞춰 런타임 변경과 출시 안내를 갱신한다.
+
+### 최소 장면의 격리 기준
+
+검증 환경에서만 `adventure_probe`를 추가한다. 이 장면은 한 층에서 입장과 저장·재시작을 확인하며 종탑 전장과 전편 실측은 이후 단계에 남긴다. 같은 출처에서 검증 빌드와 정식 빌드를 번갈아 열어도 양쪽의 저장과 기록을 덮어쓰지 않아야 한다. 정식 빌드에서 주소에 시나리오 ID만 입력해 활성화할 수 없어야 한다.
