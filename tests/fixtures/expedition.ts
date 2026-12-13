@@ -8,7 +8,9 @@ export function visit(state: ExperimentalClockState, target: string, pack = getN
   const floor = getCurrentFloorState(state.game);
   const portal = floor.portals?.find(p => p.targetNodeId === target);
   if (!portal) throw new Error('관문 없음 ' + target);
-  const game = { ...state.game, player: { ...state.game.player, pos: portal.pos } };
+  const explored = floor.explored.map((row, y) => y !== portal.pos.y ? row : row.map((seen, x) => seen || x === portal.pos.x));
+  const game = { ...state.game, player: { ...state.game.player, pos: portal.pos },
+    floors: state.game.floors.map(f => f === floor ? { ...f, explored } : f) };
   const at = Math.max(state.timeMs, state.playerReadyAt);
   const result = replayClock({ ...state, game, position: undefined }, [
     { at, command: 'submit', intent: { kind: 'portal', action: {

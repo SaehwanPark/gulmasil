@@ -130,3 +130,8 @@
 .crypt .conditions { display: grid; gap: 3px; padding: 0; margin: 5px 0 0; list-style: none; font-size: 14px; font-weight: 700; }
 .conditions li { border-left: 3px solid; padding: 0 6px; background: #49202e; color: #ffb6a6; }
 .conditions li[data-buff="true"] { background: #133843; color: #98f6eb; }
+
+.crypt .march-map { border-block: 1px solid #867552; padding: .6rem 0; margin: .5rem 0; }
+.crypt .march-map summary { cursor: pointer; color: #ffda93; }
+.crypt .march-map summary:focus-visible { outline: 2px solid #ffda93; }
+.crypt .march-map p { line-height: 1.55; margin: .4rem 0; }

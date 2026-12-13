@@ -17,6 +17,7 @@ import './adventure.css';
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
   if (view.gateSealed) return '구역 보스를 쓰러뜨려 관문 열기';
+  if (view.campaign?.guide) return 'E 대화 · ' + view.campaign.guide.speaker;
   if (view.encounterHere) return 'E 조사 · ' + view.encounterHere.name;
   if (view.journal && view.visitedNodeIds.length === 1) return '북쪽 가도 · 왼쪽 숲 · 오른쪽 구릉';
   if (view.sealPending) return '군주를 쓰러뜨리고 인장 획득 · 관문으로 퇴각 가능';
@@ -47,7 +48,7 @@ function MapPanel({ view, facing, trail }: Hud) {
       const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
       return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
     }))}
-    {view.visiblePortals.map(({id, pos, conquered, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
+    {view.visiblePortals.filter(p => !view.campaign || known(p.pos)).map(({id, pos, conquered, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
       d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
     {view.forge && <text x={view.forge.x} y={view.forge.y + .9} fontSize="1" fill="#ff9056">⚒</text>}
     {view.encounters.filter(known).map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}

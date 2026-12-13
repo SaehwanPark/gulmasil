@@ -315,6 +315,10 @@ export const ScenarioEdgeSchema = z.object({
 
 export const ScenarioGraphSchema = z.object({
   clues: clues.optional(),
+  briefing: z.array(z.strictObject({
+    speaker: z.string().min(1), kind: z.string().min(1), message: z.string().min(1),
+    x: z.number().int().min(6).max(14), y: z.number().int().min(17).max(19),
+  })).min(1).optional(),
   startNodeId: z.string().min(1),
   nodes: z.array(ScenarioNodeSchema).min(1),
   edges: z.array(ScenarioEdgeSchema),

@@ -293,6 +293,13 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       box(x, 0.5, y, 0.56, 0.12, 0.56, 0x998799);
       box(x, 0.72, y, 0.15, 0.23, 0.15, 0xc687ff, true);
     }
+    for (const [i, local] of (view.campaign?.locals ?? []).entries()) {
+      const { x, y } = local;
+      box(x, .51, y, .42, .76, .31, [0x9d643d, 0x397166, 0x45547a][i] ?? 0x746233);
+      box(x, 1.04, y, .32, .32, .32, 0xd8a574);
+      box(x, 1.25, y, .4, .12, .38, 0x432f28);
+      box(x, 1.58, y, .08, .18, .08, 0xffdf76, true);
+    }
     const village = view.isHub && ground;
     if (village) drawVillage(view, box);
     if (view.forge) {

@@ -1,3 +1,4 @@
+import { groundWaypoint } from '../application/ground.ts';
 import { cell } from '../application/motion.ts';
 import { Warning } from './ThreatHud.tsx';
 import { keyName } from './options.ts';
@@ -25,15 +26,22 @@ export function Casting({ hud, driver }: { hud: Hud; driver: ReturnType<typeof c
         const pos = { x, y };
         const player = sameCoord(view.player.pos, pos);
         const target = view.visibleEnemies.some(e => sameCoord(cell(e.pos), pos));
+        const level = view.ground?.[y]?.[x]?.level;
+        const stair = view.visiblePortals.find(p => sameCoord(p.pos, pos));
+        const adjacent = distance === 1 && tile !== 'unknown' && tile !== 'wall';
+        const blocked = adjacent && !groundWaypoint(view.tiles, view.ground, view.player.pos, pos);
+        const mark = !view.campaign || level === undefined ? '' : stair ? '⇄' : blocked ? '×'
+          : level > (view.ground?.[py]?.[px]?.level ?? 0) ? '↑' : level < (view.ground?.[py]?.[px]?.level ?? 0) ? '↓' : '';
         const covered = preview.tiles.some(t => sameCoord(t, pos));
         return <button key={x} aria-label={`지도 ${x}, ${y}`} disabled={disabled} tabIndex={-1}
           className={tile === 'wall' ? 'wall' : tile === 'unknown' ? 'unknown' : [covered ? 'covered' : '', threatened(view, pos) ? 'danger' : ''].join(' ')}
           aria-pressed={Boolean(center && sameCoord(center, pos))}
-          onClick={() => driver.selectTile(pos)}>{player ? '▲' : target ? '◆' : ''}</button>;
+          onClick={() => driver.selectTile(pos)}>{player ? '▲' : target ? '◆' : mark}</button>;
       }))}
     </div>}
     <footer className="casting">
       <Warning {...hud}/>
+      {view.campaign && tactical && <small>⇄ 관문 · ↑ 높은 곳 · ↓ 낮은 곳 · × 인접 통과 불가</small>}
       <p>{skill.name} · MP {skill.manaCost} · ST {skill.staminaCost} · {point}　{preview.error ||
         `${preview.tiles.length}칸 · 보이는 적 ${preview.targets.length}명${preview.uncertain ? ' · 미확인 구역' : ''}`}</p>
       <button onClick={() => driver.command('Tab')}>{tactical ? '시점' : '전술 지도'} Tab</button>

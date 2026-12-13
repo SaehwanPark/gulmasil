@@ -31,3 +31,24 @@ if (process.env.VITE_MARCH_PREVIEW === '1') {
     await expect(page.getByRole('button', { name: /수문 열기/ })).toHaveCount(0);
   });
 }
+
+if (process.env.VITE_MARCH_PREVIEW === '1') {
+  test('주민 제보와 출정 요약을 정지 상태에서 읽고 취소한다', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.goto('/?mode=adventure&scenario=mist_march&seed=survey-3');
+    await expect(page.locator('header')).toContainText('변경의 마을');
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await page.keyboard.press('i');
+    const map = page.getByRole('region', { name: '캠페인 지도' });
+    for (const name of ['여관 주인', '정찰병', '대장장이']) await expect(map).toContainText(name);
+    await expect(map).not.toContainText('옛 수로');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'A 좌', exact: true }).click();
+    await page.clock.fastForward(350);
+    await page.keyboard.press('e');
+    await expect(map.locator('strong')).toHaveText('여관 주인');
+    await page.getByRole('button', { name: '닫기 Esc' }).click();
+    await expect(map).toHaveCount(0);
+  });
+}
