@@ -1,6 +1,6 @@
 # 모험 캠페인 확장 — 마을에서 출발해 다시 마을로
 
-2026-12-13 · 설계 제안 · [모험 설계](README.md) · [품질 기준](QUALITY_BENCHMARKS.md)
+2026-12-13 · 설계 제안 · [공간 규칙과 검증](EXPEDITION_RULES.md) · [작업 순서](README.md#첫-원정의-작업-순서) · [총괄 #228](https://github.com/SaehwanPark/gulmasil/issues/228) · [품질 기준](QUALITY_BENCHMARKS.md)
 
 [v2.11.0 기준](https://github.com/SaehwanPark/gulmasil/commit/84a7851ec129bf9e50fa7a746934e1daa5b8d74c)으로 검토한 후속 목표다. 아래 장면과 전술은 플레이테스트로 검증할 가설이다. 먼저 모험 모드에서 **결사대 마을 → 폭풍의 성채 외곽 → 폭풍 기사의 성소 → 마을 귀환**을 완성한다. 플레이어는 여전히 일곱 성채 중 원하는 곳에서 시작한다.
 
