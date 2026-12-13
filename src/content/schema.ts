@@ -331,7 +331,7 @@ export const ScenarioGraphSchema = z.object({
 });
 
 export const ScenarioDefinitionSchema = z.object({
-  adventureCourse: z.enum(['ledge', 'court']).optional(),
+  adventureCourse: z.enum(['ledge', 'court', 'pulse']).optional(),
   classic: z.boolean().optional(),
   adventure: z.boolean().optional(),
   adventureAttackRecoveryMs: z.number().int().min(400).max(2400).optional(),

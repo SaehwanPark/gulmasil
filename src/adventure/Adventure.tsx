@@ -132,6 +132,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
       <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId ? view.zoneName : biome + '　' + view.currentFloor + '층'}
         {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
         <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s
+          {view.pulse && <><br/>{view.pulse.kind === 'wave' ? '지면 충격파 · 점프' : '마력구 · 옆으로'}
+            {view.pulse.arrives > hud.timeMs ? ` · 현재 줄까지 ${((view.pulse.arrives - hud.timeMs) / 1000).toFixed(1)} s` : ' · 통과 중'}</>}
           {view.grip === 'hanging' ? ' · 턱 잡음' : view.grip === 'pulling' ? ' · 올라가는 중'
             : view.verticalSpeed !== undefined && (view.verticalSpeed > 0 ? ' · 상승' : ' · 낙하')}</small>
       </header>

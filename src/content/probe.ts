@@ -15,10 +15,14 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     description: '동쪽 계단과 서쪽 회랑으로 종탑을 찾아보세요. 북문은 잠겨 있습니다.',
     relicName: '종탑의 종',
   });
+  const pulse = ScenarioDefinitionSchema.parse({
+    ...scene, id: 'pulse_probe', adventureCourse: 'pulse', name: '검증용 마력 회피장',
+    description: '지면 충격파를 뛰어넘고 마력구를 옆으로 피한 후 인장을 회수하세요.',
+  });
   const scenarios = new Map(base.scenarios);
-  for (const entry of [scene, ledge, court]) {
+  for (const entry of [scene, ledge, court, pulse]) {
     if (scenarios.has(entry.id)) throw new Error('검증 장면 ID 중복');
     scenarios.set(entry.id, entry);
   }
-  return { ...base, version: base.version + '-probe.3', scenarios };
+  return { ...base, version: base.version + '-probe.4', scenarios };
 }

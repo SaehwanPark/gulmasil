@@ -1,3 +1,4 @@
+import { pulseView, tickPulse, type Pulse } from './pulse.ts';
 import { courtLandmarks, enterCourt } from './court.ts';
 import { holdMs, mantle } from './mantle.ts';
 import { drift, jumpInput, type Air } from './jump.ts';
@@ -121,6 +122,7 @@ export interface ExperimentalClockState {
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
   readonly air?: Air | undefined;
   readonly gripEnabled?: boolean | undefined;
+  readonly pulse?: Pulse | undefined;
   readonly primaryHeld?: boolean | undefined;
   /** 마지막 즉발 사격의 공개 궤적. 회복 중 시선과 별개로 연출한다. */
   readonly shot?: { at: number; origin: Coord; height: number; yaw: number; pitch: number; distance: number } | undefined;
@@ -191,6 +193,8 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 19, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
+  if (course === 'pulse') return { ...createExperimentalClock(enterLedge(game, true), rules),
+    pulse: { kind: 'wave' as const, at: 500 } };
   if (course === 'court') return { ...createExperimentalClock(enterCourt(game, pack), rules), gripEnabled };
   if (course === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
@@ -387,6 +391,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
+      ...(state.pulse && { pulse: pulseView(state.pulse, origin) }),
       ...(scenario?.adventureCourse && { jumpEnabled: true }),
       ...(scenario?.adventureCourse === 'court' && { court: courtLandmarks(floor.map, origin, state.air?.foot) }),
       ...(state.air?.grip && { grip: state.timeMs - state.air.grip.since < holdMs ? 'hanging' as const : 'pulling' as const }),
@@ -1374,6 +1379,7 @@ export function advanceExperimentalClock(
   let state = initial;
   while (!state.paused && state.game.status === 'playing' && !state.game.pendingBossReward) {
     const candidates = [
+      ...(state.pulse ? [{ at: state.pulse.at, priority: 4, id: '' }] : []),
       ...(state.primaryHeld ? [{ at: Math.max(state.timeMs, state.playerReadyAt), priority: 9, id: '' }] : []),
       ...(state.steering && !state.air ? [{ at: state.steering.at, priority: 2, id: '' }] : []),
       ...(state.air ? [{ at: state.air.at, priority: 2, id: '' }] : []),
@@ -1401,6 +1407,8 @@ export function advanceExperimentalClock(
       state = applyMotion(state, content);
     } else if (next.priority === 3) {
       state = applyPlayerImpact(state, content);
+    } else if (next.priority === 4 && !next.id) {
+      state = tickPulse(state, playerCenter(state), content);
     } else if (next.priority === 4) {
       state = applyTelegraphTick(state, next.id, content);
     } else if (next.priority === 9) {

@@ -42,6 +42,7 @@ const snapshot = z.strictObject({
   distantHitAt: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
+  pulse: z.strictObject({ kind: z.enum(['wave', 'orb']), at }).optional(),
   shot: z.strictObject({
     at, origin: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }),
     height: z.number(), distance: z.number().nonnegative(), yaw: z.number(), pitch: z.number().min(-1.25).max(1.25),
@@ -133,6 +134,12 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if ([...game.player.inventory, ...(armor ? [armor] : [])].some(item =>
     Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
+  if (scenario?.adventureCourse === 'pulse' && time < 3500 && !clock.pulse) return undefined;
+  if (clock.pulse) {
+    const start = clock.pulse.kind === 'wave' ? 500 : 3500;
+    if (scenario?.adventureCourse !== 'pulse' || clock.pulse.at < start || clock.pulse.at > start + 2000 ||
+      clock.pulse.at % motionMs || clock.pulse.at <= time || clock.pulse.at > Math.max(start, time + motionMs)) return undefined;
+  }
   if (clock.shot && (parsed.data.rules < 19 || clock.shot.at > time)) return undefined;
   if (clock.distantHitAt !== undefined && (parsed.data.rules < 17 || clock.distantHitAt > time)) return undefined;
   if (clock.lootIds) {
