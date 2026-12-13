@@ -1,3 +1,4 @@
+import { createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
 import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
@@ -31,6 +32,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
   const map = stoneMap();
   const stone = new THREE.MeshLambertMaterial({ map });
   const glow = new THREE.MeshBasicMaterial();
+  const stairs = createStairwell(cube, stone, glow);
   const blocks = new THREE.InstancedMesh(cube, stone, 20000);
   const lights = new THREE.InstancedMesh(cube, glow, 6000);
   scene.add(blocks, lights);
@@ -160,14 +162,18 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         }
         return;
       }
+      if (tile === 'stairs_down' || tile === 'stairs_up') {
+        stairMouth(box, x, z, tile === 'stairs_down', x === p.x && z === p.y);
+        return;
+      }
       box(x, -0.065, z, 0.989, 0.13, 0.989, (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967) + seed * 0x030303);
       box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
       if (seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
-      if (tile.startsWith('stairs')) {
+      if (tile === 'stairs_exit') {
         for (let k = 0; k < 5; k++) {
-          const h = 0.06 * (tile === 'stairs_down' ? 5 - k : k + 1);
+          const h = 0.06 * (k + 1);
           box(x, h / 2, z + 0.34 - k * 0.17, 0.86, h, 0.17, 0x938578);
-          box(x, h, z + 0.41 - k * 0.17, 0.83, 0.014, 0.022, tile === 'stairs_exit' ? 0xffd46e : 0x82eee2, true);
+          box(x, h, z + 0.41 - k * 0.17, 0.83, 0.014, 0.022, 0xffd46e, true);
         }
       } else if (tile !== 'floor') {
         for (const offset of [-0.32, 0, 0.32]) box(x, 0.012, z + offset, 0.8, 0.02, 0.054,
@@ -330,15 +336,18 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     camera.updateProjectionMatrix();
   });
   resize.observe(canvas);
-  let moving = false, lastDraw = -1;
+  let travelling = false, moving = false, lastDraw = -1;
   let lastMix: Mix | undefined;
   return { setFov(degrees: number) {
       camera.fov = degrees;
       camera.updateProjectionMatrix();
       dirty = true;
     }, invalidate() { dirty = true; }, mark,
-    draw(x: number, z: number, yaw: number, pitch: number, view: View, time: number, mix: Mix, walks: Walks, reactions: Reactions, now: number, strike?: Strike, bob = 0) {
-      if (!dirty && now === lastDraw && mix === lastMix && camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
+    draw(x: number, z: number, yaw: number, pitch: number, view: View, time: number, mix: Mix, walks: Walks, reactions: Reactions, now: number, strike?: Strike, bob = 0, flight?: Flight) {
+      const travel = flight && stairPose(flight, now, pitch);
+      const redrawCamera = travelling || Boolean(travel);
+      travelling = Boolean(travel);
+      if (!redrawCamera && !dirty && now === lastDraw && mix === lastMix && camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
       lastDraw = now;
       lastMix = mix;
       const motion = strike && time < strike.ready ? pose(strike, time, mix) : undefined;
@@ -354,19 +363,21 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         rig.particles(strike, motion);
       }
       moving = Boolean(motion) || walking || reactions.size > 0;
-      if (!dirty && !dynamic && camera.position.y === eyeHeight + bob && camera.position.x === x && camera.position.z === z &&
+      if (!redrawCamera && !dirty && !dynamic && camera.position.y === eyeHeight + bob && camera.position.x === x && camera.position.z === z &&
         camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
       dirty = false;
       camera.position.set(x, eyeHeight + bob + (motion?.shake ?? 0), z);
-      camera.rotation.set(pitch, -yaw, 0, 'YXZ');
+      camera.rotation.set(travel?.pitch ?? pitch, -yaw, 0, 'YXZ');
       lantern.position.copy(camera.position);
       renderer.render(scene, camera);
+      if (flight && travel) stairs.draw(renderer, camera, flight.down, travel);
       const walk = walks.get(view.player.id);
       const stride = walk && !motion ? Math.sin(position(walk, now).t * Math.PI) : 0;
-      rig.draw(renderer, camera.aspect, view.weapon, motion && strike ? strike.family : view.wielded, stride, motion);
+      rig.draw(renderer, camera.aspect, view.weapon, motion && strike ? strike.family : view.wielded, travel?.stride ?? stride, motion);
     },
     dispose() {
       resize.disconnect();
+      stairs.dispose();
       rig.dispose();
       for (const mesh of fades) { mesh.dispose(); mesh.material.dispose(); }
       blocks.dispose();
