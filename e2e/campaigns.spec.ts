@@ -1,0 +1,52 @@
+import { expect, test, type Page } from '@playwright/test';
+import { encodeAdventure } from '../src/application/adventureSave.ts';
+import { createExperimentalClock } from '../src/application/experimentalClock.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { computeFov, createNewRun, mergeExplored, type Coord, type GameState } from '../src/engine/index.ts';
+
+// 상호작용 위치에 배치하며 전투와 무관한 선택·취소를 확인한다.
+async function loadAt(page: Page, game: GameState, depth: number, pos: Coord) {
+  const current = game.floors[depth - 1];
+  if (!current) throw new Error('대상 지역 누락');
+  const visible = computeFov(current.map, pos, game.player.fovRadius);
+  const clock = createExperimentalClock({ ...game, visible, currentFloor: depth, maxFloorReached: depth,
+    player: { ...game.player, pos }, floors: game.floors.map(floor => floor === current
+      ? { ...floor, enemies: [], explored: mergeExplored(floor.explored, visible) } : floor) });
+  await page.addInitScript(raw => localStorage.setItem('gulmasil:adventure:save:v1', raw), encodeAdventure(clock, 0, 0));
+  await page.goto('/?mode=adventure&resume=1');
+  await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
+  await page.keyboard.press('e');
+}
+
+test('잊힌 왕국의 편도 경고는 취소할 수 있고 확정 뒤 재개해야 이동한다', async ({ page }) => {
+  const game = createNewRun('audit-0', getNodeContentPack(), undefined, 'forgotten_kingdom');
+  const gate = game.floors[0]?.portals?.find(p => p.targetNodeId === 'fk_mine_1');
+  if (!gate?.oneWayWarning) throw new Error('광산 경고 누락');
+  await loadAt(page, game, 1, gate.pos);
+  const route = page.getByRole('article').filter({ hasText: '발밑' });
+  await route.getByText('편도 경로 확인').click();
+  await expect(route.getByRole('alert')).toHaveText(gate.oneWayWarning);
+  await route.getByText('취소').click();
+  await expect(route.getByRole('alert')).toHaveCount(0);
+  await route.getByText('편도 경로 확인').click();
+  await route.getByText('편도 이동 확정').click();
+  await expect(page.locator('header')).toContainText('왕국 입구');
+  await page.keyboard.press('p');
+  await expect(page.locator('header')).toContainText('버려진 광산 상층');
+});
+
+test('황금의 심연 대장간에서 제작한 장비는 확인 후 분해한다', async ({ page }) => {
+  const game = createNewRun('audit-0', getNodeContentPack(), undefined, 'golden_abyss');
+  const floor = game.floors.find(f => f.forge);
+  const offer = floor?.forge?.offers[0];
+  const item = offer?.choices[0];
+  if (!floor?.forge || !offer || !item) throw new Error('대장간 후보 누락');
+  await loadAt(page, { ...game, reforgeShards: offer.cost }, floor.depth, floor.forge.pos);
+  await page.getByRole('button', { name: item.name + ' · 제작' }).first().click();
+  await expect(page.getByText('대장간 · 남은 제작 0회')).toBeVisible();
+  const owned = page.getByRole('article').filter({ hasText: item.name });
+  await owned.getByText(/^분해 ·/).click();
+  await owned.getByText(/^분해 확인/).click();
+  await expect(owned).toHaveCount(0);
+  await expect(page.locator('.pack-top')).toContainText(/재련 조각 [1-9]/);
+});

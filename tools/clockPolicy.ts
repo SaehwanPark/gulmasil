@@ -101,6 +101,9 @@ function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory
       return submit({ kind: 'field', action });
     case 'interact':
       return action.choiceId ? submit({ kind: 'field', action: { type: 'interact', choiceId: action.choiceId } }) : [];
+    case 'travel_portal':
+      return submit({ kind: 'portal', action });
+    case 'salvage_item': case 'craft_forge_item':
     case 'buy_item': case 'sell_item': case 'learn_skill': case 'equip_skill':
       return [{ at, command: 'pause' }, { at, command: 'manage', action }, { at, command: 'resume' }];
     case 'pickup': case 'ascend': case 'descend': case 'use_exit':

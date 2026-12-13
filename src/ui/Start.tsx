@@ -41,7 +41,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
       <label htmlFor="journey">시나리오</label>
       <select name="scenario" id="journey" value={scenario} onChange={e => setScenario(e.target.value)}>
         {[...content.scenarios.values()].map(sc => <option key={sc.id} value={sc.id} disabled={adventure && !sc.adventure}>
-          {sc.name} · {sc.totalFloors}층{!sc.adventure && ' (클래식 전용)'}
+          {sc.name} · {sc.totalFloors}{sc.graph ? '개 지역' : '층'}{!sc.adventure && ' (클래식 전용)'}
         </option>)}
       </select>
       <p>{selected?.description}</p>

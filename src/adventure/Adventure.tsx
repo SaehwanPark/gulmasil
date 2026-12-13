@@ -16,9 +16,20 @@ import './adventure.css';
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
   if (view.gateSealed) return '구역 보스를 쓰러뜨려 관문 열기';
+  if (view.sealPending) return '군주를 쓰러뜨리고 인장 획득 · 관문으로 퇴각 가능';
+  if (view.isExitNode) return '탈출 계단 찾기';
+  if (view.isHub) return '가방에서 성채 관문 선택';
+  if (view.currentNodeId) return '관문 찾기 · 가방에서 발견한 경로 확인';
   if (view.currentFloor < view.totalFloors) return '아래층 계단 찾기';
   if (view.relicRequired && !view.relicCollected) return view.relicName + ' 찾기';
   return '탈출 계단 찾기';
+}
+
+function interaction(view: Hud['view']) {
+  if (view.forgeHere) return '대장간';
+  if (view.portalHere || view.isHub) return '관문 선택';
+  if (view.onStairs) return '계단 이용';
+  return '';
 }
 
 function MapPanel({ view, facing, trail }: Hud) {
@@ -32,6 +43,9 @@ function MapPanel({ view, facing, trail }: Hud) {
       const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
       return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
     }))}
+    {view.visiblePortals.map(({id, pos, conquered, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
+      d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
+    {view.forge && <text x={view.forge.x} y={view.forge.y + .9} fontSize="1" fill="#ff9056">⚒</text>}
     {view.encounters.filter(known).map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
     {view.visibleRelicPos && known(view.visibleRelicPos) && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}
     {view.shop && known(view.shop) && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
@@ -68,6 +82,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const key = (action: Action) => hud ? keyName(hud.settings, action) : '';
   const view = hud?.view;
   const player = view?.player;
+  const prompt = view && interaction(view);
   const biome = view && {crypt: '납골당', fungal_cavern: '포자 동굴', obsidian_sanctum: '흑요석 성소'}[view.biome];
   return <main className="crypt">
     <canvas ref={canvas} tabIndex={hud?.paused ? -1 : 0} aria-label="납골당 시점"/>
@@ -88,7 +103,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
           })}
         </ul>}
       </aside>
-      <header className={view.visibleBoss ? "compact" : ""}>{biome}　{view.currentFloor}층 · {compass[hud.facing]}<br/>
+      <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId ? view.zoneName : biome + '　' + view.currentFloor + '층'}
+        {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
         <small>{(hud.timeMs / 1000).toFixed(1)} s</small>
       </header>
       {hud.fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
@@ -106,7 +122,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>
       : hud.paused ? <section className="pause" role="dialog" aria-modal="true" aria-label="탐험 정지">
         <b>G U L M A S I L · 3D 모험</b>
-        <h1>{biome}</h1>
+        <h1>{view.zoneName ?? biome}</h1>
         <Warning {...hud}/>
         <p>{hud.note}</p>
         <dl className="shortcuts">
@@ -114,16 +130,16 @@ export default function Adventure({ launch }: { launch: Launch }) {
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],
             [key('KeyF'), '근접 공격'], [key('KeyT'), '활 사격'],
             ['휠 / 우클릭', '기술 선택 / 사용'], ['숫자', '기술 단축키'], ['Tab', '조준 중 지도'],
-            [key('KeyE'), '줍기 / 계단'], [key('KeyO'), '자동 탐색·줍기'],
+            [key('KeyE'), view.reforgeShards === null ? '줍기 / 계단' : '줍기 / 이동 / 대장간'], [key('KeyO'), '자동 탐색·줍기'],
             [key('KeyR'), '휴식'], [key('KeyP') + ' / Space', '정지'],
           ].map(([code, action]) => <div key={action}><dt>{code}</dt><dd>{action}</dd></div>)}
         </dl>
         <p>화면 클릭으로 마우스 잠금 · Esc로 해제</p>
-        <p>{view.scenarioName} · {view.currentFloor}/{view.totalFloors}층 · 시드 {view.seed}<br/>{objective(view)}</p>
+        <p>{view.scenarioName} · {view.currentNodeId ? '방문 ' + view.visitedNodeIds.length + '곳' : view.currentFloor + '/' + view.totalFloors + '층'} · 시드 {view.seed}<br/>{objective(view)}</p>
         {hud.timeMs > 0 && <div>{view.skills.map((skill, index) => skill.aoe &&
           <button key={skill.id} onClick={() => driver.current?.command('Digit' + (index + 1))}>{skill.name} 예약</button>)}</div>}
         <div className="pause-actions">
-          <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방·기술</button>
+          <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방·기술{view.currentNodeId && '·관문'}</button>
           <Settings initial={hud.settings} apply={value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={() => driver.current?.save()}>모험 저장</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
@@ -131,7 +147,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         </div>
       </section> : <footer>
         <Warning {...hud}/>
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (view.onStairs ? key('KeyE') + ' 계단 이용' : objective(view))}</p>
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (prompt ? key('KeyE') + ' ' + prompt : objective(view))}</p>
         {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} 사격</button>}
         {view.skills.map((skill, index) => <button className="quick" aria-current={hud.slot === index} key={skill.id} disabled={!skill.usableNow}
           onClick={() => driver.current?.command('Digit' + (index + 1))}>

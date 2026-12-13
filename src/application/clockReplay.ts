@@ -49,7 +49,9 @@ export const clockInput = z.discriminatedUnion('command', [
   z.strictObject({ at, command: z.literal('claim'), index: z.number().int().nonnegative(), dropId: id.optional() }),
   z.strictObject({ at, command: z.enum(['pause', 'resume', 'cancel', 'advance']) }),
 ]);
-export const clockTrace = z.array(clockInput).max(4096);
+// 장기 캠페인과 매 행동 직후의 MCP 관찰을 포함한다. 한 번의 시간 전진은 여전히 최대 60초다.
+export const replayLimit = { entries: 16_384, timeMs: 3_600_000 } as const;
+export const clockTrace = z.array(clockInput).max(replayLimit.entries);
 
 /** 입력 순서가 동률을 결정한다. 정지된 시각을 건너뛴 명령은 앞당겨 실행하지 않는다. */
 export function replayClock(initial: ExperimentalClockState, inputs: readonly z.infer<typeof clockInput>[], content: ContentPack) {

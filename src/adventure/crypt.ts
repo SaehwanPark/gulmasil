@@ -162,6 +162,26 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         }
         return;
       }
+      const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
+        view.visiblePortals.find(entry => entry.pos.x === x && entry.pos.y === z);
+      if (portal) {
+        const locked = view.gateSealed || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
+        const rune = locked ? 0xff6342 : portal.conquered ? 0xffcf52 : 0x51ffdc;
+        const height = view.isHub ? .085 : .48;
+        box(x, 1.85, z, 1, .12, 1, 0x483e50);
+        box(x, -.05, z, 1, .1, 1, 0x302d42);
+        for (const side of [-1, 1]) {
+          box(x, .015, z + side * .35, .72, .03, .045, rune, true);
+          box(x + side * .35, .015, z, .045, .03, .72, rune, true);
+          for (const end of [-1, 1]) {
+            const a = x + side * .38, b = z + end * .38;
+            box(a, height / 2, b, .12, height, .12, 0x47415d);
+            box(a, height + .01, b, .14, .05, .14, 0xcc9758);
+            box(a, height + .06, b, .075, .06, .075, rune, true);
+          }
+        }
+        return;
+      }
       if (tile === 'stairs_down' || tile === 'stairs_up') {
         stairMouth(box, x, z, tile === 'stairs_down', x === p.x && z === p.y);
         return;
@@ -206,6 +226,16 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       box(x, 0.22, y, 0.45, 0.44, 0.45, 0x696272);
       box(x, 0.5, y, 0.56, 0.12, 0.56, 0x998799);
       box(x, 0.72, y, 0.15, 0.23, 0.15, 0xc687ff, true);
+    }
+    if (view.forge) {
+      const { x, y } = view.forge;
+      box(x, .18, y, .64, .36, .55, 0x46313a);
+      box(x, .38, y, .58, .05, .49, 0xff6826, true);
+      box(x, .43, y, .69, .07, .6, 0x282735);
+      box(x, .54, y, .21, .18, .22, 0x554d54);
+      box(x, .67, y, .56, .11, .29, 0x9590a1);
+      box(x + .32, .69, y, .13, .07, .16, 0xd7c8ba);
+      box(x - .1, .74, y, .28, .035, .09, 0xffbc45, true);
     }
     if (view.shop) {
       const { x, y } = view.shop;

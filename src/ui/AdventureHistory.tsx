@@ -12,7 +12,7 @@ export function AdventureHistory() {
         [...new Set(records.map(record => record.rules))].map(rules =>
           <div key={rules}><h3>모험 규칙 {rules}</h3>
             <ol>{records.filter(record => record.rules === rules).map(record =>
-              <li key={record.runId}>{record.hero} · {record.scenario} · {record.floor}층<br/>
+              <li key={record.runId}>{record.hero} · {record.scenario} · {record.regions ? '방문 ' + record.regions + '곳' : record.floor + '층'}<br/>
                 {record.result} · {(record.timeMs / 1000).toFixed(1)}초 · {record.actions}회 · 시드 {record.seed}</li>)}</ol>
           </div>)}
     </details>

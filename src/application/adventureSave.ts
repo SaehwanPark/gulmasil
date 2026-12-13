@@ -1,7 +1,7 @@
 import { cell, fits } from './motion.ts';
 import { sameCoord } from '../engine/types.ts';
 import { z } from 'zod';
-import type { ContentPack } from '../content/schema.ts';
+import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
 import { GameEventSchema } from '../engine/events.ts';
 import { deserializeSave, serializeSave } from '../engine/save.ts';
 import type { GameState } from '../engine/types.ts';
@@ -74,14 +74,18 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
 }
 
 // 그래프의 시계는 방문 순서로 동결된다. 노드의 설계 깊이는 여러 지역에서 같을 수 있다.
-function validLayout(game: GameState, graph: import('../content/schema.ts').ScenarioDefinition['graph']) {
+function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
   if (!graph) return game.floors.length === game.totalFloors &&
     game.floors.every((floor, index) => floor.depth === index + 1 && !floor.nodeId);
-  return game.floors[0]?.nodeId === graph.startNodeId &&
+  const seals = game.collectedSeals;
+  return seals !== undefined && new Set(seals).size === seals.length &&
+    seals.every(id => game.floors.some(floor => floor.grantsSealId === id && !floor.enemies.some(e => e.isBoss && e.hp > 0))) &&
+    game.floors[0]?.nodeId === graph.startNodeId &&
     game.floors.length === game.visitedNodeIds?.length &&
     new Set(game.visitedNodeIds).size === game.floors.length &&
     game.floors.every((floor, index) => floor.nodeId === game.visitedNodeIds?.[index] &&
-      graph.nodes.some(node => node.id === floor.nodeId && node.depthLevel === floor.depth));
+      graph.nodes.some(node => node.id === floor.nodeId && node.depthLevel === floor.depth &&
+        node.grantsSealId === floor.grantsSealId && Boolean(node.isHub) === Boolean(floor.isHub)));
 }
 
 /** 저장 시점에서 정지한다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다. */
@@ -99,7 +103,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const { clock, yaw, pitch } = parsed.data;
   const decoded = deserializeSave(parsed.data.game);
   if (!decoded.ok) return undefined;
-  // 실루엣과 모험 2번 규칙만 추가한 팩이다. 구 저장은 1번 규칙과 기존 기한을 그대로 쓴다.
+  // 기존 세 시나리오의 규칙 번호와 기한은 팩 갱신 뒤에도 유지한다.
   const legacy = parsed.data.rules === 1 && ['1.1.3.2.2.1', '1.1.4.2.2.1'].includes(decoded.state.contentVersion);
   const game = (legacy || decoded.state.contentVersion === '1.1.4.2.3.1') && content.version === '1.1.5.2.4.1'
     ? { ...decoded.state, contentVersion: content.version } : decoded.state;

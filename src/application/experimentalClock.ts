@@ -72,7 +72,7 @@ export type FieldAction =
 export type Management = Extract<GameAction, { type:
   | 'buy_item' | 'sell_item' | 'learn_skill' | 'equip_skill'
   | 'salvage_item' | 'craft_forge_item' | 'claim_boss_reward_shards'
- }>;
+}>;
 export type ClockIntent =
   | { readonly kind: 'field'; readonly action: FieldAction }
   | Direct
@@ -222,6 +222,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const observation = projectObservation(state.game, content);
   const scenario = content.scenarios.get(state.game.scenarioId);
   const node = scenario?.graph?.nodes.find(entry => entry.id === observation.currentNodeId);
+  const conquered = new Set(scenario?.graph?.nodes.flatMap(entry =>
+    entry.citadelId && entry.grantsSealId && observation.collectedSeals.includes(entry.grantsSealId) ? [entry.citadelId] : []));
   const previewItems = [
     ...(observation.forgeHere?.offers.flatMap(offer => offer.choices) ?? []),
     ...observation.player.inventory, ...observation.itemsHere,
@@ -285,7 +287,11 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       currentNodeId: observation.currentNodeId,
       isHub: observation.isHub,
       isExitNode: Boolean(node?.isExit),
-      visiblePortals: observation.visiblePortals,
+      sealPending: Boolean(node?.grantsSealId && !observation.collectedSeals.includes(node.grantsSealId)),
+      visiblePortals: observation.visiblePortals.map(portal => {
+        const target = scenario?.graph?.nodes.find(entry => entry.id === portal.targetNodeId);
+        return { ...portal, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
+      }),
       portalHere: observation.portalHere,
       visitedNodeIds: observation.visitedNodeIds,
       collectedSeals: observation.collectedSeals,
@@ -310,7 +316,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       gold: observation.gold,
       shopHere: observation.shopHere,
       encounterHere: observation.encounterHere,
-      encounterChoicesHere: observation.encounterChoicesHere.map(({ id, label }) => ({ id, label })),
+      encounterChoicesHere: observation.encounterChoicesHere.map(({ id, label, hpCost, staminaCost, setEnhancedChallenge }) => ({
+        id, label, hpCost, staminaCost, unavailable: Boolean(setEnhancedChallenge && node?.gateSealedUntilBossDefeated && !observation.gateSealed),
+      })),
       itemsHere: observation.itemsHere,
       relicHere: observation.relicHere,
       learnedSkills: observation.learnedSkills,
