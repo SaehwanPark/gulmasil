@@ -1,4 +1,4 @@
-version: 11
+version: 12
 scenarios:
   - id: mist_march
     name: 안개 너머의 영지
@@ -166,8 +166,8 @@ encounters:
     choices:
       - { id: study, label: 기록 확인, hpCost: 0, staminaCost: 0, xpReward: 0 }
 enemies:
-  - { id: march_spirit, name: 왕실의 망령, maxHp: 31, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: spirit, role: melee, telegraphCooldown: 3, telegraphDamage: 7, telegraphRadius: 1 }
+  - { id: march_spirit, name: 왕실의 망령, maxHp: 31, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: spirit, role: melee }
   - { id: march_raider, name: 성채 약탈왕, maxHp: 34, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: shield, role: charger, telegraphCooldown: 3, telegraphDamage: 7, telegraphRadius: 1 }
   - { id: march_sluice, name: 수문 파수꾼, maxHp: 39, attack: 6, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: guardian, role: charger, telegraphCooldown: 3, telegraphDamage: 8, telegraphRadius: 1 }
-  - { id: march_archer, name: 능선의 감시자, maxHp: 32, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 6, rangedDamage: 3, isBoss: true, silhouette: archer, role: ranged, telegraphCooldown: 3, telegraphDamage: 7, telegraphRadius: 1 }
+  - { id: march_archer, name: 능선의 감시자, maxHp: 32, attack: 5, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 6, rangedDamage: 3, isBoss: true, silhouette: archer, role: ranged }
   - { id: mist_lord, name: 안개의 영주, maxHp: 58, attack: 7, defense: 1, fovRadius: 8, xpValue: 95, minDepth: 99, rangedRange: 0, rangedDamage: 0, isBoss: true, silhouette: overlord, role: charger, telegraphCooldown: 3, telegraphDamage: 9, telegraphRadius: 1 }

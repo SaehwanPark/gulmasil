@@ -34,7 +34,9 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
       if (obs.observation.pendingBossReward) run({ command: 'claim', at: obs.timeMs, index: 0 });
       else if (obs.observation.lootChoice) run({ command: 'loot', at: obs.timeMs });
       else if (obs.playerReadyAt > obs.timeMs) run({ command: 'advance', at: obs.playerReadyAt });
-      else break;
+      else if (obs.observation.player.statuses.some(s => s.statusId === 'stunned')) {
+        run({ command: 'advance', at: obs.timeMs + 100 });
+      } else break;
     }
     if (view().status === 'defeat') fail('defeat');
   }

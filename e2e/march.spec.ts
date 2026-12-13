@@ -1,0 +1,169 @@
+import { test, expect, type Page } from '@playwright/test';
+import { defaults } from '../src/adventure/options.ts';
+import { encodeAdventure } from '../src/application/adventureSave.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { createNewRun } from '../src/engine/step.ts';
+import { visit } from '../tests/fixtures/expedition.ts';
+import { marchRoute } from '../tools/marchRoute.ts';
+import { surveyRoute } from '../tools/surveyRoute.ts';
+
+async function resume(page: Page, state: ExperimentalClockState | undefined) {
+  if (!state) throw new Error('재개할 장면 누락');
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.addInitScript(raw => localStorage.setItem('gulmasil:adventure:save:v1', raw), encodeAdventure(state, 0, 0));
+  await page.goto('/?mode=adventure&resume=1');
+  await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+}
+
+async function play(page: Page) {
+  await page.keyboard.press('p');
+  await page.clock.fastForward(350);
+  await page.clock.fastForward(350);
+}
+
+if (process.env.VITE_MARCH_PREVIEW === '1') {
+  const pack = getNodeContentPack();
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.addInitScript(settings => localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(settings)),
+      { ...defaults(true), volume: 0 });
+  });
+
+  test('세 지도에서 미확인 입구를 숨기고 조준 취소 후 시점으로 돌아간다', async ({ page }) => {
+    await page.goto('/?mode=adventure&hero=pyromancer&scenario=mist_march&seed=survey-3');
+    await page.getByText('탐험 시작').click();
+    await expect(page.getByRole('img', { name: /지도 10, 19/ })).toBeVisible();
+    await page.keyboard.press('2');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.tactical')).toBeVisible();
+    await expect(page.locator('.tactical')).not.toContainText('옛 수로');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('i');
+    await expect(page.locator('.march-map')).not.toContainText('옛 수로');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('p');
+    await expect(page.locator('canvas')).toBeFocused();
+  });
+
+  for (const [id, road, choice] of [
+    ['road', 'road', '부유의 장화 받기'], ['village', 'road', '지형 탁본 받기'], ['abbey', 'forest', '회복 물약 한 병 받기'],
+  ] as const) {
+    test(id + ' 서비스 또는 장비 선택 후 교체와 귀환', async ({ page }) => {
+      const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
+      const path = visit(start, road, pack);
+      const town = id === road ? path : visit(path, id, pack);
+      const at = town.playerReadyAt;
+      const walk = replayClock(town, [{ command: 'submit', at, intent: { kind: 'move', dir: 'w' } },
+        { command: 'advance', at: at + 350 }], pack);
+      if (!walk.ok) throw new Error(walk.reason);
+      await resume(page, walk.state);
+      await page.keyboard.press('e');
+      await page.getByRole('button', { name: new RegExp(choice) }).click();
+      await play(page);
+      await page.keyboard.press('i');
+      await expect(page.getByRole('button', { name: new RegExp(choice) })).toHaveCount(0);
+      if (id === 'road') {
+        await page.getByRole('article').filter({ hasText: '부유의 장화' }).getByText('장착 예약').click();
+        await play(page);
+        await page.keyboard.press('i');
+        await expect(page.getByText(/장착 중 ·/)).toContainText('부유의 장화');
+        await expect(page.getByText(/교체하면 부유 길/)).toBeVisible();
+      } else {
+        await page.getByRole('button', { name: /변경의 마을 · 안전 이동/ }).click();
+        await play(page);
+        await expect(page.locator('header')).toContainText('변경의 마을');
+      }
+    });
+  }
+
+  test('측량도 읽기 전후의 소식에는 현장의 좌표가 없다', async ({ page }) => {
+    await resume(page, surveyRoute('survey-3', true, false).checkpoints[0]);
+    await page.keyboard.press('e');
+    await expect(page.locator('.march-map')).not.toContainText('갈라진 물레방아');
+    await page.getByRole('button', { name: /옮겨 적기/ }).click();
+    await play(page);
+    await page.keyboard.press('i');
+    const fact = page.locator('.march-map article').filter({ hasText: '은광의 측량도' });
+    await expect(fact).toContainText('갈라진 물레방아');
+    await expect(fact.locator('small')).toHaveCount(0);
+    await test.info().attach('report', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('측량도 없이 찾은 수로와 열지 않은 수문', async ({ page }) => {
+    await resume(page, surveyRoute('survey-3', false, true).checkpoints[0]);
+    await page.keyboard.press('e');
+    await expect(page.locator('.march-map article')).toContainText('입구 확인');
+    await expect(page.locator('.march-map article')).not.toContainText('측량도');
+    await page.keyboard.press('Escape');
+    await play(page);
+    await page.keyboard.press('e');
+    await expect(page.getByRole('button', { name: /수문 열기/ })).toBeEnabled();
+  });
+
+  for (let i = 0; i < 4; i++) {
+    test('산길에서 궁수의 첫 사격 예고 frost-' + i, async ({ page }) => {
+      const gate = marchRoute('frost-' + i, 'warrior', 'ruins', 'pass').checkpoints.at(-3);
+      if (!gate) throw new Error('관문 누락');
+      const pass = visit(gate, 'pass', pack);
+      await resume(page, pass);
+      await page.keyboard.press('p');
+      for (let j = 0; j < 50 && !await page.locator('.warning').count(); j++) await page.clock.fastForward(150);
+      await expect(page.locator('.warning')).toContainText('능선의 감시자');
+      await test.info().attach('alarm-' + i, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.clock.fastForward(300);
+      await expect(page.locator('aside')).toContainText('HP 41 / 42');
+      if (!i) {
+        for (let j = 0; j < 180 && !await page.getByText('탐험 종료').count(); j++) await page.clock.fastForward(500);
+        await expect(page.getByText('탐험 종료')).toBeVisible();
+      }
+    });
+  }
+
+  test('서문 경고를 취소하고 다시 확정해 실내로 진입한다', async ({ page }) => {
+    await resume(page, marchRoute('survey-3', 'warrior', 'silver', 'fort').checkpoints.at(-2));
+    await page.keyboard.press('e');
+    const route = page.getByRole('article').filter({ hasText: '발밑' });
+    await route.getByText('편도 경로 확인').click();
+    await expect(route.getByRole('alert')).toContainText('돌아갈 수 없습니다');
+    await route.getByText('취소').click();
+    await route.getByText('편도 경로 확인').click();
+    await route.getByText('편도 이동 확정').click();
+    await expect(page.locator('header')).toContainText('수문 요새');
+    await play(page);
+    await expect(page.locator('header')).toContainText('영주의 성');
+    await expect(page.locator('header')).not.toContainText(/낮|밤|비|안개/);
+  });
+
+  test('영주에게 마지막 일격을 넣은 뒤에도 탈출 전에는 승리가 아니다', async ({ page }) => {
+    const { inputs } = marchRoute('survey-3', 'warrior', 'silver', 'fort');
+    const last = inputs.map(i => i.command === 'submit' && i.intent.kind === 'aim').lastIndexOf(true);
+    const state = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
+    const before = replayClock(state, inputs.slice(0, last), pack);
+    if (!before.ok) throw new Error(before.reason);
+    await resume(page, before.state);
+    await expect(page.locator('.boss')).toContainText('안개의 영주');
+    await page.keyboard.press('p');
+    await test.info().attach('lord', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.keyboard.press('f');
+    await page.clock.fastForward(300);
+    await expect(page.locator('.boss')).toHaveCount(0);
+    await expect(page.getByText('탈출 성공')).toHaveCount(0);
+  });
+
+  test('영주 처치 후 E로 탈출하고 첫 방문 순서를 기록한다', async ({ page }) => {
+    await resume(page, marchRoute('survey-3', 'warrior', 'silver', 'fort').checkpoints.at(-1));
+    await page.keyboard.press('p');
+    await page.keyboard.press('e');
+    await page.clock.fastForward(300);
+    await expect(page.getByRole('heading', { name: '탈출 성공' })).toBeVisible();
+    await page.clock.resume();
+    await page.getByText('시작 화면').click();
+    await page.getByText(/모험 기록 ·/).click();
+    await expect(page.locator('.adventure-history li')).toContainText('수문 요새 → 영주의 성');
+    await page.locator('.adventure-history').scrollIntoViewIfNeeded();
+    await test.info().attach('win', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+}
