@@ -268,7 +268,9 @@ export const ScenarioZoneSchema = z.object({
   encounterBudget: z.number().int().min(0).max(5).optional(),
 });
 
+const room = z.enum(['hall', 'workshop', 'camp']);
 export const ScenarioNodeSchema = z.object({
+  rooms: z.tuple([room, room]).optional(),
   adventureFlight: z.string().min(1).optional(),
   adventureLayout: z.enum(['sanctuary', 'pass', 'village']).optional(),
   id: z.string().min(1),
@@ -928,6 +930,11 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
           sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '성소는 21×22 이상, 군주와 귀환로 및 양방향 입구 하나씩이 필요합니다.');
+        }
+        if (node.rooms && (node.adventureLayout || sc.classic !== false ||
+          sc.graph.edges.filter(e => e.fromNodeId === node.id || e.bidirectional && e.toNodeId === node.id).length > 5)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].rooms`,
+            '조합형 지역은 모험 전용이며 전용 배치 없이 관문 다섯 개까지 허용합니다.');
         }
         nodeMap.set(node.id, node);
         if (node.bossEnemyId && !enemies.has(node.bossEnemyId)) {
