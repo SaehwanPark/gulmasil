@@ -17,7 +17,7 @@ it('두 모드의 주소와 모험 세션이 다섯 직업에 같은 시나리�
       const seed = 'choice';
       const query = new URLSearchParams({ mode: 'classic', scenario, hero, seed });
       const run = { classId: hero, scenarioId: scenario, seed };
-      expect(parseLaunch(query, content)).toEqual(scenario === 'mist_march' ? undefined : { mode: 'classic', ...run });
+      expect(parseLaunch(query, content)).toEqual(content.scenarios.get(scenario)?.classic === false ? undefined : { mode: 'classic', ...run });
       query.set('mode', 'adventure');
       expect(parseLaunch(query, content)).toEqual(supported ? { mode: 'adventure', ...run } : undefined);
       const session = openClockSession({
@@ -86,4 +86,23 @@ it.each([
 it('미지원 입력 버전과 팩을 거부한다', () => {
   expect(openClockSession({ ...record, version: '9.9.9' }, content, false)).toBeUndefined();
   expect(openClockSession({ ...record, contentVersion: 'unknown' }, content, false)).toBeUndefined();
+});
+
+it('전편과 연습은 모험의 세 종족으로만 시작하고 검증 팩 기록과 섞지 않는다', () => {
+  const probe = withAdventureProbe(content);
+  for (const scenarioId of ['hell_stroll', 'practice_01', 'practice_10']) {
+    for (const classId of ['goblin_archer', 'orc', 'fire_elemental']) {
+      const query = new URLSearchParams({ mode: 'classic', scenario: scenarioId, hero: classId });
+      expect(parseLaunch(query, content)).toBeUndefined();
+      query.set('mode', 'adventure');
+      expect(parseLaunch(query, content)).toMatchObject({ scenarioId, classId });
+      const run = { ...record, version: ENGINE_VERSION, scenarioId, classId, timeMs: 0, inputs: [] };
+      for (const [pack, other] of [[probe, content], [content, probe]] as const) {
+        const session = openClockSession({ ...run, contentVersion: pack.version }, pack, false);
+        if (!session) throw new Error('전장 시작 실패');
+        expect(openClockSession(session.save, other, false)).toBeUndefined();
+        expect(decodeAdventure(encodeAdventure(session.state), other)).toBeUndefined();
+      }
+    }
+  }
 });

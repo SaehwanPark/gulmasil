@@ -5,7 +5,7 @@ test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저�
   await page.goto('/?mode=classic&scenario=adventure_probe');
   await expect(page.getByRole('alert')).toBeVisible();
   const scenes = page.getByLabel('시나리오');
-  await expect(scenes.locator('option')).toHaveCount(probe ? 26 : 7);
+  await expect(scenes.locator('option')).toHaveCount(probe ? 16 : 8);
   await page.getByText('클래식', { exact: true }).click();
   await expect(scenes.locator('option')).toHaveCount(6);
   if (!probe) {
@@ -216,15 +216,16 @@ for (const [scenario, hero, goal] of [
 }
 
 test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한다', async ({ page }) => {
-  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  const prefix = process.env.VITE_GULMASIL_PROBE === '1' ? 'gulmasil:probe' : 'gulmasil';
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-1');
   await page.getByText('모험 저장', { exact: true }).click();
   await page.getByText('시작 화면').click();
-  const full = () => page.evaluate(() => localStorage.getItem('gulmasil:probe:adventure:save:v1'));
+  const full = () => page.evaluate(key => localStorage.getItem(key), prefix + ':adventure:save:v1');
   const saved = await full();
   expect(saved).toContain('full-1');
-  await page.getByLabel('시나리오').selectOption('practice_04');
+  await page.getByLabel('시나리오').selectOption('hell_stroll');
+  await page.getByLabel('전편 또는 전장 연습').selectOption('practice_04');
   await page.getByText('화염 정령', { exact: true }).click();
   await page.getByText('연습 시작', { exact: true }).click();
   await page.getByText('연습 저장', { exact: true }).click();
@@ -251,11 +252,11 @@ test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한�
 });
 
 test('전장 연습에서 사망해도 전편 저장으로 돌아온다', async ({ page }) => {
-  test.skip(process.env.VITE_GULMASIL_PROBE !== '1', '검증 팩 전용');
+  const prefix = process.env.VITE_GULMASIL_PROBE === '1' ? 'gulmasil:probe' : 'gulmasil';
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-2');
   await page.getByText('모험 저장', { exact: true }).click();
-  const full = () => page.evaluate(() => localStorage.getItem('gulmasil:probe:adventure:save:v1'));
+  const full = () => page.evaluate(key => localStorage.getItem(key), prefix + ':adventure:save:v1');
   const saved = await full();
   expect(saved).toContain('full-2');
   await page.goto('/?mode=adventure&scenario=practice_10&hero=goblin_archer&seed=heart-1');
@@ -273,4 +274,19 @@ test('전장 연습에서 사망해도 전편 저장으로 돌아온다', async 
   await page.getByText('시작 화면').click();
   await page.getByText('모험 이어하기', { exact: true }).click();
   await expect(page.getByText('오크 전사 Lv.1')).toBeVisible();
+});
+
+test('정식 목록의 지옥 마실 한 항목에서 세 종족으로 전편 또는 연습에 입장한다', async ({ page }) => {
+  test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 팩 전용');
+  await page.goto('/');
+  await page.getByLabel('시나리오').selectOption('hell_stroll');
+  await expect(page.locator('input[name=hero]')).toHaveCount(3);
+  await expect(page.getByLabel('전편 또는 전장 연습').locator('option')).toHaveCount(11);
+  await page.getByText('오크 전사', { exact: true }).click();
+  await page.getByLabel('시드').fill('release-1');
+  await page.getByText('모험 시작', { exact: true }).click();
+  await expect(page.getByText('오크 전사 Lv.1')).toBeVisible();
+  await expect(page.locator('section')).toContainText('지옥 마실 · 1/10층 · 시드 release-1');
+  await page.goto('/?mode=adventure&scenario=hell_stroll&hero=warrior');
+  await expect(page.getByRole('alert')).toBeVisible();
 });

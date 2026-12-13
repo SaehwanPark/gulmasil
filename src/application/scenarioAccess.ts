@@ -10,9 +10,14 @@ const original = ['crypt_relic', 'deep_gauntlet', 'deep_campaign'];
 const expanded = [...original, 'golden_abyss', 'forgotten_kingdom', 'seven_citadels'];
 
 /** 이전 팩이 실제로 지원했던 모험만 승격한다. 최초 두 팩은 브라우저 규칙 1 전용이다. */
-export function compatibleAdventurePack(from: string, to: string, id: string, rules: number) {
+export function compatibleAdventurePack(from: string, to: string, id: string, rules: number): boolean {
   if ((practiceStage(id) || id === 'hell_stroll' || id === 'stroll_depths' || id === 'stroll_route' || id === 'broken_gate' || id === 'ash_market') && rules < 20) return false;
   if ((id === 'bell_court' || id === 'pulse_probe') && rules < 19 || id === 'ledge_probe' && rules < 17) return false;
+  if (to === '1.1.6.3.6.1-stroll.1') {
+    if (practiceStage(id) || id === 'hell_stroll') return from === to && rules >= 21;
+    if (from !== to) return (expanded.includes(id) || id === 'mist_march') &&
+      compatibleAdventurePack(from, '1.1.6.3.6.1', id, rules);
+  }
   if (from === to) return true;
   const probes = Array.from({ length: 10 }, (_, index) => '1.1.6.3.6.1-probe.' + (index + 1));
   const prior = probes.indexOf(from);

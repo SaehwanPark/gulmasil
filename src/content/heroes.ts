@@ -6,8 +6,12 @@ export function hasStrollHeroes(id: string | undefined) {
   return id === 'hell_stroll' || id === 'stroll_depths' || id === 'stroll_route' || id === 'bell_court' || id === 'broken_gate' || id === 'ash_market';
 }
 
+export function onlyStrollHeroes(pack: ContentPack, id: string | undefined) {
+  return Boolean(practiceStage(id)) || id === 'hell_stroll' && pack.version.endsWith('-stroll.1');
+}
+
 export function heroFor(pack: ContentPack, scenarioId: string | undefined, id: string) {
-  if (practiceStage(scenarioId)) return pack.courtHeroes?.get(id);
+  if (onlyStrollHeroes(pack, scenarioId)) return pack.courtHeroes?.get(id);
   return pack.classes.get(id) ?? (hasStrollHeroes(scenarioId) ? pack.courtHeroes?.get(id) : undefined);
 }
 

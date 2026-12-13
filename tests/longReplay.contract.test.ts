@@ -49,7 +49,7 @@ it('누적 기록 및 단일 전진 한도 위반을 구분하고 원래 세션�
   expect(runClockBatch(session, [], replayLimit.timeMs + 1, pack)).toEqual({ ok: false, reason: 'trace_limit' });
   const inputs = advances(0, replayLimit.entries, 1);
   expect(runClockBatch(session, inputs, inputs.length, pack)).toEqual({ ok: false, reason: 'trace_limit' });
-  expect(session.save).toEqual(baseline);
+  expect(session.save).toEqual({ ...baseline, contentVersion: pack.version });
 });
 
 it('건수 이내라도 복원 문자열 한도를 넘는 입력은 실행 전에 거부한다', () => {

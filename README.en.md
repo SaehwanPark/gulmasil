@@ -12,7 +12,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 
 |Mode|Play and available scenarios|
 |---|---|
-|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play all seven scenarios, including four extended campaigns. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?mode=adventure).|
+|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play the original seven scenarios, including four extended campaigns. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=hell_stroll&hero=orc&seed=route-1) has three dedicated races. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?mode=adventure).|
 |Classic (클래식)|Top-down turn-based play. Choose the 12-floor campaign, either short scenario or any of the three extended campaigns. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
 
 ### Adventure controls
@@ -30,7 +30,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - Press E on stairs to walk up or down in first person. Move or look around to see the destination immediately. Reduced motion skips the transition.
 - When threats overlap, the first warning shows how many additional attacks threaten your position. Press I to compare basic melee reach, arc, time to impact and attack cycle before switching weapons.
 
-- **P or Space** starts, pauses and resumes play. Enemies act independently. Pause to queue one action. Losing focus or pointer lock also pauses the game.
+- **P** starts, pauses and resumes play. In Hell Stroll, press Space to jump and hold it while moving toward a ledge to climb. Space still pauses and resumes the original seven adventures. Enemies act independently. Pause to queue one action. Losing focus or pointer lock also pauses the game.
 - Hold WASD to move continuously relative to the camera. Combine directions to move diagonally. Look with arrows or click the view to capture the mouse. With the mouse captured, hold the left button to repeat basic attacks using your latest aim. Rangers fire the first arrow immediately. Scrolling or right-clicking stops repetition. Scroll to select a skill and right-click to use it. Right-click again to confirm an aimed skill. Switching skills cancels unconfirmed aim only. F attacks, T shoots and digits use skills. While aiming, Tab opens the tactical map, Enter confirms and Esc cancels.
 - Distant corridors and ridges show the outline of the route. Aim at a distant silhouette until “먼 적 · 조준 중” appears. Names and health appear at closer range.
 - In new Adventure runs, basic shots, firebolts, ember lances, darts and straight arrow skills follow the crosshair toward visible targets. Aim at the exposed part of a body around a corner. Walls block shots, and aiming too high or low can miss. Piercing Shot fires immediately and can hit up to four enemies.
@@ -74,9 +74,9 @@ npm run playtest   # Run paired-seed policy balance simulation
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.
 
-The [Adventure test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) runs separately and keeps its own saves and history. The public scenario list stays unchanged. Space jumps and P pauses or resumes in the ledge and magic dodge scenes and the three Hell Stroll trials. The broken gate, bell courtyard and ash market offer a goblin archer, orc warrior and fire elemental. Use E to ring the bell and again at the open north gate to escape. The three-stage trial (`stroll_route`) grants a level when you reach the courtyard. The six-stage trial (`stroll_depths`) includes the prison and mine. In the full trial (`hell_stroll`), defeat the last guardian, retrieve the power source and escape through the south gate.
+In [Hell Stroll](docs/hell-stroll/README.md), choose a goblin archer (`goblin_archer`), orc warrior (`orc`) or fire elemental (`fire_elemental`). Play the campaign (`hell_stroll`) or practice a stage (`practice_01` through `practice_10`) with starting gear and separate saves and results. Use E to lower the bridge and ring the bell. Defeat the final guardian, collect the power source, return to the entrance and press E to escape.
 
-In the test pack, `hell_stroll` links ten stages. Use `practice_01` through `practice_10` to try any stage with one of the three races. Practice saves and results are separate from the campaign.
+Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 
 Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.
 

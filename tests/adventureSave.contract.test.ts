@@ -1,8 +1,9 @@
+import { onlyStrollHeroes } from '../src/content/heroes.ts';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
-import { advanceExperimentalClock, createExperimentalClock, setExperimentalPaused, turnView } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, createExperimentalClock, setExperimentalPaused, startAdventure, turnView } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 
@@ -43,15 +44,17 @@ it('예약과 보상 정지를 보존하고 과거 기한·다른 모드·콘텐
 it('지원하는 전체 캠페인의 RNG와 직업을 보존하며 32비트 범위를 벗어난 RNG는 거부한다', () => {
   for (const scenario of content.scenarios.values()) {
     if (!scenario.adventure) continue;
-    for (const hero of content.classes.keys()) {
+    const heroes = onlyStrollHeroes(content, scenario.id) ? content.courtHeroes : content.classes;
+    if (!heroes?.size) throw new Error('시작 구성 누락');
+    for (const hero of heroes.keys()) {
       const game = createNewRun('abyss-0', content, undefined, scenario.id, hero);
-      const restored = decodeAdventure(encodeAdventure(createExperimentalClock(game), 0, 0), content);
+      const restored = decodeAdventure(encodeAdventure(startAdventure(game, content), 0, 0), content);
       expect(restored?.state.game.rng).toEqual(game.rng);
       expect(restored?.state.game.classId).toBe(hero);
     }
   }
   const game = { ...run, rng: { ...run.rng, state: -1 } };
-  expect(decodeAdventure(encodeAdventure(createExperimentalClock(game), 0, 0), content)).toBeUndefined();
+  expect(decodeAdventure(encodeAdventure(startAdventure(game, content), 0, 0), content)).toBeUndefined();
 });
 
 it('방문 경로는 복원하되 미탐험 좌표는 거부한다', () => {
