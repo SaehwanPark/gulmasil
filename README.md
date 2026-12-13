@@ -6,16 +6,20 @@
 
 **바로 플레이:** 별도 설치 없이 [GitHub Pages](https://saehwanpark.github.io/gulmasil/)에서 브라우저로 즉시 실행할 수 있습니다. (오프라인 정적 번들은 [Releases](https://github.com/SaehwanPark/gulmasil/releases)에서 내려받을 수 있습니다.)
 
-## v2.8.5에서 시작하기
+## v2.9.0에서 시작하기
 
 첫 화면은 3D 모험이 기본입니다. 플레이 방식과 직업, 시나리오, 시드를 고릅니다. 같은 런에서는 방식을 바꿀 수 없습니다. 화면의 한국어 안내와 도움말은 두 모드에서 각각 제공됩니다.
 
 |방식|플레이와 지원 범위|
 |---|---|
-|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 5직업으로 기본 12층과 단기 2종을 플레이할 수 있습니다. 장기 3종은 클래식 전용입니다. 빠르게 시작하려면 [전사로 짧은 시련 열기](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
+|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 기본 12층, 단기 2종과 장기 캠페인 3종을 모두 플레이할 수 있습니다. 빠르게 시작하려면 [전사로 짧은 시련 열기](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
 |클래식|탑다운 턴제. 기본 12층, 단기 2종과 황금의 심연·잊힌 왕국·마왕의 일곱 성채를 지원합니다. 방향키로 이동하고 M으로 메뉴와 저장을 열며 ?로 도움말을 봅니다. Shift+H로 규칙별 탐험 기록을 확인합니다.|
 
 ### 모험 조작
+
+- [황금의 심연](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss)은 20층을 돌파합니다. 장기 캠페인 세 곳 모두 I로 여분 장비를 분해하거나 보상 대신 조각을 받은 뒤 모루에서 E로 장비를 제작할 수 있습니다.
+- [잊힌 왕국](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom)은 마름모 관문 위에서 E로 경로를 고릅니다. 편도 경고를 확인하고 이동을 예약한 뒤 P로 재개하세요. I에서 발견한 관문 위치와 위험을 확인할 수 있습니다.
+- [마왕의 일곱 성채](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels)는 거점 어디에서든 E로 성채를 고릅니다. 군주 네 명을 쓰러뜨리고 마왕을 처치한 뒤 탈출하세요. 일곱 성채 정복과 강화 마왕은 선택 도전입니다.
 
 - 계단에서 E를 누르면 계단을 따라 시점이 오르내립니다. 이동하거나 시선을 돌리면 바로 도착층을 볼 수 있습니다. 동작 감소 설정에서는 이 연출을 생략합니다.
 - 위험이 겹치면 첫 경고 옆에 현재 위치를 위협하는 추가 공격 수가 표시됩니다. I로 가방을 열면 기본 근접 공격의 거리·폭·타격 시점·주기를 교체 전후로 비교할 수 있습니다.

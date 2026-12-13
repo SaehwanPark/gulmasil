@@ -40,6 +40,8 @@
 
 ## 모험 장면
 
+`campaigns-v1` ([관문과 모루](../src/adventure/crypt.ts), [적 22종의 모델·재질](../content/base/enemies.yaml), v2.9.0, #222)은 Gulmasil Authors의 자체 제작 MIT 절차적 상자 메시와 기존 모델 조합이다. 외부 파일을 추가하지 않았다.
+
 `crypt-v1` ([생성 코드](../src/adventure/crypt.ts), v1.19.0, #142)은 외부 모델 대신 Gulmasil Authors의 자체 저작 절차적 상자 메시(MIT)로 석조·횃불·계단·액터를 구성한다. [시각 청사진](v2/concept-art/README.md)은 문서 참조로만 사용한다. [Three.js 0.187.0](https://github.com/mrdoob/three.js/tree/r187)은 [MIT](../public/THREE-LICENSE.txt) 라이브러리이며 모험 진입 시만 불러온다. 현재 엔진에 문 타일이 없어 통행할 수 없는 가짜 문을 표시하지 않는다.
 
 ### 전투 연출 (#143)

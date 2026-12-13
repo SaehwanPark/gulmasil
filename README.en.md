@@ -6,16 +6,20 @@ A browser-native, open-source dungeon-crawling roguelike RPG with traditional ta
 
 **Play in Browser:** Launch directly on [GitHub Pages](https://saehwanpark.github.io/gulmasil/) with zero setup, or download a static web bundle from [Releases](https://github.com/SaehwanPark/gulmasil/releases).
 
-## Start playing v2.8.5
+## Start playing v2.9.0
 
 The start screen defaults to 3D Adventure. Choose a mode, class, scenario and seed on the start screen. The mode stays fixed for the run. The game interface is in Korean.
 
 |Mode|Play and available scenarios|
 |---|---|
-|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play the 12-floor campaign and both short scenarios. The three extended campaigns remain exclusive to Classic. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?mode=adventure).|
+|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play all six scenarios, including the three extended campaigns. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?mode=adventure).|
 |Classic (클래식)|Top-down turn-based play. Choose the 12-floor campaign, either short scenario or any of the three extended campaigns. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
 
 ### Adventure controls
+
+- [Golden Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss) spans 20 floors. In all three extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
+- In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Stand on a diamond portal and press E to choose a route. Confirm one-way trips and press P to resume.
+- In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels), press E anywhere in the hub. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
 
 - Press E on stairs to walk up or down in first person. Move or look around to see the destination immediately. Reduced motion skips the transition.
 - When threats overlap, the first warning shows how many additional attacks threaten your position. Press I to compare basic melee reach, arc, time to impact and attack cycle before switching weapons.

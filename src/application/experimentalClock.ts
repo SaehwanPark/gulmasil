@@ -290,7 +290,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       sealPending: Boolean(node?.grantsSealId && !observation.collectedSeals.includes(node.grantsSealId)),
       visiblePortals: observation.visiblePortals.map(portal => {
         const target = scenario?.graph?.nodes.find(entry => entry.id === portal.targetNodeId);
-        return { ...portal, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
+        const stage = target?.citadelId
+          ? state.game.citadelStages?.[target.citadelId] ?? observation.collectedSeals.length + 1 : undefined;
+        return { ...portal, stage, conquered: Boolean(target?.citadelId && conquered.has(target.citadelId)) };
       }),
       portalHere: observation.portalHere,
       visitedNodeIds: observation.visitedNodeIds,

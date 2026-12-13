@@ -42,6 +42,7 @@ function Routes({ view, driver }: { view: View; driver: ReturnType<typeof connec
       const warning = !portal.bidirectional && confirm === portal.id;
       return <article key={portal.id}>
         <b>{portal.label}</b> · {here ? '발밑' : portal.pos.x + ', ' + portal.pos.y}
+        {portal.stage && ' · ' + portal.stage + '단계'}
         {portal.conquered ? ' · 정복 완료' : view.visitedNodeIds.includes(portal.targetNodeId) && ' · 방문함'}
         <div>{[portal.themeHint, portal.riskHint, portal.rewardHint].filter(Boolean).join(' · ')}</div>
         {warning && <p role="alert">{portal.oneWayWarning ?? '이 관문은 일방통행입니다.'}</p>}
@@ -117,7 +118,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
       {view.currentNodeId && <Routes view={view} driver={driver}/>}
       {encounter && <>
         <h2>{encounter.name}</h2>
-        <p>{encounter.description} {encounter.riskHint}</p>
+        <p>{encounter.description} {encounter.riskHint} {encounter.rewardCategory && ' · ' + encounter.rewardCategory}</p>
         {view.encounterChoicesHere.map(choice => <button key={choice.id}
           disabled={choice.unavailable || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina}
           onClick={() => driver.field({ type: 'interact', choiceId: choice.id })}>

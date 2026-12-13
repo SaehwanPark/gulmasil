@@ -38,6 +38,13 @@ it.each(['golden_abyss', 'forgotten_kingdom', 'seven_citadels'])(
     const game = end.state.game;
     if (scenario === 'seven_citadels') {
       expect(game.collectedSeals).toHaveLength(4);
+      const throne = getCurrentFloorState(game);
+      const shrine = throne.encounters.find(entry => entry.defId === 'sc_enhanced_demon_shrine');
+      if (!shrine) throw new Error('마왕 제단 누락');
+      const cleared = createExperimentalClock({ ...game, status: 'playing', player: { ...game.player, pos: shrine.pos } });
+      expect(replayClock(cleared, [{ command: 'submit', at: 0, intent: {
+        kind: 'field', action: { type: 'interact', choiceId: 'awaken_enhanced_demon' },
+      } }], content)).toMatchObject({ ok: false, reason: 'invalid_command' });
       for (const floor of game.floors.filter(f => f.grantsSealId)) {
         const boss = content.scenarios.get(scenario)?.graph?.nodes.find(n => n.id === floor.nodeId)?.bossEnemyId;
         const death = game.eventLog.findIndex(e => e.type === 'actor_died' && e.actorId.endsWith('-boss-' + boss));
