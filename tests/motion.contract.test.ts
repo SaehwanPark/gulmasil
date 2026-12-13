@@ -112,7 +112,7 @@ it('추격 중 준비 경계를 지나 다음 걸음까지 100ms마다 전진하
 });
 
 it('시선과 이동은 독립적으로 재생하고 정지·이전 규칙에서는 시선 명령을 거부한다', () => {
-  const initial = createExperimentalClock(game);
+  const initial = createExperimentalClock(game, 15);
   const gaze = { yaw: Math.PI / 2, pitch: .25 };
   const look = { command: 'look', at: 40, ...gaze } as const;
   const inputs = clockTrace.parse([

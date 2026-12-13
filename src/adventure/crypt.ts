@@ -379,6 +379,14 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       box(x, 0.34, y, 0.13, 0.35, 0.13, 0xffc24b, true);
       box(x, 0.55, y, 0.32, 0.14, 0.32, 0xffe99c, true);
     }
+    for (const outline of view.outlines ?? []) {
+      const { x, y: z } = outline.pos;
+      const h = outline.foot - groundHeight(ground, outline.pos);
+      const s = outline.scale;
+      box(x, h + 1.12 * s, z, .34 * s, .34 * s, .34 * s, 0x91a361);
+      box(x, h + .67 * s, z, .47 * s, .6 * s, .38 * s, 0x754343);
+      for (const side of [-1, 1]) box(x + side * .12 * s, h + .2 * s, z, .16 * s, .4 * s, .21 * s, 0x473438);
+    }
     let fading = 0;
     for (const mesh of fades) mesh.count = 0;
     for (const enemy of view.visibleEnemies) {

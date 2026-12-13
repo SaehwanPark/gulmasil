@@ -1,0 +1,55 @@
+import { expect, it } from 'vitest';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { createExperimentalClock, observeExperimentalClock, startAdventure, turnView } from '../src/application/experimentalClock.ts';
+import { projectilePath } from '../src/application/projectile.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { computeFov } from '../src/engine/fov.ts';
+import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
+import { visit } from './fixtures/expedition.ts';
+import { pass } from './fixtures/pass.ts';
+
+const pack = getNodeContentPack();
+const shot = { kind: 'aim', attack: 'shoot', yaw: 0 } as const;
+
+function ridge(seed: string, y: number) {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'seven_citadels', 'ranger'), pack);
+  const { game } = visit(start, 'sc_storm_1');
+  const floor = getCurrentFloorState(game);
+  const guard = floor.enemies.find(e => e.pos.x === 14 && e.pos.y === 16);
+  if (!guard) throw new Error('고개 궁수 없음');
+  const pos = { x: 14, y };
+  const visible = computeFov(floor.map, pos, game.player.fovRadius);
+  return { ...game, visible, player: { ...game.player, pos },
+    floors: game.floors.map(f => f === floor ? { ...f, explored: visible, enemies: [guard] } : f) };
+}
+
+it.each(['storm-1', 'storm-3', 'storm-8'])('%s 고개의 8→7→8→9칸에서 공개된 몸체에 같은 직선이 닿는다', seed => {
+  for (const y of [24, 23, 24, 25]) {
+    const game = ridge(seed, y);
+    const state = createExperimentalClock(game);
+    const view = observeExperimentalClock(state, pack).observation;
+    const previous = observeExperimentalClock(createExperimentalClock(game, 15), pack).observation;
+    expect(view.tiles).toEqual(previous.tiles);
+    expect(view.visibleEnemies).toHaveLength(y === 23 ? 1 : 0);
+    if (y !== 23) expect(view.outlines).toEqual([{ pos: { x: 14, y: 16 }, foot: 2, scale: expect.any(Number) }]);
+    expect(projectilePath(previous, shot)?.targets).toHaveLength(y === 23 ? 1 : 0);
+    expect(projectilePath(view, shot)?.impacts).toHaveLength(1);
+    const result = replayClock(state, [
+      { command: 'submit', at: 0, intent: shot },
+      { command: 'look', at: 100, yaw: Math.PI, pitch: 0 },
+      { command: 'advance', at: 300 },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state.lastRangedOutcome?.outcome).toBe('hit');
+    expect(observeExperimentalClock(result.state, pack).observation.outlines).toBeUndefined();
+  }
+});
+
+it('가려진 경비병과 빈 골짜기는 공개 관찰과 미리보기가 같다', () => {
+  const state = pass(5);
+  const empty = createExperimentalClock({ ...state.game,
+    floors: state.game.floors.map(f => ({ ...f, enemies: [] })) });
+  expect(observeExperimentalClock(state, pack)).toEqual(observeExperimentalClock(empty, pack));
+  const ridge = pass(10);
+  expect(observeExperimentalClock(turnView(ridge, Math.PI, 0), pack).observation.outlines).toBeUndefined();
+});
