@@ -4,23 +4,27 @@ import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { getReforgeShardValue } from '../src/engine/index.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
-import { advanceExperimentalClock, createExperimentalClock, observeExperimentalClock } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, startAdventure, createExperimentalClock, observeExperimentalClock } from '../src/application/experimentalClock.ts';
 import { simulateAdventure } from '../tools/clockPolicy.ts';
 
 const content = getNodeContentPack();
 
-it.each(['golden_abyss', 'forgotten_kingdom', 'seven_citadels'])(
-  '%s 전사 방어형 정책이 중간 저장 복원 뒤에도 같은 시각과 사건으로 탈출한다',
-  { timeout: 30_000 }, scenario => {
-    const seed = 'audit-0';
+it.each([
+  { scenario: 'golden_abyss', rules: 8, seed: 'audit-0' },
+  { scenario: 'forgotten_kingdom', rules: 8, seed: 'audit-0' },
+  { scenario: 'seven_citadels', rules: 8, seed: 'audit-0' },
+  { scenario: 'seven_citadels', rules: 14, seed: 'storm-1' },
+] as const)(
+  '$scenario 규칙 $rules 전사 방어형 정책이 중간 저장 복원 뒤에도 같은 시각과 사건으로 탈출한다',
+  { timeout: 30_000 }, ({ scenario, seed, rules }) => {
     const hero = 'warrior';
-    const trial = simulateAdventure({ seed, hero, scenario, policy: 'defensive', delay: 0, rules: 8 }, content, 6000);
+    const trial = simulateAdventure({ seed, hero, scenario, policy: 'defensive', delay: 0, rules }, content, 6000);
     expect(trial.metrics.status).toBe('victory');
     const inputs = clockTrace.parse(trial.inputs);
     // 방향키를 누른 채 저장하면 재개 시 해제된다. 전투 입력 직전에 정지한다.
     const split = inputs.findIndex((input, i) => i > inputs.length / 2 && input.command === 'submit' && input.intent.kind === 'aim');
     expect(split).toBeGreaterThan(0);
-    const initial = createExperimentalClock(createNewRun(seed, content, undefined, scenario, hero), 8);
+    const initial = startAdventure(createNewRun(seed, content, undefined, scenario, hero), content, rules);
     const first = replayClock(initial, inputs.slice(0, split), content);
     if (!first.ok) throw new Error(first.reason);
     const restored = decodeAdventure(encodeAdventure(first.state, 0, 0), content);
