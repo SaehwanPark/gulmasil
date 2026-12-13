@@ -66,13 +66,14 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     group.setMatrixAt(group.count, matrix);
     group.setColorAt(group.count++, color.setHex(tint).lerp(impactColor, local ? highlight : 0));
   }
-  /** 논리 준비 시간 안에만 공개 궤적을 그린다. 시점을 돌려도 월드 방향은 유지한다. */
+  /** 즉발은 100ms 동안 발사 흔적만, 그 외에는 준비 시간에 공개 궤적을 그린다. 시점을 돌려도 월드 방향은 유지한다. */
   function drawShot(strike: Strike, time: number, mix: Mix) {
     const path = strike.path;
-    if (!path || time >= strike.impactAt) return;
+    const end = strike.start === strike.impactAt ? strike.start + 100 : strike.impactAt;
+    if (!path || time >= end) return;
     const shotHeight = (d: number) => path.height + path.slope * d -
       groundHeight(ground, { x: path.origin.x + path.dx * d, y: path.origin.y + path.dy * d });
-    const progress = (time - strike.start) / (strike.impactAt - strike.start);
+    const progress = (time - strike.start) / (end - strike.start);
     const head = path.distance * progress;
     const bolt = strike.cue?.[0] === 'bolt' || strike.cue?.[0] === 'lance';
     const tint = strike.cue?.[1] ?? 0xffdf96;

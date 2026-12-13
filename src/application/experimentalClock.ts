@@ -109,7 +109,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   /** 플레이어가 확인한 원거리 명중 시각. 숨은 적의 생존·위치로 갱신하지 않는다. */
@@ -120,6 +120,9 @@ export interface ExperimentalClockState {
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
   readonly air?: Air | undefined;
   readonly gripEnabled?: boolean | undefined;
+  readonly primaryHeld?: boolean | undefined;
+  /** 마지막 즉발 사격의 공개 궤적. 회복 중 시선과 별개로 연출한다. */
+  readonly shot?: { at: number; origin: Coord; height: number; yaw: number; pitch: number; distance: number } | undefined;
   readonly jumpHeld?: boolean | undefined;
   readonly steering?: { readonly yaw: number; readonly at: number } | undefined;
   readonly frozen: readonly FrozenFloor[];
@@ -154,7 +157,7 @@ function entryGaze(game: GameState, first: boolean) {
   return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 18): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 19): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -184,7 +187,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 18, gripEnabled = true) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 19, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   if (pack.scenarios.get(game.scenarioId)?.adventureCourse === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
@@ -364,6 +367,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     pendingMove: state.pendingAction?.kind === 'move',
     decisionPending: Boolean(state.game.pendingBossReward || state.lootIds),
     attack,
+    ...(state.shot && { shot: state.shot }),
+    ...(state.primaryHeld && { primaryHeld: true }),
     eventCount: state.publicEvents.length,
     pendingSkill: pending?.kind === 'ranged' && 'skillId' in pending.intent ? pending.intent.skillId : undefined,
     pendingCast: pending?.kind === 'ranged' && (pending.intent.kind === 'cast' || pending.intent.kind === 'self')
@@ -535,7 +540,7 @@ export function setExperimentalPaused(state: ExperimentalClockState, paused: boo
     const grip = state.air.grip;
     return { ...state, paused, air: { ...state.air, grip: { ...grip, resumeUntil: grip.resumeUntil ?? state.timeMs + 100 } } };
   }
-  return { ...state, paused, jumpHeld: paused ? undefined : state.jumpHeld, steering: paused ? undefined : state.steering };
+  return { ...state, paused, primaryHeld: paused ? undefined : state.primaryHeld, jumpHeld: paused ? undefined : state.jumpHeld, steering: paused ? undefined : state.steering };
 }
 
 function occupied(state: GameState, dir: Direction): boolean {
@@ -1320,7 +1325,39 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   });
 }
 
-/** 논리 시각을 정수 ms로만 전진한다. 같은 시각은 플레이어 틱, 적 틱, 이동, 플레이어 효과, 예고, 적 효과, 적 준비, 재출현, 예약 입력 순이며 각 단계는 ID 순이다. */
+/** 준비 경계마다 최신 시선으로 한 발만 시작한다. 활은 즉발하고 근접·주문은 기존 준비를 유지한다. */
+function firePrimary(state: ExperimentalClockState, content: ContentPack): ExperimentalClockState {
+  const released = { ...state, primaryHeld: undefined };
+  if (!state.gaze || state.air?.grip || state.queued || state.pendingAction) return released;
+  const { yaw, pitch } = state.gaze;
+  const kind = primaryAttack(state.game.classId).kind;
+  const intent: Direct = kind === 'ranged' ? { kind: 'aim', attack: 'shoot', yaw, pitch }
+    : kind === 'spell' ? { kind: 'aim', attack: 'skill', skillId: 'firebolt', yaw, pitch }
+      : { kind: 'aim', attack: 'melee', yaw };
+  const request = submitClockIntent(state, intent, content);
+  if (!request.ok) return released;
+  if (intent.attack !== 'shoot') return request.state;
+  const path = projectilePath(observeExperimentalClock(state, content).observation, intent);
+  if (!path) return released;
+  const { origin, height, distance } = path;
+  const at = state.timeMs;
+  return applyPlayerImpact({ ...request.state,
+    pendingAction: { kind: 'ranged', intent, start: at, impactAt: at },
+    shot: { at, origin, height, distance, yaw, pitch },
+  }, content);
+}
+
+/** 누른 상태는 예약과 달리 이동 경계를 넘어 유지한다. 연타와 해제는 이미 시작된 주기를 바꾸지 않는다. */
+export function holdPrimary(state: ExperimentalClockState, down: boolean, content: ContentPack) {
+  if (state.rules < 19) return state;
+  if (!down) return { ...state, primaryHeld: undefined };
+  if (state.paused || state.game.status !== 'playing' || state.game.pendingBossReward || state.air?.grip ||
+    state.queued || state.primaryHeld || isActorStunned(state.game.player, content)) return state;
+  const held = { ...state, primaryHeld: true };
+  return state.timeMs < state.playerReadyAt ? held : firePrimary(held, content);
+}
+
+/** 논리 시각을 정수 ms로만 전진한다. 같은 시각은 플레이어 틱, 적 틱, 이동, 플레이어 효과, 예고, 적 효과, 적 준비, 재출현, 예약 입력, 기본 공격 반복 순이며 각 단계는 ID 순이다. */
 export function advanceExperimentalClock(
   initial: ExperimentalClockState,
   targetMs: number,
@@ -1333,6 +1370,7 @@ export function advanceExperimentalClock(
   let state = initial;
   while (!state.paused && state.game.status === 'playing' && !state.game.pendingBossReward) {
     const candidates = [
+      ...(state.primaryHeld ? [{ at: Math.max(state.timeMs, state.playerReadyAt), priority: 9, id: '' }] : []),
       ...(state.steering && !state.air ? [{ at: state.steering.at, priority: 2, id: '' }] : []),
       ...(state.air ? [{ at: state.air.at, priority: 2, id: '' }] : []),
       ...(state.queued ? [{ at: Math.max(state.timeMs, state.playerReadyAt), priority: 8, id: '' }] : []),
@@ -1361,6 +1399,8 @@ export function advanceExperimentalClock(
       state = applyPlayerImpact(state, content);
     } else if (next.priority === 4) {
       state = applyTelegraphTick(state, next.id, content);
+    } else if (next.priority === 9) {
+      state = firePrimary(state, content);
     } else if (next.priority === 8) {
       state = startQueuedIntent(state, content);
     } else if (next.priority === 7) {
@@ -1398,5 +1438,5 @@ export function advanceExperimentalClock(
       isActorStunned(state.game.player, content) || state.game.currentFloor !== state.queued.floor ||
       !sameCoord(state.game.player.pos, state.queued.origin))) state = cancelClockIntent(state);
   }
-  return { ok: true, state: !state.paused && state.game.status === 'playing' && !state.game.pendingBossReward ? { ...state, timeMs: targetMs } : { ...state, steering: undefined } };
+  return { ok: true, state: !state.paused && state.game.status === 'playing' && !state.game.pendingBossReward ? { ...state, timeMs: targetMs } : { ...state, steering: undefined, primaryHeld: undefined } };
 }

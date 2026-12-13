@@ -16,7 +16,7 @@ import { didPlayerTakeDamage, projectObservation } from '../application/session.
 import type { Launch } from '../application/launch.ts';
 import {
   advanceExperimentalClock, canBufferAttack, cancelClockIntent, claimExperimentalReward, createExperimentalClock, startAdventure, observeExperimentalClock, turnView,
-  manageClock, type Management, type FieldAction, queueClockIntent, setExperimentalPaused, steer, submitClockIntent, type ClockIntent,
+  holdPrimary, manageClock, type Management, type FieldAction, queueClockIntent, setExperimentalPaused, steer, submitClockIntent, type ClockIntent,
 } from '../application/experimentalClock.ts';
 import { createSound, bearing } from './sound.ts';
 import { labMix, strikeAt, type Strike, type Mix } from './feel.ts';
@@ -173,7 +173,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary);
     const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0] : undefined;
     const focus = impact && 'index' in impact ? '먼 적 · 조준 중' : enemy ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
-    const phase = snapshot.pendingMelee || snapshot.pendingRanged ? '준비 중'
+    const phase = snapshot.pendingMelee || snapshot.pendingRanged ? (state.rules >= 19 && snapshot.primaryHeld ? '준비 중 · 방향 고정' : '준비 중')
       : snapshot.playerReadyAt > state.timeMs ? '회복 중' : '';
     const area = preview();
     scene.mark(area);
@@ -200,6 +200,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (warning) {
       sound.play('spell', mix, undefined, bearing(view.player.pos, warning.targetPos, yaw));
     }
+    const fired = snapshot.shot && snapshot.shot.at !== before.shot?.at;
+    if (fired) sound.play('bow', mix);
     if (strike && !before.attack && snapshot.attack) {
       if (strike.cue) sound.skill(strike.cue, mix, false);
       else sound.play(strike.family, mix);
@@ -225,7 +227,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       damage = `${arrow}${received.attackerName} · −${received.damage} HP`;
       sound.play('heavy', mix, 'organic', source ? bearing(view.player.pos, source.pos, yaw) : 0);
     }
-    const outcome = [snapshot.lastMeleeOutcome, snapshot.lastRangedOutcome].find(hit => hit && hit.timeMs > previous);
+    const outcome = fired ? snapshot.lastRangedOutcome : [snapshot.lastMeleeOutcome, snapshot.lastRangedOutcome].find(hit => hit && hit.timeMs > previous);
     if (outcome) {
       const event = recent.find(e => e.type === 'attacked' && e.attackerId === view.player.id);
       note = event?.type === 'attacked'
@@ -415,7 +417,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     show();
   }
+  function releasePrimary() {
+    if (state.primaryHeld) state = holdPrimary(state, false, pack);
+  }
   function command(code: string | number, dropId?: string, basic = false) {
+    if (typeof code !== 'string' || (!moves.has(code) && !code.startsWith('Arrow') && code !== 'Space')) releasePrimary();
     flight = undefined;
     if (auto) {
       auto = undefined;
@@ -567,14 +573,26 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }
   canvas.addEventListener('contextmenu', event => event.preventDefault(), options);
   canvas.addEventListener('mousedown', event => {
+    if (event.button === 0 && state.rules >= 19 && !lab && !selection && !tactical &&
+      canUseMouse() && document.pointerLockElement === canvas) {
+      auto = undefined;
+      flight = undefined;
+      state = holdPrimary(state, true, pack);
+      saved = false;
+      return refresh();
+    }
     if (event.button !== 2 || !canUseMouse() || tactical || !view.skills.length) return;
     event.preventDefault();
     command(selection ? 'Enter' : 'Digit' + (slot + 1));
+  }, options);
+  window.addEventListener('mouseup', event => {
+    if (event.button === 0) releasePrimary();
   }, options);
   canvas.addEventListener('wheel', event => {
     if (!canUseMouse() || tactical || event.ctrlKey || event.metaKey || !event.deltaY || !view.skills.length) return;
     event.preventDefault();
     flight = undefined;
+    releasePrimary();
     const count = view.skills.length;
     if (count === 1) return;
     slot = (slot + Math.sign(event.deltaY) + count) % count;
@@ -588,7 +606,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   canvas.addEventListener('click', event => {
     if (event.button !== 0 || !canUseMouse() || tactical) return;
     if (selection) return command('Enter');
-    if (document.pointerLockElement === canvas) command(primary, undefined, true);
+    if (document.pointerLockElement === canvas) {
+      if (state.rules < 19 || lab) command(primary, undefined, true);
+    }
     else canvas.requestPointerLock?.()?.catch(() => { note = '방향키로 시점을 조절하세요'; show(); });
   }, options);
   document.addEventListener('mousemove', (event) => {
@@ -604,7 +624,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function advance(elapsed: number) {
     const result = advanceExperimentalClock(state, state.timeMs + elapsed, pack);
     if (!result.ok) return pause('시계 정지');
-    const changed = result.state.air !== state.air || result.state.enemies !== state.enemies || result.state.game !== state.game || state.playerReadyAt > state.timeMs && result.state.timeMs >= state.playerReadyAt ||
+    const changed = result.state.shot !== state.shot || result.state.air !== state.air || result.state.enemies !== state.enemies || result.state.game !== state.game || state.playerReadyAt > state.timeMs && result.state.timeMs >= state.playerReadyAt ||
       !canBufferAttack(state) && canBufferAttack(result.state);
     const before = view;
     const events = state.publicEvents.length;
@@ -635,7 +655,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     while (!state.paused && !view.pendingBossReward && view.status === 'playing' && state.timeMs < target) {
       const left = target - state.timeMs;
       // 지연 프레임도 예약 시작과 효과를 각각 관찰해 준비 동작과 발동음 누락을 막는다.
-      const boundary = state.pendingAction?.impactAt ?? (state.queued ? state.playerReadyAt : target);
+      const boundary = state.pendingAction?.impactAt ?? (state.queued || state.primaryHeld ? state.playerReadyAt : target);
       const slice = Math.min(left, Math.max(1, boundary - state.timeMs));
       advance(auto ? Math.min(slice, 20, Math.max(1, state.playerReadyAt - state.timeMs)) : slice);
     }
