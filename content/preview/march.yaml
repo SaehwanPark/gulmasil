@@ -1,0 +1,14 @@
+version: 6
+scenarios:
+  - id: mist_march
+    name: 안개 너머의 영지
+    description: 변경의 마을에서 북쪽 은광의 측량도를 조사하거나 서쪽 숲에서 물레방아를 찾으세요.
+    classic: false
+    adventure: true
+    adventureAttackRecoveryMs: 1600
+    totalFloors: 10
+    relicRequired: false
+    relicFloor: 10
+    relicName: 북부 봉인
+    requiredSealsForVictory: 1
+    encounterIds: []
