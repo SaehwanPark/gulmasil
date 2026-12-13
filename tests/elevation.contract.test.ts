@@ -2,11 +2,12 @@ import { expect, it } from 'vitest';
 import { aimFloor } from '../src/adventure/aim.ts';
 import { dangerTiles, threatened } from '../src/adventure/threats.ts';
 import { arcs, contacts } from '../src/application/direct.ts';
-import { observeExperimentalClock } from '../src/application/experimentalClock.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { createExperimentalClock, observeExperimentalClock } from '../src/application/experimentalClock.ts';
 import { projectilePath } from '../src/application/projectile.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov } from '../src/engine/fov.ts';
-import { getCurrentFloorState } from '../src/engine/step.ts';
+import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { terrace } from './fixtures/terrace.ts';
 
 const pack = getNodeContentPack();
@@ -47,4 +48,38 @@ it('경사 교점이 평면보다 앞에 있고 벽 너머 바닥을 선택하�
   expect(aimFloor(ramp, east, pitch)?.x).toBeCloseTo(5);
   const tiles = ramp.tiles.map(row => row.map((t, x) => x === 5 ? 'wall' as const : t));
   expect(aimFloor({ ...ramp, tiles }, east, pitch)).toBeUndefined();
+});
+
+it.each([0, .3, .8])('사냥꾼의 기울기 %s 사격 미리보기와 300ms 실제 명중이 일치한다', slope => {
+  const ranger = createNewRun('travel-1', pack, undefined, 'deep_gauntlet', 'ranger');
+  const game = { ...state.game, classId: ranger.classId, player: { ...ranger.player, pos: view.position } };
+  const start = createExperimentalClock(game);
+  const intent = { ...shot, pitch: Math.atan(slope) };
+  const predicted = projectilePath(observeExperimentalClock(start, pack).observation, intent);
+  const result = replayClock(start, [
+    { command: 'submit', at: 0, intent }, { command: 'advance', at: 300 },
+  ], pack);
+  if (!result.ok) throw new Error(result.reason);
+  const hits = result.state.publicEvents.flatMap(e => e.type === 'attacked' ? [e.targetId] : []);
+  expect(hits).toEqual(slope === .3 ? ['guard'] : []);
+  expect(hits).toEqual(predicted?.targets.map(e => e.id));
+});
+
+it('능선 뒤의 적 유무가 조준 후보·거부 사유·공개 사건을 바꾸지 않는다', () => {
+  function behindRidge(guard: boolean) {
+    const initial = terrace(4, guard);
+    const floor = getCurrentFloorState(initial.game);
+    if (!floor.map.ground) throw new Error('검증용 단상 필요');
+    const ground = floor.map.ground.map(row => row.map((s, x) => x === 5 ? { ...s, level: 3 } : s));
+    const map = { ...floor.map, ground };
+    const visible = computeFov(map, view.position, 6);
+    const game = { ...initial.game, visible, floors: [{ ...floor, map, explored: visible }, ...initial.game.floors.slice(1)] };
+    const start = createExperimentalClock(game);
+    const before = observeExperimentalClock(start, pack).observation;
+    const rejected = replayClock(start, [{ command: 'submit', at: 0, intent: { kind: 'melee', targetId: 'guard' } }], pack);
+    const after = replayClock(start, [{ command: 'advance', at: 1200 }], pack);
+    if (!after.ok) throw new Error(after.reason);
+    return { before, rejected, events: after.state.publicEvents };
+  }
+  expect(behindRidge(true)).toEqual(behindRidge(false));
 });
