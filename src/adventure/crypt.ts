@@ -4,7 +4,7 @@ import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
-import { eyeHeight } from './aim.ts';
+import { enemyScale, eyeHeight } from '../application/projectile.ts';
 import { dangerTiles } from './threats.ts';
 import { ornaments, creature } from './ornaments.ts';
 import { createRig } from './rig.ts';
@@ -322,7 +322,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const ranged = enemy.role === 'ranged';
       const offset = lean - (ranged ? 0.035 : 0.14) * thrust / Math.hypot(dx, dy);
       const x = pos.x + dx * offset, y = pos.y + dy * offset;
-      const scale = enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
+      const scale = enemyScale(enemy);
       // 표식보다 낮게 두어 경고선이 끊기지 않게 한다.
       box(x, 0.003, y, 0.57 * scale * opacity, 0.004, 0.39 * scale, 0x382e3c);
       box(x, 0.006, y, 0.43 * scale * opacity, 0.004, 0.49 * scale, 0x382e3c);

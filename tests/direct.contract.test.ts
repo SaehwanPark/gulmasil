@@ -1,11 +1,12 @@
-import { projectilePath } from '../src/application/projectile.ts';
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
+import { openClockSession } from '../src/application/clockSession.ts';
+import { projectilePath } from '../src/application/projectile.ts';
 import { arcs, contacts } from '../src/application/direct.ts';
 import { createExperimentalClock, observeExperimentalClock } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
-import { createNewRun } from '../src/engine/step.ts';
+import { createNewRun, ENGINE_VERSION } from '../src/engine/step.ts';
 import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
 
 const pack = getNodeContentPack();
@@ -124,4 +125,22 @@ it('관통 사격은 보이는 첫 네 몸체만 순서대로 맞힌다', () => 
   ], pack);
   if (!result.ok) throw new Error(result.reason);
   expect(result.state.publicEvents.flatMap(e => e.type === 'attacked' ? [e.targetId] : [])).toEqual(['2', '4', '6', '7']);
+});
+
+it('arrow-46 입력 이력은 기록한 버전의 사거리와 상하각으로 재생한다', () => {
+  function replay(version: string, pitch: number) {
+    const session = openClockSession({
+      schema: 1, mode: 'adventure', version, contentVersion: pack.version,
+      seed: 'arrow-46', scenarioId: 'deep_gauntlet', classId: 'ranger', timeMs: 300,
+      inputs: [
+        { command: 'submit', at: 0, intent: { kind: 'aim', attack: 'shoot', yaw: 0, pitch } },
+        { command: 'advance', at: 300 },
+      ],
+    }, pack, false);
+    if (!session) throw new Error('입력 이력 복원 실패');
+    return session.state.publicEvents.filter(e => e.type === 'attacked');
+  }
+  expect(replay('2.9.0', 0)).toEqual([]);
+  expect(replay(ENGINE_VERSION, -.11)).toMatchObject([{ targetId: 'f1-goblin_archer-4' }]);
+  expect(replay(ENGINE_VERSION, -.26)).toEqual([]);
 });

@@ -1,7 +1,8 @@
 import { eyeHeight } from '../application/projectile.ts';
-export { eyeHeight };
 import { clearPath } from '../application/direct.ts';
 import type { View } from './crypt.ts';
+
+export { eyeHeight };
 
 /** 타일 경계를 순서대로 검사한다. 두 축 경계가 겹치면 양쪽 벽 모두 검사한다. */
 export function rayTile(view: View, dx: number, dy: number) {

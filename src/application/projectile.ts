@@ -5,12 +5,17 @@ import { bodyRadius } from './motion.ts';
 type View = ReturnType<typeof observeExperimentalClock>['observation'];
 export const eyeHeight = 0.86;
 
+/** 평상시 모델 크기와 조준 몸체가 공유하는 배율이다. */
+export function enemyScale(enemy: View['visibleEnemies'][number]) {
+  return enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
+}
+
 /** 수평 거리 단위로 공개 공간과 몸체 원기둥의 교차 구간을 구한다. 관통 한도에서 비행도 끝난다. */
 export function projectilePath(view: View, intent: Direct) {
   if (view.rules < 9 || intent.attack === 'melee' || (intent.attack === 'shoot' && !view.shootRange)) return undefined;
   const skill = intent.attack === 'skill' ? view.skills.find(s => s.id === intent.skillId) : undefined;
   if (intent.attack === 'skill' && !skill?.straight) return undefined;
-  const limit = skill?.aoe?.shape === 'line_pierce' ? skill.aoe.maxTargets ?? Number.MAX_SAFE_INTEGER
+  const limit = skill?.aoe?.shape === 'line_pierce' ? skill.aoe.maxTargets ?? Infinity
     : skill ? 1 : 1 + (view.weapon?.shootPierceCount ?? 0);
   const origin = view.position;
   const dx = Math.sin(intent.yaw), dy = -Math.cos(intent.yaw);
@@ -21,7 +26,7 @@ export function projectilePath(view: View, intent: Direct) {
   const reach = length * (obstruction(view.tiles, origin, end, view.visible) ?? 1);
   const hits = view.visibleEnemies.flatMap(enemy => {
     const x = enemy.pos.x - origin.x, y = enemy.pos.y - origin.y;
-    const scale = enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
+    const scale = enemyScale(enemy);
     const radius = bodyRadius * scale + 0.12;
     const along = dx * x + dy * y;
     const chord = radius ** 2 - (dy * x - dx * y) ** 2;
