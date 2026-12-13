@@ -841,9 +841,15 @@ export function isKnownHazardTile(tile: PlayerObservation['tiles'][number][numbe
   return tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap';
 }
 
+/** 모험은 높이와 엄폐까지 반영한 시야만 전달한다. */
+type Navigation = Pick<PlayerObservation, 'tiles' | 'ground' | 'mapWidth' | 'mapHeight'> & {
+  readonly player: Pick<Actor, 'pos' | 'equippedArmor'>;
+  readonly visibleEnemies: readonly Pick<Actor, 'pos'>[];
+};
+
 /** 알려진(explored) 안전한 타일만을 이용해 목표 지점까지의 경로를 계산합니다. */
 export function findKnownPath(
-  obs: PlayerObservation,
+  obs: Navigation,
   goal: Coord,
 ): Coord[] | null {
   return findPath(
@@ -895,7 +901,7 @@ export function findNearestVisiblePickupTarget(obs: PlayerObservation): Coord | 
   return candidates[0]?.pos ?? null;
 }
 
-export function findNearestExplorationTarget(obs: PlayerObservation): Coord | null {
+export function findNearestExplorationTarget(obs: Navigation): Coord | null {
   const visited = new Set<string>([`${obs.player.pos.x},${obs.player.pos.y}`]);
   const queue: Coord[] = [obs.player.pos];
 

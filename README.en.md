@@ -17,6 +17,9 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 
 ### Adventure controls
 
+- The upper left shows your weapon, armor, class attack power and defense. On the minimap, yellow shows your facing and the teal chevron suggests your next step. 탐색 points toward the edge of explored terrain.
+- In branching campaigns, open I → 지역 연결도 to review visited areas and known gates. Select an unlocked local gate for directions. Select it again or leave the area to clear it. In the Citadels hub you can depart from anywhere.
+
 - [The Mist March (안개 너머의 영지)](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=mist_march&seed=survey-3) is exclusive to Adventure. Press I in the village for a briefing. Break one seal along the road, forest or hills route. Clear the northern fort or pass, defeat the lord and escape. The survey map and four side areas are optional.
 - [Golden Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss) spans 20 floors. In all four extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
 - In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Stand on a diamond portal and press E to choose a route. Confirm one-way trips and press P to resume.

@@ -22,6 +22,7 @@ import { labMix, strikeAt, type Strike, type Mix } from './feel.ts';
 import { signalScene } from './signalScene.ts';
 import { aimFloor } from './aim.ts';
 import { previewSkill, type Preview } from '../application/skillPreview.ts';
+import { guidance, guidanceChanged } from './guidance.ts';
 import type { Coord } from '../engine/types.ts';
 import { pickTarget } from './target.ts';
 import { getBrowserContentPack } from '../content/browserPack.ts';
@@ -36,6 +37,8 @@ const roles = { melee: '근접', ranged: '원거리', charger: '돌진', summone
 const moves = new Map([['KeyW', 0], ['KeyD', 2], ['KeyS', 4], ['KeyA', 6]]);
 export interface Hud {
   view: View;
+  pin: string | undefined;
+  guide: ReturnType<typeof guidance>;
   trail: ReturnType<typeof createExperimentalClock>['trail'];
   fixture: boolean;
   packOpen: boolean;
@@ -87,6 +90,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let state = restored?.state ?? setExperimentalPaused(startAdventure(run, pack), true);
   let snapshot = observeExperimentalClock(state, pack);
   let view = snapshot.observation;
+  let pin: string | undefined;
+  const directions = () => guidance(view, pin);
+  let guide = directions();
   let yaw = restored?.yaw ?? (fixture || view.ground || demo && !lab ? 0 : -step);
   let pitch = restored?.pitch ?? (fixture ? -0.28 : view.ground && view.isHub ? .09 : defaultPitch);
   let reactions: Reactions = new Map();
@@ -169,7 +175,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state.timeMs >= strike.impactAt && state.timeMs < strike.impactAt + 100);
     const hurt = !mix.off.includes('flash') && mix.level > 0.35 && !state.paused && view.status === 'playing'
       ? Math.max(0, (damageUntil - state.timeMs - 200) / 350) : 0;
-    publish({ view, trail: state.trail, slot, saved, settings, flash, hurt, packOpen, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
+    publish({ view, pin, guide, trail: state.trail, slot, saved, settings, flash, hurt, packOpen, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
   }
   function refresh(redraw = true) {
     const old = view;
@@ -177,6 +183,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const previous = snapshot.timeMs;
     snapshot = observeExperimentalClock(state, pack);
     view = snapshot.observation;
+    if (old.currentFloor !== view.currentFloor) pin = undefined;
+    if (guidanceChanged(old, view)) guide = directions();
     if (!view.skills[slot]) slot = 0;
     strike = strikeAt(before, snapshot, strike, walks);
     walks = settings.reduced || state.rules >= 3 ? new Map() : trackWalks(old, view, walks, state.timeMs);
@@ -670,6 +678,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     refresh();
   }
   return { command, save, configure, manage, limitBag, loot, field(action: FieldAction) { reserve({ kind: 'field', action }); },
+    markPortal(id: string) {
+      pin = pin === id ? undefined : id;
+      guide = directions();
+      show();
+    },
     revisit(portalId: string) {
       reserve({ kind: 'portal', action: { type: 'travel_portal', portalId } });
     },

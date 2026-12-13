@@ -39,7 +39,9 @@ test('세 지도에서 미확인 입구를 숨기고 조준 취소 후 시점으
   await page.keyboard.press('p');
   await expect(page.locator('canvas')).toBeFocused();
   await expect(page.getByRole('img', { name: /지도 10, 19/ })).toBeVisible();
+  await expect(page.locator('.mini small')).toContainText('탐색');
   await page.keyboard.press('2');
+  await expect(page.locator('.mini small')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '전술 지도 Tab' })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.locator('.tactical')).toBeVisible();
@@ -50,6 +52,29 @@ test('세 지도에서 미확인 입구를 숨기고 조준 취소 후 시점으
   await page.keyboard.press('Escape');
   await page.keyboard.press('p');
   await expect(page.locator('canvas')).toBeFocused();
+});
+
+test('방문지 연결도에서 귀환 안내만 선택하고 이동 없이 해제한다', async ({ page }) => {
+  const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
+  await resume(page, visit(start, 'road', pack));
+  await page.keyboard.press('i');
+  const graph = page.locator('.connections');
+  await graph.locator('summary').click();
+  await expect(graph.locator('[aria-current]')).toContainText('북쪽 가도');
+  await expect(graph).not.toContainText('옛 수로');
+  const home = graph.getByRole('button', { name: /변경의 마을/ });
+  await home.focus();
+  await page.keyboard.press('Enter');
+  await expect(home).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mini small')).toContainText(/북동 · 변경의 마을/);
+  await expect(page.locator('header')).toContainText('북쪽 가도');
+  await page.keyboard.press('i');
+  await graph.locator('summary').click();
+  await home.click();
+  await expect(home).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mini small')).toContainText('탐색');
 });
 
 for (const [id, road, choice] of [

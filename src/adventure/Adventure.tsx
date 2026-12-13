@@ -40,28 +40,35 @@ function interaction(view: Hud['view']) {
   return '';
 }
 
-function MapPanel({ view, facing, trail }: Hud) {
+function MapPanel({ view, facing, trail, guide, aiming, settings }: Hud) {
   const { x, y } = view.player.pos;
   const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
   visited.add(x + ',' + y);
   const known = (p: { x: number; y: number }) => visited.has(Math.round(p.x) + ',' + Math.round(p.y));
-  return <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={`지도 ${x}, ${y} · ${compass[facing]}쪽`}>
-    {view.tiles.map((row, j) => row.map((tile, i) => {
-      if (tile === 'unknown' || !known({ x: i, y: j }) || Math.abs(i - x) > 6 || Math.abs(j - y) > 6) return null;
-      const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
-      return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
-    }))}
-    {view.visiblePortals.filter(p => !view.campaign || known(p.pos)).map(({id, pos, conquered, bossLocked, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
-      d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || bossLocked || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
-    {view.forge && <text x={view.forge.x} y={view.forge.y + .9} fontSize="1" fill="#ff9056">⚒</text>}
-    {view.encounters.filter(known).map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
-    {view.visibleRelicPos && known(view.visibleRelicPos) && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}
-    {view.shop && known(view.shop) && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
-    {view.loot.filter(item => known(item.pos)).map(({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
-    {dangerTiles(view).filter(known).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
-    {view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
-    <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
-  </svg>;
+  const hint = aiming ? undefined : guide;
+  const angle = hint?.step ? Math.atan2(hint.step.x - x, y - hint.step.y) * 180 / Math.PI : 0;
+  return <div className="mini">
+    <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={`지도 ${x}, ${y} · ${compass[facing]}쪽`}>
+      {view.tiles.map((row, j) => row.map((tile, i) => {
+        if (tile === 'unknown' || !known({ x: i, y: j }) || Math.abs(i - x) > 6 || Math.abs(j - y) > 6) return null;
+        const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
+        return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
+      }))}
+      {view.visiblePortals.filter(p => !view.campaign || known(p.pos)).map(({id, pos, conquered, bossLocked, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
+        d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || bossLocked || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
+      {view.forge && <text x={view.forge.x} y={view.forge.y + .9} fontSize="1" fill="#ff9056">⚒</text>}
+      {view.encounters.filter(known).map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
+      {view.visibleRelicPos && known(view.visibleRelicPos) && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}
+      {view.shop && known(view.shop) && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
+      {view.loot.filter(item => known(item.pos)).map(({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
+      {dangerTiles(view).filter(known).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
+      {view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
+      {hint?.step && <path transform={`translate(${x + .5} ${y + .5}) rotate(${angle})`}
+        d="M-.85 -1.95L0 -2.7 .85 -1.95 .85 -1.45 0 -2.05 -.85 -1.45Z" fill="#7ffff4" stroke="#10282f" strokeWidth=".13"/>}
+      <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
+    </svg>
+    {hint && <small>{hint.step ? compass[(Math.round(angle / 45) + 8) % 8] : keyName(settings, 'KeyI')} · {hint.label}</small>}
+  </div>;
 }
 
 const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'KeyO', 'KeyR', 'KeyI', 'KeyE', 'KeyF', 'KeyP'] as const;
@@ -97,28 +104,36 @@ export default function Adventure({ launch }: { launch: Launch }) {
     {error && <section>WebGL 2를 사용할 수 없습니다. <a href="?">시작 화면</a></section>}
     {hud && view && player && <>
       {hud.hurt > 0 && <div aria-hidden="true" className="wound" style={{ opacity: hud.hurt }}/>}
-      <aside>
-        <b>{view.className} Lv.{view.level}</b>　HP {player.hp} / {player.maxHp}
-        <div><div style={{ width: `${100 * player.hp / player.maxHp}%` }}/></div>
-        <span>MP {player.mana}</span>　<em>ST {player.stamina}</em>
-        {player.statuses.length > 0 && <ul className="conditions" aria-label="상태 효과">
-          {player.statuses.map(({ statusId, remainingTurns }) => {
-            const status = getBrowserContentPack().statuses.get(statusId);
-            const buff = status && status.defenseBonus > 0;
-            return <li key={statusId} data-buff={buff}>
-              {buff ? '↑ 강화' : '↓ 약화'} {status?.name ?? statusId} · {remainingTurns}틱
-            </li>;
-          })}
-        </ul>}
-      </aside>
+      <div className="vitals">
+        <aside>
+          <b>{view.className} Lv.{view.level}</b>　HP {player.hp} / {player.maxHp}
+          <div><div style={{ width: `${100 * player.hp / player.maxHp}%` }}/></div>
+          <span>MP {player.mana}</span>　<em>ST {player.stamina}</em>
+          <dl className="loadout">
+            <dt>무기</dt><dd>{view.weapon?.name ?? '맨손'}</dd>
+            <dt>{{ melee: '근접', ranged: '원거리', spell: '마법' }[view.combat.attackKind]} 공격</dt><dd>{view.combat.power}</dd>
+            <dt>방어구</dt><dd>{view.armor?.name ?? '없음'}</dd>
+            <dt>방어</dt><dd>{view.combat.defense}</dd>
+          </dl>
+          {player.statuses.length > 0 && <ul className="conditions" aria-label="상태 효과">
+            {player.statuses.map(({ statusId, remainingTurns }) => {
+              const status = getBrowserContentPack().statuses.get(statusId);
+              const buff = status && status.defenseBonus > 0;
+              return <li key={statusId} data-buff={buff}>
+                {buff ? '↑ 강화' : '↓ 약화'} {status?.name ?? statusId} · {remainingTurns}틱
+              </li>;
+            })}
+          </ul>}
+        </aside>
+        {hud.damage && <div className="incoming">{hud.damage}</div>}
+        <ThreatHud {...hud}/>
+      </div>
       <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId ? view.zoneName : biome + '　' + view.currentFloor + '층'}
         {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
         <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s</small>
       </header>
       {hud.fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
       <MapPanel {...hud}/>
-      <ThreatHud {...hud}/>
-      {hud.damage && <div className="incoming">{hud.damage}</div>}
       {!hud.paused && (hud.focus || hud.phase) && <div className="reticle-info">
         {hud.phase && hud.focus && <div className="combat-target">{hud.focus}</div>}
         <div className="aim">{hud.phase || hud.focus}</div>
