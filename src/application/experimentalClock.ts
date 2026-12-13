@@ -1,3 +1,4 @@
+import { enterLedge } from './ledge.ts';
 import { lowerStairs } from './rooms.ts';
 import { campaignMap, journal, routeGraph } from './journal.ts';
 import { supportsMode } from './scenarioAccess.ts';
@@ -115,6 +116,8 @@ export interface ExperimentalClockState {
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
+  /** 절대 발 고도(칸), 수직 속도(칸/초), 다음 물리 갱신 시각(ms). */
+  readonly air?: { readonly foot: number; readonly speed: number; readonly at: number } | undefined;
   readonly steering?: { readonly yaw: number; readonly at: number } | undefined;
   readonly frozen: readonly FrozenFloor[];
   readonly game: GameState;
@@ -180,6 +183,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
 export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 17) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
+  if (pack.scenarios.get(game.scenarioId)?.adventureCourse === 'ledge') return createExperimentalClock(enterLedge(game), rules);
   return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
 }
 
@@ -281,7 +285,7 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
     const pos = enemyCenter(state, enemy);
     const foot = groundHeight(floor.map.ground, pos) + liftOf(enemy);
     const outline = { pos, foot, scale: enemyScale(enemy) };
-    return seesOutline(floor.map, origin, gaze, outline) ? [{ id: enemy.id, outline }] : [];
+    return seesOutline(floor.map, origin, gaze, outline, state.air?.foot) ? [{ id: enemy.id, outline }] : [];
   });
 }
 
@@ -314,21 +318,22 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const canAim = canAct || active && canBufferAttack(state);
   const origin = playerCenter(state);
   const keep = visibleKeep(state);
+  const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(observation.ground, origin) : 0);
   const seen = observation.visibleEnemies.filter(enemy => {
     const tile = cell(enemyCenter(state, enemy));
-    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eyeHeight, 1.29 + liftOf(enemy));
+    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eye, 1.29 + liftOf(enemy));
   });
   const known = new Set(seen.map(e => e.id));
   const outlines = distantActors(state, origin, known).map(entry => entry.outline);
   const floor = getCurrentFloorState(state.game);
-  const sight = outlines.length ? sightLane(floor.map, origin, outlines) : [];
+  const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
   const meleeTargets = canAim
     ? seen.filter(enemy => {
       if (!observation.ground) return directionBetween(state.game.player.pos, enemy.pos) !== null;
       const pos = enemyCenter(state, enemy);
       const yaw = Math.atan2(pos.x - origin.x, origin.y - pos.y);
-      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, lift: liftOf(enemy) }], observation.ground).length;
+      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, lift: liftOf(enemy) }], observation.ground, state.air?.foot).length;
     }).map(enemy => enemy.id)
     : [];
   const pending = state.pendingAction;
@@ -368,6 +373,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
+      ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
       ...(outlines.length && { outlines, sight }),
       ...(state.rules >= 17 && { searchUntil: searchDeadline(state) }),
@@ -501,7 +507,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         return { ...sk, straight, requiresLos: definition?.requiresLos ?? true };
       }),
       rangedChoices: canAim ? rangedChoices(observation).filter(choice => known.has(choice.targetId)) : [],
-      legalActions: canAct
+      legalActions: canAct && !state.air
         ? observation.legalActions.filter((entry) => ['move', 'ascend', 'descend', 'pickup', 'use_exit', 'travel_portal'].includes(entry.kind)).map(({ action, kind }) => ({ action, kind }))
         : [],
     },
@@ -534,6 +540,7 @@ export function submitExperimentalMove(
   if (state.queued || state.pendingAction || state.timeMs < state.playerReadyAt) return { ok: false, reason: 'busy' };
   const target = offsetCoord(state.game.player.pos, dir);
   const isVisible = Boolean(state.game.visible[target.y]?.[target.x]);
+  if (state.air) return { ok: false, reason: 'unavailable' };
   if (isVisible && occupied(state.game, dir)) return { ok: false, reason: 'blocked' };
   if (state.rules >= 6) {
     if (isActorStunned(state.game.player, content)) return { ok: false, reason: 'cannot_rest_in_danger' };
@@ -604,7 +611,7 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
     if ('id' in hit) return [{ id: hit.id, pos: hit.pos }];
     const actor = distant[hit.index];
     return actor ? [{ id: actor.id, pos: actor.outline.pos }] : [];
-  }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground);
+  }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground, view.foot);
   const first = targets[0];
   if (!first) return undefined;
   const count = path?.impacts.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : 1);
@@ -634,6 +641,7 @@ function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastI
 export function submitClockIntent(
   state: ExperimentalClockState, intent: ClockIntent, content: ContentPack,
 ): ReturnType<typeof submitExperimentalMove> {
+  if (state.air && intent.kind !== 'aim') return { ok: false, reason: 'unavailable' };
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
   // 높이가 있는 지도에서는 대상 ID 명령도 준비 시점에 방향을 확정한다.
   if ('targetId' in intent && getCurrentFloorState(state.game).map.ground) {
@@ -642,7 +650,7 @@ export function submitClockIntent(
     if (!target) return { ok: false, reason: 'no_target' };
     if (intent.kind === 'melee' && !view.meleeTargets.includes(target.id)) return { ok: false, reason: 'out_of_range' };
     const dx = target.pos.x - view.position.x, dy = target.pos.y - view.position.y;
-    const rise = (target.lift ?? 0) + groundHeight(view.ground, target.pos) - groundHeight(view.ground, view.position);
+    const rise = (target.lift ?? 0) + groundHeight(view.ground, target.pos) - (view.foot ?? groundHeight(view.ground, view.position));
     const yaw = Math.atan2(dx, -dy), pitch = Math.atan2(rise, Math.hypot(dx, dy));
     return submitClockIntent(state, intent.kind === 'skill'
       ? { kind: 'aim', attack: 'skill', skillId: intent.skillId, yaw, pitch }
@@ -1088,7 +1096,9 @@ function observePrey(state: ExperimentalClockState, enemy: GameState['player'], 
   const center = enemyCenter(state, enemy);
   const distance = Math.hypot(player.x - center.x, player.y - center.y);
   const { tiles, ground } = getCurrentFloorState(state.game).map;
-  if (distance <= enemy.fovRadius && clearPath(tiles, center, player) && exposed(ground, center, player, eyeHeight + liftOf(enemy))) {
+  const lift = state.air ? state.air.foot - groundHeight(ground, player) : 0;
+  if (distance <= enemy.fovRadius && clearPath(tiles, center, player) &&
+    exposed(ground, center, player, eyeHeight + liftOf(enemy), 1.29 + lift)) {
     return { at: state.timeMs, pos: cell(player) };
   }
   if (last?.impact) return state.timeMs - last.at < searchMs && !sameCoord(last.pos, center) ? last : undefined;
@@ -1114,7 +1124,7 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
   if (definition?.summonEnemyId && (enemy.summonCount ?? 0) < 2 && !enemy.cooldowns.summon &&
     (definition.role === 'summoner' || (enemy.bossPhase ?? 1) >= 2)) return null;
   const ground = floor.map.ground;
-  const slope = ranged && ground ? (groundHeight(ground, player) + 1.2 -
+  const slope = ranged && ground ? ((state.air?.foot ?? groundHeight(ground, player)) + 1.2 -
     groundHeight(ground, enemy.pos) - eyeHeight) / distance : undefined;
   const aim = { yaw: Math.atan2(dx, -dy), ranged, ...(slope !== undefined && { slope }) };
   return enemyConnects(state, enemy, aim) ? aim : null;
@@ -1123,12 +1133,14 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
 function enemyConnects(state: ExperimentalClockState, enemy: GameState['player'], aim: Windup) {
   const floor = getCurrentFloorState(state.game);
   const shape = aim.ranged ? { reach: enemy.rangedRange ?? 0, halfAngle: 0 } : arcs.sword;
-  const target = { id: state.game.player.id, pos: playerCenter(state) };
   const { tiles, ground } = floor.map;
+  const pos = playerCenter(state);
+  const lift = state.air ? state.air.foot - groundHeight(ground, pos) : 0;
+  const target = { id: state.game.player.id, pos, lift };
   if (ground && aim.ranged && aim.slope !== undefined) {
     const distance = Math.hypot(target.pos.x - enemy.pos.x, target.pos.y - enemy.pos.y);
     const height = groundHeight(ground, enemy.pos) + eyeHeight + distance * aim.slope - groundHeight(ground, target.pos);
-    if (height < 0 || height > 1.3 || !exposed(ground, enemy.pos, target.pos, eyeHeight, height)) return false;
+    if (height < lift || height > lift + 1.3 || !exposed(ground, enemy.pos, target.pos, eyeHeight, height)) return false;
   }
   return contacts(tiles, enemy.pos, aim.yaw, shape, [target], ground).length !== 0;
 }
@@ -1250,18 +1262,35 @@ function applyTelegraphTick(state: ExperimentalClockState, id: string, content: 
 }
 
 function applyMotion(state: ExperimentalClockState, content: ContentPack): ExperimentalClockState {
-  const input = state.steering;
-  if (!input || isActorStunned(state.game.player, content)) return { ...state, steering: undefined };
+  const input = isActorStunned(state.game.player, content) ? undefined : state.steering;
+  if (!input && !state.air) return { ...state, steering: undefined };
   const from = state.position ?? state.game.player.pos;
-  const position = stride(state.game, from, input.yaw);
-  if (state.rules >= 6 && getCurrentFloorState(state.game).enemies.some(enemy => {
+  const floor = getCurrentFloorState(state.game);
+  const ground = floor.map.ground;
+  const ledge = content.scenarios.get(state.game.scenarioId)?.adventureCourse === 'ledge';
+  const foot = state.air?.foot ?? groundHeight(ground, from);
+  const at = state.timeMs + motionMs;
+  const steering = input && { ...input, at };
+  let position = input ? stride(state.game, from, input.yaw, ledge ? foot : undefined) : from;
+  if (state.rules >= 6 && floor.enemies.some(enemy => {
     const body = enemyCenter(state, enemy);
     return enemy.hp > 0 && Math.hypot(body.x - position.x, body.y - position.y) < 2 * bodyRadius;
-  })) return { ...state, steering: { ...input, at: state.timeMs + motionMs } };
-  const next = { ...state, position, steering: { ...input, at: state.timeMs + motionMs } };
+  })) position = from;
+  const level = groundHeight(ground, position);
+  if (ledge && !state.air && foot - level > .5 && input &&
+    Math.cos(input.yaw - (state.gaze?.yaw ?? 0)) < -1e-8) return { ...state, steering };
+  // 단차를 벗어난 시각부터 고정된 물리 간격으로 중력 14칸/초²을 적분한다.
+  let air = state.air;
+  if (air) {
+    const dt = motionMs / 1000;
+    const speed = air.speed - 14 * dt;
+    const height = foot + (speed + air.speed) * dt / 2;
+    air = height > level ? { foot: height, speed, at } : undefined;
+  } else if (ledge && foot - level > .25) air = { foot, speed: 0, at };
+  const next = { ...state, position, steering, ...(ledge && { air }) };
   const to = cell(position);
-  if (sameCoord(to, state.game.player.pos)) return next;
-  const game = crossCell(state.game, to);
+  if (sameCoord(to, state.game.player.pos) && (!state.air || air)) return next;
+  const game = crossCell(state.game, to, Boolean(air));
   const events = game.eventLog.slice(state.game.eventLog.length);
   return syncPlayerTimers(state, {
     ...next, game,
@@ -1282,7 +1311,8 @@ export function advanceExperimentalClock(
   let state = initial;
   while (!state.paused && state.game.status === 'playing' && !state.game.pendingBossReward) {
     const candidates = [
-      ...(state.steering ? [{ at: state.steering.at, priority: 2, id: '' }] : []),
+      ...(state.steering && !state.air ? [{ at: state.steering.at, priority: 2, id: '' }] : []),
+      ...(state.air ? [{ at: state.air.at, priority: 2, id: '' }] : []),
       ...(state.queued ? [{ at: Math.max(state.timeMs, state.playerReadyAt), priority: 8, id: '' }] : []),
       { at: state.resourceTickAt, priority: 0, id: '' },
       ...state.statusTicks.map((timer) => ({ at: timer.at, priority: 0, id: '' })),
@@ -1297,6 +1327,7 @@ export function advanceExperimentalClock(
     const next = candidates[0];
     if (!next || next.at > targetMs) break;
     const previousGame = state.game;
+    const wasAirborne = Boolean(state.air);
     state = { ...state, timeMs: next.at };
     if (next.priority === 0) {
       state = applyPlayerTick(state, content);
@@ -1327,7 +1358,7 @@ export function advanceExperimentalClock(
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
     }
-    if (previousGame.currentFloor !== state.game.currentFloor || !sameCoord(previousGame.player.pos, state.game.player.pos)) {
+    if (!state.air && (wasAirborne || previousGame.currentFloor !== state.game.currentFloor || !sameCoord(previousGame.player.pos, state.game.player.pos))) {
       if (state.rules >= 10 && state.game.status === 'playing' && !state.game.pendingBossReward) {
         state = collectOnEntry(state, content);
       }

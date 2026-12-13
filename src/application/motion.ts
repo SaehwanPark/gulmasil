@@ -13,16 +13,17 @@ export function cell(point: Coord): Coord {
 }
 
 /** 벽은 중심 ±0.5의 사각형, 액터는 원이다. 적이 차지한 칸은 상호작용용으로도 비워 둔다. */
-export function fits(game: GameState, point: Coord) {
+export function fits(game: GameState, point: Coord, foot?: number): boolean {
   const floor = getCurrentFloorState(game);
   const center = cell(point);
   const { tiles, ground } = floor.map;
   const surface = ground?.[center.y]?.[center.x];
-  if (surface && !headroom(surface)) return false;
+  if (surface && (!headroom(surface) || foot !== undefined &&
+    (surface.level > foot + .25 || surface.ceiling !== null && foot + 1.3 > surface.ceiling))) return false;
   for (let y = center.y - 1; y <= center.y + 1; y++) {
     for (let x = center.x - 1; x <= center.x + 1; x++) {
       const tile = floor.map.tiles[y]?.[x];
-      if (tile && tile !== 'wall' && (!ground || x === center.x && y === center.y ||
+      if (tile && tile !== 'wall' && (!ground || foot !== undefined || x === center.x && y === center.y ||
         groundWaypoint(tiles, ground, center, { x, y }, 0, game.player.equippedArmor?.buoyant))) continue;
       const dx = Math.max(0, Math.abs(point.x - x) - 0.5);
       const dy = Math.max(0, Math.abs(point.y - y) - 0.5);
@@ -34,27 +35,29 @@ export function fits(game: GameState, point: Coord) {
 }
 
 /** 축별로 벽을 따라 미끄러진다. 대각선 속도는 직선과 동일하다. */
-export function stride(game: GameState, from: Coord, yaw: number): Coord {
+export function stride(game: GameState, from: Coord, yaw: number, foot?: number): Coord {
   const dx = Math.sin(yaw) * motionMs / 300;
   const dy = -Math.cos(yaw) * motionMs / 300;
   const next = { x: from.x + dx, y: from.y + dy };
-  if (fits(game, next)) return next;
+  if (fits(game, next, foot)) return next;
   const horizontal = { x: next.x, y: from.y };
   const vertical = { x: from.x, y: next.y };
   const axes = Math.abs(dx) > Math.abs(dy) ? [horizontal, vertical] : [vertical, horizontal];
-  return axes.find(point => fits(game, point)) ?? from;
+  return axes.find(point => fits(game, point, foot)) ?? from;
 }
 
-/** 새 칸에 들어갈 때만 지형·시야와 공개 이동 사건을 갱신한다. */
-export function crossCell(game: GameState, to: Coord): GameState {
+/** 공중 진입은 구름만, 같은 칸에 착지하면 이동 사건 없이 지면 효과만 적용한다. */
+export function crossCell(game: GameState, to: Coord, airborne = false): GameState {
   const floor = getCurrentFloorState(game);
   const tile = floor.map.tiles[to.y]?.[to.x];
   if (!tile || tile === 'wall') throw new Error('이동 가능한 지형이 필요합니다');
-  const events: GameEvent[] = [{ type: 'moved', actorId: game.player.id, from: game.player.pos, to }];
+  const landing = sameCoord(game.player.pos, to);
+  const events: GameEvent[] = landing ? [] : [{ type: 'moved', actorId: game.player.id, from: game.player.pos, to }];
   const floats = game.player.equippedArmor?.buoyant && floor.map.ground?.[to.y]?.[to.x]?.crossing;
-  const { actor, lethalCause } = applyTerrainEffectDetailed({ ...game.player, pos: to }, floats ? 'floor' : tile, events);
+  const skip = floats || (tile === 'poison_cloud' ? landing : airborne);
+  const { actor, lethalCause } = applyTerrainEffectDetailed({ ...game.player, pos: to }, skip ? 'floor' : tile, events);
   const visible = computeFov(floor.map, to, actor.fovRadius);
-  const turn = game.turn + 1;
+  const turn = landing ? game.turn : game.turn + 1;
   if (lethalCause) events.push(
     { type: 'actor_died', actorId: actor.id, actorName: actor.name, byActorId: 'terrain' },
     { type: 'defeat_slain', turn },

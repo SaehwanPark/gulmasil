@@ -1,6 +1,7 @@
 import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/step.ts';
-import { cell, fits } from './motion.ts';
+import { groundHeight } from '../engine/elevation.ts';
+import { cell, fits, motionMs } from './motion.ts';
 import { sameCoord } from '../engine/types.ts';
 import { z } from 'zod';
 import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
@@ -40,6 +41,7 @@ const snapshot = z.strictObject({
   distantHitAt: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
+  air: z.strictObject({ foot: z.number().positive().max(1), speed: z.number().min(-6).max(0), at }).optional(),
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
   ...schedule, timeMs: at, playerReadyAt: at, resourceTickAt: at, statusTicks: ticks, cooldownTicks: ticks,
   frozen: z.array(frozen), publicEvents: z.array(GameEventSchema), paused: z.literal(true),
@@ -142,8 +144,12 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     entry.windup !== undefined && (parsed.data.rules < 4 || entry.phase !== 'impact')))) return undefined;
   if (parsed.data.rules < 3 && (clock.queued?.intent.kind === 'aim' ||
     clock.pendingAction?.kind === 'ranged' && clock.pendingAction.intent.kind === 'aim')) return undefined;
+  const ledge = scenario.adventureCourse === 'ledge';
+  const level = groundHeight(game.floors[game.currentFloor - 1]?.map.ground, clock.position ?? game.player.pos);
+  if (clock.air && (!ledge || !clock.position || clock.air.at <= time || clock.air.at > time + motionMs ||
+    clock.air.foot <= level || clock.lootIds)) return undefined;
   if (clock.position && (parsed.data.rules < 3 || !sameCoord(cell(clock.position), game.player.pos) ||
-    !fits(game, clock.position))) return undefined;
+    !fits(game, clock.position, ledge ? clock.air?.foot ?? level : undefined))) return undefined;
   if (clock.trail?.some(({ depth, x, y }) => {
     const floor = game.floors[depth - 1];
     return !floor?.explored[y]?.[x] || floor.map.tiles[y]?.[x] === 'wall';
