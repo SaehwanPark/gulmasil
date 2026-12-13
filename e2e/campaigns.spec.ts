@@ -21,7 +21,9 @@ test('잊힌 왕국의 편도 경고는 취소할 수 있고 확정 뒤 재개�
   const game = createNewRun('audit-0', getNodeContentPack(), undefined, 'forgotten_kingdom');
   const gate = game.floors[0]?.portals?.find(p => p.targetNodeId === 'fk_mine_1');
   if (!gate?.oneWayWarning) throw new Error('광산 경고 누락');
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await loadAt(page, game, 1, gate.pos);
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('e');
   const route = page.getByRole('article').filter({ hasText: '발밑' });
   await route.getByText('편도 경로 확인').click();
@@ -32,6 +34,7 @@ test('잊힌 왕국의 편도 경고는 취소할 수 있고 확정 뒤 재개�
   await route.getByText('편도 이동 확정').click();
   await expect(page.locator('header')).toContainText('왕국 입구');
   await page.keyboard.press('p');
+  await page.clock.fastForward(350);
   await expect(page.locator('header')).toContainText('버려진 광산 상층');
 });
 

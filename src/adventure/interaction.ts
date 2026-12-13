@@ -2,10 +2,16 @@ import type { ClockIntent } from '../application/experimentalClock.ts';
 import type { View } from './crypt.ts';
 import { lockReason } from './guidance.ts';
 
+type Interaction = { label: string } & (
+  | { kind: 'direct'; intent: ClockIntent }
+  | { kind: 'oneWay'; intent: Extract<ClockIntent, { kind: 'portal' }> }
+  | { kind: 'choices' | 'pack' | 'locked' }
+);
+
 /** HUD와 조사 입력이 같은 대상을 가리킨다. 편도 이동은 경고를 읽고 별도로 확정한다. */
-export function interaction(view: View): { label: string; intent?: ClockIntent; confirm?: ClockIntent; blocked?: string } {
+export function interaction(view: View): Interaction {
   if (view.relicHere) return {
-    label: view.court ? '종 울리기' : view.street === 'bridge' ? '도개교 내리기' : '유물 회수',
+    kind: 'direct', label: view.court ? '종 울리기' : view.street === 'bridge' ? '도개교 내리기' : '유물 회수',
     intent: { kind: 'pickup' },
   };
   if (view.encounterHere) {
@@ -15,33 +21,33 @@ export function interaction(view: View): { label: string; intent?: ClockIntent; 
       const hp = choice.hpCost ? ' · HP −' + choice.hpCost : '';
       const stamina = choice.staminaCost ? ' · ST −' + choice.staminaCost : '';
       return {
-        label: view.encounterHere.name + ' · ' + choice.label + hp + stamina,
+        kind: 'direct', label: view.encounterHere.name + ' · ' + choice.label + hp + stamina,
         intent: { kind: 'field', action: { type: 'interact', choiceId: choice.id } },
       };
     }
-    return { label: '조사 · ' + view.encounterHere.name };
+    return { kind: 'choices', label: '조사 · ' + view.encounterHere.name };
   }
-  if (view.campaign?.guide) return { label: '대화 · ' + view.campaign.guide.speaker };
-  if (view.forgeHere) return { label: '대장간 · 제작 / 출정' };
-  if (view.shopHere) return { label: '상점 · 거래 / 출정' };
-  if (view.isHub) return { label: '관문 선택' };
+  if (view.campaign?.guide) return { kind: 'pack', label: '대화 · ' + view.campaign.guide.speaker };
+  if (view.forgeHere) return { kind: 'pack', label: '대장간 · 제작 / 출정' };
+  if (view.shopHere) return { kind: 'pack', label: '상점 · 거래 / 출정' };
+  if (view.isHub) return { kind: 'pack', label: '관문 선택' };
   if (view.portalHere) {
     const portal = view.visiblePortals.find(p => p.id === view.portalHere?.id);
     const blocked = portal ? lockReason(view, portal) : '관문을 찾을 수 없습니다';
-    if (!portal || blocked) return { label: view.portalHere.label + ' · ' + blocked, blocked };
+    if (!portal || blocked) return { kind: 'locked', label: view.portalHere.label + ' · ' + blocked };
     if (portal.bidirectional) return {
-      label: portal.label,
+      kind: 'direct', label: portal.label,
       intent: { kind: 'portal', action: { type: 'travel_portal', portalId: portal.id } },
     };
     return {
-      label: '편도 경로 확인 · ' + portal.label,
-      confirm: { kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: true } },
+      kind: 'oneWay', label: '편도 경로 확인 · ' + portal.label,
+      intent: { kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: true } },
     };
   }
   if (view.onStairs) {
     const kind = view.onStairs === 'up' ? 'ascend' : view.onStairs === 'down' ? 'descend' : 'use_exit';
-    return { label: '계단 이용', intent: { kind } };
+    return { kind: 'direct', label: '계단 이용', intent: { kind } };
   }
   const item = view.itemsHere[0];
-  return { label: item ? '줍기 · ' + item.name : '', intent: { kind: 'pickup' } };
+  return { kind: 'direct', label: item ? '줍기 · ' + item.name : '', intent: { kind: 'pickup' } };
 }

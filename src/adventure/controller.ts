@@ -313,13 +313,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     refresh();
   }
   function submit(intent: ClockIntent) {
-    // 효과 시각까지 걸어 나가 다른 칸의 같은 선택지를 실행하지 않도록 한다.
-    if (intent.kind === 'field' && intent.action.type === 'interact') stopWalking();
     let result = state.paused ? queueClockIntent(state, intent, pack) : submitClockIntent(state, intent, pack);
     if (!state.paused && !result.ok && result.reason === 'busy') result = queueClockIntent(state, intent, pack);
     if (result.ok) {
       saved = false;
       state = result.state;
+      // 접수한 조사만 이동을 멈춰 효과가 발생하기 전에 대상 칸을 벗어나지 않게 한다.
+      if (intent.kind === 'field' && intent.action.type === 'interact') stopWalking();
       if (intent.kind !== 'move') clearSelection();
       note = state.queued ? '한 행동 예약됨 · Esc 취소' : '';
       return refresh();
@@ -463,16 +463,17 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (!selection && (code === 'KeyE' || code === 'KeyI')) {
       if (code === 'KeyE') {
-        const { intent, confirm, blocked } = interaction(view);
-        if (blocked) {
+        const action = interaction(view);
+        if (action.kind === 'locked') {
           note = '관문 잠김';
           return show();
         }
-        if (intent) {
+        if (action.kind === 'direct') {
+          const { intent } = action;
           if (!state.paused || intent.kind === 'field' || intent.kind === 'portal') submit(intent);
           return;
         }
-        if (!state.paused && (view.encounterHere || confirm)) {
+        if (!state.paused && action.kind !== 'pack') {
           stopWalking();
           choosing = true;
           note = '';
@@ -769,10 +770,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     },
     confirmTravel(portalId: string) {
       if (!choosing || view.portalHere?.id !== portalId) return;
-      const { confirm } = interaction(view);
+      const action = interaction(view);
       choosing = false;
       canvas.focus();
-      if (confirm) submit(confirm);
+      if (action.kind === 'oneWay') submit(action.intent);
       else show();
     },
     choose(encounterId: string, choiceId: string) {
