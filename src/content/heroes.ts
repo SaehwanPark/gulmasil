@@ -2,7 +2,7 @@ import { ClassDefinitionSchema, type ClassDefinition, type ContentPack } from '.
 
 /** 원래 직업 목록은 클래식과 공유하므로 전장 전용 구성은 해당 시나리오에서만 찾는다. */
 export function hasStrollHeroes(id: string | undefined) {
-  return id === 'stroll_depths' || id === 'stroll_route' || id === 'bell_court' || id === 'broken_gate' || id === 'ash_market';
+  return id === 'hell_stroll' || id === 'stroll_depths' || id === 'stroll_route' || id === 'bell_court' || id === 'broken_gate' || id === 'ash_market';
 }
 
 export function heroFor(pack: ContentPack, scenarioId: string | undefined, id: string) {

@@ -1,3 +1,4 @@
+import { openSanctum } from './heart.ts';
 import { activeCourse, arriveRoute, hallTransition, isRoute, onward, startRoute } from './stroll.ts';
 import { enterStreet, lowerBridge } from './streets.ts';
 import { pulseView, tickPulse, type Pulse } from './pulse.ts';
@@ -398,7 +399,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
-      ...(course === 'mine' || course === 'prison' || course === 'doors' ? {
+      ...(course === 'mine' || course === 'prison' || course === 'doors' ||
+        course === 'shrine' || course === 'gallery' || course === 'fort' || course === 'heart' ? {
         hall: course, switches: floor.encounters.filter(e => e.resolved).length,
       } : {}),
       ...(course === 'bridge' || course === 'market'
@@ -931,7 +933,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
   });
   const settled = settleEnemyConsequences(state.game, result.state);
   const events = [...result.events, ...settled.events];
-  const game = { ...settled.state, eventLog: [...state.game.eventLog, ...events] };
+  const game = { ...openSanctum(settled.state), eventLog: [...state.game.eventLog, ...events] };
   const actor = getCurrentFloorState(game).enemies.find((enemy) => enemy.id === id);
   const statusRemaining = new Set(actor?.statuses.map((status) => status.statusId) ?? []);
   const enemyTimers = state.enemyTimers.filter((entry) => entry.id !== id || actor).map((entry) => entry.id !== id ? entry : {
@@ -1122,7 +1124,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   if (pending.kind === 'melee' || pending.kind === 'ranged') {
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
-    game = { ...settled.state, eventLog: [...game.eventLog, ...settled.events] };
+    game = { ...openSanctum(settled.state), eventLog: [...game.eventLog, ...settled.events] };
   }
   return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' ? alertWitnesses(cleared, result.events) : cleared),
@@ -1254,7 +1256,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
     ...result.state, enemies: result.state.enemies.map(e => e.id === id ? { ...e, pos: landing } : e),
   } : result.state);
   const game = {
-    ...settled.state,
+    ...openSanctum(settled.state),
     eventLog: [...state.game.eventLog, ...result.events, ...settled.events],
   };
   const interrupted = game.status !== 'playing' || isActorStunned(game.player, content);

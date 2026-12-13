@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
-import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { withAdventureProbe } from '../src/content/probe.ts';
 import { createNewRun } from '../src/engine/step.ts';
@@ -21,7 +21,7 @@ function play(state: ExperimentalClockState, inputs: Parameters<typeof replayClo
 /** 공개된 좌표를 60ms마다 확인하고 목적 칸 안쪽까지 전진한다. */
 function walk(state: ExperimentalClockState, goal: Coord, attack = false) {
   const view = observeExperimentalClock(state, pack).observation;
-  const yaw = Math.atan2(goal.x - view.player.pos.x, view.player.pos.y - goal.y);
+  const yaw = Math.atan2(goal.x - view.position.x, view.position.y - goal.y);
   const at = state.timeMs;
   let next = play(state, [
     { command: 'look', yaw, pitch: attack ? Math.atan(.25) : 0, at },
@@ -35,7 +35,7 @@ function walk(state: ExperimentalClockState, goal: Coord, attack = false) {
     }
     next = play(next, [{ command: 'advance', at: next.timeMs + 60 }]);
   }
-  throw new Error(`중정 이동 실패 ${JSON.stringify(next.position)} → ${JSON.stringify(goal)}`);
+  throw new Error(`전장 이동 실패 ${next.game.currentFloor} ${JSON.stringify(next.position)} → ${JSON.stringify(goal)}`);
 }
 
 it.each(['warrior', 'ranger', 'pyromancer'])('%s는 두 지상로로 종탑을 왕복해도 성장하거나 장비를 바꾸지 않는다', hero => {
@@ -266,4 +266,64 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 세 전장 원정과 
     const exit = walk(seal, { x: 9, y: 2 });
     expect(interact(exit, 'use_exit').game.status).toBe('victory');
   }
+});
+
+function fightNorth(state: ExperimentalClockState, y: number) {
+  let next = state;
+  for (let tick = 0; tick < 180; tick++) {
+    const view = observeExperimentalClock(next, pack).observation;
+    if (!view.gateSealed) break;
+    const enemy = view.visibleEnemies[0];
+    const dx = (enemy?.pos.x ?? 9) - view.position.x;
+    const dy = view.position.y - (enemy?.pos.y ?? y);
+    const yaw = Math.atan2(dx, dy);
+    const distance = Math.hypot(dx, dy);
+    const pitch = Math.atan2((enemy?.lift ?? 0) - .1, distance);
+    const at = next.timeMs;
+    next = play(next, [
+      { command: 'look', at, yaw, pitch: Math.max(-1.2, Math.min(1.2, pitch)) },
+      { command: 'steer', at, yaw: distance > (view.classId === 'orc' ? 1 : 4) ? yaw : null },
+      ...(!next.primaryHeld ? [{ command: 'primary' as const, at, down: true }] : []),
+      { command: 'advance', at: at + 100 },
+    ]);
+  }
+  const at = next.timeMs;
+  const stopped = play(next, [
+    { command: 'primary', at, down: false }, { command: 'steer', at, yaw: null },
+    { command: 'advance', at: Math.max(at, next.playerReadyAt) },
+  ]);
+  const ready = walk(stopped, { x: 9, y });
+  expect(observeExperimentalClock(ready, pack).observation.gateSealed).toBe(false);
+  return ready;
+}
+
+it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 마지막 출구 통과 전까지 승리가 아니다', hero => {
+  const mine = interact(throughMarket(hero, 'hell_stroll'), 'descend');
+  const doors = crossMine(mine, false);
+  const seal = interact(walk(doors, { x: 9, y: 11 }), 'pickup');
+  const shrine = interact(walk(seal, { x: 9, y: 2 }), 'descend');
+  const gallery = interact(fightNorth(shrine, 2), 'descend');
+  const fort = interact(fightNorth(gallery, 2), 'descend');
+  const middle = walk(fort, { x: 4, y: 19 });
+  const west = useDevice(walk(middle, { x: 4, y: 11 }), 'fort_lock');
+  const east = useDevice(walk(west, { x: 14, y: 11 }), 'fort_lock');
+  const door = walk(walk(east, { x: 9, y: 11 }), { x: 9, y: 17 });
+  const heart = restore(interact(door, 'descend'));
+  expect(heart.game).toMatchObject({ currentFloor: 10, relicCollected: false });
+  expect(observeExperimentalClock(heart, pack).observation.gateSealed).toBe(true);
+  const source = restore(fightNorth(heart, 4));
+  expect(source.game).toMatchObject({ status: 'playing', relicCollected: false });
+  const collected = restore(interact(source, 'pickup'));
+  expect(collected.game).toMatchObject({ status: 'playing', relicCollected: true });
+  // 체력만 낮춘 진단. 실제 동쪽 화염에 닿는 순간 두 경우 모두 원정이 끝난다.
+  for (const state of [source, collected]) {
+    const wounded = { ...state, game: { ...state.game, player: { ...state.game.player, hp: 1 } } };
+    const outside = walk(wounded, { x: 9, y: 10 });
+    const toward = play(outside, [{ command: 'steer', at: outside.timeMs, yaw: Math.PI / 2 }]);
+    const failure = advanceExperimentalClock(toward, outside.timeMs + 900, pack);
+    if (!failure.ok) throw new Error(failure.reason);
+    expect(failure.state.game.status).toBe('defeat');
+    expect(decodeAdventure(encodeAdventure(failure.state), pack)).toBeUndefined();
+  }
+  expect(interact(walk(collected, { x: 9, y: 19 }), 'use_exit').game.status).toBe('victory');
 });

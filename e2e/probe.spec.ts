@@ -5,7 +5,7 @@ test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저�
   await page.goto('/?mode=classic&scenario=adventure_probe');
   await expect(page.getByRole('alert')).toBeVisible();
   const scenes = page.getByLabel('시나리오');
-  await expect(scenes.locator('option')).toHaveCount(probe ? 15 : 7);
+  await expect(scenes.locator('option')).toHaveCount(probe ? 16 : 7);
   await page.getByText('클래식', { exact: true }).click();
   await expect(scenes.locator('option')).toHaveCount(6);
   if (!probe) {

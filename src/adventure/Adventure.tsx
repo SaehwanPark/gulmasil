@@ -16,6 +16,11 @@ import './adventure.css';
 
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view']) {
+  if (view.hall === 'heart') return view.gateSealed ? '심연의 수호자 처치'
+    : view.relicCollected ? '마력원을 들고 남쪽 입구로 탈출' : '북쪽 마력원 회수';
+  if (view.hall === 'fort') return view.relicCollected ? '중앙 계단으로 올라 남쪽 문 통과' : '양쪽 장치 켜기 · ' + view.switches + '/2';
+  if (view.hall === 'shrine' || view.hall === 'gallery') return view.gateSealed
+    ? view.hall === 'shrine' ? '성소 수호자 처치' : '급강하를 피하고 망령 처치' : '열린 북쪽 길로 이동';
   if (view.hall && view.relicCollected) return '중앙문 열림 · 북쪽으로 이동';
   if (view.hall === 'prison') return '세 감방 중 두 곳의 빗장 풀기 · ' + view.switches + '/2';
   if (view.hall === 'mine') return '서쪽 손잡이 또는 중앙 결정으로 운반로 열기';
