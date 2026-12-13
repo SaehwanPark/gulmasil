@@ -1,6 +1,6 @@
 # 지옥 마실 · 3D 모험 전용 캠페인 설계
 
-2026-12-13 · 가칭 · 검증 팩에서 세 전장 개별 실행 · 전편 구현 예정 · [총괄 #278과 실행 순서](https://github.com/SaehwanPark/gulmasil/issues/278) · [모험 설계](../v2/README.md) · [전장 저작](ENCOUNTERS.md) · [검증과 공개](VALIDATION.md)
+2026-12-13 · 가칭 · 검증 팩에서 세 전장 개별·연결 실행 · 전편 구현 예정 · [총괄 #278과 실행 순서](https://github.com/SaehwanPark/gulmasil/issues/278) · [모험 설계](../v2/README.md) · [전장 저작](ENCOUNTERS.md) · [검증과 공개](VALIDATION.md)
 
 > 굴을 털리던 쪽이 이번에는 성문을 두드린다. 입구에서 본 종탑까지 올라가 종을 울리고, 몰려오는 수비대를 뚫고 방금 지나온 광장으로 뛰어내린다.
 

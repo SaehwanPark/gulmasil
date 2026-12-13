@@ -133,7 +133,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {hud.damage && <div className="incoming">{hud.damage}</div>}
         <ThreatHud {...hud}/>
       </div>
-      <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId ? view.zoneName : biome + '　' + view.currentFloor + '층'}
+      <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court) && view.zoneName ? view.zoneName : biome + '　' + view.currentFloor + '층'}
         {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
         <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s
           {view.pulse && <><br/>{view.pulse.kind === 'wave' ? '지면 충격파 · 점프' : '마력구 · 옆으로'}

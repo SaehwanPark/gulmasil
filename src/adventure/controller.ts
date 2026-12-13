@@ -251,7 +251,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       }
       const down = view.currentFloor > old.currentFloor;
       flight = settings.reduced || view.currentNodeId ? undefined : { down, start: state.timeMs };
-      note = view.currentNodeId ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';
+      note = view.currentNodeId || (view.street || view.court) && view.zoneName ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, mix);
       const key = keyName(settings, 'KeyE') + ' ';

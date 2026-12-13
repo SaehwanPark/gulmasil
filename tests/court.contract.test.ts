@@ -106,7 +106,7 @@ it('연속 도약을 직접 입력해 석상과 좌판에서 지붕 턱을 잡�
   expect([...heights]).toEqual([0, .45, .8, 1.6, 2]);
 });
 
-function interact(state: ExperimentalClockState, kind: 'pickup' | 'use_exit') {
+function interact(state: ExperimentalClockState, kind: 'pickup' | 'use_exit' | 'descend') {
   return play(state, [
     { command: 'submit', at: state.timeMs, intent: { kind } },
     { command: 'advance', at: state.timeMs + 100 },
@@ -198,4 +198,31 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 성문 직선과 서�
       expect(interact(home, 'use_exit').game.status).toBe('victory');
     }
   }
+});
+
+it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 세 전장 원정은 성장을 이어가고 전장마다 목표를 새로 확인한다', hero => {
+  const start = startAdventure(createNewRun('route-1', pack, undefined, 'stroll_route', hero), pack);
+  const west = walk(walk(start, { x: 5, y: 20 }), { x: 5, y: 13 });
+  const bend = walk(walk(west, { x: 4, y: 13 }), { x: 4, y: 7 });
+  const gate = walk(interact(walk(bend, { x: 9, y: 7 }), 'pickup'), { x: 9, y: 2 });
+  const court = restore(interact(restore(gate), 'descend'));
+  expect(court.game).toMatchObject({ currentFloor: 2, relicCollected: false, player: { level: 2 } });
+  const skillId = court.game.player.pendingSkillChoices?.[0]?.choices[0];
+  if (!skillId) throw new Error('첫 전장 강화 누락');
+  const at = court.timeMs;
+  const trained = play(court, [{ at, command: 'pause' }, { at, command: 'manage', action: { type: 'learn_skill', skillId } },
+    { at, command: 'resume' }]);
+  const east = walk(walk(trained, { x: 12, y: 22 }), { x: 17, y: 22 });
+  const bell = walk(walk(east, { x: 17, y: 4 }), { x: 18, y: 4 });
+  const north = walk(walk(interact(bell, 'pickup'), { x: 18, y: 2 }), { x: 12, y: 2 });
+  const market = restore(interact(north, 'descend'));
+  expect(market.game).toMatchObject({ currentFloor: 3, relicCollected: false, player: { level: 2 } });
+  expect(market.game.player.learnedSkills).toContain(skillId);
+  expect(market.timeMs).toBeGreaterThan(at);
+  expect(replayClock(market, [{ command: 'submit', at: market.timeMs, intent: { kind: 'use_exit' } }], pack).ok).toBe(false);
+  const alley = walk(walk(market, { x: 4, y: 20 }), { x: 4, y: 3 });
+  const seal = interact(walk(alley, { x: 9, y: 3 }), 'pickup');
+  const back = walk(walk(seal, { x: 4, y: 3 }), { x: 4, y: 20 });
+  const home = walk(back, { x: 9, y: 20 });
+  expect(interact(home, 'use_exit').game.status).toBe('victory');
 });
