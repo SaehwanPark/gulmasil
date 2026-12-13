@@ -9,12 +9,13 @@ export const labels: Record<Action, string> = {
   KeyI: '가방·기술', KeyO: '탐색', KeyR: '휴식', KeyP: '정지',
 };
 const schema = z.strictObject({
+  jump: z.string().regex(/^(Space|Key[A-Z])$/).default('Space'),
   keys: z.record(z.enum(actions), z.string().regex(/^Key[A-Z]$/))
     .refine(keys => new Set(Object.values(keys)).size === actions.length),
   sensitivity: z.number().min(0.25).max(3), fov: z.number().int().min(55).max(95),
   volume: z.number().min(0).max(1), reduced: z.boolean(), shake: z.boolean(), particles: z.boolean(),
   bob: z.boolean(), flash: z.boolean(),
-});
+}).refine(value => !Object.values(value.keys).includes(value.jump));
 export type Options = z.infer<typeof schema>;
 
 export function defaults(reduced: boolean): Options {
@@ -49,7 +50,7 @@ export function rebind(options: Options, action: Action, code: string): Options 
   const keys = { ...options.keys };
   if (other) keys[other] = keys[action];
   keys[action] = code;
-  return schema.parse({ ...options, keys });
+  return schema.parse({ ...options, keys, jump: code === options.jump ? 'Space' : options.jump });
 }
 
 export function inputCode(options: Options, physical: string) {

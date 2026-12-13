@@ -35,9 +35,9 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
 }
 
 /** 축별로 벽을 따라 미끄러진다. 대각선 속도는 직선과 동일하다. */
-export function stride(game: GameState, from: Coord, yaw: number, foot?: number): Coord {
-  const dx = Math.sin(yaw) * motionMs / 300;
-  const dy = -Math.cos(yaw) * motionMs / 300;
+export function stride(game: GameState, from: Coord, yaw: number, foot?: number, scale = 1): Coord {
+  const dx = Math.sin(yaw) * motionMs / 300 * scale;
+  const dy = -Math.cos(yaw) * motionMs / 300 * scale;
   const next = { x: from.x + dx, y: from.y + dy };
   if (fits(game, next, foot)) return next;
   const horizontal = { x: next.x, y: from.y };

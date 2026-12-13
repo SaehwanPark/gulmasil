@@ -1,3 +1,4 @@
+import { drift, jumpInput, type Air } from './jump.ts';
 import { enterLedge } from './ledge.ts';
 import { lowerStairs } from './rooms.ts';
 import { campaignMap, journal, routeGraph } from './journal.ts';
@@ -116,8 +117,8 @@ export interface ExperimentalClockState {
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
-  /** 절대 발 고도(칸), 수직 속도(칸/초), 다음 물리 갱신 시각(ms). */
-  readonly air?: { readonly foot: number; readonly speed: number; readonly at: number } | undefined;
+  readonly air?: Air | undefined;
+  readonly jumpHeld?: boolean | undefined;
   readonly steering?: { readonly yaw: number; readonly at: number } | undefined;
   readonly frozen: readonly FrozenFloor[];
   readonly game: GameState;
@@ -373,6 +374,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       unlimitedInventory: observation.unlimitedInventory,
       lootChoice: observation.itemsHere.find(item => item.id === state.lootIds?.[0]),
       position: origin,
+      ...(scenario?.adventureCourse === 'ledge' && { jumpEnabled: true }),
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
       ...(outlines.length && { outlines, sight }),
@@ -523,7 +525,7 @@ export function steer(state: ExperimentalClockState, yaw: number | null): Experi
 
 export function setExperimentalPaused(state: ExperimentalClockState, paused: boolean): ExperimentalClockState {
   if (state.lootIds && !paused) return state;
-  return { ...state, paused, steering: paused ? undefined : state.steering };
+  return { ...state, paused, jumpHeld: paused ? undefined : state.jumpHeld, steering: paused ? undefined : state.steering };
 }
 
 function occupied(state: GameState, dir: Direction): boolean {
@@ -1271,7 +1273,8 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const foot = state.air?.foot ?? groundHeight(ground, from);
   const at = state.timeMs + motionMs;
   const steering = input && { ...input, at };
-  let position = input ? stride(state.game, from, input.yaw, ledge ? foot : undefined) : from;
+  const movement = state.air?.launch !== undefined ? drift(state.air.launch, input?.yaw) : input && { yaw: input.yaw, scale: 1 };
+  let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale) : from;
   if (state.rules >= 6 && floor.enemies.some(enemy => {
     const body = enemyCenter(state, enemy);
     return enemy.hp > 0 && Math.hypot(body.x - position.x, body.y - position.y) < 2 * bodyRadius;
@@ -1283,10 +1286,14 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   let air = state.air;
   if (air) {
     const dt = motionMs / 1000;
-    const speed = air.speed - 14 * dt;
+    const velocity = air.speed - 14 * dt;
+    const speed = Math.abs(velocity) < 1e-9 ? 0 : velocity;
     const height = foot + (speed + air.speed) * dt / 2;
-    air = height > level ? { foot: height, speed, at } : undefined;
-  } else if (ledge && foot - level > .25) air = { foot, speed: 0, at };
+    const ceiling = ground?.[cell(position).y]?.[cell(position).x]?.ceiling;
+    const top = ceiling == null ? Infinity : ceiling - 1.3;
+    const nextFoot = Math.min(height, top);
+    air = nextFoot > level + 1e-9 ? { ...air, foot: nextFoot, speed: height >= top ? 0 : speed, at } : undefined;
+  } else if (ledge && foot - level > .25) air = { foot, speed: 0, at, graceUntil: state.timeMs + 100 };
   const next = { ...state, position, steering, ...(ledge && { air }) };
   const to = cell(position);
   if (sameCoord(to, state.game.player.pos) && (!state.air || air)) return next;
@@ -1327,7 +1334,7 @@ export function advanceExperimentalClock(
     const next = candidates[0];
     if (!next || next.at > targetMs) break;
     const previousGame = state.game;
-    const wasAirborne = Boolean(state.air);
+    const wasAirborne = state.air;
     state = { ...state, timeMs: next.at };
     if (next.priority === 0) {
       state = applyPlayerTick(state, content);
@@ -1367,6 +1374,10 @@ export function advanceExperimentalClock(
       if (!trail.some(p => p.depth === depth && sameCoord(p, state.game.player.pos))) {
         state = { ...state, trail: [...trail, { depth, ...state.game.player.pos }] };
       }
+    }
+    if (!state.air && wasAirborne?.bufferUntil !== undefined && wasAirborne.bufferUntil >= state.timeMs) {
+      const takeoff = jumpInput({ ...state, jumpHeld: undefined }, true, content);
+      state = { ...takeoff, jumpHeld: state.jumpHeld };
     }
     if (state.queued && (state.game.status !== 'playing' || state.game.pendingBossReward ||
       isActorStunned(state.game.player, content) || state.game.currentFloor !== state.queued.floor ||

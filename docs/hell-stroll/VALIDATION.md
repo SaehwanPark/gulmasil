@@ -77,6 +77,12 @@ VITE_GULMASIL_PROBE=1 npm run mcp
 VITE_GULMASIL_PROBE=1 .agents/check.sh browser e2e/probe.spec.ts
 ```
 
+검증 마당에서 Space는 점프, P는 정지와 재개, E는 조사다. 정지 화면의 도움말·설정에서 점프를 비어 있는 영문 키로 바꿀 수 있다. 다음 명령은 발판 위에서 제자리 도약한 정점의 절대 높이 1.63칸을 확인한다.
+
+```sh
+VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario ledge_probe --seed ledge-1 --advance 300 --trace '[{"at":0,"command":"jump","down":true},{"at":30,"command":"jump","down":false}]'
+```
+
 ‘검증용 낙하 마당’은 `ledge_probe`, 시드 `ledge-1`로 연다. 북쪽으로 460ms 전진한 뒤 멈추면 가시에 착지한다. 900ms까지 계속 전진하면 가시를 넘는다. 인장은 북쪽 끝에서 회수하고 동쪽 계단을 올라 시작점에서 탈출한다. [낙하 계약 테스트](../../tests/ledge.contract.test.ts)에 6,100ms 탈출 입력과 647ms 정지·복원이 있다.
 
 첫 화면에서 ‘검증용 유물 회수’를 선택하거나 `?mode=adventure&scenario=adventure_probe&seed=probe-1`로 연다. MCP는 `new_run`에 `{"mode":"adventure","scenarioId":"adventure_probe","seed":"probe-1"}`을 보낸다. 직업을 생략하면 방패 전사다.
