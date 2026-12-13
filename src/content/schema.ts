@@ -268,6 +268,7 @@ export const ScenarioZoneSchema = z.object({
 });
 
 export const ScenarioNodeSchema = z.object({
+  adventureLayout: z.literal('sanctuary').optional(),
   id: z.string().min(1),
   name: z.string().min(1),
   biome: z.enum(['crypt', 'fungal_cavern', 'obsidian_sanctum']).default('crypt'),
@@ -894,6 +895,13 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             `scenarios[${i}].graph.nodes[${nIdx}].id`,
             `중복된 그래프 노드 ID입니다: "${node.id}"`,
           );
+        }
+        if (node.adventureLayout === 'sanctuary' && (node.mapWidth < 21 || node.mapHeight < 22 ||
+          !node.bossEnemyId || node.isHub || node.isExit || node.placeShop || node.placeForge ||
+          sc.graph.edges.filter(e => e.fromNodeId === node.id).length !== 1 ||
+          sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
+            '성소는 21×22 이상, 군주와 귀환로 및 양방향 입구 하나씩이 필요합니다.');
         }
         nodeMap.set(node.id, node);
         if (node.bossEnemyId && !enemies.has(node.bossEnemyId)) {

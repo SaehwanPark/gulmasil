@@ -156,7 +156,9 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       if (tile === 'unknown' || Math.max(Math.abs(x - p.x), Math.abs(z - p.y)) > 9) return;
       const seed = (x * 73 + z * 37 + x * z * 17) % 13;
       if (tile === 'wall') {
-        box(x, 0.9, z, 0.96, 1.8, 0.96, 0x312e39);
+        const wall = ground?.[z]?.[x];
+        const height = wall ? (wall.ceiling ?? wall.level + 3) - wall.level : 1.8;
+        box(x, height / 2, z, 0.96, height, 0.96, 0x312e39);
         for (let j = 0; j < 6; j++) {
           for (const side of [-1, 1]) {
             const shade = (fungal ? 0x36305a : volcanic ? 0x392f37 : 0x746d74) + ((seed + j * 3 + side) % 5) * 0x060605;

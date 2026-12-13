@@ -1,3 +1,4 @@
+import { enterExpedition } from './expedition.ts';
 import { collectOnEntry, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
@@ -99,7 +100,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
   readonly lootIds?: readonly string[] | undefined;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
@@ -123,7 +124,7 @@ export interface ExperimentalClockState {
   readonly enemyTimers: readonly EnemyTimer[];
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 10): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 11): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -838,7 +839,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
     depth: state.game.currentFloor, leftAt: state.timeMs, enemies: state.enemies,
     enemyTimers: state.enemyTimers, respawnTickAt: state.respawnTickAt,
   }];
-  const source = saved ?? createExperimentalClock(game);
+  const source = saved ?? createExperimentalClock(game, state.rules);
   const elapsed = state.timeMs - (saved?.leftAt ?? 0);
   const shift = (at: number | undefined) => at === undefined ? undefined : at + elapsed;
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
@@ -900,8 +901,10 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   if (result && !('ok' in result) && (result.kind === 'floor_transition' || result.kind === 'victory')) {
     const turn = state.game.turn + 1;
     const events: readonly GameEvent[] = result.kind === 'victory' ? [{ type: 'victory_escaped', turn }] : result.events;
-    const game: GameState = { ...state.game, turn, eventLog: [...state.game.eventLog, ...events],
+    const arrived: GameState = { ...state.game, turn, eventLog: [...state.game.eventLog, ...events],
       ...(result.kind === 'victory' ? { status: 'victory' } : result.changes) };
+    const game = state.rules >= 11 && arrived.floors.length > state.game.floors.length
+      ? enterExpedition(arrived, content) : arrived;
     const next = result.kind === 'victory' ? { ...cleared, game, queued: undefined } : enterFloor(cleared, game);
     return { ...next, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
   }
