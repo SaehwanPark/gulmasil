@@ -286,7 +286,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
         mode: 'adventure', rules: state.rules, runId: game.runId, scenario: game.scenarioName,
         regions: view.currentNodeId ? view.visitedNodeIds.length : undefined,
         hero: game.className, seed: game.seed, floor: game.maxFloorReached, timeMs: state.timeMs,
-        actions: game.turn, victory, result,
+        actions: game.turn, victory, result: game.scenarioId === 'hell_stroll'
+          ? result + ' · ' + view.zoneName + ' · ' + (game.currentFloor === 10 && game.relicCollected
+            ? '마력원 회수' : game.currentFloor - 1 + '개 전장 통과') : result,
       }, ownSlot);
       note = (victory && !seals ? '' : result + ' · ') + game.turn + '회 · ' + (recorded ? '기록 저장됨' : '기록 저장 실패');
     }

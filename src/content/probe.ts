@@ -36,8 +36,13 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     ...route, id: 'stroll_depths', adventureCourse: 'depths', name: '지옥 마실 · 전반부 검증', totalFloors: 6,
     description: '성문, 중정, 감옥과 시장을 거쳐 광산 운반로를 열고 일곱 문을 통과하세요.',
   });
+  const stroll = ScenarioDefinitionSchema.parse({
+    ...depths, id: 'hell_stroll', adventureCourse: 'stroll', name: '지옥 마실 · 전편 검증', totalFloors: 10,
+    description: '빼앗긴 마력원을 되찾으러 성채에 들어갑니다. 마지막 수호자를 쓰러뜨린 뒤 마력원을 들고 살아서 돌아오세요.',
+  });
   const encounters = new Map(base.encounters);
   for (const [id, name, description, targetFloor, label] of [
+    ['fort_lock', '요새 장치', '양쪽 장치를 켜면 입구 위 계단이 올라갑니다.', 9, '장치 켜기'],
     ['cell_bolt', '감방 빗장', '세 빗장 중 두 곳을 열면 중앙문이 열립니다.', 3, '빗장 풀기'],
     ['mine_winch', '운반로 손잡이', '북쪽 운반로를 조용히 엽니다.', 5, '손잡이 돌리기'],
     ['mine_crystal', '마력 결정', '체력 2를 들여 운반로와 서쪽 지름길을 함께 엽니다.', 5, '결정 터뜨리기'],
@@ -47,7 +52,7 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
       choices: [{ id, label, hpCost: id === 'mine_crystal' ? 2 : 0, staminaCost: 0, xpReward: 0 }] }));
   }
   const scenarios = new Map(base.scenarios);
-  for (const entry of [scene, ledge, court, pulse, bridge, market, route, depths]) {
+  for (const entry of [scene, ledge, court, pulse, bridge, market, route, depths, stroll]) {
     if (scenarios.has(entry.id)) throw new Error('검증 장면 ID 중복');
     scenarios.set(entry.id, entry);
   }
@@ -59,6 +64,6 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
   });
   if (skills.has(ember.id)) throw new Error('검증 기술 ID 중복');
   skills.set(ember.id, ember);
-  const pack = { ...base, version: base.version + '-probe.8', scenarios, skills, encounters };
+  const pack = { ...base, version: base.version + '-probe.9', scenarios, skills, encounters };
   return { ...pack, courtHeroes: courtHeroes(pack) };
 }
