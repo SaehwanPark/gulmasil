@@ -1,4 +1,4 @@
-version: 9
+version: 10
 scenarios:
   - id: mist_march
     name: 안개 너머의 영지
@@ -22,13 +22,13 @@ scenarios:
       nodes:
         - { id: border, name: 변경의 마을, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0, placeShop: true, placeForge: true, settlement: true }
         - { id: road, name: 북쪽 가도, encounterIds: [boots], rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
-        - { id: village, name: 광산촌, settlement: true, encounterIds: [rubbing], rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 0 }
+        - { id: village, name: 광산촌, settlement: true, encounterIds: [rubbing, pulley], stairsChoice: repair, rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: silver, name: 은광, crossing: true, rooms: [workshop, hall], enemyBudget: 0, hazardBudget: 0, encounterIds: [survey], bossEnemyId: ga_mine_guardian, grantsSealId: silver_seal }
         - { id: forest, name: 서쪽 숲, rooms: [camp, camp], enemyBudget: 0, hazardBudget: 0 }
-        - { id: abbey, name: 숲속 수도원, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0, settlement: true, encounterIds: [herbs] }
+        - { id: abbey, name: 숲속 수도원, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0, settlement: true, encounterIds: [herbs, diary] }
         - { id: channel, name: 옛 수로, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [sluice] }
         - { id: hills, name: 동쪽 구릉지, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0 }
-        - { id: cache, name: 숨은 보급 창고, rooms: [workshop, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [stock] }
+        - { id: cache, name: 숨은 보급 창고, rooms: [workshop, workshop], depthLevel: 2, enemyBudget: 1, eliteGuard: true, enemyPool: [ga_gold_raider], hazardBudget: 0, encounterIds: [stock] }
         - { id: peaks, name: 북부 산맥, rooms: [camp, hall], enemyBudget: 0, hazardBudget: 0 }
         - { id: fort, name: 수문 요새, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, isExit: true, sideEntry: channel, bossEnemyId: crypt_guardian, gateSealedUntilBossDefeated: true }
       edges:
@@ -57,6 +57,7 @@ scenarios:
             report: 동쪽 구릉의 무너진 깃대 아래에서 보급 창고를 찾는다.
             solution: { node: cache, encounter: stock, choice: inspect }
         sources:
+          - { node: abbey, encounter: diary, choice: recover, kind: report, destinations: [channel] }
           - { node: village, encounter: rubbing, choice: trace, kind: report, destinations: [cache] }
           - { node: silver, encounter: survey, choice: read, kind: report, destinations: [channel, cache] }
 equipment:
@@ -81,11 +82,12 @@ encounters:
     choices:
       - { id: open, label: 수문 열기, hpCost: 0, staminaCost: 0, xpReward: 0 }
   - id: stock
-    name: 산적의 보급품
-    description: 남겨진 물자를 확인한다.
-    targetFloor: 1
+    name: 산적의 마지막 운반대
+    description: 정예 약탈자가 지키는 창고다. 물자를 챙기거나 그냥 돌아갈 수 있다.
+    targetFloor: 2
     choices:
-      - { id: inspect, label: 물자 조사, hpCost: 0, staminaCost: 0, xpReward: 10 }
+      - { id: inspect, label: 회복 물약 한 병과 경험치 10, hpCost: 0, staminaCost: 0, xpReward: 10, grantItemIds: [healing_potion] }
+      - { id: leave, label: 보급 포기, hpCost: 0, staminaCost: 0, xpReward: 0 }
   - id: rubbing
     name: 광산촌 탁본소
     description: 광부가 새긴 구릉의 지형을 지도에 옮긴다.
@@ -98,3 +100,17 @@ encounters:
     targetFloor: 1
     choices:
       - { id: brew, label: 회복 물약 한 병 받기, hpCost: 0, staminaCost: 2, xpReward: 0, grantItemIds: [healing_potion] }
+  - id: pulley
+    name: 끊어진 도르래
+    description: 수리하면 북쪽 작업장 중앙으로 계단이 내려온다. 양옆 계단은 그대로 남는다.
+    targetFloor: 1
+    choices:
+      - { id: repair, label: 중앙 계단 내리기, hpCost: 0, staminaCost: 3, xpReward: 0 }
+      - { id: detour, label: 양옆으로 돌아가기, hpCost: 0, staminaCost: 0, xpReward: 0 }
+  - id: diary
+    name: 수도원의 젖은 수기
+    description: 물에 잠긴 기록을 건지면 서쪽 숲의 옛 물길을 알아낼 수 있다.
+    targetFloor: 1
+    choices:
+      - { id: recover, label: 수기 건지기, hpCost: 0, staminaCost: 1, xpReward: 0 }
+      - { id: pass, label: 지나가기, hpCost: 0, staminaCost: 0, xpReward: 0 }

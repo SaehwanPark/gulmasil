@@ -143,6 +143,7 @@ export interface FloorGenProfile {
   readonly roomSizeRange?: readonly [number, number] | undefined;
   readonly enemyBudget?: number | undefined;
   readonly hazardBudget?: number | undefined;
+  readonly eliteGuard?: boolean | undefined;
   readonly enemyPool?: readonly string[] | undefined;
   readonly placeShop?: boolean | undefined;
   readonly placeForge?: boolean | undefined;
@@ -488,7 +489,7 @@ function generateFloorAttempt(
       ) {
         const eliteRoll = nextInt(rng, 1, 100);
         rng = eliteRoll.next;
-        if (eliteRoll.value <= 25 || (i >= rooms.length - 2 && elitesPlaced === 0)) {
+        if (profile.eliteGuard && index === 1 || eliteRoll.value <= 25 || (i >= rooms.length - 2 && elitesPlaced === 0)) {
           const traitPick = pick(rng, ELITE_TRAITS);
           rng = traitPick.next;
           eliteTrait = traitPick.value;

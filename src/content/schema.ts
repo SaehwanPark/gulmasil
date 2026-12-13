@@ -271,6 +271,8 @@ export const ScenarioZoneSchema = z.object({
 
 const room = z.enum(['hall', 'workshop', 'camp']);
 export const ScenarioNodeSchema = z.object({
+  eliteGuard: z.literal(true).optional(),
+  stairsChoice: z.string().min(1).optional(),
   crossing: z.literal(true).optional(),
   settlement: z.boolean().optional(),
   sideEntry: z.string().min(1).optional(),
@@ -946,6 +948,15 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
           sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '성소는 21×22 이상, 군주와 귀환로 및 양방향 입구 하나씩이 필요합니다.');
+        }
+        if (node.eliteGuard && (!node.rooms || !node.enemyBudget || node.depthLevel < 2 || node.isHub)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].eliteGuard`,
+            '정예는 2단계 이상 조합형 전장의 적 예산이 필요합니다.');
+        }
+        if (node.stairsChoice && (node.rooms?.[0] !== 'workshop' ||
+          !node.encounterIds?.some(id => encounters.get(id)?.choices.some(c => c.id === node.stairsChoice)))) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].stairsChoice`,
+            '작업장 계단을 여는 조우 선택이 필요합니다.');
         }
         if (node.crossing && (!node.rooms || node.rooms[1] !== 'hall' || node.settlement)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].crossing`,
