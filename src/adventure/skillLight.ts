@@ -1,14 +1,39 @@
-/** 모험 시전에 쓰는 장식 색상. 피해 속성이나 상태 판정을 나타내지 않는다. */
-export function skillTint(id: string): number {
-  switch (id) {
-    case 'firebolt': case 'flame_nova': case 'ember_lance': case 'cinder_storm': case 'inferno_blast':
-      return 0xff6425;
-    case 'poison_dart': case 'viper_fang': case 'acid_flask':
-      return 0x9cf53d;
-    case 'holy_smite': case 'radiant_strike': case 'sanctuary_aegis': case 'judgment_hammer': case 'divine_renewal':
-      return 0xffdb54;
-    case 'iron_guard': case 'arcane_barrier': case 'shield_bash': case 'shield_throw':
-      return 0x57deff;
-    default: return 0xcb97ff;
-  }
+/** 장식용 동작·색·기준 주파수(Hz). 대상, 피해 속성이나 판정 범위를 결정하지 않는다. */
+const cues = {
+  shield_bash: ['bash', 0x78dcff, 119],
+  shield_throw: ['throw', 0x57deff, 645],
+  iron_guard: ['guard', 0x65beff, 245],
+  sanctuary_aegis: ['guard', 0xffdf75, 523],
+  arcane_barrier: ['barrier', 0x9687ff, 659],
+  hunter_focus: ['focus', 0x78ffb6, 495],
+  war_cry: ['cry', 0xff8742, 103],
+  divine_renewal: ['heal', 0xfff799, 784],
+  cleave_strike: ['sweep', 0xffbc6b, 290],
+  whirlwind: ['spin', 0xffda9c, 380],
+  execute_strike: ['chop', 0xff583c, 145],
+  holy_smite: ['chop', 0xffdc52, 392],
+  radiant_strike: ['sweep', 0xffff93, 587],
+  judgment_hammer: ['hammer', 0xffcd39, 196],
+  viper_fang: ['sweep', 0xaaff55, 688],
+  shadow_ambush: ['stab', 0xc193ff, 330],
+  poison_dart: ['dart', 0xafff44, 905],
+  acid_flask: ['flask', 0x69eb49, 372],
+  firebolt: ['bolt', 0xff742a, 262],
+  ember_lance: ['lance', 0xffae35, 466],
+  cinder_storm: ['storm', 0xff6248, 155],
+  flame_nova: ['nova', 0xff6425, 220],
+  inferno_blast: ['blast', 0xff390f, 87],
+  crippling_shot: ['arrow', 0xbcf569, 528],
+  aimed_shot: ['arrow', 0xffe7a2, 740],
+  piercing_shot: ['pierce', 0x82eaff, 988],
+  multi_shot: ['volley', 0xedffa5, 831],
+  suppressing_fire: ['arrow', 0xff9845, 310],
+  deadeye_shot: ['pierce', 0xff6161, 1175],
+} as const;
+
+export type Cue = typeof cues[keyof typeof cues];
+
+const byId = new Map<string, Cue>(Object.entries(cues));
+export function skillCue(id: string) {
+  return byId.get(id);
 }

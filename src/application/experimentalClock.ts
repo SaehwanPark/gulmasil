@@ -249,6 +249,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     decisionPending: Boolean(state.game.pendingBossReward),
     attack,
     eventCount: state.publicEvents.length,
+    pendingSkill: pending?.kind === 'ranged' && 'skillId' in pending.intent ? pending.intent.skillId : undefined,
     pendingCast: pending?.kind === 'ranged' && (pending.intent.kind === 'cast' || pending.intent.kind === 'self')
       ? pending.intent : undefined,
     pendingRanged: !directMelee && pending?.kind === 'ranged' ? pending.intent.kind === 'aim' ? pending.intent.attack : pending.intent.kind : undefined,

@@ -1,5 +1,5 @@
 import { position, type Walks } from './walk.ts';
-import { skillTint } from './skillLight.ts';
+import { skillCue, type Cue } from './skillLight.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
 
 type Frame = ReturnType<typeof observeExperimentalClock>;
@@ -20,6 +20,7 @@ export function labMix(reduced: boolean): Mix {
 }
 
 export type Strike = Attack & {
+  readonly cue?: Cue | undefined;
   readonly casting: boolean;
   readonly burst?: { readonly center: Enemy['pos']; readonly tint: number };
   readonly ready: number;
@@ -34,7 +35,7 @@ export const frequencies = { bone: 760, metal: 1280, organic: 220, stone: 410, s
 /** 공개된 시전과 피해 사건만 연출한다. 사망한 적은 직전 공개 위치를 사용한다. */
 export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: Walks): Strike | undefined {
   const { attack, observation: view } = after;
-  if (attack) return { ...attack,
+  if (attack) return { ...attack, cue: after.pendingSkill ? skillCue(after.pendingSkill) : undefined,
     casting: after.pendingRanged !== undefined && after.pendingRanged !== 'shoot' && after.pendingRanged !== 'melee',
     ready: after.playerReadyAt, hits: [], origin: view.position };
   if (!active || after.timeMs >= active.ready || before.observation.currentFloor !== view.currentFloor) return undefined;
@@ -55,13 +56,13 @@ export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: W
   }
   const used = events.find(e => e.type === 'skill_used' && e.actorId === view.player.id);
   if (used?.type === 'skill_used') {
-    return { ...active, hits, burst: { center: before.pendingCast?.kind === 'cast' ? before.pendingCast.target : used.targetPos ?? active.origin, tint: skillTint(used.skillId) } };
+    return { ...active, hits, burst: { center: before.pendingCast?.kind === 'cast' ? before.pendingCast.target : used.targetPos ?? active.origin, tint: skillCue(used.skillId)?.[1] ?? 0xcb97ff } };
   }
   // 다수 타격으로 최근 사건 창에서 발동이 밀려난 경우에도 확정된 지점은 보존한다.
   const cast = before.pendingCast;
   if (cast && after.lastRangedOutcome?.outcome === 'resolved') {
     const center = cast.kind === 'cast' ? cast.target : active.origin;
-    return { ...active, hits, burst: { center, tint: skillTint(cast.skillId) } };
+    return { ...active, hits, burst: { center, tint: active.cue?.[1] ?? 0xcb97ff } };
   }
   return { ...active, hits };
 }
@@ -75,7 +76,7 @@ export function castLight(strike: Strike, now: number, mix: Mix) {
     : (now - strike.impactAt) / (strike.ready - strike.impactAt);
   const center = strike.burst?.center ?? strike.origin;
   return {
-    center, charge, t, tint: strike.burst?.tint ?? 0xa684ff,
+    center, charge, t, tint: strike.burst?.tint ?? strike.cue?.[1] ?? 0xa684ff,
     intensity: Math.min(1.4, mix.level) * (charge ? 0.4 + 2.6 * t * t : 7 * (1 - t) ** 2),
     radius: charge ? 0.88 - 0.4 * t : 0.18 + 0.87 * (1 - (1 - t) ** 3),
   };
@@ -93,7 +94,11 @@ export function pose(strike: Strike, now: number, mix: Mix) {
     : wind < 1 ? -0.32 + 1.32 * ((wind - 0.55) / 0.45) ** 2
     : (1 - recovery) ** 2 * Math.cos(recovery * 3.8);
   const impulse = hit ? Math.max(0, 1 - Math.max(0, impact - stop) / 170) ** 2 : 0;
+  const reach = wind < 1 ? Math.max(0, (wind - .25) / .75) : 1 - recovery;
   return {
+    cue: strike.cue,
+    reach: Math.sin(reach * Math.PI / 2) * Math.min(1, mix.level),
+    spin: mix.level > .35 ? Math.min(wind, 1) + recovery : 0,
     swing: swing * Math.min(1.25, mix.level),
     kick: impulse * Math.min(1.5, amount('recoil')),
     shake: impulse * Math.min(1.5, amount('shake')) * 0.014,

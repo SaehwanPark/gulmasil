@@ -179,7 +179,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (warning) {
       sound.play('spell', mix, undefined, bearing(view.player.pos, warning.targetPos, yaw));
     }
-    if (strike && !before.attack && snapshot.attack) sound.play(strike.family, mix);
+    if (strike && !before.attack && snapshot.attack) {
+      if (strike.cue) sound.skill(strike.cue, mix, false);
+      else sound.play(strike.family, mix);
+    }
+    if (strike?.cue && strike.burst && before.attack && !snapshot.attack) {
+      sound.skill(strike.cue, mix, true, bearing(strike.origin, strike.burst.center, yaw));
+    }
     if (strike && before.attack && !snapshot.attack && strike.hits[0]) {
       const hit = strike.hits[0];
       sound.play(strike.family, mix, hit.material, bearing(view.player.pos, hit.pos, yaw));
