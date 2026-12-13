@@ -129,16 +129,6 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
           </article>)}
         </div>)}
       </>}
-      {view.currentNodeId && <Routes view={view} driver={driver}/>}
-      {encounter && <>
-        <h2>{encounter.name}</h2>
-        <p>{encounter.description} {encounter.riskHint} {encounter.rewardCategory && ' · ' + encounter.rewardCategory}</p>
-        {view.encounterChoicesHere.map(choice => <button key={choice.id}
-          disabled={choice.unavailable || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina}
-          onClick={() => driver.field({ type: 'interact', choiceId: choice.id })}>
-          {choice.label}{choice.hpCost > 0 && ' · HP −' + choice.hpCost}{choice.staminaCost > 0 && ' · ST −' + choice.staminaCost}
-          {choice.unavailable ? ' · 보스 처치 완료' : ' 예약'}</button>)}
-      </>}
       {shop && <>
         <h2>{shop.name}</h2>
         {danger && <p>적이 보이면 거래할 수 없습니다.</p>}
@@ -150,6 +140,16 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
           </button>
           <Comparison view={view} item={item}/>
         </article>)}
+      </>}
+      {view.currentNodeId && <Routes view={view} driver={driver}/>}
+      {encounter && <>
+        <h2>{encounter.name}</h2>
+        <p>{encounter.description} {encounter.riskHint} {encounter.rewardCategory && ' · ' + encounter.rewardCategory}</p>
+        {view.encounterChoicesHere.map(choice => <button key={choice.id}
+          disabled={choice.unavailable || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina}
+          onClick={() => driver.field({ type: 'interact', choiceId: choice.id })}>
+          {choice.label}{choice.hpCost > 0 && ' · HP −' + choice.hpCost}{choice.staminaCost > 0 && ' · ST −' + choice.staminaCost}
+          {choice.unavailable ? ' · 보스 처치 완료' : ' 예약'}</button>)}
       </>}
       {tier && <>
         <h2>Lv.{tier.level} 기술 학습</h2>

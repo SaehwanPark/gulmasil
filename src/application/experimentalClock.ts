@@ -1,3 +1,4 @@
+import { startVillage } from './village.ts';
 import { enterExpedition } from './expedition.ts';
 import { collectOnEntry, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
@@ -100,7 +101,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
   readonly lootIds?: readonly string[] | undefined;
   readonly position?: GameState['player']['pos'] | undefined;
   /** 실제로 점유한 칸만 층별로 기억한다. 구 저장은 현재 칸부터 시작한다. */
@@ -124,7 +125,7 @@ export interface ExperimentalClockState {
   readonly enemyTimers: readonly EnemyTimer[];
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 12): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 13): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -150,6 +151,11 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
       .map((enemy) => ({ id: enemy.id, phase: 'ready', at: ENEMY_READY_MS })),
   };
   return syncEnemyTimers(initial, initial);
+}
+
+/** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 13) {
+  return createExperimentalClock(rules >= 13 ? startVillage(game, pack) : game, rules);
 }
 
 type Observation = ReturnType<typeof projectObservation>;
@@ -326,6 +332,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       requiredSeals: scenario?.requiredSealsForVictory,
       enhancedFinalChallenge: Boolean(state.game.enhancedFinalChallenge),
       forge: observation.visibleForge?.pos,
+      ...(observation.isHub && observation.ground && {
+        forgeSpent: getCurrentFloorState(state.game).forge?.remainingUses === 0,
+      }),
       forgeHere: observation.forgeHere,
       reforgeShards: observation.reforgeShards,
       relicRequired: observation.relicRequired,

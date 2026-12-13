@@ -576,6 +576,7 @@ scenarios:
       startNodeId: sc_hub
       nodes:
         - id: sc_hub
+          adventureLayout: village
           name: "결사대 거점"
           biome: crypt
           depthLevel: 1

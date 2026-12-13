@@ -7,7 +7,7 @@ import { directionBetween } from '../src/engine/pathfinding.ts';
 import { createNewRun, formatDeathCause, offsetCoord, sameCoord, type GameAction } from '../src/engine/index.ts';
 import type { ContentPack } from '../src/content/schema.ts';
 import { findKnownPath, projectObservation, type PlayerObservation } from '../src/application/session.ts';
-import { advanceExperimentalClock, createExperimentalClock, observeExperimentalClock, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, startAdventure, observeExperimentalClock, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { decideAuto, type AutoPlan } from '../src/application/clockAuto.ts';
 import { chooseActionForPolicy, type PolicyName } from './playtest.ts';
@@ -19,7 +19,7 @@ export interface Trial {
   seed: string;
   policy: PolicyName;
   delay: number;
-  rules: 1 | 2 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  rules: 1 | 2 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
   overlap?: boolean;
 }
 
@@ -195,7 +195,7 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
 export function simulateAdventure(trial: Trial, content: ContentPack, limit = 3000) {
   const { seed, scenario, hero, policy, delay } = trial;
   if (!content.scenarios.get(scenario)?.adventure || !content.classes.has(hero)) throw new Error('지원하지 않는 설정');
-  let state: ExperimentalClockState = createExperimentalClock(createNewRun(seed, content, undefined, scenario, hero), trial.rules);
+  let state: ExperimentalClockState = startAdventure(createNewRun(seed, content, undefined, scenario, hero), content, trial.rules);
   const memory: Memory = { plan: { mode: 'explore', steps: 0 } };
   const inputs: Input[] = [];
   let idle = 0;

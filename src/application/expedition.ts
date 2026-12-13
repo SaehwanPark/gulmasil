@@ -90,7 +90,7 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
   const floor = getCurrentFloorState(game);
   const node = content.scenarios.get(game.scenarioId)?.graph?.nodes.find(n => n.id === floor.nodeId);
   const layout = node?.adventureLayout;
-  if (!layout || floor.map.ground || layout === 'pass' && rules < 12) return game;
+  if (!layout || layout === 'village' || floor.map.ground || layout === 'pass' && rules < 12) return game;
   const bend = layout === 'pass' ? nextInt(createRng(game.seed + '::pass'), -1, 1).value : undefined;
   const next = buildField(floor, bend);
   const player = { ...game.player, pos: next.map.startPos };

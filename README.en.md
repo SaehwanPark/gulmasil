@@ -19,7 +19,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 
 - [Golden Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss) spans 20 floors. In all three extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
 - In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Stand on a diamond portal and press E to choose a route. Confirm one-way trips and press P to resume.
-- In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels), press E anywhere in the hub. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
+- In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
 - In new Adventures, approach the Storm Citadel along the exposed ridge or through the sheltered valley. Climb the sanctuary dais via the western steps or the eastern ramp. The gate by the entrance lets you retreat before defeating the lord.
 
 - Press E on stairs to walk up or down in first person. Move or look around to see the destination immediately. Reduced motion skips the transition.

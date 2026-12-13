@@ -268,7 +268,7 @@ export const ScenarioZoneSchema = z.object({
 });
 
 export const ScenarioNodeSchema = z.object({
-  adventureLayout: z.enum(['sanctuary', 'pass']).optional(),
+  adventureLayout: z.enum(['sanctuary', 'pass', 'village']).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
   biome: z.enum(['crypt', 'fungal_cavern', 'obsidian_sanctum']).default('crypt'),
@@ -895,6 +895,12 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             `scenarios[${i}].graph.nodes[${nIdx}].id`,
             `중복된 그래프 노드 ID입니다: "${node.id}"`,
           );
+        }
+        if (node.adventureLayout === 'village' && (!node.isHub || !node.placeShop || !node.placeForge ||
+          node.id !== sc.graph.startNodeId || node.mapHeight < 19 ||
+          sc.graph.edges.filter(e => e.fromNodeId === node.id).length !== 8)) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
+            '광장은 높이 19 이상, 상점·대장간과 관문 8개가 있는 시작 거점이어야 합니다.');
         }
         if (node.adventureLayout === 'pass' && (node.mapWidth < 21 || node.mapHeight < 28 ||
           node.isHub || node.isExit || node.bossEnemyId || node.placeShop || node.placeForge ||
