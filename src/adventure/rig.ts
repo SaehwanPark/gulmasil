@@ -50,7 +50,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     }
     const ranged = family === 'bow' || family === 'spell';
     pivot.position.set(side - stride * 0.016 - swing * (ranged ? 0.08 : 0.29), -0.385 - stride * 0.022 + swing * 0.17, -0.59 - swing * 0.1 + kick * 0.055);
-    pivot.rotation.set(-0.36 - swing * (ranged ? 0.29 : 0.85) + kick * 0.23, -0.42, -0.26 + stride * 0.055 + swing * (ranged ? 0.2 : 1.3));
+    pivot.rotation.set(-0.46 - swing * (ranged ? 0.29 : 0.85) + kick * 0.23, -0.42, -0.26 + stride * 0.055 + swing * (ranged ? 0.2 : 1.3));
     pivot.updateMatrix();
     part(0, -0.1, 0, 0.09, 0.24, 0.095, 0x59392b);
     part(0, -0.012, 0, 0.11, 0.048, 0.11, 0x927354);

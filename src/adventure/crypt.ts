@@ -161,12 +161,14 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     }));
     fade = undefined;
     highlight = 0;
-    const piles = new Map<string, typeof view.loot>();
+    const piles = new Map<string, View['loot'][number][]>();
     for (const item of view.loot) {
       const key = item.pos.x + ',' + item.pos.y;
-      piles.set(key, [...(piles.get(key) ?? []), item]);
+      const pile = piles.get(key);
+      if (!pile) piles.set(key, [item]);
+      else if (pile.length < 4) pile.push(item);
     }
-    for (const pile of piles.values()) pile.slice(0, 4).forEach((item, index) => {
+    for (const pile of piles.values()) pile.forEach((item, index) => {
       const { x, y } = item.pos;
       const stacked = pile.length > 1;
       const offset = stacked ? (index % 2 ? .19 : -.19) : 0;
