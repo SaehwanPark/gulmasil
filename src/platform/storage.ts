@@ -1,3 +1,4 @@
+import { storagePrefix } from './build.ts';
 import {
   createEmptyHistoryStore,
   deserializeRunHistory,
@@ -6,8 +7,8 @@ import {
   type RunHistoryStore,
 } from '../engine/index.ts';
 
-const SAVE_KEY = 'gulmasil:save:v1';
-const HISTORY_KEY = 'gulmasil:history:v1';
+const SAVE_KEY = `${storagePrefix}:save:v1`;
+const HISTORY_KEY = `${storagePrefix}:history:v1`;
 
 /** 브라우저 localStorage에 직렬화된 게임 상태를 저장합니다. */
 export function saveRunToBrowser(serialized: string): boolean {

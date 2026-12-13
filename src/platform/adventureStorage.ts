@@ -1,7 +1,8 @@
+import { storagePrefix } from './build.ts';
 import { z } from 'zod';
 
-const saveKey = 'gulmasil:adventure:save:v1';
-const historyKey = 'gulmasil:adventure:history:v1';
+const saveKey = `${storagePrefix}:adventure:save:v1`;
+const historyKey = `${storagePrefix}:adventure:history:v1`;
 const entry = z.strictObject({
   mode: z.literal('adventure'), rules: z.number().int().positive(), runId: z.string().min(1),
   scenario: z.string(), hero: z.string(), seed: z.string(), floor: z.number().int().positive(),

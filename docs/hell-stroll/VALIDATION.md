@@ -67,3 +67,14 @@
 ### 최소 장면의 격리 기준
 
 검증 환경에서만 `adventure_probe`를 추가한다. 이 장면은 한 층에서 입장과 저장·재시작을 확인하며 종탑 전장과 전편 실측은 이후 단계에 남긴다. 같은 출처에서 검증 빌드와 정식 빌드를 번갈아 열어도 양쪽의 저장과 기록을 덮어쓰지 않아야 한다. 정식 빌드에서 주소에 시나리오 ID만 입력해 활성화할 수 없어야 한다.
+
+v2.32.0의 검증 팩은 기본 버전 뒤에 `-probe.1`을 붙이고 시간 규칙 14를 유지한다. 아래 명령마다 환경 변수를 지정한다. 브라우저는 개발 서버 시작 또는 빌드 시점에 선택한다. 정식 배포용으로는 환경 변수 없이 다시 빌드한다.
+
+```sh
+VITE_GULMASIL_PROBE=1 npm run dev
+VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario adventure_probe --seed probe-1 --advance 0
+VITE_GULMASIL_PROBE=1 npm run mcp
+VITE_GULMASIL_PROBE=1 .agents/check.sh browser e2e/probe.spec.ts
+```
+
+첫 화면에서 ‘검증용 유물 회수’를 선택하거나 `?mode=adventure&scenario=adventure_probe&seed=probe-1`로 연다. MCP는 `new_run`에 `{"mode":"adventure","scenarioId":"adventure_probe","seed":"probe-1"}`을 보낸다. 직업을 생략하면 방패 전사다.

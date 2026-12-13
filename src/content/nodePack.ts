@@ -1,3 +1,4 @@
+import { withAdventureProbe } from './probe.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,10 @@ let cachedPack: ContentPack | null = null;
 
 /** Node(CLI, MCP, 테스트) 환경에서 content/base/*.yaml을 읽어 검증된 ContentPack을 반환합니다. */
 export function getNodeContentPack(): ContentPack {
-  if (!cachedPack) cachedPack = loadNodePack();
+  if (!cachedPack) {
+    const base = loadNodePack();
+    cachedPack = process.env.VITE_GULMASIL_PROBE === '1' ? withAdventureProbe(base) : base;
+  }
   return cachedPack;
 }
 
