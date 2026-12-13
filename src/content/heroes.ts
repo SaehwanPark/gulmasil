@@ -1,3 +1,4 @@
+import { practiceStage } from './stroll.ts';
 import { ClassDefinitionSchema, type ClassDefinition, type ContentPack } from './schema.ts';
 
 /** 원래 직업 목록은 클래식과 공유하므로 전장 전용 구성은 해당 시나리오에서만 찾는다. */
@@ -6,6 +7,7 @@ export function hasStrollHeroes(id: string | undefined) {
 }
 
 export function heroFor(pack: ContentPack, scenarioId: string | undefined, id: string) {
+  if (practiceStage(scenarioId)) return pack.courtHeroes?.get(id);
   return pack.classes.get(id) ?? (hasStrollHeroes(scenarioId) ? pack.courtHeroes?.get(id) : undefined);
 }
 

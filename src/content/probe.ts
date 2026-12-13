@@ -1,3 +1,4 @@
+import { practices } from './stroll.ts';
 import { courtHeroes } from './heroes.ts';
 import { EncounterDefinitionSchema, ScenarioDefinitionSchema, SkillDefinitionSchema, type ContentPack } from './schema.ts';
 
@@ -51,8 +52,12 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
     encounters.set(id, EncounterDefinitionSchema.parse({ id, name, description, targetFloor,
       choices: [{ id, label, hpCost: id === 'mine_crystal' ? 2 : 0, staminaCost: 0, xpReward: 0 }] }));
   }
+  const training = practices.map(stage => ScenarioDefinitionSchema.parse({
+    ...stroll, id: stage.id, name: '연습 · ' + stage.name, description: stage.goal + ' · 기본 장비로 연습합니다.',
+    totalFloors: 1, relicName: stage.goal,
+  }));
   const scenarios = new Map(base.scenarios);
-  for (const entry of [scene, ledge, court, pulse, bridge, market, route, depths, stroll]) {
+  for (const entry of [scene, ledge, court, pulse, bridge, market, route, depths, stroll, ...training]) {
     if (scenarios.has(entry.id)) throw new Error('검증 장면 ID 중복');
     scenarios.set(entry.id, entry);
   }
@@ -64,6 +69,6 @@ export function withAdventureProbe(base: ContentPack): ContentPack {
   });
   if (skills.has(ember.id)) throw new Error('검증 기술 ID 중복');
   skills.set(ember.id, ember);
-  const pack = { ...base, version: base.version + '-probe.9', scenarios, skills, encounters };
+  const pack = { ...base, version: base.version + '-probe.10', scenarios, skills, encounters };
   return { ...pack, courtHeroes: courtHeroes(pack) };
 }

@@ -327,3 +327,16 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 �
   }
   expect(interact(walk(collected, { x: 9, y: 19 }), 'use_exit').game.status).toBe('victory');
 });
+
+it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 전장 연습은 전편 진행 없이 독립된 장비로 시작한다', hero => {
+  const initial = enter(hero).game.player;
+  for (let stage = 1; stage <= 10; stage++) {
+    const id = 'practice_' + String(stage).padStart(2, '0');
+    const state = restore(startAdventure(createNewRun('practice-1', pack, undefined, id, hero), pack));
+    expect(state.game).toMatchObject({ currentFloor: 1, totalFloors: 1, scenarioId: id, relicCollected: false,
+      player: { level: 1, xp: 0, skills: initial.skills, equippedWeapon: { defId: initial.equippedWeapon?.defId } } });
+    const view = observeExperimentalClock(state, pack).observation;
+    expect(view.position).toEqual(state.game.floors[0]?.map.startPos);
+    expect(view.scenarioName).toContain('연습');
+  }
+});

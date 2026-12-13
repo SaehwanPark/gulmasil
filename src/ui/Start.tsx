@@ -1,3 +1,4 @@
+import { practiceStage } from '../content/stroll.ts';
 import { hasStrollHeroes } from '../content/heroes.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { AdventureHistory } from './AdventureHistory.tsx';
@@ -13,8 +14,9 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
   const [seed, setSeed] = useState('abyss-0');
   const adventure = mode === 'adventure';
   const selected = content.scenarios.get(scenario);
-  const heroes = [...content.classes.values(), ...(hasStrollHeroes(scenario) ? content.courtHeroes?.values() ?? [] : [])];
-  const chosen = heroes.find(cls => cls.id === hero) ?? content.classes.get('warrior');
+  const practice = practiceStage(scenario);
+  const heroes = practice ? [...content.courtHeroes?.values() ?? []] : [...content.classes.values(), ...(hasStrollHeroes(scenario) ? content.courtHeroes?.values() ?? [] : [])];
+  const chosen = heroes.find(cls => cls.id === hero) ?? heroes[0];
   return <main className="start">
     <form method="get">
       <header><span>G U L M A S I L</span><h1>굴마실</h1><p>한 번의 탐험, 하나의 목숨</p></header>
@@ -33,7 +35,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
         </div>
       </fieldset>
       <fieldset>
-        <legend>{hasStrollHeroes(scenario) ? '직업 또는 지옥 마실 종족' : '직업'}</legend>
+        <legend>{practice ? '연습 종족' : hasStrollHeroes(scenario) ? '직업 또는 지옥 마실 종족' : '직업'}</legend>
         <div className="heroes">
           {heroes.map(cls => <label key={cls.id}>
             <input type="radio" name="hero" value={cls.id} checked={chosen?.id === cls.id} onChange={() => setHero(cls.id)}/>
@@ -56,7 +58,7 @@ export function Start({ content, invalid }: { content: ContentPack; invalid: boo
         <button type="button" onClick={() => setSeed(crypto.getRandomValues(new Uint32Array(1)).join(''))}>무작위</button>
       </div>
       <p>{adventure ? 'WASD 이동 · 방향키 시점 · P 정지 · WebGL 2 필요' : '방향키 이동 · M 메뉴 및 저장 불러오기 · ? 도움말'}</p>
-      <button className="begin" disabled={!selected || !seed.trim()}>{adventure ? '모험' : '클래식'} 시작</button>
+      <button className="begin" disabled={!selected || !seed.trim()}>{practice ? '연습' : adventure ? '모험' : '클래식'} 시작</button>
       <small>런 도중에는 플레이 방식을 바꿀 수 없습니다.</small>
       <AdventureHistory/>
     </form>

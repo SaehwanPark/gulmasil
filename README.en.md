@@ -76,6 +76,8 @@ npm run playtest   # Run paired-seed policy balance simulation
 
 The [Adventure test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) runs separately and keeps its own saves and history. The public scenario list stays unchanged. Space jumps and P pauses or resumes in the ledge and magic dodge scenes and the three Hell Stroll trials. The broken gate, bell courtyard and ash market offer a goblin archer, orc warrior and fire elemental. Use E to ring the bell and again at the open north gate to escape. The three-stage trial (`stroll_route`) grants a level when you reach the courtyard. The six-stage trial (`stroll_depths`) includes the prison and mine. In the full trial (`hell_stroll`), defeat the last guardian, retrieve the power source and escape through the south gate.
 
+In the test pack, `hell_stroll` links ten stages. Use `practice_01` through `practice_10` to try any stage with one of the three races. Practice saves and results are separate from the campaign.
+
 Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.
 
 ## Vision
