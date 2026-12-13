@@ -1,10 +1,10 @@
 import type { z } from 'zod';
 import { replayClock, type clockInput } from '../src/application/clockReplay.ts';
 import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ClockIntent } from '../src/application/experimentalClock.ts';
-import { loadNodePack } from '../src/content/nodePack.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 
-const pack = loadNodePack(true);
+const pack = getNodeContentPack();
 type Input = z.infer<typeof clockInput>;
 
 /** 양옆 계단 위치를 익힌 플레이어. 공개 관찰로만 적과 관문을 고르고 입력을 보존한다. */
@@ -164,58 +164,66 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     cross(false, true);
     enter('silver');
   }
-  cross();
-  if (first === 'silver') {
-    enter('road');
+  function travel() {
     cross();
-    enter('village');
-    cross(false, true);
-  } else if (first === 'crypt') {
-    go(3, 2);
-    enter('forest');
-    cross();
-    go(3, 2);
-    enter('abbey');
-    cross(false, true);
-  } else {
-    go(17, 2);
-    enter('hills');
-    cross(false, true);
-    go(3, 2);
-  }
-  enter(first);
-  decision = state.timeMs;
-  if (first === 'silver' && policy !== 'skip') {
-    investigate();
-    report = view().journal?.find(f => f.sources.some(s => s.source === '은광의 측량도'))?.destination ?? '';
-    if (report === 'channel' || policy === 'all') detour();
-  }
-  cross(true, first !== 'ruins');
-  enter('peaks');
-  cross(true);
-  if (policy === 'all') {
-    go(17, 2);
-    enter('beacon');
-    investigate();
-    go(17, 19);
+    if (first === 'silver') {
+      enter('road');
+      cross();
+      enter('village');
+      cross(false, true);
+    } else if (first === 'crypt') {
+      go(3, 2);
+      enter('forest');
+      cross();
+      go(3, 2);
+      enter('abbey');
+      cross(false, true);
+    } else {
+      go(17, 2);
+      enter('hills');
+      cross(false, true);
+      go(3, 2);
+    }
+    enter(first);
+    decision = state.timeMs;
+    if (first === 'silver' && policy !== 'skip') {
+      investigate();
+      report = view().journal?.find(f => f.sources.some(s => s.source === '은광의 측량도'))?.destination ?? '';
+      if (report === 'channel' || policy === 'all') detour();
+    }
+    cross(true, first !== 'ruins');
     enter('peaks');
-    go(3, 2);
-    enter('pass');
-    cross(false, true);
-    go(4, 2);
-    go(4, 9);
-    go(10, 19);
-    go(17, 19);
-    enter('peaks');
-    go(10, 2);
+    cross(true);
+    if (policy === 'all') {
+      go(17, 2);
+      enter('beacon');
+      investigate();
+      go(17, 19);
+      enter('peaks');
+      go(3, 2);
+      enter('pass');
+      cross(false, true);
+      go(4, 2);
+      go(4, 9);
+      go(10, 19);
+      go(17, 19);
+      enter('peaks');
+      go(10, 2);
+    }
+    if (north === 'pass') go(3, 2);
+    enter(north);
+    cross(north === 'fort', true);
+    enter('castle');
+    cross(true, true);
+    go(10, 1);
+    checkpoints.push(state);
+    submit({ kind: 'use_exit' });
   }
-  if (north === 'pass') go(3, 2);
-  enter(north);
-  cross(north === 'fort', true);
-  enter('castle');
-  cross(true, true);
-  go(10, 1);
-  checkpoints.push(state);
-  submit({ kind: 'use_exit' });
+  try {
+    travel();
+  } catch (error) {
+    // 사망 시 마지막 입력과 실제 정지 시각까지 보존한다. 정책·엔진 오류는 그대로 보고한다.
+    if (state.game.status !== 'defeat') throw error;
+  }
   return { state, inputs, checkpoints, repeat, longest, report, decision, discoveries };
 }

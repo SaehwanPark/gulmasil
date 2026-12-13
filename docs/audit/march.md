@@ -1,5 +1,12 @@
 # 안개 너머의 영지 검증 기록
 
+v2.30.0부터 아래 검증 팩을 기본 콘텐츠에 통합했다. 현재는 환경 변수를 생략하고 다음 명령을 사용한다.
+
+```sh
+.agents/check.sh browser march.spec.ts survey.spec.ts weather.spec.ts start.spec.ts
+npx tsx tools/marchAudit.ts --trace
+```
+
 2026-12-13 · [검증 계획](../mist-march/VALIDATION.md) · [시드별 수치](march/runs.csv)
 
 ## 서쪽 숲의 빛과 날씨
@@ -64,3 +71,10 @@ Chromium 1280×720, 무음·동작 감소에서 지역 전환만 시험 도우�
 ## 공개 판단
 
 일반 모험 선택과 직접 주소, 저장과 재생, 명령행과 MCP에서 같은 팩을 사용하고 기존 여섯 시나리오가 두 모드에서 동작하는지 최종 대조한다. 클래식 목록에는 모험 전용 영지를 넣지 않는다.
+
+v2.30.0, 규칙 14, 기본 팩 1.1.6.3.6.1에서 확인했다.
+
+- [시작 화면 검사](../../e2e/start.spec.ts)는 모험 다섯 직업으로 영지를 선택하고 성기사로 시작해 저장·이어가기까지 확인한다. 클래식 선택지에서 영지를 숨기고 직접 주소를 거절한다. 실제 MCP new_run에서도 영지는 다섯 직업 모두 모험으로 시작하고 클래식은 invalid_run으로 거절했다.
+- `npx tsx tools/marchAudit.ts --trace`의 90개 입력 배열과 결과가 검증 팩에서 실행한 수치와 전부 일치했다. 첫 기록의 inputs를 표준 입력으로 전달한 `npm run experiment:clock -- --scenario mist_march --seed survey-3 --class warrior --trace - --advance 74500`에서 승리를 확인했다. 클래식 CLI는 같은 시나리오를 거절했다.
+- `npx tsx tools/marchAudit.ts --sweep --trace`로 abyss-0, winter-7, fog-1~8에서 직업 다섯과 여섯 경로를 다시 실행했다. 300회 중 295승, 사망 5회, 정책 정지와 진행 차단 0회다. 사망도 MCP 중간 복원 뒤 결과가 같았다. 모두 화염 술사로 fog-4의 은광·요새 경로는 영주전, fog-8의 은광 또는 납골당을 거친 양쪽 북부 경로는 영주 처치 뒤 탈출로에서 사망했다. 같은 시드에서 다른 방면으로 완주했다. 이 결과는 반응 지연과 탐색 시행착오가 없는 자동 정책의 결과다.
+- 이전 두 버전에서 before-march 시드로 각 6개 시나리오와 5직업 조합을 생성했다. [2.18.1](https://github.com/SaehwanPark/gulmasil/commit/b5dd88fb1949e900ec07444c46c200545110a06e)과 [2.29.0](https://github.com/SaehwanPark/gulmasil/commit/f666cf5)의 클래식 한 턴 대기 저장 60개를 불러왔다. 모험 300ms 저장 60개와 같은 시점의 입력 기록 60개도 복원해 직렬화된 플레이어 상태, 난수와 공개 사건이 같음을 확인했다. 비공개 검증용 팩의 저장은 승격하지 않는다.

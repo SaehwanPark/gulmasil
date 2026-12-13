@@ -11,7 +11,8 @@ const expanded = [...original, 'golden_abyss', 'forgotten_kingdom', 'seven_citad
 /** 이전 팩이 실제로 지원했던 모험만 승격한다. 최초 두 팩은 브라우저 규칙 1 전용이다. */
 export function compatibleAdventurePack(from: string, to: string, id: string, rules: number) {
   if (from === to) return true;
-  if (to !== '1.1.5.2.5.1' && to !== '1.1.5.2.4.1') return false;
+  if (to === '1.1.6.3.6.1' && from === '1.1.5.2.5.1') return expanded.includes(id);
+  if (to !== '1.1.6.3.6.1' && to !== '1.1.5.2.5.1' && to !== '1.1.5.2.4.1') return false;
   if (from === '1.1.5.2.4.1') return expanded.includes(id);
   if (!original.includes(id)) return false;
   return from === '1.1.4.2.3.1' ||

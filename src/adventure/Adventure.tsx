@@ -51,8 +51,8 @@ function MapPanel({ view, facing, trail }: Hud) {
       const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
       return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
     }))}
-    {view.visiblePortals.filter(p => !view.campaign || known(p.pos)).map(({id, pos, conquered, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
-      d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
+    {view.visiblePortals.filter(p => !view.campaign || known(p.pos)).map(({id, pos, conquered, bossLocked, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
+      d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || bossLocked || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
     {view.forge && <text x={view.forge.x} y={view.forge.y + .9} fontSize="1" fill="#ff9056">⚒</text>}
     {view.encounters.filter(known).map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
     {view.visibleRelicPos && known(view.visibleRelicPos) && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}

@@ -2,13 +2,13 @@ import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { openClockSession } from '../src/application/clockSession.ts';
-import { loadNodePack } from '../src/content/nodePack.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { buildRunRecord } from '../src/engine/records.ts';
 import { ENGINE_VERSION, getCurrentFloorState } from '../src/engine/step.ts';
 import { marchRoute } from '../tools/marchRoute.ts';
 import { visit } from './fixtures/expedition.ts';
 
-const pack = loadNodePack(true);
+const pack = getNodeContentPack();
 const seed = 'survey-3';
 
 it.each([

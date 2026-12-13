@@ -1,3 +1,4 @@
+import { supportsMode } from '../src/application/scenarioAccess.ts';
 import { GameSession } from '../src/application/session.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import {
@@ -68,9 +69,15 @@ function main(): void {
     }
   }
 
+  const content = getNodeContentPack();
+  if (!supportsMode(content.scenarios.get(scenarioId), 'classic')) {
+    process.stderr.write('지원하지 않는 클래식 시나리오입니다. 모험은 npm run experiment:clock을 사용하세요.\n');
+    process.exitCode = 1;
+    return;
+  }
   const session = new GameSession(
     seed,
-    getNodeContentPack(),
+    content,
     undefined,
     scenarioId,
     classId,

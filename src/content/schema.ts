@@ -414,7 +414,6 @@ export interface RawContentFiles {
   readonly enemiesYaml: string;
   readonly itemsYaml: string;
   readonly scenariosYaml: string;
-  readonly previewYaml?: string | undefined;
   readonly classesYaml: string;
 }
 
@@ -611,18 +610,6 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
     encounters: z.array(EncounterDefinitionSchema),
   });
   const scenariosDoc = parseYamlFile('scenarios.yaml', raw.scenariosYaml, scenarioFile);
-  if (raw.previewYaml !== undefined) {
-    const preview = parseYamlFile('march.yaml', raw.previewYaml, scenarioFile.extend({
-      equipment: z.array(ItemDefinitionSchema).optional(),
-      enemies: z.array(EnemyDefinitionSchema).optional(),
-    }));
-    enemiesDoc.enemies.push(...preview.enemies ?? []);
-    itemsDoc.items.push(...preview.equipment ?? []);
-    if (preview.version <= scenariosDoc.version) throw new ContentValidationError('march.yaml', 'version', '검증 팩 버전을 올려 주세요.');
-    scenariosDoc.version = preview.version;
-    scenariosDoc.scenarios.push(...preview.scenarios);
-    scenariosDoc.encounters.push(...preview.encounters);
-  }
   const classesDoc = parseYamlFile(
     'classes.yaml',
     raw.classesYaml,

@@ -6,11 +6,11 @@ import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { openClockSession } from '../src/application/clockSession.ts';
 import { observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
-import { loadNodePack } from '../src/content/nodePack.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { ENGINE_VERSION, getCurrentFloorState, createNewRun } from '../src/engine/step.ts';
 import { surveyRoute } from '../tools/surveyRoute.ts';
 
-const pack = loadNodePack(true);
+const pack = getNodeContentPack();
 
 it.each([
   { seed: 'survey-3', read: true, first: false, sources: 1 },

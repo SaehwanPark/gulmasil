@@ -1,4 +1,3 @@
-import preview from '../../content/preview/march.yaml?raw';
 import classesYaml from '../../content/base/classes.yaml?raw';
 import enemiesYaml from '../../content/base/enemies.yaml?raw';
 import itemsYaml from '../../content/base/items.yaml?raw';
@@ -18,7 +17,6 @@ export function getBrowserContentPack(): ContentPack {
       enemiesYaml,
       itemsYaml,
       scenariosYaml,
-      previewYaml: import.meta.env.VITE_MARCH_PREVIEW === '1' ? preview : undefined,
       classesYaml,
     });
   }
