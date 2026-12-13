@@ -23,7 +23,7 @@ export function projectilePath(view: View, intent: Direct) {
   const dx = Math.sin(intent.yaw), dy = -Math.cos(intent.yaw);
   const slope = Math.tan(intent.pitch ?? 0);
   const plane = slope > 0 ? (1.79 - eyeHeight) / slope : slope < 0 ? -eyeHeight / slope : Infinity;
-  const height = groundHeight(view.ground, origin) + eyeHeight;
+  const height = (view.foot ?? groundHeight(view.ground, origin)) + eyeHeight;
   const length = Math.min(view.ground ? Infinity : plane, view.tiles.length + (view.tiles[0]?.length ?? 0));
   const end = { x: origin.x + length * dx, y: origin.y + length * dy };
   const tiles = view.sight ? view.tiles.map(row => [...row]) : undefined;

@@ -593,7 +593,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function advance(elapsed: number) {
     const result = advanceExperimentalClock(state, state.timeMs + elapsed, pack);
     if (!result.ok) return pause('시계 정지');
-    const changed = result.state.enemies !== state.enemies || result.state.game !== state.game || state.playerReadyAt > state.timeMs && result.state.timeMs >= state.playerReadyAt ||
+    const changed = result.state.air !== state.air || result.state.enemies !== state.enemies || result.state.game !== state.game || state.playerReadyAt > state.timeMs && result.state.timeMs >= state.playerReadyAt ||
       !canBufferAttack(state) && canBufferAttack(result.state);
     const before = view;
     const events = state.publicEvents.length;

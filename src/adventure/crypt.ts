@@ -514,7 +514,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         rig.particles(strike, motion);
       }
       moving = Boolean(motion) || walking || reactions.size > 0;
-      const eye = groundHeight(view.ground, { x, y: z }) + eyeHeight + bob;
+      const eye = (view.foot ?? groundHeight(view.ground, { x, y: z })) + eyeHeight + bob;
       if (!redrawCamera && !dirty && !dynamic && !(view.campaign?.weather === '비' && !mix.off.includes('sparks')) && camera.position.y === eye && camera.position.x === x && camera.position.z === z &&
         camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
       dirty = false;
