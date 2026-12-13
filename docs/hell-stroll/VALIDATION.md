@@ -92,3 +92,7 @@ VITE_GULMASIL_PROBE=1 npm run experiment:clock -- --scenario ledge_probe --seed 
 ‘검증용 낙하 마당’은 `ledge_probe`, 시드 `ledge-1`로 연다. 북쪽으로 460ms 전진한 뒤 멈추면 가시에 착지한다. 900ms까지 계속 전진하면 가시를 넘는다. 인장은 북쪽 끝에서 회수하고 동쪽 계단을 올라 시작점에서 탈출한다. [낙하 계약 테스트](../../tests/ledge.contract.test.ts)에 6,100ms 탈출 입력과 647ms 정지·복원이 있다.
 
 첫 화면에서 ‘검증용 유물 회수’를 선택하거나 `?mode=adventure&scenario=adventure_probe&seed=probe-1`로 연다. MCP는 `new_run`에 `{"mode":"adventure","scenarioId":"adventure_probe","seed":"probe-1"}`을 보낸다. 직업을 생략하면 방패 전사다.
+
+### 종 전환 대조
+
+같은 시드의 종 앞에서 저장하고, 수비대 전멸 없이 종을 울린 뒤 북문으로 이동한다. 발동 직전·직후 복원에서 보급 수와 증원 ID, 열린 계단, 북문을 대조한다. 재입력이나 공중 통과로 완료되지 않아야 한다.
