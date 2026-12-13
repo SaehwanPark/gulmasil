@@ -1,3 +1,5 @@
+import { decideAuto } from '../src/application/clockAuto.ts';
+import { projectObservation } from '../src/application/session.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { visit } from './fixtures/expedition.ts';
 import { expect, it } from 'vitest';
@@ -43,6 +45,9 @@ it('수문을 열어도 봉인은 유지되며 요새 첫 진입 위치만 바�
     f.nodeId === 'channel' ? { ...f, encounters: f.encounters.map(e => ({ ...e, resolved: false, choiceId: undefined })) } : f) } };
   const front = visit(closed, 'fort', pack);
   const side = visit(peaks, 'fort', pack);
+  const exposed = (s: typeof side) => observeExperimentalClock(s, pack).observation.visibleEnemies.some(e => e.role === 'ranged');
+  expect(exposed(front)).toBe(true);
+  expect(exposed(side)).toBe(false);
   expect(side.game.player.pos).not.toEqual(front.game.player.pos);
   expect(side.game.floors.at(-1)?.enemies).toEqual(front.game.floors.at(-1)?.enemies);
 });
@@ -61,4 +66,25 @@ it('탐험 전 관문의 ID와 목적지를 바꿔도 관찰과 직접 입력 �
   const result = replayClock(state, [input], pack);
   expect(result).toMatchObject({ ok: false, reason: 'no_stairs' });
   expect(replayClock(hidden, [input], pack)).toEqual(result);
+});
+
+it('은광 북쪽의 숨은 적과 벽은 조사 결과·자동 탐색·명령 후보에 새지 않는다', () => {
+  const state = surveyRoute('survey-3', true, false).checkpoints[0];
+  if (!state) throw new Error('측량도 누락');
+  const floor = getCurrentFloorState(state.game);
+  expect(floor.enemies.length).toBeGreaterThan(0);
+  expect(floor.explored[2]?.[4]).toBe(false);
+  const tiles = floor.map.tiles.map((row, y) => y === 2 ? row.map((tile, x) => x === 4 ? 'wall' as const : tile) : row);
+  const floors = state.game.floors.map(f => f === floor ? { ...f, enemies: [], map: { ...f.map, tiles } } : f);
+  const hidden = { ...state, game: { ...state.game, floors }, enemies: [], enemyTimers: [] };
+  const inspect = (s: typeof state) => {
+    const at = s.timeMs;
+    const result = replayClock(s, [{ command: 'submit', at, intent: { kind: 'field',
+      action: { type: 'interact', choiceId: 'read' } } }, { command: 'advance', at: at + 600 }], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const obs = projectObservation(result.state.game, pack);
+    return [observeExperimentalClock(result.state, pack), decideAuto(obs, { mode: 'explore', steps: 0 }),
+      result.state.publicEvents];
+  };
+  expect(inspect(hidden)).toEqual(inspect(state));
 });

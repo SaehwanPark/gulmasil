@@ -1,4 +1,4 @@
-version: 12
+version: 13
 scenarios:
   - id: mist_march
     name: 안개 너머의 영지
@@ -30,7 +30,7 @@ scenarios:
         - { id: hills, name: 동쪽 구릉지, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: cache, name: 숨은 보급 창고, rooms: [workshop, workshop], depthLevel: 2, enemyBudget: 1, eliteGuard: true, enemyPool: [ga_gold_raider], hazardBudget: 0, encounterIds: [stock] }
         - { id: peaks, name: 북부 산맥, rooms: [camp, hall], enemyBudget: 0, hazardBudget: 0 }
-        - { id: fort, name: 수문 요새, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, sideEntry: channel, encounterIds: [watch], bossEnemyId: march_sluice }
+        - { id: fort, name: 수문 요새, rooms: [hall, workshop], enemyBudget: 1, enemyPool: [goblin_archer], hazardBudget: 0, sideEntry: channel, encounterIds: [watch], bossEnemyId: march_sluice }
         - { id: crypt, name: 왕실 납골당, rooms: [hall, hall], enemyBudget: 0, hazardBudget: 2, bossEnemyId: march_spirit, grantsSealId: royal_seal }
         - { id: ruins, name: 폐성채, rooms: [camp, workshop], enemyBudget: 0, hazardBudget: 1, bossEnemyId: march_raider, grantsSealId: ruins_seal }
         - { id: pass, name: 산길 관문, rooms: [workshop, camp], enemyBudget: 0, hazardBudget: 2, bossEnemyId: march_archer }
@@ -47,7 +47,7 @@ scenarios:
         - { id: abbey, fromNodeId: forest, toNodeId: abbey, label: 숲속 수도원 }
         - { id: cache, fromNodeId: hills, toNodeId: cache, label: 무너진 깃대 아래 창고 }
         - { id: summit, fromNodeId: silver, toNodeId: peaks, label: 북부 산맥, requiredBossIds: [ga_mine_guardian], requiredSealCount: 1 }
-        - { id: fort, fromNodeId: peaks, toNodeId: fort, label: 수문 요새, riskHint: 좁은 수문과 기둥 사이의 근접전 }
+        - { id: fort, fromNodeId: peaks, toNodeId: fort, label: 수문 요새, riskHint: 정문에 궁수 대기 · 옆마당은 사선 밖 }
         - { id: crypt, fromNodeId: abbey, toNodeId: crypt, label: 왕실 납골당 }
         - { id: ruins, fromNodeId: hills, toNodeId: ruins, label: 폐성채 }
         - { id: royal, fromNodeId: crypt, toNodeId: peaks, label: 북부 산맥, requiredBossIds: [march_spirit], requiredSealCount: 1 }
@@ -63,7 +63,7 @@ scenarios:
             entrance: forest
             destination: channel
             rumor: 서쪽 숲에 물이 빠진 자리가 있다.
-            report: 서쪽 숲의 갈라진 물레방아 아래 옛 수로에서 수문을 열면 요새 옆마당으로 들어간다.
+            report: 서쪽 숲의 갈라진 물레방아 아래 옛 수로에서 수문을 열면 정문 궁수의 사선을 피해 요새 옆마당으로 들어간다.
             solution: { node: channel, encounter: sluice, choice: open }
           - landmark: flag
             entrance: hills
