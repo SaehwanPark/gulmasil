@@ -60,6 +60,6 @@
 
 1. 시나리오에 `adventure: true`, `classic: false`를 명시한다. 종족·연습·검증 팩이 기존 직업 목록과 공개 목록에 새지 않도록 시작 화면·직접 주소·재시작·브라우저 복원·CLI·MCP에서 같은 조합을 허용한다. 잘못된 조합은 활성 세션을 보존하며 거절한다.
 2. 이륙·정점·턱 잡기·착지와 동시 피격, 투사체 비행, 종 발동 직전과 직후에 정지·저장·복원한다. 같은 입력을 서로 다른 시간 분할로 보내 위치·체력·위협·열린 길·보상·종료가 일치하는지 본다. 조작 빈도와 그래픽 프레임률은 게임 규칙과 독립이다.
-3. [현행 입력 기록](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/clockReplay.ts#L57)은 16,384건과 논리 시간 1시간으로 제한된다. 시점·홀드·연사와 전편 길이를 반영한 긴 재생을 실행한다. 중간 복원이나 검증 가능한 구간 기록 등으로 끝까지 재현하고 자원 상한과 잘린 입력의 명확한 거절을 유지한다.
+3. [v2.31.0의 모험 입력 기록](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/clockReplay.ts#L57)은 16,384건과 논리 시간 1시간으로 제한된다. 이 상한은 CLI 재생과 MCP 입력 기록에 해당한다. 브라우저의 상태 저장은 별도로 왕복 검증한다. 한 번의 시간 전진은 최대 60초이므로 긴 공백은 중간에 `advance`를 넣어 나눈다. 시점·홀드·연사와 전편 길이를 반영한 긴 재생을 실행한다. 중간 복원이나 검증 가능한 구간 기록 등으로 끝까지 재현하고 자원 상한과 잘린 입력의 명확한 거절을 유지한다.
 4. [이전 팩](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/scenarioAccess.ts)과 [입력 버전](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/clockSession.ts)에서 실제 지원했던 조합을 유지한다. 새 엔진에서도 2.31.0 입력은 규칙 14로 해석한다. 클래식 여섯 곳, 모험 일곱 곳과 이전부터 허용된 저장·기록을 대조한다. 검증 팩의 자료를 공개 팩에 무조건 승격하지 않는다.
 5. [감사 기록의 선례](../audit/march.md)처럼 버전·규칙·팩·조건·명령과 대표 성공·실패, 처음 갈라진 시각, 수정 후 결과와 한계를 남긴다. 재현된 정보 누설, 봉인 우회, 복원 불일치, 진행 차단은 수정하고 다시 확인한다. [버전 정책](../../CHANGELOG.md)에 맞춰 런타임 변경과 출시 안내를 갱신한다.

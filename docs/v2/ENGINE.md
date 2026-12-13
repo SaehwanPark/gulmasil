@@ -121,7 +121,7 @@ Classic adapter (Pixi/React)     Adventure adapter (Three/React)
 
 ### 가상 시간 입력과 재생
 
-모험 CLI `npm run experiment:clock --`의 `--trace`는 최대 16,384건의 JSON 배열이다. 긴 기록은 `--trace -`로 표준 입력에서 읽는다. 각 입력의 `at`은 정수 ms이며 해당 시각의 세계 사건 처리 후 배열 순으로 적용한다. `command`는 submit/queue(move와 dir, melee 또는 shoot와 targetId, skill과 skillId 및 targetId, cast와 skillId 및 target 좌표, self와 skillId, 또는 ascend/descend/pickup/use_exit 중 하나를 kind로 가진 intent), cancel(대기 입력만 취소), pause/resume, claim(0부터 시작하는 index)이다. 정지 중에는 같은 논리 시각에 재개해야 한다. 무효 입력은 첫 실패 위치와 이유를 반환한다. 마지막 `--advance`는 종료 절대 시각이다.
+모험 CLI `npm run experiment:clock --`의 `--trace`는 최대 65,536건의 JSON 배열이다. 종료 시각은 최대 7,200,000ms(2시간)이며 한 번에 60,000ms까지만 진행할 수 있다. 긴 공백에는 `{"command":"advance","at":60000}`처럼 절대 시각을 넣는다. MCP는 누적 기록에 배치별 마지막 advance를 포함하고 복원용 pause 한 건을 남긴다. JSON 저장 문자열 8,000,000자 안에 이 두 입력을 담을 수 없으면 세션을 바꾸지 않고 `trace_limit`을 반환한다. 긴 기록은 `--trace -`로 표준 입력에서 읽는다. 각 입력의 `at`은 정수 ms이며 해당 시각의 세계 사건 처리 후 배열 순으로 적용한다. `command`는 submit/queue(move와 dir, melee 또는 shoot와 targetId, skill과 skillId 및 targetId, cast와 skillId 및 target 좌표, self와 skillId, 또는 ascend/descend/pickup/use_exit 중 하나를 kind로 가진 intent), cancel(대기 입력만 취소), pause/resume, claim(0부터 시작하는 index)이다. 정지 중에는 같은 논리 시각에 재개해야 한다. 무효 입력은 첫 실패 위치와 이유를 반환한다. 마지막 `--advance`는 종료 절대 시각이다.
 
 회복 마지막 150ms 또는 명시 정지 중 한 건을 예약한다. 이동 확정 전에는 출발 위치가 바뀔 수 있어 예약을 거부한다. 회복 종료와 같은 시각의 세계 사건을 먼저 처리한 뒤 입력을 다시 검사한다. 기절·사망·보상·출발 위치나 층 변경 시 예약을 비우며 무효 대상은 대체하지 않는다. 예약과 취소 자체에는 비용이 없다.
 
@@ -136,7 +136,7 @@ Classic adapter (Pixi/React)     Adventure adapter (Three/React)
 - `advance_time`에 sessionId, 절대 targetMs, 선택적 inputs 배열을 전달한다. 입력 형식은 위 CLI와 같고 advance는 그 시각까지 진행만 한다. 실패 시 배치 전체를 반영하지 않는다. 정지 또는 보상 대기 중에는 실제로 도달한 시각을 반환한다.
 - `observe`, `legal_actions`(이동·계단·획득·탈출), `get_events`(공개 커서), `end_run`을 공유한다. 근접 대상은 관찰의 meleeTargets, 사용 가능한 활과 단일 대상 원거리 기술 입력은 observation.rangedChoices에서 읽는다. 모험 입력은 advance_time으로만 보낸다.
 - `export_replay`의 응답 텍스트를 `restore_replay`의 save 문자열로 전달한다. 스키마 1은 같은 엔진·콘텐츠 버전에서 초기 조건과 입력으로 RNG·준비·효과·회복을 재구성하고 새 세션을 정지한다. 현재 시각에 resume을 전송하면 이어진다. 기존 클래식 저장과 분리한다.
-- MCP 예산은 전진 한 번에 60초, 세션 60분, 진행 기록을 포함해 16,383건이며 복원용 정지 한 건을 별도로 허용한다. 브라우저는 이 예산과 별개로 전체 상태를 저장한다.
+- MCP 예산은 전진 한 번에 60초, 세션 120분, 진행 기록을 포함해 65,535건이며 복원용 정지 한 건을 별도로 허용한다. 브라우저는 이 예산과 별개로 전체 상태를 저장한다.
 
 ## 실시간 실행, 정지, 저장
 
