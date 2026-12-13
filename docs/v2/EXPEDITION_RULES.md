@@ -8,11 +8,11 @@
 
 | v2.11.0에서 확인한 전제 | 높이가 생길 때 드러나는 문제 | 첫 확인 장면 |
 | --- | --- | --- |
-| [보행](../../src/application/motion.ts)과 [경로 탐색](../../src/engine/pathfinding.ts)이 평면에서 움직인다. [층간 계단](../../src/adventure/stairs.ts)은 전환 연출이다. | 같은 층의 턱과 절벽을 구별하지 못한다. | 아래에서 보던 단상에 걸어 올라가 뒤를 돌아본다. 같은 전투와 시간이 이어진다. |
-| [플레이어 시야](../../src/engine/fov.ts)와 [적의 탐지·직접 공격](../../src/application/experimentalClock.ts#L933-L972)은 평면 벽과 수평 거리를 사용한다. | 언덕 뒤의 표적을 계속 보거나 공격할 수 있다. | 능선 너머로 몸을 숨겨 양쪽 사선이 끊기는지 본다. |
-| [직선 공격](../../src/application/projectile.ts#L13-L40)은 상하각과 몸체를 쓰지만 눈높이와 바닥·천장의 기준이 고정돼 있다. | 높은 표적까지 가기 전에 허공에서 막히거나 떠 있는 적의 발 아래로 쏜 공격이 맞을 수 있다. | 노출된 부위, 바로 위와 바로 아래를 나란히 조준한다. |
-| [근접·폭발](../../src/application/direct.ts)과 [바닥 지정](../../src/adventure/aim.ts#L26-L36)은 평면을 전제한다. | 절벽 너머의 적을 베거나 경사 뒤에 광역기가 떨어진다. | 계단 앞과 위에서 같은 자리를 겨냥해 미리보기와 결과를 대조한다. |
-| [장면](../../src/adventure/crypt.ts#L20-L25)은 짙은 안개와 16칸 원경을 쓰고 [주변 지형](../../src/adventure/crypt.ts#L144-L150)은 각 축 9칸 안에 그린다. | 야외에서 목적지를 발견하기 어렵다. 일괄적으로 시야를 늘리면 숨은 정보와 성능에 영향을 준다. | 멀리서 탑이 보일 때도 뒤편의 적과 전리품은 드러나지 않는다. |
+| [보행](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/application/motion.ts)과 [경로 탐색](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/engine/pathfinding.ts)이 평면에서 움직인다. [층간 계단](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/adventure/stairs.ts)은 전환 연출이다. | 같은 층의 턱과 절벽을 구별하지 못한다. | 아래에서 보던 단상에 걸어 올라가 뒤를 돌아본다. 같은 전투와 시간이 이어진다. |
+| [플레이어 시야](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/engine/fov.ts)와 [적의 탐지·직접 공격](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/application/experimentalClock.ts#L933-L972)은 평면 벽과 수평 거리를 사용한다. | 언덕 뒤의 표적을 계속 보거나 공격할 수 있다. | 능선 너머로 몸을 숨겨 양쪽 사선이 끊기는지 본다. |
+| [직선 공격](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/application/projectile.ts#L13-L40)은 상하각과 몸체를 쓰지만 눈높이와 바닥·천장의 기준이 고정돼 있다. | 높은 표적까지 가기 전에 허공에서 막히거나 떠 있는 적의 발 아래로 쏜 공격이 맞을 수 있다. | 노출된 부위, 바로 위와 바로 아래를 나란히 조준한다. |
+| [근접·폭발](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/application/direct.ts)과 [바닥 지정](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/adventure/aim.ts#L26-L36)은 평면을 전제한다. | 절벽 너머의 적을 베거나 경사 뒤에 광역기가 떨어진다. | 계단 앞과 위에서 같은 자리를 겨냥해 미리보기와 결과를 대조한다. |
+| [장면](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/adventure/crypt.ts#L20-L25)은 짙은 안개와 16칸 원경을 쓰고 [주변 지형](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/adventure/crypt.ts#L144-L150)은 각 축 9칸 안에 그린다. | 야외에서 목적지를 발견하기 어렵다. 일괄적으로 시야를 늘리면 숨은 정보와 성능에 영향을 준다. | 멀리서 탑이 보일 때도 뒤편의 적과 전리품은 드러나지 않는다. |
 
 ## 공간 판정
 
@@ -27,15 +27,15 @@
 | 언덕 반대편 | 경사로로 접근한다. | 지형이 가린 동안 새 위치를 알 수 없다. | 직선 공격이 땅에 먼저 닿는다. |
 | 공중의 적 | 지상 경로와 비행 경로가 다르다. | 고도와 착지 예고가 읽힌다. | 몸체에 닿는 공격만 맞고 충분히 내려오면 근접 반격이 가능하다. |
 
-- **이동과 접근**. 플레이어, 지상 적, 자동 탐색과 생성 검사는 각자의 실제 이동 능력을 따른다. 낮은 턱은 자동으로 넘고 큰 단차와 머리 위 여유가 없는 곳에서는 멈춘다. 경계에서 몸체가 끼거나 같은 경로를 무한 왕복하지 않는다. 일방향 하강을 실험한다면 진입 전에 결과가 읽히고 필수 경로와 귀환이 보장돼야 한다.
+- **이동과 접근**. 플레이어, 지상 적, 자동 탐색과 생성 검사는 각자의 실제 이동 능력을 따른다. 같은 층의 계단과 경사에서는 지역 전환·방문 집계·시계 초기화가 없다. 낮은 턱은 자동으로 넘고 큰 단차와 머리 위 여유가 없는 곳에서는 멈춘다. 경계에서 몸체가 끼거나 같은 경로를 무한 왕복하지 않는다. 일방향 하강을 실험한다면 진입 전에 결과가 읽히고 필수 경로와 귀환이 보장돼야 한다.
 - **전투**. 공격 방향을 고정한 뒤 상대가 움직이거나 엄폐하면 효과 시점에 빗나갈 수 있다. 적과 플레이어 모두 같은 차폐 원칙을 따른다. 몸체의 위아래 한계와 부분 노출을 반영한다. 바닥 기술은 조준선이 처음 만난 유효 지면을 사용한다. 벽을 먼저 만나면 뒤편을 고르지 않는다. 경사면과 단상도 지도 선택·위험 표시·실제 범위가 일치한다.
 - **비행**. 낮은 장애물을 넘는 능력과 벽을 통과하는 능력을 구분한다. 비행 고도, 천장 여유, 착지 가능 위치와 반격 가능 시간을 함께 본다. 낭떠러지나 접근 불가 지형에서 처치해도 필수 보상이 고립되지 않는다.
 - **야외**. 근경의 충돌과 전투, 중경의 길과 엄폐물, 원경의 공개된 지표물을 구분한다. 원경 표시는 적 탐지 거리·공격 사거리·지도 탐사를 자동으로 확장하지 않는다. 보이는 길과 충돌 경계가 맞아야 한다. 성채·성문처럼 방향을 알려 주는 지표물은 실제 목적지와 일치해야 한다.
 
 ## 캠페인과 호환성
 
-1. [거점 생성](../../src/engine/step.ts#L686-L716)과 [시설 배치](../../src/engine/mapgen.ts#L803-L882)를 참고한다. 건물 출입과 고저차 이동에 새 방문층이나 추가 보상을 만들지 않는다. [대장간의 1회 기회](../../src/engine/forge.ts#L160-L170), 재고, 드롭, 조우 소진과 출정 선택을 유지한다. 변형은 [콘텐츠 저작 기준](../CONTENT_AUTHORING.md)에 따라 검증할 수 있게 정의한다.
-2. [성채 최초 진입 단계와 재방문](../../src/engine/step.ts#L2430-L2489), [인장 지급 조건](../../src/engine/step.ts#L3367-L3377)을 보존한다. 퇴각 → 다른 성채 정복 → 재입장 이후에도 최초 단계와 떠날 때 남은 시간이 유지된다. 귀환 자체가 정복으로 기록되지 않는다.
+1. [거점 생성](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/engine/step.ts#L686-L716)과 [시설 배치](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/engine/mapgen.ts#L803-L882)를 참고한다. 건물 출입과 고저차 이동에 새 방문층이나 추가 보상을 만들지 않는다. [대장간의 1회 기회](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/engine/forge.ts#L160-L170), 재고, 드롭, 조우 소진과 출정 선택을 유지한다. 변형은 [콘텐츠 저작 기준](../CONTENT_AUTHORING.md)에 따라 검증할 수 있게 정의한다.
+2. [성채 최초 진입 단계와 재방문](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/engine/step.ts#L2430-L2489), [인장 지급 조건](https://github.com/SaehwanPark/gulmasil/blob/84a7851ec129bf9e50fa7a746934e1daa5b8d74c/src/engine/step.ts#L3367-L3377)을 보존한다. 퇴각 → 다른 성채 정복 → 재입장 이후에도 최초 단계와 떠날 때 남은 지역별 대기 시간이 유지된다. 원정 전체의 논리 시계는 계속 진행한다. 귀환 자체가 정복으로 기록되지 않는다.
 3. 모험 엔진이 이동·시야·명중·시간을 결정한다. 브라우저·CLI·MCP가 동일한 공개 관찰과 명령 의미를 공유한다. 숨은 적이나 아이템만 다른 두 상황에서 미리보기·거부 사유·이벤트로 위치가 새지 않는지 확인한다. 자동 탐색과 휴식은 위협이 보이면 중단한다.
 4. 새 높이 규칙의 적용 대상을 명시한다. 기존 모험 저장과 리플레이는 원래 규칙으로 재현하고 클래식의 턴·저장·기록을 유지한다. 정지·저장·복원과 시간 진행 간격이 결과를 바꾸지 않아야 한다. [기존 캠페인 계약 검사](../../tests/adventureCampaigns.contract.test.ts)를 기준으로 새 경계만 보강한다. 동작 변경은 [버전 정책](../../CHANGELOG.md)에 따른다.
 
