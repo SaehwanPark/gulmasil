@@ -3,10 +3,8 @@ import type { ExperimentalClockState } from '../../src/application/experimentalC
 import { getNodeContentPack } from '../../src/content/nodePack.ts';
 import { getCurrentFloorState } from '../../src/engine/step.ts';
 
-const pack = getNodeContentPack();
-
 /** 생성 진단 전용. 관문까지의 보행을 생략하고 실제 이동 명령과 지역 시계를 실행한다. */
-export function visit(state: ExperimentalClockState, target: string) {
+export function visit(state: ExperimentalClockState, target: string, pack = getNodeContentPack()) {
   const floor = getCurrentFloorState(state.game);
   const portal = floor.portals?.find(p => p.targetNodeId === target);
   if (!portal) throw new Error('관문 없음 ' + target);

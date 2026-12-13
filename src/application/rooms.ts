@@ -96,6 +96,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string): FloorSt
     return pos;
   }
   reserve(map.startPos);
+  reserve({ x: 2, y: 19 });
   const gates = [{ x: 10, y: 2 }, { x: 3, y: 2 }, { x: 17, y: 2 }, { x: 3, y: 19 }, { x: 17, y: 19 }];
   const portals = floor.portals?.map(portal => {
     const back = floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up';
@@ -106,6 +107,8 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string): FloorSt
   const exitPos = floor.map.exitPos && reserve({ x: 10, y: 1 }, 'stairs_exit');
   const shop = floor.shop && { ...floor.shop, pos: reserve({ x: 6, y: 18 }) };
   const forge = floor.forge && { ...floor.forge, pos: reserve({ x: 14, y: 18 }) };
+  // 첫 지역 사건은 남쪽 진입로에서 보고 지나칠 수 있게 둔다.
+  const first = floor.encounters.length ? reserve({ x: 9, y: 19 }) : undefined;
   const free = tiles.flatMap((row, y) => row.flatMap((tile, x) =>
     tile === 'floor' && y >= 3 && y <= 17 && y !== 10 && y !== 11 && !taken.has(y * width + x) ? [{ x, y }] : []));
   let rng = createRng(seed + '/contents');
@@ -116,7 +119,7 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string): FloorSt
     if (!pos) throw new Error('지역 배치 공간 부족: ' + floor.nodeId);
     return reserve(pos, tile);
   }
-  const encounters = floor.encounters.map(entry => ({ ...entry, pos: place() }));
+  const encounters = floor.encounters.map((entry, i) => ({ ...entry, pos: i === 0 && first ? first : place() }));
   const enemies = floor.enemies.map(enemy => ({ ...enemy, pos: place() }));
   const groundItems = floor.groundItems.map(item => ({ ...item, pos: place() }));
   for (const row of floor.map.tiles) for (const tile of row) {
