@@ -20,6 +20,9 @@ function objective(view: Hud['view']) {
   if (view.campaign?.guide) return 'E 대화 · ' + view.campaign.guide.speaker;
   if (view.encounterHere) return 'E 조사 · ' + view.encounterHere.name;
   if (view.journal && view.visitedNodeIds.length === 1) return '북쪽 가도 · 왼쪽 숲 · 오른쪽 구릉';
+  if (view.journal && view.sealPending) return '수호자를 처치해 봉인 풀기 · 남쪽으로 퇴각 가능';
+  if (view.journal && !view.isExitNode) return view.collectedSeals.length
+    ? '북부 산맥 → 요새 또는 산길 돌파 → 영주 처치 후 탈출' : '은광 · 왕실 납골당 · 폐성채 중 한 곳의 봉인 풀기';
   if (view.sealPending) return '군주를 쓰러뜨리고 인장 획득 · 관문으로 퇴각 가능';
   if (view.isExitNode) return '탈출 계단 찾기';
   if (view.isHub) return '가방에서 성채 관문 선택';
