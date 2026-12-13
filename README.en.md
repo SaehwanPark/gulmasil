@@ -30,6 +30,8 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - Aim area skills at the floor or a cell center on the tactical map. In new runs, strafe when the enemy shot warning appears to dodge. Direct attacks commit to a direction at windup. Position and walls at impact determine hits and misses.
 - In new Adventure runs, enemies walk continuously while chasing you. Reduced motion suppresses the walking animation while keeping positions and hit detection unchanged.
 - In new Adventure runs, enemies must be within sight range and have a clear line of sight to spot you. Once you break sight, they search your last known location for up to 2.4 seconds. They give up sooner if you get more than one cell beyond their sight range.
+- New Adventure runs have unlimited inventory. Walk over items to collect them. Press E for relics. Enable the optional 12-slot limit while paused. When full, choose an item to drop or press Esc to leave the find, then press P to resume.
+- Pickups and chosen boss rewards automatically replace gear only for a strict improvement on class-preferred equipment. Weapons compare melee power for warriors, paladins and rogues, ranged power for rangers and spell power for pyromancers. Armor compares defense. Previous gear stays in your bag.
 - O explores and picks up items, R rests and Esc stops. During exploration the camera faces the next step. Threats or damage interrupt automation. I opens inventory and skills. E interacts with items, stairs, shops and encounters.
 - Pause to save or adjust bindings, field of view, motion and volume. Saving is also available during reward selection. Resume paused or view Adventure records from the start screen. Classic saves and records stay separate.
 

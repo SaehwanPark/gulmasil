@@ -31,7 +31,7 @@ function arena() {
   }
   return {
     ...state,
-    player: { ...state.player, pos: { x: 5, y: 5 }, hp: 100, maxHp: 100 },
+    player: { ...state.player, pos: { x: 5, y: 5 }, hp: 100, maxHp: 100, baseMaxHp: 100 },
     floors: [{ ...floor, map: { ...floor.map, tiles }, enemies: [
       { ...template, id: 'a', kind: 'skeleton', pos: { x: 5, y: 6 }, attack: 5, fovRadius: 8, statuses: [], cooldowns: {} },
     ] }],
