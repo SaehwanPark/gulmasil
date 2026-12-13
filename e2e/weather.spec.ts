@@ -38,7 +38,7 @@ if (process.env.VITE_MARCH_PREVIEW === '1') {
       await page.goto('/?mode=adventure&resume=1');
       await expect(page.locator('header')).toContainText(weather);
       await page.keyboard.press('p');
-      await info.attach(weather, { body: await page.screenshot();
+      await info.attach(weather, { body: await page.screenshot(), contentType: 'image/png' });
       const sorted = await page.evaluate(async () => {
         const times: number[] = [];
         for (let i = 0; i < 65; i++) {
