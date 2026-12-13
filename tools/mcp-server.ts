@@ -1,5 +1,5 @@
 import { supportsMode } from '../src/application/scenarioAccess.ts';
-import { clockTrace } from '../src/application/clockReplay.ts';
+import { clockTrace, replayLimit } from '../src/application/clockReplay.ts';
 import { openClockSession, runClockBatch, type ClockSession } from '../src/application/clockSession.ts';
 import { observeExperimentalClock } from '../src/application/experimentalClock.ts';
 import { ENGINE_VERSION } from '../src/engine/step.ts';
@@ -144,7 +144,7 @@ export function createGulmasilMcpServer(): McpServer {
   });
 
   server.tool('restore_replay', '기록을 검증하고 별도 모험 세션에 정지 상태로 복원합니다.', {
-    save: z.string().min(1).max(8_000_000),
+    save: z.string().min(1).max(replayLimit.saveChars),
   }, async ({ save }) => {
     let raw: unknown;
     try {

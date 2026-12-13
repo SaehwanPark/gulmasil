@@ -64,13 +64,15 @@ npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed c
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
 npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
-npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace "$(cat tests/fixtures/clock-travel.json)"
+npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run mcp        # Start stdio MCP server
 npm run playtest   # Run paired-seed policy balance simulation
 ```
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.
+
+Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.
 
 ## Vision
 

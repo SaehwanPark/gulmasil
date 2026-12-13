@@ -121,7 +121,7 @@ Classic adapter (Pixi/React)     Adventure adapter (Three/React)
 
 ### 가상 시간 입력과 재생
 
-모험 CLI `npm run experiment:clock --`의 `--trace`는 최대 16,384건의 JSON 배열이다. 긴 기록은 `--trace -`로 표준 입력에서 읽는다. 각 입력의 `at`은 정수 ms이며 해당 시각의 세계 사건 처리 후 배열 순으로 적용한다. `command`는 submit/queue(move와 dir, melee 또는 shoot와 targetId, skill과 skillId 및 targetId, cast와 skillId 및 target 좌표, self와 skillId, 또는 ascend/descend/pickup/use_exit 중 하나를 kind로 가진 intent), cancel(대기 입력만 취소), pause/resume, claim(0부터 시작하는 index)이다. 정지 중에는 같은 논리 시각에 재개해야 한다. 무효 입력은 첫 실패 위치와 이유를 반환한다. 마지막 `--advance`는 종료 절대 시각이다.
+모험 CLI `npm run experiment:clock --`의 `--trace`는 최대 65,536건의 JSON 배열이다. 종료 시각은 최대 7,200,000ms(2시간)이며 한 번에 60,000ms까지만 진행할 수 있다. 긴 공백에는 `{"command":"advance","at":60000}`처럼 절대 시각을 넣는다. MCP는 누적 기록에 배치별 마지막 advance를 포함하고 복원용 pause 한 건을 남긴다. JSON 저장 문자열 8,000,000자 안에 이 두 입력을 담을 수 없으면 세션을 바꾸지 않고 `trace_limit`을 반환한다. 긴 기록은 `--trace -`로 표준 입력에서 읽는다. 각 입력의 `at`은 정수 ms이며 해당 시각의 세계 사건 처리 후 배열 순으로 적용한다. `command`는 submit/queue(move와 dir, melee 또는 shoot와 targetId, skill과 skillId 및 targetId, cast와 skillId 및 target 좌표, self와 skillId, 또는 ascend/descend/pickup/use_exit 중 하나를 kind로 가진 intent), cancel(대기 입력만 취소), pause/resume, claim(0부터 시작하는 index)이다. 정지 중에는 같은 논리 시각에 재개해야 한다. 무효 입력은 첫 실패 위치와 이유를 반환한다. 마지막 `--advance`는 종료 절대 시각이다.
 
 회복 마지막 150ms 또는 명시 정지 중 한 건을 예약한다. 이동 확정 전에는 출발 위치가 바뀔 수 있어 예약을 거부한다. 회복 종료와 같은 시각의 세계 사건을 먼저 처리한 뒤 입력을 다시 검사한다. 기절·사망·보상·출발 위치나 층 변경 시 예약을 비우며 무효 대상은 대체하지 않는다. 예약과 취소 자체에는 비용이 없다.
 

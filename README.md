@@ -64,7 +64,7 @@ npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed c
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
 npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
-npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace "$(cat tests/fixtures/clock-travel.json)"
+npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run mcp        # stdio MCP 서버 실행
 npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
@@ -72,6 +72,8 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 ```
 
 [MCP 가상 시간과 저장](docs/v2/ENGINE.md#experimental-mcp) · `new_run`에서 `mode: "adventure"`를 선택합니다.
+
+긴 모험 입력은 `--trace -`로 표준 입력에서 읽습니다. 최대 65,536건, 논리 시간 2시간까지 재생하며 60초가 넘는 공백은 `advance`로 나눕니다.
 
 ## 지향점
 
