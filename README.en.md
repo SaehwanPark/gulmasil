@@ -6,7 +6,7 @@ A browser-native, open-source dungeon-crawling roguelike RPG with traditional ta
 
 **Play in Browser:** Launch directly on [GitHub Pages](https://saehwanpark.github.io/gulmasil/) with zero setup, or download a static web bundle from [Releases](https://github.com/SaehwanPark/gulmasil/releases).
 
-## Start playing v2.9.0
+## Start playing
 
 The start screen defaults to 3D Adventure. Choose a mode, class, scenario and seed on the start screen. The mode stays fixed for the run. The game interface is in Korean.
 
@@ -83,6 +83,7 @@ Gulmasil uses Dungeon Crawl Stone Soup (DCSS) for RPG depth, Barony for first-pe
 The first milestone is a small but complete dungeon run, not a general-purpose game engine. Development proceeds through independently verifiable vertical slices.
 
 - [Project proposal](docs/PROJECT_PROPOSAL.md): design, architecture, stack, roadmap, and evaluation.
+- [안개 너머의 영지](docs/mist-march/README.md) · [Daggerfall](docs/reference/DAGGERFALL.md) (Korean)
 - [AGENTS.md](AGENTS.md): engineering contracts, testing, and autonomous development workflow.
 - [GitHub Issues](https://github.com/SaehwanPark/gulmasil/issues): bugs and feature requests.
 - [Pull requests](https://github.com/SaehwanPark/gulmasil/pulls): ongoing implementation and decisions.

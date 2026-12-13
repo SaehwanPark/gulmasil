@@ -13,13 +13,17 @@ MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark
 
 [후속 개선 방향](POST_MVP_DIRECTION.md)의 작업 순서는 공간 [#189](https://github.com/SaehwanPark/gulmasil/issues/189) → 직접 공격 [#190](https://github.com/SaehwanPark/gulmasil/issues/190) 및 적 행동 [#191](https://github.com/SaehwanPark/gulmasil/issues/191) → 광역·환경 [#193](https://github.com/SaehwanPark/gulmasil/issues/193) → 통합 검증 [#194](https://github.com/SaehwanPark/gulmasil/issues/194)다. 조작·HUD [#192](https://github.com/SaehwanPark/gulmasil/issues/192)는 병행했다. [v2.6.0 통합 검증과 한계](../audit/adventure-space.md)에 단계별 증거와 재현 방법을 정리했다.
 
+## 다음 모험 캠페인
+
+[안개 너머의 영지](../mist-march/README.md)는 한 곳에서 발견한 정보로 다음 목적지와 진입로를 고르는 캠페인 설계다. [대거폴 분석](../reference/DAGGERFALL.md), [시스템 계약](../mist-march/SYSTEMS.md), [검증 계획](../mist-march/VALIDATION.md)을 참고한다. 구현 순서와 진척은 [총괄 #248](https://github.com/SaehwanPark/gulmasil/issues/248)에서 관리한다. 현재 출시 범위는 아래 여섯 시나리오다.
+
 ## 첫 원정의 작업 순서
 
-[마을·야외·성소 설계](EXPEDITION.md)와 [공간 규칙·검증 계획](EXPEDITION_RULES.md)에서 제안한 첫 원정을 결사대 거점과 폭풍의 성채에 적용했다. [첫 원정 검증](../audit/expedition.md)에 v2.18.1의 직업별 결과와 화면, 재현 절차를 기록했다. 클래식과 기존 저장 규칙은 보존한다. 진행 상황은 [총괄 #228](https://github.com/SaehwanPark/gulmasil/issues/228)에서 확인한다.
+[마을·야외·성소 설계](EXPEDITION.md)와 [공간 규칙·검증 계획](EXPEDITION_RULES.md)에서 제안한 첫 원정을 결사대 거점과 폭풍의 성채에 적용했다. [첫 원정 검증](../audit/expedition.md)에 v2.18.1의 직업별 결과와 화면, 재현 절차를 기록했다. 클래식과 기존 저장 규칙은 보존한다. 완료한 작업은 [총괄 #228](https://github.com/SaehwanPark/gulmasil/issues/228)에서 확인한다.
 
 | 작업 | 선행 작업 |
 | --- | --- |
-| [#229](https://github.com/SaehwanPark/gulmasil/issues/229) 같은 층의 계단·경사와 이동 | 바로 착수 가능 |
+| [#229](https://github.com/SaehwanPark/gulmasil/issues/229) 같은 층의 계단·경사와 이동 | 선행 작업 없음 |
 | [#230](https://github.com/SaehwanPark/gulmasil/issues/230) 높이에 따른 시야와 전투 판정 | [#229](https://github.com/SaehwanPark/gulmasil/issues/229) |
 | [#231](https://github.com/SaehwanPark/gulmasil/issues/231) 하늘과 야외 원경 | [#229](https://github.com/SaehwanPark/gulmasil/issues/229) |
 | [#232](https://github.com/SaehwanPark/gulmasil/issues/232) 폭풍 기사의 성소 | [#230](https://github.com/SaehwanPark/gulmasil/issues/230) |
@@ -37,7 +41,7 @@ MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark
 | --- | --- | --- |
 | 시점 | 기존 2D 탑다운 | 1인칭 레트로 복셀 3D |
 | 시간 | 플레이어 행동에 의해 진행 | 독립 액터 행동이 논리 시간 위에 교차; 명시적 정지 가능 |
-| 공간 규칙 | 2D 타일 | 평면 연속 이동·방향 공격과 몸체 충돌, 경로와 상호작용은 칸 단위 |
+| 공간 규칙 | 2D 타일 | 연속 이동·방향 공격과 몸체 충돌, 보행면이 있는 지역의 높이·시야·경사 반영 |
 | 목표 | 숙고와 전술 | 모험의 몰입, 직관적 전술, 행동의 만족감 |
 
 게임의 깊이를 줄이지 않고 조작 마찰을 줄인다. 전술적 판단, 적응적 빌드, 위험-보상, 탐색의 발견 및 성장 체감에 더해 타격감과 공간적 모험 감각을 강화한다. 빠른 반사신경이나 정밀한 에임이 승리의 필수 조건이 되지 않도록 한다. 플레이어가 입력하지 않아도 적은 움직이며, 명시적 정지/안전 정지 동안에만 세계가 멈춘다.

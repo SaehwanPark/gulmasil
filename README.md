@@ -6,7 +6,7 @@
 
 **바로 플레이:** 별도 설치 없이 [GitHub Pages](https://saehwanpark.github.io/gulmasil/)에서 브라우저로 즉시 실행할 수 있습니다. (오프라인 정적 번들은 [Releases](https://github.com/SaehwanPark/gulmasil/releases)에서 내려받을 수 있습니다.)
 
-## v2.9.0에서 시작하기
+## 게임 시작하기
 
 첫 화면은 3D 모험이 기본입니다. 플레이 방식과 직업, 시나리오, 시드를 고릅니다. 같은 런에서는 방식을 바꿀 수 없습니다. 화면의 한국어 안내와 도움말은 두 모드에서 각각 제공됩니다.
 
@@ -84,6 +84,7 @@ DCSS의 RPG적 깊이, Barony의 1인칭 공간적 몰입, Minecraft Dungeons의
 첫 목표는 범용 게임 엔진이 아니라 작더라도 완결된 던전 탐색 경험이다. 개발은 검증 가능한 수직 슬라이스 단위로 진행한다.
 
 - [프로젝트 제안서](docs/PROJECT_PROPOSAL.md): 컨셉, 디자인, 아키텍처, 기술 스택, 로드맵, 평가 기준.
+- [안개 너머의 영지](docs/mist-march/README.md) · [대거폴 분석](docs/reference/DAGGERFALL.md) — 차기 모험 캠페인의 설계와 연구 자료.
 - [AGENTS.md](AGENTS.md): 개발 계약, 테스트 및 자율 개발 워크플로.
 - [GitHub Issues](https://github.com/SaehwanPark/gulmasil/issues): 버그 제보 및 기능 제안.
 - [Pull requests](https://github.com/SaehwanPark/gulmasil/pulls): 구현 및 의사결정 기록.
