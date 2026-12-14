@@ -75,7 +75,7 @@ npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
 npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
 ```
 
-모험 CLI·MCP의 [공개 전투 기록](docs/v2/ENGINE.md#v2513-공개-전투-시각)은 공격 시작과 판정 시각을 공개 사건에 연결합니다.
+모험 CLI·MCP의 [공개 전투 기록](docs/v2/ENGINE.md#v2513-공개-전투-시각)은 공격 시작과 판정 시각을 공개 사건에 연결합니다. [첫 경험 비교](docs/audit/stroll-cycle.md)에서 중정·전편 결과와 [대표 전장 실행 방법](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)을 확인하세요.
 
 [MCP 가상 시간과 저장](docs/v2/ENGINE.md#experimental-mcp) · `new_run`에서 `mode: "adventure"`를 선택합니다.
 

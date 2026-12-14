@@ -17,6 +17,8 @@
 
 ## 현재 도구로 말할 수 있는 범위
 
+현재는 [공격 시각](#공격-계측-재현-장면), [지각 제약 정책](#제약-정책의-비교-기준), [대표 전장 쌍 비교](#대표-전장-쌍-비교)를 지원한다. [첫 주기](../audit/stroll-cycle.md)의 전편은 경로 제공 진단이다. 전편 재현은 `node --import tsx tools/strollRoute.ts fire_elemental skip summary`로 시작한다. 시청각은 [실제 캡처](../audit/stroll-cycle.md#캡처-재현)가 필요하다.
+
 아래 표의 과거 기준은 [v2.51.2의 main](https://github.com/SaehwanPark/gulmasil/commit/847bf57dee445f51b310b358a571c663a3be5747)이다. 소스와 기존 감사 기록을 근거로 정리했다. 이 문서를 추가하면서 새 사람 플레이나 새 밸런스 실험을 수행한 것은 아니다. 이후 구현 이슈에서 바뀐 항목과 실제 실행 방법을 함께 갱신한다.
 
 | 현재 근거 | 가능한 판단 | 현재 한계 |
@@ -30,7 +32,7 @@
 | [전편 대조](../audit/hell-stroll.md#전편-대조) | 알고 있는 경로로 세 종족이 완주하고 복원되는지 확인했다. | 약 98~102초는 경로를 아는 입력의 결과다. 초행 시간·사람 승률·몰입의 추정값이 아니다. |
 | 기존 브라우저 기록 | 입력·포인터 잠금·프레임·무음 및 동작 감소 조건의 확인 | 정상 음향·연출의 타격 쾌감을 입증하지 않는다. |
 
-`npm run playtest`는 기존 턴제 `GameSession` 중심이다. `npm run audit:clock`의 기본 시나리오 배치는 `adventureCourse`를 제외한다. 둘을 지옥 마실 전편 경험 평가의 완성된 명령으로 소개하지 않는다. 현재 전용 진단은 `node --import tsx tools/strollAudit.ts`로 실행할 수 있다.
+`npm run playtest`는 기존 턴제 `GameSession` 중심이다. `npm run audit:clock`의 기본 시나리오 배치는 `adventureCourse`를 제외한다. 둘을 지옥 마실 전편 경험 평가의 완성된 명령으로 소개하지 않는다. 기존 최종 전장 진단은 `node --import tsx tools/strollAudit.ts`로 실행할 수 있다.
 
 공개 팩의 시작 상태와 재현은 다음 기존 경로를 사용한다.
 

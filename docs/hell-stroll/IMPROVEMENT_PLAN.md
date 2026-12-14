@@ -2,9 +2,15 @@
 
 2026-12-14 · [총괄 이슈 #325](https://github.com/SaehwanPark/gulmasil/issues/325) · [경험 기준](EXPERIENCE.md) · [실험 절차](EXPERIMENTS.md) · [게임·문헌 참조](../reference/COMBAT_EXPERIENCE.md)
 
-## 이번 문서 작업과 후속 구현
+## 첫 주기 결과
 
-이번에는 경험 기준·실험 절차·참조 자료를 추가하고, 저장소에 경험 평가 스킬을 등록하며 기존 헤드리스·브라우저 스킬을 연결한다. **새 계측·정책 실행기·자동 비교·게임 밸런스 조정의 구현 완료를 뜻하지 않는다.** 그 작업은 아래 이슈에서 작은 수직 슬라이스로 진행한다. 런타임 변경이 없는 이번 문서·스킬 정비는 버전을 올리지 않는다.
+[실행 기록과 한계](../audit/stroll-cycle.md) · [정책과 비교 명령](EXPERIMENTS.md#대표-전장-쌍-비교) · [실제 화면·음향](../audit/stroll-cycle.md#캡처-재현)
+
+공개 계측, 지각 제약 정책과 쌍 비교로 동쪽 계단 접근과 즉발 결과 전달을 개선했다. 정식 전편에서 성장·보상 왕복·생략·회수 뒤 사망을 대조했다. 사람 선호는 미확인이다.
+
+## 최초 문서 작업과 후속 구현
+
+최초 문서 변경에서는 경험 기준·실험 절차·참조 자료를 추가하고, 저장소에 경험 평가 스킬을 등록하며 기존 헤드리스·브라우저 스킬을 연결한다. **새 계측·정책 실행기·자동 비교·게임 밸런스 조정의 구현 완료를 뜻하지 않는다.** 그 작업은 아래 이슈에서 작은 수직 슬라이스로 진행한다. 런타임 변경이 없는 이번 문서·스킬 정비는 버전을 올리지 않는다.
 
 기존 [지옥 마실 공개 작업 #278](https://github.com/SaehwanPark/gulmasil/issues/278), [종족별 전투 #289](https://github.com/SaehwanPark/gulmasil/issues/289), [세 전장 대조 #290](https://github.com/SaehwanPark/gulmasil/issues/290), [브라우저 검증 #294](https://github.com/SaehwanPark/gulmasil/issues/294), [공개 입력 재현 #295](https://github.com/SaehwanPark/gulmasil/issues/295)를 기반으로 한다. 이미 제공되는 모험 CLI·MCP, 저장·복원, 전편·연습을 다시 만드는 작업이 아니다.
 
