@@ -97,6 +97,7 @@ Gulmasil uses Dungeon Crawl Stone Soup (DCSS) for RPG depth, Barony for first-pe
 The first milestone is a small but complete dungeon run, not a general-purpose game engine. Development proceeds through independently verifiable vertical slices.
 
 - [Project proposal](docs/PROJECT_PROPOSAL.md): design, architecture, stack, roadmap, and evaluation.
+- [Hell Stroll experience improvement](docs/hell-stroll/IMPROVEMENT_PLAN.md): combat experience criteria, autonomous playtesting, Doom and research references, and implementation order (Korean).
 - [안개 너머의 영지](docs/mist-march/README.md) · [Playtest results](docs/audit/march.md) · [Daggerfall](docs/reference/DAGGERFALL.md) (Korean)
 - [AGENTS.md](AGENTS.md): engineering contracts, testing, and autonomous development workflow.
 - [GitHub Issues](https://github.com/SaehwanPark/gulmasil/issues): bugs and feature requests.

@@ -2,6 +2,8 @@
 
 2026-12-13 · v2.51.0 모험 전용 공개 · [후보 검증과 한계](../audit/stroll-candidate.md) · [총괄 #278과 실행 순서](https://github.com/SaehwanPark/gulmasil/issues/278) · [모험 설계](../v2/README.md) · [전장 저작](ENCOUNTERS.md) · [검증과 공개](VALIDATION.md)
 
+전투의 지속 개선은 [경험 평가 기준](EXPERIENCE.md), [자율 테스트 절차](EXPERIMENTS.md), [구현 계획](IMPROVEMENT_PLAN.md)을 따른다. [둠 시리즈와 게임·문헌 참조](../reference/COMBAT_EXPERIENCE.md)는 설계 질문의 근거이며 공통 품질 기준을 대체하지 않는다.
+
 > 굴을 털리던 쪽이 이번에는 성문을 두드린다. 입구에서 본 종탑까지 올라가 종을 울리고, 몰려오는 수비대를 뚫고 방금 지나온 광장으로 뛰어내린다.
 
 [안개 너머의 영지](../mist-march/README.md)에서는 발견한 단서로 다음 목적지를 바꾼다. 여기서는 **지금 눈앞의 지형과 적을 보고 다음 몇 초 동안 어디로 움직일지 결정**한다. 화약식 총기 없이 활, 마법, 근접 공격으로 진행한다. 굴마실의 종족과 지형으로 새 전장을 만든다.

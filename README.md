@@ -98,6 +98,7 @@ DCSS의 RPG적 깊이, Barony의 1인칭 공간적 몰입, Minecraft Dungeons의
 첫 목표는 범용 게임 엔진이 아니라 작더라도 완결된 던전 탐색 경험이다. 개발은 검증 가능한 수직 슬라이스 단위로 진행한다.
 
 - [프로젝트 제안서](docs/PROJECT_PROPOSAL.md): 컨셉, 디자인, 아키텍처, 기술 스택, 로드맵, 평가 기준.
+- [지옥 마실 경험 개선](docs/hell-stroll/IMPROVEMENT_PLAN.md): 전투 경험 기준, 자율 플레이테스트, 둠·문헌 참조와 실행 순서.
 - [안개 너머의 영지](docs/mist-march/README.md) · [대거폴 분석](docs/reference/DAGGERFALL.md) — [영지 검증 기록](docs/audit/march.md).
 - [AGENTS.md](AGENTS.md): 개발 계약, 테스트 및 자율 개발 워크플로.
 - [GitHub Issues](https://github.com/SaehwanPark/gulmasil/issues): 버그 제보 및 기능 제안.

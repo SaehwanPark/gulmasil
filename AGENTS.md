@@ -15,6 +15,7 @@
 - [gulmasil-engine-contracts](.agents/skills/gulmasil-engine-contracts/SKILL.md) — 시뮬레이션, 명령·관찰, 저장
 - [gulmasil-content-authoring](.agents/skills/gulmasil-content-authoring/SKILL.md) — 정의, 생성·배치, 도달 가능성
 - [gulmasil-headless-playtest](.agents/skills/gulmasil-headless-playtest/SKILL.md) — 결함 재현, 정책·밸런스 비교
+- [gulmasil-experience-playtest](.agents/skills/gulmasil-experience-playtest/SKILL.md) — 지옥 마실 경험 가설, 테스트 플레이어 조건·개선 판단
 - [gulmasil-browser-interaction](.agents/skills/gulmasil-browser-interaction/SKILL.md) — 입력, 자동 행동, 포커스·연출
 - [gulmasil-asset-provenance](.agents/skills/gulmasil-asset-provenance/SKILL.md) — 애셋 도입·교체·출처 감사
 - [gulmasil-code-audit](.agents/skills/gulmasil-code-audit/SKILL.md) — 품질 감사·리팩토링
