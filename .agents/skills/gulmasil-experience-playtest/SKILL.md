@@ -26,3 +26,4 @@ description: 굴마실 지옥 마실의 적 밀도·내구도·난이도·타격
 - 평가자는 사후 내부 진단을 활용할 수 있으나 행동 정책에 미래·숨은 정보를 주지 않는다. 최적 플레이 가능성을 사람의 조작 난이도로 해석하지 않는다.
 - [게임·연구 참조](../../../docs/reference/COMBAT_EXPERIENCE.md)는 가설을 설명할 때 필요한 부분만 읽는다. 다른 게임의 수치·조작 목록이나 연구의 상관을 굴마실의 검증된 정답으로 쓰지 않는다.
 - [제약 정책](../../../docs/hell-stroll/EXPERIMENTS.md#제약-정책의-비교-기준)은 `node --import tsx tools/strollPlayer.ts practice_02 orc basic court-1`로 실행합니다. tactical과 같은 지각·반응 조건에서 비교하고 instant는 무지연 대조로 분리합니다. 경로 정체와 실제 차단, 거부된 배치와 수락된 inputs를 구별합니다.
+- [대표 전장 쌍 비교](../../../docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)의 계획으로 `node --import tsx tools/strollCompare.ts /tmp/plan.json /tmp/a.json > /tmp/b.json`을 실행합니다. 실제 배치·최초 분기와 종료 사유를 대조하고 `node --import tsx tools/strollReplay.ts practice_02 orc tactical court-1`로 CLI·stdio MCP를 확인합니다. docs/audit에는 작은 근거만 남깁니다.

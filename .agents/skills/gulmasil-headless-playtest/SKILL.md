@@ -18,3 +18,4 @@ description: 굴마실(Gulmasil)의 게임플레이 결함을 시드 트레이�
 - [확장 캠페인](../../../docs/campaign-expansion/VALIDATION.md)의 곁길은 진입·목표 접근·귀환·입구 이후 진행을 확인합니다. 전리품은 `npm run qa:loot -- --include-l0-content`로 비교하고 `--seed-tag`로 기존 시드와 새 홀드아웃을 구분합니다.
 - [공격 계측 재현](../../../docs/hell-stroll/EXPERIMENTS.md#공격-계측-재현-장면)에서 combat의 attack.start와 at, 공개 사건 [from,to) 및 ticks를 비교합니다. 64개 창 밖의 사건은 짧게 나눠 수집하고 입력 거부는 index와 reason을 남깁니다.
 - [제약 정책](../../../docs/hell-stroll/EXPERIMENTS.md#제약-정책의-비교-기준)은 `node --import tsx tools/strollPlayer.ts practice_02 orc basic court-1`로 실행합니다. tactical과 같은 지각·반응 조건에서 비교하고 instant는 무지연 대조로 분리합니다. 경로 정체와 실제 차단, 거부된 배치와 수락된 inputs를 구별합니다.
+- [대표 전장 쌍 비교](../../../docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)의 계획으로 `node --import tsx tools/strollCompare.ts /tmp/plan.json /tmp/a.json > /tmp/b.json`을 실행합니다. 실제 배치·최초 분기와 종료 사유를 대조하고 `node --import tsx tools/strollReplay.ts practice_02 orc tactical court-1`로 CLI·stdio MCP를 확인합니다. docs/audit에는 작은 근거만 남깁니다.

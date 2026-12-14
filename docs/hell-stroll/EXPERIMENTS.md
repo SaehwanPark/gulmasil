@@ -176,3 +176,23 @@ v2.51.3부터 [공개 전투 시각](../v2/ENGINE.md#v2513-공개-전투-시각)
 - instant는 basic에서 반응 지연·회전·시야각 제한을 함께 뺀 대조다. stand는 제자리 공격, wait는 무입력이다. 기존 strollAudit의 approach는 누름 유지·거리 기준도 다르다. practice_10 / orc / battle-1의 approach 12,250ms·HP 24, basic 13,270ms·HP 26은 여러 조건이 바뀐 예다.
 - 공개 몸체 중심을 시선 기준 수평 96°, 수직 74°로 거른다. 원경은 공개 윤곽에 한정한다. 입구와 관찰한 목표, 공개 지도·지형·표식은 이용한다. 실제 픽셀 가림, 소리, 주의, 탐색 학습, 점프·물약·보상 선택은 지원하지 않는다. 경로 제공은 없다. 사람 보정 전의 진단이다.
 - 30초 제한, 4.5초간 새 칸/회수 단계 또는 공개 직접 피해가 없으면 정체(wait 제외)다. 정체·거부·미지원으로 실제 진행 차단을 판정하지 않는다. 다른 공개 입력으로 우회 가능한지 확인한다.
+
+### 대표 전장 쌍 비교
+
+정책 코드를 고정한 상태에서 시작 배치와 장비, 첫 관찰·행동·결과 분기를 확인한다. 중정 직진 정체와 우회 성공을 같은 정책의 전후 비교와 혼동하지 않는다. 회수와 탈출은 따로 센다.
+
+저장소 루트에서 아래 계획으로 A를 실행한다. B 체크아웃에서도 같은 계획과 도구로 두 번째 명령을 실행한다. 같은 버전으로 두 번 실행하면 재현 검사다.
+
+```sh
+echo '{"scenes":["practice_02"],"heroes":["orc","goblin_archer","fire_elemental"],"seeds":["court-1","court-2"],"policies":["basic","tactical","stand","wait"]}' > /tmp/plan.json
+node --import tsx tools/strollCompare.ts /tmp/plan.json > /tmp/a.json
+node --import tsx tools/strollCompare.ts /tmp/plan.json /tmp/a.json > /tmp/b.json
+node --import tsx tools/strollReplay.ts practice_02 orc tactical court-1
+node --import tsx tools/strollReplay.ts practice_02 orc basic court-1
+```
+
+- scenes에 practice_01/04/10의 **전체 ID**를 지정해 확인한다. 각 장면은 초기 장비로 목표 회수 후 탈출을 시도한다. 10은 phases.keeper(공개 처치), collectedBy(첫 회수 관찰 상한), escaped(탈출)로 나눈다. 마지막 두 명령은 현재 정책으로 수락열을 생성한 뒤 CLI 표준 입력과 실제 MCP stdio 서버에서 일괄 재생한다. 현재 관찰 전체와 MCP 공개 사건을 비교한다. 거부된 배치는 별도 summary.rejection이다.
+- totals의 planned/executed/finished는 계획·실행·게임 종료(승패), victory는 목표 달성이다. 실제 차단은 입력으로 별도 재현하기 전까지 null이다. layouts는 배치, conditions는 배치·시선·시작 플레이어의 고유 조합이다. 시드·정책별 반복을 독립 표본으로 세지 않는다. 시작 지문은 사후 진단으로만 계산한다.
+- comparison.changes는 계획 순서로 A의 요약과 B−A의 차이, 시작 배치·조건·RNG 변화, 첫 관찰 표본·입력·전투 판정 분기 위치를 준다. 정책·분석 코드 해시나 계획이 다르면 쌍 비교를 거부한다. dirty가 비어 있는지 확인하고 수정본이라면 diff도 보존한다. 다른 종료 사유끼리 시간차를 속도 효과로 읽지 않는다.
+- exposure는 150ms 표본의 몸체·윤곽 수, 지나간 칸, 위험한 직접 예고와 범위 안 공개 예고의 겹침·남은 ms다. 실제 명중 가능한 수나 회피 성공 보장은 아니다. afterFirstKill은 첫 공개 처치 이후다. battle은 공격 판정과 대상별 인지·첫 양수 피해·직접 유효타·공개 사망을 나눈다. null은 미관찰이다. 식별하지 못한 적도 시작 총수와 대조한다. 전투 시각은 ms이며 인지·회수는 관찰 표본이다.
+- 원본 JSON은 저장소 밖에서 비교한다. 대표 입력은 같은 커밋의 strollPlayer로 추출하고 판단과 한계만 docs/audit에 남긴다. 읽기 전용 질문 “중정의 오크가 멈춘 이유가 적 내구도인가?”에는 두 정책의 최초 위치 분기·피해·미처치와 우회 성공을 대조한다. 영상·음향·사람 선호는 이 명령으로 확인할 수 없다.

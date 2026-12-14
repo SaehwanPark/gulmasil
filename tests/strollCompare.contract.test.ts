@@ -1,0 +1,23 @@
+import { expect, it } from 'vitest';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { pair, plan } from '../tools/stroll/compare.ts';
+import { measure } from '../tools/stroll/metrics.ts';
+import { run } from '../tools/stroll/run.ts';
+
+it('고정 배치의 시드 반복과 다른 제어기를 구별하고 최초 입력 분기를 찾는다', () => {
+  const pack = getNodeContentPack();
+  const spec = { scenarioId: 'practice_10', classId: 'orc', policy: 'basic' } as const;
+  const result = measure(run({ ...spec, seed: 'battle-1' }, pack));
+  const repeat = measure(run({ ...spec, seed: 'battle-2' }, pack));
+  expect(result.start.condition).toBe(repeat.start.condition);
+  expect(result.phases.keeper).toBeLessThan(result.phases.collectedBy ?? 0);
+  expect(result.phases.collectedBy).toBeLessThan(result.phases.escaped ?? 0);
+  const report = {
+    plan: plan.parse({ scenes: [spec.scenarioId], heroes: [spec.classId], policies: [spec.policy], seeds: ['battle-1'] }),
+    results: [result], revision: 'base', controller: 'same',
+  };
+  expect(() => pair(report, { ...report, controller: 'new' })).toThrow('제어기');
+  expect(pair(report, report).changes[0]?.firstAction).toBeNull();
+  const changed = { ...result, actions: result.actions.slice(1) };
+  expect(pair(report, { ...report, results: [changed] }).changes[0]?.firstAction?.index).toBe(0);
+});
