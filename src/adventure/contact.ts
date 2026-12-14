@@ -1,0 +1,41 @@
+import type { observeExperimentalClock } from '../application/experimentalClock.ts';
+import { cell } from '../application/motion.ts';
+
+type Frame = ReturnType<typeof observeExperimentalClock>;
+
+/** 즉발 궤적이 끝나는 경계의 바로 다음 칸이 실제 공개 벽일 때만 차단으로 표시한다. */
+function stoppedAtWall(frame: Frame) {
+  const { shot, observation: view } = frame;
+  if (!shot) return false;
+  const d = shot.distance + 1e-6;
+  const { x, y } = cell({
+    x: shot.origin.x + Math.sin(shot.yaw) * d,
+    y: shot.origin.y - Math.cos(shot.yaw) * d,
+  });
+  return view.visible[y]?.[x] && view.tiles[y]?.[x] === 'wall';
+}
+
+/** 공개 판정과 같은 사건 구간만 읽는다. 시야 밖 명중에는 이름이나 남은 HP를 추정하지 않는다. */
+export function contact(before: Frame, after: Frame) {
+  const { observation: view, eventCount } = after;
+  if (before.combat === after.combat) return;
+  const row = after.combat?.slice().reverse().find(r => r.attack && (r.at > before.timeMs ||
+    r.at === after.shot?.at && after.shot?.at !== before.shot?.at));
+  if (!row?.attack) return;
+  const offset = eventCount - view.recentEvents.length;
+  const events = view.recentEvents.slice(Math.max(0, row.from - offset), Math.max(0, row.to - offset));
+  const hits = events.filter(e => e.type === 'attacked').filter(e => e.attackerId === view.player.id);
+  const kill = events.find(e => e.type === 'actor_died' && e.byActorId === view.player.id);
+  const hit = hits.find(e => e.targetHpAfter === 0) ?? hits[0];
+  if (hit) {
+    const label = kill ? ' · 처치 완료' : events.some(e => e.type === 'knocked_back') ? ' · 밀침'
+      : events.some(e => e.type === 'status_applied' && e.statusId === 'burning') ? ' · 화상' : '';
+    const others = hits.length > 1 ? ' 외 ' + (hits.length - 1) + '명' : '';
+    return { text: hit.targetName + ' · ' + hit.damage + ' 피해' + label + others, killed: Boolean(kill) };
+  }
+  const { outcome } = row.attack;
+  const blocked = row.at === after.shot?.at && stoppedAtWall(after);
+  const text = outcome === 'miss' ? blocked ? '벽에 막힘' : '빗나감'
+    : outcome === 'interrupted' ? '중단됨' : outcome === 'hit' ? '명중' : '시전 완료';
+  return { text, killed: false };
+}
