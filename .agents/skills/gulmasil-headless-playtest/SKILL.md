@@ -17,3 +17,4 @@ description: 굴마실(Gulmasil)의 게임플레이 결함을 시드 트레이�
 - 안전한 기본 경로와 고위험 최적화 경로를 구분합니다. 쌍별 결과·효과 크기·성공과 실패·정책 한계를 후퇴, 왕복, 소모품 타이밍, 지배적 선택과 기본 승리 강요 여부에 연결합니다.
 - [확장 캠페인](../../../docs/campaign-expansion/VALIDATION.md)의 곁길은 진입·목표 접근·귀환·입구 이후 진행을 확인합니다. 전리품은 `npm run qa:loot -- --include-l0-content`로 비교하고 `--seed-tag`로 기존 시드와 새 홀드아웃을 구분합니다.
 - [공격 계측 재현](../../../docs/hell-stroll/EXPERIMENTS.md#공격-계측-재현-장면)에서 combat의 attack.start와 at, 공개 사건 [from,to) 및 ticks를 비교합니다. 64개 창 밖의 사건은 짧게 나눠 수집하고 입력 거부는 index와 reason을 남깁니다.
+- [제약 정책](../../../docs/hell-stroll/EXPERIMENTS.md#제약-정책의-비교-기준)은 `node --import tsx tools/strollPlayer.ts practice_02 orc basic court-1`로 실행합니다. tactical과 같은 지각·반응 조건에서 비교하고 instant는 무지연 대조로 분리합니다. 경로 정체와 실제 차단, 거부된 배치와 수락된 inputs를 구별합니다.
