@@ -340,3 +340,17 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 전장 연습은 전�
     expect(view.scenarioName).toContain('연습');
   }
 });
+
+it('새 중정은 동쪽 계단 안쪽에서도 종탑까지 걸어가며 규칙 21은 옛 단차를 보존한다', () => {
+  const game = createNewRun('court-1', pack, undefined, 'bell_court', 'orc');
+  const old = startAdventure(game, pack, 21);
+  const current = startAdventure(game, pack);
+  const climb = (state: ExperimentalClockState) => {
+    const plaza = walk(state, { x: 12, y: 22 });
+    const east = walk(plaza, { x: 16, y: 22 });
+    return play(east, [{ command: 'steer', at: east.timeMs, yaw: 0 },
+      { command: 'advance', at: east.timeMs + 5400 }]);
+  };
+  expect(climb(restore(old)).game.player.pos).toEqual({ x: 16, y: 12 });
+  expect(climb(restore(current)).game.player.pos).toEqual({ x: 16, y: 4 });
+});
