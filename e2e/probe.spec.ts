@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { defaults, rebind } from '../src/adventure/options.ts';
 
+// 검증 팩의 여러 전장을 잇는 WebGL 경로는 타격 영상과 같은 Chromium 채널에서 재생한다.
+if (process.env.VITE_GULMASIL_PROBE === '1') test.use({ channel: 'chromium' });
+
 test('검증 장면은 별도 빌드의 모험에서만 시작하고 공개 저장을 덮지 않는다', async ({ page }) => {
   const probe = process.env.VITE_GULMASIL_PROBE === '1';
   await page.goto('/?mode=classic&scenario=adventure_probe');
