@@ -74,7 +74,7 @@ npm run mcp        # Start stdio MCP server
 npm run playtest   # Run paired-seed policy balance simulation
 ```
 
-Adventure CLI and MCP expose a [combat timeline](docs/v2/ENGINE.md#v2513-공개-전투-시각) linking player attack starts and resolutions to public event cursors.
+Adventure CLI and MCP expose a [combat timeline](docs/v2/ENGINE.md#v2513-공개-전투-시각) linking player attack starts and resolutions to public event cursors. See the [first combat comparison](docs/audit/stroll-cycle.md) and [paired trial commands](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교) for practice and campaign results.
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.
 
