@@ -1,3 +1,4 @@
+import { timelineSchema } from './combatTimeline.ts';
 import { heroFor } from '../content/heroes.ts';
 import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/step.ts';
@@ -60,6 +61,7 @@ const snapshot = z.strictObject({
   }).optional(),
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
   ...schedule, timeMs: at, playerReadyAt: at, resourceTickAt: at, statusTicks: ticks, cooldownTicks: ticks,
+  combat: timelineSchema.optional(),
   frozen: z.array(frozen), publicEvents: z.array(GameEventSchema), paused: z.literal(true),
   queued: z.strictObject({ intent, floor: at, origin: z.strictObject({ x: at, y: at }) }).optional(),
   pendingAction: pending.optional(), lastMeleeOutcome: outcome.optional(), lastRangedOutcome: outcome.optional(),
@@ -136,6 +138,10 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if ([...game.player.inventory, ...(armor ? [armor] : [])].some(item =>
     Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
+  if (clock.combat?.some((row, i, rows) => row.at > time || row.at < (rows[i - 1]?.at ?? 0) ||
+    row.from < (rows[i - 1]?.to ?? 0) || row.to < row.from || row.to > clock.publicEvents.length ||
+    (row.attack && row.attack.start > row.at) || row.ticks?.some(t => t.event < row.from || t.event >= row.to ||
+      clock.publicEvents[t.event]?.type !== 'status_ticked' || t.start > row.at))) return undefined;
   if (scenario?.adventureCourse === 'pulse' && time < (parsed.data.rules >= 21 ? launch.flame : launch.orb) && !clock.pulse) return undefined;
   if (clock.pulse) {
     if (clock.pulse.kind === 'flame' && (parsed.data.rules < 21 || time < launch.orb)) return undefined;

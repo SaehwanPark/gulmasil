@@ -62,6 +62,7 @@ npx playwright install chromium
 npm run build      # 프로덕션 정적 빌드 (dist/)
 npm run test:e2e   # Playwright 브라우저 스모크 테스트 실행
 npm run cli -- --seed abyss-0 --commands "e,e,wait"
+npm run experiment:clock -- --scenario practice_02 --class fire_elemental --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
 npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # 모험 이동·독립 적 시계
 npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
@@ -73,6 +74,8 @@ npm run mcp        # stdio MCP 서버 실행
 npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
 npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
 ```
+
+모험 CLI·MCP의 [공개 전투 기록](docs/v2/ENGINE.md#v2513-공개-전투-시각)은 공격 시작과 판정 시각을 공개 사건에 연결합니다.
 
 [MCP 가상 시간과 저장](docs/v2/ENGINE.md#experimental-mcp) · `new_run`에서 `mode: "adventure"`를 선택합니다.
 

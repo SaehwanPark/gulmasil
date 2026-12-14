@@ -1,3 +1,4 @@
+import { recordCombat, type CombatEntry } from './combatTimeline.ts';
 import { openSanctum } from './heart.ts';
 import { activeCourse, arriveRoute, hallTransition, isRoute, onward, startRoute } from './stroll.ts';
 import { enterStreet, lowerBridge } from './streets.ts';
@@ -133,6 +134,7 @@ export interface ExperimentalClockState {
   readonly steering?: { readonly yaw: number; readonly at: number } | undefined;
   readonly frozen: readonly FrozenFloor[];
   readonly game: GameState;
+  readonly combat?: readonly CombatEntry[] | undefined;
   readonly publicEvents: readonly GameEvent[];
   readonly timeMs: number;
   readonly paused: boolean;
@@ -384,6 +386,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     attack,
     ...(state.shot && { shot: state.shot }),
     ...(state.primaryHeld && { primaryHeld: true }),
+    ...(state.combat && { combat: state.combat }),
     eventCount: state.publicEvents.length,
     pendingSkill: pending?.kind === 'ranged' && 'skillId' in pending.intent ? pending.intent.skillId : undefined,
     pendingCast: pending?.kind === 'ranged' && (pending.intent.kind === 'cast' || pending.intent.kind === 'self')
@@ -1017,6 +1020,22 @@ function alertWitnesses(state: ExperimentalClockState, events: readonly GameEven
   return { ...state, enemies, distantHitAt: state.timeMs };
 }
 
+function recordStep(before: ExperimentalClockState, after: ExperimentalClockState, content: ContentPack) {
+  const pending = before.pendingAction;
+  if (after.pendingAction || !pending || pending.kind !== 'melee' && pending.kind !== 'ranged') {
+    return recordCombat(before, after);
+  }
+  const intent = pending.kind === 'ranged' ? pending.intent : undefined;
+  const kind = !intent ? 'melee' : intent.kind === 'aim' ? intent.attack : intent.kind === 'shoot' ? 'shoot' : 'skill';
+  const start = pending.kind === 'ranged' ? pending.start
+    : pending.impactAt - meleeTimes[meleeStyle(before.game.player.equippedWeapon, content)].windup;
+  const result = kind === 'melee' ? after.lastMeleeOutcome : after.lastRangedOutcome;
+  const outcome = result?.timeMs === after.timeMs ? result.outcome : 'interrupted';
+  return recordCombat(before, after, {
+    start, kind, outcome, ...(intent && 'skillId' in intent && { skillId: intent.skillId }),
+  });
+}
+
 function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack): ExperimentalClockState {
   const pending = state.pendingAction;
   if (!pending) return state;
@@ -1377,10 +1396,11 @@ function firePrimary(state: ExperimentalClockState, content: ContentPack): Exper
   if (!path) return released;
   const { origin, height, distance } = path;
   const at = state.timeMs;
-  return applyPlayerImpact({ ...request.state,
+  const instant: ExperimentalClockState = { ...request.state,
     pendingAction: { kind: 'ranged', intent, start: at, impactAt: at },
     shot: { at, origin, height, distance, yaw, pitch },
-  }, content);
+  };
+  return recordStep(instant, applyPlayerImpact(instant, content), content);
 }
 
 /** 누른 상태는 예약과 달리 이동 경계를 넘어 유지한다. 연타와 해제는 이미 시작된 주기를 바꾸지 않는다. */
@@ -1426,6 +1446,7 @@ export function advanceExperimentalClock(
     const previousGame = state.game;
     const wasAirborne = state.air;
     state = { ...state, timeMs: next.at };
+    const before = state;
     if (next.priority === 0) {
       state = applyPlayerTick(state, content);
     } else if (next.priority === 1) {
@@ -1459,6 +1480,8 @@ export function advanceExperimentalClock(
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
     }
+    // 즉발 사격은 입력 시점에도 가능해 firePrimary에서 직접 기록한다.
+    if (next.priority !== 9) state = recordStep(before, state, content);
     if (!state.air && (wasAirborne || previousGame.currentFloor !== state.game.currentFloor || !sameCoord(previousGame.player.pos, state.game.player.pos))) {
       if (state.rules >= 10 && state.game.status === 'playing' && !state.game.pendingBossReward) {
         state = collectOnEntry(state, content);
