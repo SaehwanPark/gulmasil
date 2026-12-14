@@ -20,12 +20,21 @@ export function run(spec: Trial, pack: ContentPack) {
   let memory: Memory = { home: observeExperimentalClock(initial, pack).observation.position };
   const inputs: ReturnType<typeof decide>['inputs'] = [];
   const samples = [];
+  // 최근 창이 밀려도 150ms마다 새 판정을 수집한다. 동일 ms의 서로 다른 판정을 합치지 않는다.
+  const timeline = [];
+  const recorded = new Set<NonNullable<typeof state.combat>[number]>();
   let rejection;
   let stop: Stop = 'timeout';
   const visited = new Set<string>();
   let progress = 0;
   let collectedAt: number | undefined;
   while (state.timeMs <= config.timeoutMs) {
+    for (const row of state.combat ?? []) {
+      if (!recorded.has(row)) {
+        timeline.push(row);
+        recorded.add(row);
+      }
+    }
     const frame = observeExperimentalClock(state, pack);
     const { observation: v, timeMs } = frame;
     if (v.relicCollected) collectedAt ??= timeMs;
@@ -57,6 +66,7 @@ export function run(spec: Trial, pack: ContentPack) {
     if (state.publicEvents.slice(before).some(e => e.type === 'attacked' &&
       e.attackerId === v.player.id && e.damage > 0)) progress = state.timeMs;
   }
+  for (const row of state.combat ?? []) if (!recorded.has(row)) timeline.push(row);
   const summary = { ...spec, stop, timeMs: state.timeMs, hp: state.game.player.hp, collectedAt, rejection };
-  return { initial, state, summary, config, inputs, samples };
+  return { initial, state, summary, config, inputs, samples, timeline };
 }
