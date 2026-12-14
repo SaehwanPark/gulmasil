@@ -62,6 +62,7 @@ npx playwright install chromium
 npm run build      # Build static bundle (dist/)
 npm run test:e2e   # Run Playwright browser smoke tests
 npm run cli -- --seed abyss-0 --commands "e,e,wait"
+npm run experiment:clock -- --scenario practice_02 --class fire_elemental --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
 npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # Adventure movement and enemy clock
 npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
@@ -72,6 +73,8 @@ npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressi
 npm run mcp        # Start stdio MCP server
 npm run playtest   # Run paired-seed policy balance simulation
 ```
+
+Adventure CLI and MCP expose a [combat timeline](docs/v2/ENGINE.md#v2513-공개-전투-시각) linking player attack starts and resolutions to public event cursors.
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.
 

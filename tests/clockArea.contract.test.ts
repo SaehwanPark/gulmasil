@@ -82,3 +82,17 @@ it('같은 칸 안에서도 폭발 중심이 옮겨지면 몸체 경계의 실�
     expect(result.state.publicEvents.some(e => e.type === 'attacked' && e.targetId === 'far')).toBe(inside);
   }
 });
+
+it('화염 작렬 한 번의 두 대상과 뒤따른 화상 틱은 준비 시작 시각을 공유한다', () => {
+  const { state } = arena('flame_nova');
+  const cast = submitClockIntent(state, { kind: 'cast', skillId: 'flame_nova', target: { x: 5, y: 3 } }, pack);
+  if (!cast.ok) throw new Error(cast.reason);
+  const result = advanceExperimentalClock(cast.state, 1100, pack);
+  if (!result.ok) throw new Error(result.reason);
+  const rows = result.state.combat ?? [];
+  const blast = rows.find(row => row.attack);
+  expect(blast).toMatchObject({ at: 300, attack: { start: 0, skillId: 'flame_nova' } });
+  expect(result.state.publicEvents.slice(blast?.from, blast?.to).filter(e => e.type === 'attacked')).toHaveLength(2);
+  expect(rows.flatMap(row => row.ticks?.map(t => [t.start, row.at, result.state.publicEvents[t.event]?.type]) ?? []))
+    .toEqual([[0, 900, 'status_ticked'], [0, 900, 'status_ticked']]);
+});
