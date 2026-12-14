@@ -27,3 +27,4 @@ description: 굴마실 지옥 마실의 적 밀도·내구도·난이도·타격
 - [게임·연구 참조](../../../docs/reference/COMBAT_EXPERIENCE.md)는 가설을 설명할 때 필요한 부분만 읽는다. 다른 게임의 수치·조작 목록이나 연구의 상관을 굴마실의 검증된 정답으로 쓰지 않는다.
 - [제약 정책](../../../docs/hell-stroll/EXPERIMENTS.md#제약-정책의-비교-기준)은 `node --import tsx tools/strollPlayer.ts practice_02 orc basic court-1`로 실행합니다. tactical과 같은 지각·반응 조건에서 비교하고 instant는 무지연 대조로 분리합니다. 경로 정체와 실제 차단, 거부된 배치와 수락된 inputs를 구별합니다.
 - [대표 전장 쌍 비교](../../../docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)의 계획으로 `node --import tsx tools/strollCompare.ts /tmp/plan.json /tmp/a.json > /tmp/b.json`을 실행합니다. 실제 배치·최초 분기와 종료 사유를 대조하고 `node --import tsx tools/strollReplay.ts practice_02 orc tactical court-1`로 CLI·stdio MCP를 확인합니다. docs/audit에는 작은 근거만 남깁니다.
+- [실제 캡처 절차](../../../docs/audit/stroll-cycle.md#캡처-재현)를 따라 Chromium 채널의 포인터 잠금을 확인합니다. 정상 출력의 직접음·반사음과 이동 중 표시 길이, 적중 직후 현재 HP를 저장 사건에 대조합니다. 실시간 영상 비교와 고정 시계 회귀, 무음 조건과 미수집 음향을 구별합니다.
