@@ -1,9 +1,11 @@
+import { contact } from '../src/adventure/contact.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
 import { walkingPose } from '../src/adventure/walk.ts';
 import { bearing } from '../src/adventure/sound.ts';
 import { expect, it } from 'vitest';
 import { makeOpenArena } from './fixtures/openArena.ts';
 import { castLight, labMix, pose, strikeAt } from '../src/adventure/feel.ts';
-import { advanceExperimentalClock, createExperimentalClock, observeExperimentalClock, submitClockIntent } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, createExperimentalClock, startAdventure, observeExperimentalClock, submitClockIntent } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 import { EnemyDefinitionSchema, ItemDefinitionSchema } from '../src/content/schema.ts';
@@ -90,4 +92,20 @@ it('추격 중 양발을 교대로 내딛고 정지·동작 감소 시 기본 �
   expect(walkingPose(0.75, false)).toEqual({ swing: -1, bounce: 1 });
   expect(walkingPose(0.25, true)).toEqual(walkingPose(1, false));
   expect(walkingPose(1, false)).toEqual({ swing: 0, bounce: 0 });
+});
+
+it.each([
+  ['practice_10', 0, Math.PI, '벽에 막힘'],
+  ['practice_10', 1250, .66, '빗나감'],
+  ['practice_01', 2100, .35, '고블린 궁수 · 9 피해 · 처치 완료'],
+] as const)('즉발 사격의 공개 결과 %s %i ms는 한 번만 표시한다', (scenario, at, yaw, text) => {
+  const initial = startAdventure(createNewRun('battle-1', pack, undefined, scenario, 'goblin_archer'), pack);
+  const walk = replayClock(initial, [{ command: 'steer', yaw: 0, at: 0 },
+    { command: 'steer', yaw: null, at }, { command: 'look', at, yaw, pitch: -.06 }], pack);
+  if (!walk.ok) throw new Error(walk.reason);
+  const shot = replayClock(walk.state, [{ command: 'primary', down: true, at }], pack);
+  if (!shot.ok) throw new Error(shot.reason);
+  const frame = observeExperimentalClock(shot.state, pack);
+  expect(contact(observeExperimentalClock(walk.state, pack), frame)?.text).toBe(text);
+  expect(contact(frame, observeExperimentalClock(shot.state, pack))).toBeUndefined();
 });

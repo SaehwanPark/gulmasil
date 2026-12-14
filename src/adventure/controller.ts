@@ -1,3 +1,4 @@
+import { contact } from './contact.ts';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
 import { primaryAttack } from '../application/clockLoot.ts';
@@ -97,6 +98,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let damage = '', damageUntil = 0;
   let auto: AutoPlan | undefined;
   let packOpen = false;
+  let feedback: { text: string; until: number } | undefined;
   let held = '', note = restored ? '저장된 모험 · 일시 정지' : '시계를 시작하려면 탐험을 선택하세요';
   const movement = new Set<string>();
   let tap: { code: string; at: number } | undefined;
@@ -164,7 +166,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function show() {
     const attacking = strike && state.timeMs < strike.ready ? strike : undefined;
     const enemy = attacking && 'aim' in attacking && attacking.aim && state.timeMs < attacking.impactAt
-      ? predicted(attacking.aim) : attacking ? attacking.hits[0] ?? view.visibleEnemies.find(e => e.id === attacking.targetId)
+      ? predicted(attacking.aim) : attacking ? view.visibleEnemies.find(e => e.id === (attacking.hits[0]?.id ?? attacking.targetId))
         : target(primary)?.enemy;
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary);
@@ -183,7 +185,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function refresh(redraw = true) {
     const old = view;
     const before = snapshot;
-    const previous = snapshot.timeMs;
+
     snapshot = observeExperimentalClock(state, pack);
     view = snapshot.observation;
     if (choosing && (old.currentFloor !== view.currentFloor || old.encounterHere?.id !== view.encounterHere?.id ||
@@ -216,9 +218,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (strike?.cue && strike.burst && before.attack && !snapshot.attack) {
       sound.skill(strike.cue, mix, true, bearing(strike.origin, strike.burst.center, yaw));
     }
-    if (strike && before.attack && !snapshot.attack && strike.hits[0]) {
+    const resultNote = contact(before, snapshot);
+    if (strike && (fired || before.attack && !snapshot.attack) && strike.hits[0]) {
       const hit = strike.hits[0];
-      sound.play(strike.family, mix, hit.material, bearing(view.player.pos, hit.pos, yaw));
+      sound.play(strike.family, mix, hit.material, bearing(view.position, hit.pos, yaw), resultNote?.killed);
     }
     const count = snapshot.eventCount - before.eventCount;
     const recent = view.recentEvents.slice(Math.max(0, view.recentEvents.length - count)).reverse();
@@ -234,12 +237,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       damage = `${arrow}${received.attackerName} · −${received.damage} HP`;
       sound.play('heavy', mix, 'organic', source ? bearing(view.player.pos, source.pos, yaw) : 0);
     }
-    const outcome = fired ? snapshot.lastRangedOutcome : [snapshot.lastMeleeOutcome, snapshot.lastRangedOutcome].find(hit => hit && hit.timeMs > previous);
-    if (outcome) {
-      const event = recent.find(e => e.type === 'attacked' && e.attackerId === view.player.id);
-      note = event?.type === 'attacked'
-        ? `${event.targetName} · ${event.damage} 피해`
-        : outcome.outcome === 'miss' ? '빗나감' : outcome.outcome === 'interrupted' ? '중단됨' : outcome.outcome === 'hit' ? '명중' : '시전 완료';
+    if (feedback && (state.timeMs >= feedback.until || note !== feedback.text)) {
+      if (note === feedback.text) note = '';
+      feedback = undefined;
+    }
+    if (resultNote) {
+      note = resultNote.text;
+      feedback = { text: note, until: state.timeMs + 650 };
     }
     if (old.currentFloor !== view.currentFloor) {
       stopWalking();
@@ -256,7 +260,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       note = view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, mix);
-      note = '';
+      if (!feedback) note = '';
     }
     const loot = recent.filter(event => event.type === 'item_equipped' || event.type === 'item_picked_up');
     if (loot.length) {
