@@ -17,7 +17,7 @@
 
 ## 현재 도구로 말할 수 있는 범위
 
-현재는 [공격 시각](#공격-계측-재현-장면), [지각 제약 정책](#제약-정책의-비교-기준), [대표 전장 쌍 비교](#대표-전장-쌍-비교)를 지원한다. [첫 주기](../audit/stroll-cycle.md)의 전편은 경로 제공 진단이다. 전편 재현은 `node --import tsx tools/strollRoute.ts fire_elemental skip summary`로 시작한다. 시청각은 [실제 캡처](../audit/stroll-cycle.md#캡처-재현)가 필요하다.
+현재는 [공격 시각](#공격-계측-재현-장면), [지각 제약 정책](#제약-정책의-비교-기준), [대표 전장 쌍 비교](#대표-전장-쌍-비교)를 지원한다. [첫 주기](../audit/stroll-cycle.md)와 [두 번째 주기](../audit/stroll-campaign.md)의 전편은 [경로 제공 진단](#전편-이동과-복원-비교)이다. 전편 재현은 `node --import tsx tools/strollRoute.ts fire_elemental skip summary`로 시작한다. 시청각은 [실제 캡처](../audit/stroll-cycle.md#캡처-재현)가 필요하다.
 
 아래 표의 과거 기준은 [v2.51.2의 main](https://github.com/SaehwanPark/gulmasil/commit/847bf57dee445f51b310b358a571c663a3be5747)이다. 소스와 기존 감사 기록을 근거로 정리했다. 이 문서를 추가하면서 새 사람 플레이나 새 밸런스 실험을 수행한 것은 아니다. 이후 구현 이슈에서 바뀐 항목과 실제 실행 방법을 함께 갱신한다.
 
@@ -175,7 +175,7 @@ v2.51.3부터 [공개 전투 시각](../v2/ENGINE.md#v2513-공개-전투-시각)
 `node --import tsx tools/strollPlayer.ts practice_02 orc tactical court-1`은 JSON으로 summary(종료·거부), config, inputs(수락열), samples(관찰)를 출력한다. 전장은 practice_01/02/04/10, 종족은 goblin_archer/orc/fire_elemental이다. 정책 v1은 같은 초기 장비로 매 150ms에 판단을 고정하고 120ms 후 입력한다. 시선 축별 3rad/s, 조준 방위 오차는 n번째 표본에서 0.025 × sin(1.3n) 라디안이다. 새 공격은 관찰 당시 회복이 끝나야 시도한다. 이동·시선과 단발 누름/해제 또는 기술 하나를 같이 보낸다. 지연 중 이동으로 거부되면 이유와 실패 배치를 보존한다.
 
 - basic은 보이는 가까운 몸체에 접근한다. tactical은 같은 제약으로 위험 예고·원거리 역할을 먼저 고르고, 알려진 보행면에서 우회하며 방패 밀치기·관통 사격·화염 작렬을 시도한다. 정책 전체의 비교로 개별 기술의 효과를 분리할 수 없다.
-- instant는 basic에서 반응 지연·회전·시야각 제한을 함께 뺀 대조다. stand는 제자리 공격, wait는 무입력이다. 기존 strollAudit의 approach는 누름 유지·거리 기준도 다르다. practice_10 / orc / battle-1의 approach 12,250ms·HP 24, basic 13,270ms·HP 26은 여러 조건이 바뀐 예다.
+- instant는 basic에서 반응 지연·회전·시야각 제한을 함께 뺀 대조다. stand는 제자리 공격, wait는 무입력이다. 기존 strollAudit의 approach는 누름 유지·거리 기준도 다르다. 수호자 변경 전 practice_10 / orc / battle-1의 approach 12,250ms·HP 24, basic 13,270ms·HP 26은 여러 조건이 바뀐 예다.
 - 공개 몸체 중심을 시선 기준 수평 96°, 수직 74°로 거른다. 원경은 공개 윤곽에 한정한다. 입구와 관찰한 목표, 공개 지도·지형·표식은 이용한다. 실제 픽셀 가림, 소리, 주의, 탐색 학습, 점프·물약·보상 선택은 지원하지 않는다. 경로 제공은 없다. 사람 보정 전의 진단이다.
 - 30초 제한, 4.5초간 새 칸/회수 단계 또는 공개 직접 피해가 없으면 정체(wait 제외)다. 정체·거부·미지원으로 실제 진행 차단을 판정하지 않는다. 다른 공개 입력으로 우회 가능한지 확인한다.
 
@@ -198,3 +198,20 @@ node --import tsx tools/strollReplay.ts practice_02 orc basic court-1
 - comparison.changes는 계획 순서로 A의 요약과 B−A의 차이, 시작 배치·조건·RNG 변화, 첫 관찰 표본·입력·전투 판정 분기 위치를 준다. 정책·분석 코드 해시나 계획이 다르면 쌍 비교를 거부한다. dirty가 비어 있는지 확인하고 수정본이라면 diff도 보존한다. 다른 종료 사유끼리 시간차를 속도 효과로 읽지 않는다.
 - exposure는 150ms 표본의 몸체·윤곽 수, 지나간 칸, 위험한 직접 예고와 범위 안 공개 예고의 겹침·남은 ms다. 실제 명중 가능한 수나 회피 성공 보장은 아니다. afterFirstKill은 첫 공개 처치 이후다. battle은 공격 판정과 대상별 인지·첫 양수 피해·직접 유효타·공개 사망을 나눈다. null은 미관찰이다. 식별하지 못한 적도 시작 총수와 대조한다. 전투 시각은 ms이며 인지·회수는 관찰 표본이다.
 - 원본 JSON은 저장소 밖에서 비교한다. 대표 입력은 같은 커밋의 strollPlayer로 추출하고 판단과 한계만 docs/audit에 남긴다. 읽기 전용 질문 “중정의 오크가 멈춘 이유가 적 내구도인가?”에는 두 정책의 최초 위치 분기·피해·미처치와 우회 성공을 대조한다. 영상·음향·사람 선호는 이 명령으로 확인할 수 없다.
+
+### 전편 이동과 복원 비교
+
+[규칙 26의 결과](../audit/stroll-campaign.md)를 재현한다. 전장 순서와 지점을 미리 제공한다. 세 종족과 `standard`(기본), `bonus`(중정 물약·성소 무기·회랑 방어구 왕복), `skip`(첫 강화 보류), `hazard`(마력원 회수 뒤 화염 횡단)를 대조한다. 연습 결투는 경로 대신 `practice_07`, `practice_08`, `practice_10`을 선택한다.
+
+```sh
+node --import tsx tools/strollRoute.ts goblin_archer standard summary
+node --import tsx tools/strollRoute.ts orc bonus pressure body clear
+node --import tsx tools/strollRoute.ts fire_elemental practice_10 summary core
+node --import tsx tools/strollReplay.ts hell_stroll orc bonus route-1 clear
+node --import tsx tools/strollRoute.ts goblin_archer standard trace > /tmp/stroll-inputs.json
+```
+
+- [이동](../../tools/stroll/travel.ts)은 전편 `route-1`, 연습 `battle-1`이다. 일반 지점은 60ms마다 위치를 읽고 130회 안에 도달하지 못하면 정체다. 기본 `instant`는 즉시 회전한다. `turn`은 120ms 후 첫 회전, 150ms마다 축당 최대 0.45rad로 돈 뒤 이동하고 행동이 회복될 때까지 기다린다. `clear`는 여기에 420ms 이상 진로가 막히고 앞 96°·1.3칸 안에 공개된 적이 있으면 120ms 후 다음 지점까지 기본 공격을 유지한다. 세 조건 모두 광산 손잡이 뒤와 7층 장비 접근 시 기본 공격을 미리 누른다. 연습 v1의 동명 정책과 분리한다.
+- [결투](../../tools/stroll/duel.ts)는 세 이동 조건 모두 공개된 전방위 관찰, 150ms 갱신, 120ms 지연, 3rad/s와 방위 오차 최대 0.025rad를 쓴다. 120초 이내에 관문이 열려야 한다. `body`는 몸체, `core`는 마지막 단계의 핵을 노린다.
+- `summary`의 stages는 진입과 최종 상태, departures는 출구 사용 직전이다. stop은 승패와 입력 거부, 경로 정체, 미지원 결정, 결투 시간 초과를 구분한다. `trace`는 수락한 명령이며 마지막 at이 종료 시각이다. 전편 [재생기](../../tools/strollReplay.ts)는 입력 시드를 별도로 받고 전환 때마다 저장·재개한 결과까지 CLI와 실제 MCP stdio의 공개 관찰·사건에 대조한다.
+- [pressure](../../tools/stroll/pressure.ts)는 확정된 입력을 150ms 간격으로 재생한다. active는 최근 600ms 내 적이 직접 목격했거나 준비 중인 수, visible은 카메라 각도 제한 전 공개 적 수, warnings는 공개 직접 예고와 지면 표식의 합이다. 각 항목의 최댓값은 시점이 다를 수 있다. quietMs는 관여 적·공개 예고·비행 중인 탄이 모두 없는 최장 표본 구간이다. 적 일정과 잔존 수 등은 사후 진단에만 사용한다.
