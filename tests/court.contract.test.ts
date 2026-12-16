@@ -363,6 +363,23 @@ it.each([
   expect(interact(walk(equipped, { x: 9, y: 2 }), 'use_exit').game.status).toBe('victory');
 });
 
+it.each(['field-1', 'field-2'])('%s 요새에서 양쪽 잠금장치를 어느 순서로 풀어도 계단을 걸어서 빠져나간다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_09', 'orc'), pack);
+  const { x, y } = start.game.player.pos;
+  for (const [first, second] of [[4, 14], [14, 4]] as const) {
+    const one = restore(useDevice(clearPath(start, [first, 19], [first, 11]), 'fort_lock'));
+    expect(one.game.floors[0]?.map.tiles[y - 2]?.[x]).toBe('wall');
+    const two = restore(useDevice(clearPath(one, [second, 11]), 'fort_lock'));
+    const map = two.game.floors[0]?.map;
+    expect(map?.tiles[y - 2]?.[x]).toBe('stairs_exit');
+    expect(map?.ground?.[y - 2]?.[x]?.level).toBe(1.5);
+    const foot = clearPath(two, [second, 12], [9, 12]);
+    // 지붕 정찰병이 한 줄짜리 계단을 추격하므로 내려갈 때도 기본 공격을 유지한다.
+    const gate = clearPath(foot, [9, 17], [9, 11], [9, 17]);
+    expect(interact(gate, 'use_exit').game.status).toBe('victory');
+  }
+});
+
 it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 마지막 출구 통과 전까지 승리가 아니다', hero => {
   const mine = interact(throughMarket(hero, 'hell_stroll'), 'descend');
   const doors = crossMine(mine, false);
@@ -373,9 +390,10 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 �
   const middle = walk(fort, { x: 4, y: 19 });
   const west = useDevice(walk(middle, { x: 4, y: 11 }), 'fort_lock');
   const east = useDevice(walk(west, { x: 14, y: 11 }), 'fort_lock');
-  for (const x of [6, 12]) {
-    expect(west.game.floors[8]?.map.tiles[12]?.[x]).toBe('wall');
-    expect(east.game.floors[8]?.map.tiles[12]?.[x]).toBe('floor');
+  for (const x of [fort.game.player.pos.x - 3, fort.game.player.pos.x + 3]) {
+    const y = fort.game.player.pos.y - 7;
+    expect(west.game.floors[8]?.map.tiles[y]?.[x]).toBe('wall');
+    expect(east.game.floors[8]?.map.tiles[y]?.[x]).toBe('floor');
   }
   const escape = walk(east, { x: 14, y: 12 });
   const door = walk(walk(escape, { x: 9, y: 12 }), { x: 9, y: 17 });

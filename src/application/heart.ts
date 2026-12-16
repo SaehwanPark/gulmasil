@@ -57,11 +57,15 @@ export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale, 
 
 /** 두 번째 장치가 귀환 계단을 올린다. 현재 플레이어는 반드시 측면 장치 앞에 있다. */
 export function raiseFort(floor: FloorState, widen: boolean): FloorState {
+  const at = anchor(floor.map, entrance);
+  const gate = at(9, 17), first = at(9, 12);
+  const ramp = (x: number, y: number) => x === gate.x && y >= first.y && y <= gate.y;
   const tiles = floor.map.tiles.map((row, y) => row.map((t, x): TileKind =>
-    y === 17 && x === 9 ? 'stairs_exit' : widen && y === 12 && (x === 6 || x === 12) ? 'floor' : t));
+    y === gate.y && x === gate.x ? 'stairs_exit' : widen && y === first.y && Math.abs(x - first.x) === 3 ? 'floor' : t));
   const ground = floor.map.ground?.map((row, y) => row.map((s, x) =>
-    x === 9 && y >= 12 && y <= 17 ? { ...s, level: (y - 11) / 4 } : s));
-  const explored = floor.explored.map((row, y) => row.map((seen, x) => seen && tiles[y]?.[x] === floor.map.tiles[y]?.[x] && (x !== 9 || y < 12 || y > 17)));
+    ramp(x, y) ? { ...s, level: (y - first.y + 1) / 4 } : s));
+  const explored = floor.explored.map((row, y) => row.map((seen, x) =>
+    seen && tiles[y]?.[x] === floor.map.tiles[y]?.[x] && !ramp(x, y)));
   return { ...floor, explored, map: { ...floor.map, tiles, ground } };
 }
 

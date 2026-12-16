@@ -11,6 +11,7 @@ export const profiles = {
   doors: { since: 33, posts: 5, high: [5, 7] },
   shrine: { since: 34, posts: 4, high: [7, 10] },
   gallery: { since: 34, posts: 5, high: [8, 12] },
+  fort: { since: 35, posts: 5, high: [3, 5] },
 } as const;
 export type District = keyof typeof profiles;
 
@@ -34,6 +35,8 @@ export function outskirts(course: District, x: number, y: number): Surface {
   }
   if (course === 'shrine') return flat(Math.min(1.5, Math.max(0, (18 - y) / 4)) +
     Math.max(0, Math.min(1.5, (3 - y) / 4, rise)));
+  // 요새의 양쪽 성가퀴를 따라 올라가면 북쪽 높은 단에서 동서를 건너갈 수 있다.
+  if (course === 'fort') return flat(Math.max(0, Math.min(3, (14 - y) / 4, Math.max(rise, -y / 4))));
   if (course === 'bridge') return flat(Math.max(0, Math.min(2, (13 - y) / 4, rise)));
   if (course === 'prison' || course === 'doors') return { ...flat(0), ceiling: 4 };
   if (course === 'mine') {

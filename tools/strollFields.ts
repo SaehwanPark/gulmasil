@@ -45,8 +45,8 @@ function survey(course: District) {
       const goals = targets.map(pos => ({
         pos, from: walking(map, pos).distance,
       }));
-      // 두 빗장은 어느 쪽부터 작동해도 된다. 첫 장치에서 두 번째로 갈 때는 여전히 문이 닫혀 있다.
-      const remaining = (p: Coord) => Math.min(...goals.map(g => g.from(p) + (course === 'prison'
+      // 감옥과 요새는 어느 쪽부터 작동해도 된다. 첫 장치에서 두 번째로 갈 때는 여전히 문이 닫혀 있다.
+      const remaining = (p: Coord) => Math.min(...goals.map(g => g.from(p) + (course === 'prison' || course === 'fort'
         ? Math.min(...goals.filter(other => other !== g).map(other => g.from(other.pos) + fromExit.distance(other.pos)))
         : fromExit.distance(g.pos))));
       const direct = remaining(map.startPos);
