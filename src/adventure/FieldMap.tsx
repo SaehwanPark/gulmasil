@@ -71,30 +71,37 @@ function Survey({ view, trail, facing, fieldSigns }: MapProps) {
   const prizes = view.loot.flatMap(({ pos, prize }) => prize ? [{ pos, prize }] : []);
   const nextToPrize = prizes.some(({ pos }) => Math.hypot(pos.x - x, pos.y - y) <= 1.5);
   const retreat = returnLane({ view, trail });
-  return <>
-    <svg viewBox={`${left - 2} ${top - 2} ${right - left + 5} ${bottom - top + 5}`} role="img"
-      aria-label={`북쪽이 위인 전장 지도 · 현재 ${x}, ${y} · 방문 ${visited.length || 1}칸`}>
-      {Array.from(paths, ([color, d]) => <path key={color} fill={color} d={d}/>)}
-      <g stroke="#171320" strokeWidth=".15">
-        {entry && !fieldSigns && <circle cx={entry.x + .5} cy={entry.y + .5} r=".72" fill="white"/>}
-        {exits.map(p => <rect key={p.x + ',' + p.y} x={p.x - .25} y={p.y - .25} width="1.5" height="1.5" fill="#b7fc83"/>)}
-        {entry && fieldSigns && <EntryMark {...entry}/>}
-        {[...view.encounters, ...(objective ? [objective] : [])].map(p =>
-          <path key={p.x + ',' + p.y} transform={`translate(${p.x + .5} ${p.y + .5})`} d="M0 -1L.86 0 0 1-.86 0Z" fill="#ffad74"/>)}
-        {prizes.map(({ pos, prize }) => <path key={prize.id} transform={`translate(${pos.x + .5} ${pos.y + .5}) scale(${nextToPrize ? .54 : 1})`}
-          d="M0 -.93L.24 -.25 .87 0 .24 .25 0 .93-.24 .25-.87 0-.24-.25Z"
-          fill={prize.kind === 'weapon' ? '#ffba47' : '#83e4ff'}/>)}
-        <path transform={`translate(${x + .5} ${y + .5}) rotate(${45 * facing}) scale(${nextToPrize ? .48 : 1})`} d="M0 -1.3L.8 .85 0 .5-.8 .85Z" fill="#ffe45d"/>
-      </g>
-    </svg>
-    {retreat && <p>{retreat}</p>}
-    {prizes.map(({ prize }) => <div key={prize.id} className="survey-prize">
-      <b>✦ {prize.name} · 착용 시 변화</b>
-      <Comparison view={view} item={prize}/>
-    </div>)}
-    <p>↑ 북쪽　▲ 현재　{fieldSigns ? '흰 문' : '●'} 입구　◆ 목표·장치　■ 계단<br/>청록색은 지나온 길입니다.</p>
-    {bearing && <p>{bearing.label} · 직선 약 {bearing.distance}칸</p>}
-  </>;
+  return <div className="survey-detail">
+    <figure>
+      <svg viewBox={`${left - 2} ${top - 2} ${right - left + 5} ${bottom - top + 5}`} role="img"
+        aria-label={`북쪽이 위인 전장 지도 · 현재 ${x}, ${y} · 방문 ${visited.length || 1}칸`}>
+        {Array.from(paths, ([color, d]) => <path key={color} fill={color} d={d}/>)}
+        <g stroke="#171320" strokeWidth=".15">
+          {entry && !fieldSigns && <circle cx={entry.x + .5} cy={entry.y + .5} r=".72" fill="white"/>}
+          {exits.map(p => <rect key={p.x + ',' + p.y} x={p.x - .25} y={p.y - .25} width="1.5" height="1.5" fill="#b7fc83"/>)}
+          {entry && fieldSigns && <EntryMark {...entry}/>}
+          {[...view.encounters, ...(objective ? [objective] : [])].map(p =>
+            <path key={p.x + ',' + p.y} transform={`translate(${p.x + .5} ${p.y + .5})`} d="M0 -1L.86 0 0 1-.86 0Z" fill="#ffad74"/>)}
+          {prizes.map(({ pos, prize }) => <path key={prize.id} transform={`translate(${pos.x + .5} ${pos.y + .5}) scale(${nextToPrize ? .54 : 1})`}
+            d="M0 -.93L.24 -.25 .87 0 .24 .25 0 .93-.24 .25-.87 0-.24-.25Z"
+            fill={prize.kind === 'weapon' ? '#ffba47' : '#83e4ff'}/>)}
+          <path transform={`translate(${x + .5} ${y + .5}) rotate(${45 * facing}) scale(${nextToPrize ? .48 : 1})`} d="M0 -1.3L.8 .85 0 .5-.8 .85Z" fill="#ffe45d"/>
+        </g>
+      </svg>
+      <figcaption>
+        <span>↑ 북쪽</span><span>▲ 현재</span><span>{fieldSigns ? '흰 문' : '●'} 입구</span>
+        <span>◆ 목표·장치</span><span>■ 계단</span><span>청록색 발자취</span>
+      </figcaption>
+      {bearing && <p>{bearing.label} · 직선 약 {bearing.distance}칸</p>}
+    </figure>
+    <div>
+      {retreat && <p>{retreat}</p>}
+      {prizes.map(({ prize }) => <div key={prize.id} className="survey-prize">
+        <b>✦ {prize.name} · 착용 시 변화</b>
+        <Comparison view={view} item={prize}/>
+      </div>)}
+    </div>
+  </div>;
 }
 
 export function FieldMap(props: MapProps) {

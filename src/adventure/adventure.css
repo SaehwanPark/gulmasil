@@ -230,6 +230,10 @@
   .quickbar { margin: .25em auto; }
 }
 
+.survey-detail figure { min-width: 0; margin: 0; }
+.survey-detail figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: .15em 1em; font-size: .9em; }
+.survey-detail figcaption span:last-child { color: #7ee6da; }
+.survey-detail figure p { color: #fff; margin: .3em 0; font-weight: 700; }
 .crypt .survey svg {
   position: static;
   display: block;
@@ -247,3 +251,14 @@
 .crypt .survey-prize .item-presentation-summary { color: #d5ede5; }
 .crypt .survey-prize b { color: #ffe0a1; }
 .crypt .survey-prize p { margin: .25em 0; }
+
+/* 지도와 장비를 함께 볼 때 세로 스크롤로 현재 위치가 밀려나지 않게 한다. */
+@media (min-width: 740px) {
+  .crypt .pause:has(.survey-prize) { width: min(94%, 64em); }
+  .survey-detail:has(.survey-prize) { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1em; align-items: start; }
+  .survey-detail > div { min-width: 0; text-align: left; }
+  .survey-detail > div > p { color: #9de6de; margin: .4em 0; }
+  .crypt .survey-prize { font-size: .94em; }
+  .crypt .survey-prize .item-presentation-badges { justify-content: flex-start; }
+  .crypt .survey-prize .melee-comparison { margin-top: .4em; }
+}

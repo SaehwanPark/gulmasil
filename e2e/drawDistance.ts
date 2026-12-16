@@ -82,3 +82,20 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
     scene.dispose();
   }
 }
+
+/** 최대 면적의 벽과 천장을 동시에 그린 뒤 WebGL 버퍼 업로드와 그리기 오류를 확인한다. */
+export function fullField(view: View) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 540;
+  const scene = createCrypt(canvas, true);
+  try {
+    const context = canvas.getContext('webgl2');
+    if (!context) throw new Error('WebGL 2 문맥 없음');
+    scene.draw(view.position.x, view.position.y, 0, 0, view, () => [],
+      0, effectMix(defaults(true)), new Map(), new Map(), 0);
+    return context.getError() === context.NO_ERROR;
+  } finally {
+    scene.dispose();
+  }
+}
