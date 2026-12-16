@@ -1,3 +1,4 @@
+import { full, practices, practiceStage } from '../../src/content/stroll.ts';
 import { raidInputs } from './raid.ts';
 import { z } from 'zod';
 import { sneakScale } from '../../src/application/awareness.ts';
@@ -9,7 +10,7 @@ import { hero } from './policy.ts';
 import { challenge } from './duel.ts';
 
 export const journey = z.enum(['standard', 'bonus', 'skip', 'hazard', 'armory', 'vault']);
-export const route = z.union([journey, z.enum(['practice_07', 'practice_08', 'practice_10'])]);
+export const route = z.union([journey, z.enum(practices.map(p => p.id))]);
 export const aim = z.enum(['body', 'core']);
 export const movement = z.enum(['instant', 'turn', 'clear', 'sneak']);
 export const itinerary = z.strictObject({
@@ -48,7 +49,8 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   const { classId, route, aim, seed } = spec;
   const sneak = mode === 'sneak';
   const pace = sneak ? { sneak: true } : {};
-  const practice = route.startsWith('practice_');
+  const practice = practiceStage(route);
+  const floors = practice ? [practice] : full;
   const initial = startAdventure(createNewRun(seed, pack, undefined, practice ? route : 'hell_stroll', classId), pack);
   let state = initial;
   const inputs: Input[] = [];
@@ -148,8 +150,9 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       const index = state.game.currentFloor - 1;
       const entry = initial.game.floors[index]?.map.startPos;
       if (!entry) throw new Error('전장 입구 누락');
-      const court = index === 1;
-      const startY = court ? 24 : !practice && (index === 0 || index === 3) ? 20 : 19;
+      const course = floors[index]?.course;
+      const court = course === 'court';
+      const startY = court ? 24 : course === 'bridge' || course === 'market' ? 20 : 19;
       return walk(entry.x + step[0] - (court ? 12 : 9), entry.y + step[1] - startY, step[2]);
     }
     const { timeMs: at, observation: v } = observe();
@@ -170,7 +173,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       return true;
     }
     if (step === 'train') {
-      if (route === 'skip') return true;
+      if (practice || route === 'skip') return true;
       const skillId = v.pendingSkillChoices[0]?.choices[0]?.id;
       if (!skillId) throw new Interrupted('unsupported', '강화 선택지 누락');
       command({ command: 'pause', at }, { command: 'manage', at, action: { type: 'learn_skill', skillId } },
@@ -188,23 +191,23 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   const returnPath: Step[] = route === 'hazard' ? [[9, 10]] : [[9, 19]];
   if (route === 'hazard') for (let i = 0; i < 10; i++) returnPath.push([14, 10], [4, 10]);
   const raid: Step[] = route === 'armory' || route === 'vault' ? ['raid'] : [];
-  const floors: Step[][] = practice ? [route === 'practice_10' ? ['heart', 'pickup', ...returnPath] : ['guard']] : [
-    [[5, 20], [5, 13], [4, 13], [4, 7], [9, 7], 'pickup', [9, 2]],
-    ['train', ...raid, [12, 22], [22, 22], [22, 4], [18, 4], 'pickup', ...detour, [12, 2]],
-    [[9, 12], 'cell_bolt', [9, 16], [4, 16], [4, 12], 'cell_bolt', [4, 6], [9, 6], [9, 2]],
-    [[4, 20], [4, 3], [9, 3], 'pickup', [4, 3], [4, 20], [9, 20]],
-    [[4, 19], [4, 12], 'mine_winch', [4, 5, true], [9, 5], [9, 2]],
-    [[9, 11], 'pickup', [9, 2]],
-    route === 'bonus' ? ['guard', [5, 2, true], [9, 2]] : ['guard'],
-    route === 'bonus' ? ['guard', [13, 2, true], [9, 2]] : ['guard'],
-    [[4, 19], [4, 11], 'fort_lock', [14, 11], 'fort_lock', [14, 12], [9, 12], [9, 17]],
-    ['heart', 'pickup', ...returnPath],
-  ];
+  const plan: Record<typeof full[number]['course'], Step[]> = {
+    bridge: [[5, 20], [5, 13], [4, 13], [4, 7], [9, 7], 'pickup', [9, 2]],
+    court: ['train', ...raid, [12, 22], [22, 22], [22, 4], [18, 4], 'pickup', ...detour, [12, 2]],
+    prison: [[9, 12], 'cell_bolt', [9, 16], [4, 16], [4, 12], 'cell_bolt', [4, 6], [9, 6], [9, 2]],
+    market: [[4, 20], [4, 3], [9, 3], 'pickup', [4, 3], [4, 20], [9, 20]],
+    mine: [[4, 19], [4, 12], 'mine_winch', [4, 5, true], [9, 5], [9, 2]],
+    doors: [[9, 11], 'pickup', [9, 2]],
+    shrine: route === 'bonus' ? ['guard', [5, 2, true], [9, 2]] : ['guard'],
+    gallery: route === 'bonus' ? ['guard', [13, 2, true], [9, 2]] : ['guard'],
+    fort: [[4, 19], [4, 11], 'fort_lock', [14, 11], 'fort_lock', [14, 12], [9, 12], [9, 17]],
+    heart: ['heart', 'pickup', ...returnPath],
+  };
   let interrupted;
   try {
-    for (const steps of floors) {
+    for (const { course } of floors) {
       stages.push(checkpoint());
-      if (!steps.every(perform)) break;
+      if (!plan[course].every(perform)) break;
       departures.push(checkpoint());
       const { timeMs: at, observation: v } = observe();
       command({ command: 'submit', at, intent: { kind: v.currentFloor === v.totalFloors ? 'use_exit' : 'descend' } });

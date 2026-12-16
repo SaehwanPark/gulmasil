@@ -12,7 +12,7 @@ import {
 } from './stateSchemas.ts';
 import { createEmptyMajorRewardHistory } from './loot.ts';
 import { SAVE_SCHEMA_VERSION } from './step.ts';
-import type { GameState } from './types.ts';
+import type { GameState, Surface } from './types.ts';
 
 const ItemInstanceSchema = z.object({
   id: z.string(),
@@ -239,13 +239,20 @@ function grid<T>(schema: z.ZodType<T>) {
   })]);
 }
 
+/** 한 격자에는 한 종류의 값만 있다. 평지의 속성 순서가 달라도 높이와 천장이 같으면 한 번만 쓴다. */
+function gridKey(cell: string | boolean | Surface) {
+  if (typeof cell !== 'object') return cell;
+  if (cell.crossing || cell.riseX || cell.riseY) return JSON.stringify(cell);
+  return cell.ceiling === null ? cell.level : cell.level + '/' + cell.ceiling;
+}
+
 /** 정적 값만 압축한다. 사전에 없는 표면 종류가 많거나 큰 격자는 원래 배열로 쓴다. */
-function compactGrid<T>(grid: readonly (readonly T[])[]) {
+function compactGrid<T extends string | boolean | Surface>(grid: readonly (readonly T[])[]) {
   if (grid.length > 100 || grid.some(row => row.length > 100)) return grid;
   const values: T[] = [];
-  const indices = new Map<string, number>();
+  const indices = new Map<string | number | boolean, number>();
   const rows = grid.map(row => row.map(cell => {
-    const key = JSON.stringify(cell);
+    const key = gridKey(cell);
     let index = indices.get(key);
     if (index === undefined) {
       index = values.length;
