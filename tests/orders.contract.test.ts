@@ -116,3 +116,25 @@ it.each(['court-1', 'court-2'])('%s 광장에 들어선 뒤 사수는 직접 볼
   }
   expect(play(enter(.588, 2500, 27), advance(12000)).game.player.hp).toBeLessThan(32);
 });
+
+it('동쪽 진입 때 선두가 준비하는 동안 후속 척후는 옆으로 벌어진다', () => {
+  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+  const front = play(start, { at: 0, command: 'steer', yaw: .588 }, { at: 2500, command: 'steer', yaw: null }, advance(3000));
+  const scouts = observeExperimentalClock(front, pack).observation.visibleEnemies.filter(e => e.rank === 'scout');
+  expect(scouts.filter(e => e.warning)).toHaveLength(1);
+  expect(scouts.some(e => e.stepProgress !== undefined && !e.warning)).toBe(true);
+});
+
+it('지휘 범위 밖·다른 부대·벽 뒤에는 집결 명령이 닿지 않는다', () => {
+  const initial = scene([['captain', 12, 21], ['bow', 12, 14], ['shield', 12, 19], ['scout', 10, 21]]);
+  const floors = initial.game.floors.map(floor => ({
+    ...floor,
+    map: { ...floor.map, tiles: floor.map.tiles.map((row, y) => row.map((tile, x) =>
+      x === 12 && y === 20 ? 'wall' as const : tile)) },
+    enemies: floor.enemies.map(e => e.id === 'scout' && e.company ?
+      { ...e, company: { ...e.company, band: 'other' } } : e),
+  }));
+  const after = play({ ...initial, game: { ...initial.game, floors } }, advance(600));
+  expect(after.enemies.find(e => e.id === 'captain')?.rallyAt).toBe(600);
+  expect(after.enemies.some(e => e.support)).toBe(false);
+});

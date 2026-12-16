@@ -1332,7 +1332,7 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
       getCurrentFloorState(state.game).enemies.some(e => e.id === entry.id && e.company?.band === actor?.company?.band));
     const blocked = busy.length >= 2 || busy.some(e => Math.abs(e.at - at) < 260 ||
       state.timeMs - (e.at - (e.windup?.duration ?? ENEMY_WINDUP_MS)) < 220);
-    if (blocked || leader?.phase === '측면 준비' || rank === 'bow' && flank && actor &&
+    if (blocked || state.rules < 27 && leader?.phase === '측면 준비' || rank === 'bow' && flank && actor &&
       formationGoal(state, actor, sighting?.pos) !== sighting?.pos) aim = null;
     else aim = { ...aim, duration };
   }

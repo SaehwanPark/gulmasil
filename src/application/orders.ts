@@ -1,6 +1,7 @@
 import { getCurrentFloorState } from '../engine/step.ts';
 import { exposed } from '../engine/elevation.ts';
 import { DIRECTIONS, offsetCoord, sameCoord, type Actor, type Coord } from '../engine/types.ts';
+import { groundWaypoint } from './ground.ts';
 import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
@@ -25,6 +26,33 @@ export function officer(state: ExperimentalClockState, actor: Actor) {
   if (phase && phase !== '재정비') return { id: leader.id, phase };
 }
 
+/** 선두는 계속 추격한다. 둘째부터는 즉시 걸어갈 수 있고 시야가 열리는 옆 칸만 쓴다. */
+function splitGoal(state: ExperimentalClockState, actor: Actor, target: Coord, phase: string) {
+  const { enemies, map } = getCurrentFloorState(state.game);
+  const rank = actor.company?.rank;
+  const d = distance(actor.pos, target);
+  if (rank === 'bow') {
+    if (d >= 3 || phase !== '포위') return target;
+  } else {
+    if (rank !== 'scout' || d <= 2 || d > 4) return target;
+    const lead = enemies.find(e => e.company?.band === actor.company?.band && e.company?.rank === 'scout' &&
+      state.enemies.some(s => s.id === e.id && s.sighting && !s.sighting.impact));
+    if (!lead || lead.id === actor.id) return target;
+  }
+  const dx = actor.pos.x - target.x, dy = actor.pos.y - target.y;
+  const options = DIRECTIONS.map(dir => offsetCoord(actor.pos, dir)).filter(pos => {
+    const middle = groundWaypoint(map.tiles, map.ground, actor.pos, pos);
+    if (!middle || enemies.some(e => sameCoord(pos, e.pos) || sameCoord(middle, e.pos)) ||
+      !clearPath(map.tiles, pos, target) || !exposed(map.ground, pos, target)) return false;
+    const next = distance(pos, target);
+    return rank === 'bow' ? next > d && next <= (actor.rangedRange ?? 0) : next < d && next >= 1.5;
+  });
+  // 1칸 폭에서는 추격한다. 같은 거리라면 정면에서 더 멀어지는 쪽을 쓴다.
+  if (options.length < 2) return target;
+  const side = (p: Coord) => Math.abs((p.x - target.x) * dy - (p.y - target.y) * dx);
+  return options.sort((a, b) => side(b) - side(a))[0] ?? target;
+}
+
 export function formationGoal(state: ExperimentalClockState, actor: Actor, target: Coord | undefined) {
   const unit = actor.company;
   if (!unit) return target;
@@ -36,6 +64,7 @@ export function formationGoal(state: ExperimentalClockState, actor: Actor, targe
     return open(patrol) ? patrol : unit.home;
   }
   const command = officer(state, actor);
+  if (state.rules >= 27 && command) return splitGoal(state, actor, target, command.phase);
   if (!command || command.phase !== '포위') return target;
   const dx = actor.pos.x - target.x, dy = actor.pos.y - target.y;
   if (unit.rank === 'bow' && Math.hypot(dx, dy) < 3) {
