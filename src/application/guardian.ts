@@ -1,0 +1,55 @@
+import type { ContentPack } from '../content/schema.ts';
+import { getCurrentFloorState } from '../engine/step.ts';
+import type { Actor, Coord, GameState } from '../engine/types.ts';
+import { sentry } from './court.ts';
+import { inBlast, contacts } from './direct.ts';
+
+export const sweep = { reach: 3.25, halfAngle: Math.PI * .42 };
+export const strikes = {
+  sweep: { label: '팔 휩쓸기 · 뒤로', power: 6, radius: 0 },
+  crush: { label: '내려찍기 · 옆으로', power: 6, radius: 1.15 },
+  fissure: { label: '바닥 균열 · 원 밖으로', power: 7, radius: 1.65 },
+} as const;
+export type Strike = keyof typeof strikes;
+
+export function giant(actor: Actor) {
+  return actor.stature === 'heart' || actor.stature === 'shrine';
+}
+
+/** 고정된 방향 또는 지면을 공격한다. 단계를 넘어도 이미 보인 예고는 바뀌지 않는다. */
+export function guardianAim(actor: Actor, player: Coord, last?: Strike) {
+  const dx = player.x - actor.pos.x, dy = player.y - actor.pos.y;
+  const phase = actor.bossPhase ?? 1;
+  const strike: Strike = phase === 2 && last !== 'fissure' ? 'fissure'
+    : Math.hypot(dx, dy) <= sweep.reach && last !== 'sweep' ? 'sweep' : 'crush';
+  return { strike, yaw: Math.atan2(dx, -dy), ranged: false,
+    duration: phase === 3 ? 760 : strike === 'fissure' ? 1450 : 1150,
+    ...(strike !== 'sweep' && { mark: player }) };
+}
+
+export function guardianContact(game: GameState, actor: Actor, player: Coord, strike: Strike, yaw: number, mark?: Coord) {
+  const { tiles, ground } = getCurrentFloorState(game).map;
+  return strike === 'sweep'
+    ? contacts(tiles, actor.pos, yaw, sweep, [{ id: game.player.id, pos: player }], ground).length > 0
+    : Boolean(mark && inBlast(tiles, mark, strikes[strike].radius, player, ground));
+}
+
+/** 한 타격으로 두 경계를 지나도 증원은 한 번뿐이다. 처치한 경우에는 통로만 연다. */
+export function fracture(game: GameState, pack: ContentPack) {
+  const floor = getCurrentFloorState(game);
+  if (!floor.gateBossId) return game;
+  const keeper = floor.enemies.find(e => e.stature === 'heart');
+  if (!keeper || keeper.hp <= 0) return game;
+  const before = keeper.bossPhase ?? 1;
+  const phase = keeper.hp * 100 <= keeper.maxHp * 35 ? 3 : keeper.hp * 100 <= keeper.maxHp * 70 ? 2 : 1;
+  if (phase <= before) return game;
+  const enemies = floor.enemies.map(enemy => enemy === keeper ? { ...enemy, bossPhase: phase } : enemy);
+  if (before === 1) {
+    for (const [x, y] of [[5, 8], [13, 8], [9, 7]] as const) {
+      if (floor.map.tiles[y]?.[x] !== 'floor' || Math.hypot(x - game.player.pos.x, y - game.player.pos.y) < 2 ||
+        enemies.some(e => e.pos.x === x && e.pos.y === y)) continue;
+      enemies.push({ ...sentry(pack, 'scout', { x, y }, 'breach-' + x, 'breach'), isSummoned: true, fovRadius: 9 });
+    }
+  }
+  return { ...game, floors: game.floors.map(f => f === floor ? { ...floor, enemies } : f) };
+}

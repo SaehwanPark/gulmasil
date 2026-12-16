@@ -171,7 +171,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary);
     const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0] : undefined;
-    const focus = impact && 'index' in impact ? '먼 적 · 조준 중' : enemy ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
+    const focus = impact && 'index' in impact ? '먼 적 · 조준 중' : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
     const phase = snapshot.pendingMelee || snapshot.pendingRanged ? (state.rules >= 19 && snapshot.primaryHeld ? '준비 중 · 방향 고정' : '준비 중')
       : snapshot.playerReadyAt > state.timeMs ? '회복 중' : '';
     const area = preview();
@@ -205,6 +205,15 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       note = '북문 개방 · 중앙 계단과 측면 통로 열림';
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
+    for (const enemy of view.visibleEnemies) {
+      if (!enemy.stature) continue;
+      const prior = old.visibleEnemies.find(e => e.id === enemy.id);
+      const pan = bearing(view.position, enemy.pos, yaw);
+      if (enemy.lift && (!prior?.lift || Math.floor(snapshot.timeMs / 700) !== Math.floor(before.timeMs / 700))) {
+        sound.wings(mix, pan);
+      }
+      if (enemy.recovering && !prior?.recovering || prior?.lift && !enemy.lift) sound.play('heavy', mix, 'stone', pan);
+    }
     const captain = view.visibleEnemies.find(e => e.order === '측면 준비' &&
       !old.visibleEnemies.some(prev => prev.id === e.id && prev.order === e.order));
     if (captain) sound.play('heavy', mix, 'metal', bearing(view.position, captain.pos, yaw));

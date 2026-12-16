@@ -1,3 +1,4 @@
+import { core, size, type Stature } from '../engine/stature.ts';
 import { obstruction, type Direct } from './direct.ts';
 import type { observeExperimentalClock } from './experimentalClock.ts';
 import { bodyRadius } from './motion.ts';
@@ -8,8 +9,8 @@ export { eyeHeight };
 type View = ReturnType<typeof observeExperimentalClock>['observation'];
 
 /** 평상시 모델 크기와 조준 몸체가 공유하는 배율이다. */
-export function enemyScale(enemy: { isBoss?: boolean | undefined; eliteTrait?: string | undefined }) {
-  return enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
+export function enemyScale(enemy: { stature?: Stature | undefined; isBoss?: boolean | undefined; eliteTrait?: string | undefined }) {
+  return enemy.stature ? size[enemy.stature] : enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
 }
 
 /** 수평 거리 단위로 공개 공간과 몸체 원기둥의 교차 구간을 구한다. 관통 한도에서 비행도 끝난다. */
@@ -58,8 +59,15 @@ export function projectilePath(view: View, intent: Direct) {
     }
     const above = height + slope * distance - foot;
     if (distance >= reach || distance > along + half || above < -1e-9 || above > 1.3 * scale + 1e-9) return [];
-    return [{ enemy, distance }];
+    // 핵은 플레이어를 향한 흉갑 앞에 있다. 몸체 적중을 확인한 같은 광선으로만 검사한다.
+    const d = Math.hypot(x, y);
+    const front = Math.max(0, d - core.forward * scale);
+    const coreDepth = along * front / d;
+    const coreHit = 'id' in enemy && enemy.stature === 'heart' && enemy.phase === 3 && coreDepth < reach &&
+      Math.hypot((dy * x - dx * y) * front / d, height + coreDepth * slope - foot - core.height * scale) <= core.radius * scale;
+    return [{ enemy, distance, coreHit }];
   }).sort((a, b) => a.distance - b.distance || ('id' in a.enemy && 'id' in b.enemy ? (a.enemy.id < b.enemy.id ? -1 : 1) : 0)).slice(0, limit);
   return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, impacts: hits.map(h => h.enemy),
+    coreId: hits.flatMap(h => h.coreHit && 'id' in h.enemy ? [h.enemy.id] : [])[0],
     targets: hits.flatMap(h => 'id' in h.enemy ? [h.enemy] : []) };
 }

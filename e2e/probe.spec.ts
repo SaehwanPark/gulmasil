@@ -263,6 +263,8 @@ test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한�
 });
 
 test('전장 연습에서 사망해도 전편 저장으로 돌아온다', async ({ page }) => {
+  // 승리 경로와 같은 크기로 여러 WebGL 화면을 열고, 자동 정지 직전까지 묶어 그린다.
+  await page.setViewportSize({ width: 960, height: 540 });
   const prefix = process.env.VITE_GULMASIL_PROBE === '1' ? 'gulmasil:probe' : 'gulmasil';
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-2');
@@ -275,16 +277,17 @@ test('전장 연습에서 사망해도 전편 저장으로 돌아온다', async 
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
   await page.keyboard.down('w');
-  for (let step = 0; step < 6; step++) await page.clock.fastForward(300);
+  for (let step = 0; step < 4; step++) await page.clock.fastForward(450);
   await page.keyboard.up('w');
   const defeat = page.getByRole('heading', { name: '연습 · 탐험 종료' });
-  for (let step = 0; step < 60 && !await defeat.isVisible(); step++) await page.clock.fastForward(400);
+  for (let step = 0; step < 50 && !await defeat.isVisible(); step++) await page.clock.fastForward(480);
   await expect(defeat).toBeVisible();
   expect(await full()).toBe(saved);
   await page.clock.resume();
   await page.getByText('시작 화면').click();
   await page.getByText('모험 이어하기', { exact: true }).click();
   await expect(page.getByText('오크 전사 Lv.1')).toBeVisible();
+  expect(await full()).toBe(saved);
 });
 
 test('정식 목록의 지옥 마실 한 항목에서 세 종족으로 전편 또는 연습에 입장한다', async ({ page }) => {

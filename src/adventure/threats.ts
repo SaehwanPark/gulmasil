@@ -56,7 +56,7 @@ export function warning(view: View, now: number, facing: number) {
     if (!attack) return [];
     const ms = Math.max(0, attack.impactAt - now);
     const direction = relativeArrow(view.position, enemy.pos, facing);
-    const label = enemy.rank ? attack.ranged ? '사격 · 옆으로' : '내려찍기 · 뒤로' : attack.ranged ? '사격' : '근접';
+    const label = attack.strike === 'sweep' ? '팔 휩쓸기 · 뒤로' : enemy.rank ? attack.ranged ? '사격 · 옆으로' : '내려찍기 · 뒤로' : attack.ranged ? '사격' : '근접';
     const text = `${attack.danger ? '⚠ 위험' : '범위 밖'} ${direction} ${enemy.name} · ${label} ${(Math.ceil(ms / 100) / 10).toFixed(1)}초`;
     return [{ ms, danger: attack.danger, text }];
   });

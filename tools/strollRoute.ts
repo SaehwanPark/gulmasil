@@ -4,18 +4,22 @@ import { createNewRun } from '../src/engine/step.ts';
 import { advanceExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { hero } from './stroll/policy.ts';
+import { challenge } from './stroll/duel.ts';
 
-const options = z.tuple([hero, z.enum(['standard', 'bonus', 'skip', 'hazard']), z.enum(['summary', 'trace'])]);
-const [classId, route, format] = options.parse(process.argv.slice(2));
+const options = z.tuple([hero, z.enum(['standard', 'bonus', 'skip', 'hazard', 'practice_07', 'practice_08', 'practice_10']),
+  z.enum(['summary', 'trace']), z.enum(['body', 'core']).optional()]);
+const [classId, route, format, aim] = options.parse(process.argv.slice(2));
 const pack = getNodeContentPack();
-const seed = 'route-1';
+const practice = route.startsWith('practice_');
+const seed = practice ? 'battle-1' : 'route-1';
 type Input = Parameters<typeof replayClock>[1][number];
 
 /** 전편 경로를 아는 진단. 전장별 지점은 고정하고 수호자에게만 공개 위치로 반응한다. */
 function travel() {
-  let state = startAdventure(createNewRun(seed, pack, undefined, 'hell_stroll', classId), pack);
+  let state = startAdventure(createNewRun(seed, pack, undefined, practice ? route : 'hell_stroll', classId), pack);
   const inputs: Input[] = [];
   const stages: ReturnType<typeof checkpoint>[] = [];
+  const duels: ReturnType<typeof challenge>['summary'][] = [];
   let damage = 0;
   const observe = () => observeExperimentalClock(state, pack);
   function command(...batch: Input[]) {
@@ -57,22 +61,17 @@ function travel() {
     throw new Error('경로 정체 ' + JSON.stringify({ x, y, at }));
   }
   function fight(y: number) {
-    for (let i = 0; i < 180; i++) {
-      const { timeMs: at, observation: v, primaryHeld } = observe();
-      if (!v.gateSealed) {
-        restControls();
-        return advance(Math.max(0, observe().playerReadyAt - at)) && walk(9, y);
-      }
-      const enemy = v.visibleEnemies[0];
-      const dx = (enemy?.pos.x ?? 9) - v.position.x, dy = v.position.y - (enemy?.pos.y ?? y);
-      const distance = Math.hypot(dx, dy), yaw = Math.atan2(dx, dy);
-      const pitch = Math.max(-1.2, Math.min(1.2, Math.atan2((enemy?.lift ?? 0) - .1, distance)));
-      command({ command: 'look', at, yaw, pitch },
-        { command: 'steer', at, yaw: distance > (classId === 'orc' ? 1 : 4) ? yaw : null });
-      if (!primaryHeld) command({ command: 'primary', at, down: true });
-      if (!advance(100)) return false;
-    }
-    throw new Error('수호자 정체');
+    const result = challenge(state, pack, aim === 'core');
+    duels.push(result.summary);
+    inputs.push(...result.inputs);
+    damage += Math.max(0, state.game.player.hp - result.state.game.player.hp);
+    state = result.state;
+    if (state.game.status !== 'playing') return false;
+    const { timeMs: at, observation: v } = observe();
+    if (v.gateSealed) throw new Error('수호자 제한 시간 초과');
+    restControls();
+    return advance(Math.max(0, observe().playerReadyAt - at)) &&
+      walk(9, v.position.y) && walk(9, y);
   }
   function checkpoint() {
     const { timeMs, observation: v } = observe();
@@ -102,7 +101,7 @@ function travel() {
   const detour: Step[] = route === 'bonus' ? [[18, 3], [3, 3], [12, 3]] : [[18, 2]];
   const returnPath: Step[] = route === 'hazard' ? [[9, 10]] : [[9, 19]];
   if (route === 'hazard') for (let i = 0; i < 10; i++) returnPath.push([14, 10], [4, 10]);
-  const floors: Step[][] = [
+  const floors: Step[][] = practice ? [route === 'practice_10' ? ['heart', 'pickup', ...returnPath] : ['guard']] : [
     [[5, 20], [5, 13], [4, 13], [4, 7], [9, 7], 'pickup', [9, 2]],
     ['train', [12, 22], [22, 22], [22, 4], [18, 4], 'pickup', ...detour, [12, 2]],
     [[9, 12], 'cell_bolt', [9, 16], [4, 16], [4, 12], 'cell_bolt', [4, 6], [9, 6], [9, 2]],
@@ -121,7 +120,7 @@ function travel() {
   }
   stages.push(checkpoint());
   const { version, rules, status } = observe().observation;
-  return { version, rules, pack: pack.version, classId, seed, route, stages, status, inputs };
+  return { version, rules, pack: pack.version, classId, seed, route, stages, duels, status, inputs };
 }
 
 const { inputs, ...result } = travel();

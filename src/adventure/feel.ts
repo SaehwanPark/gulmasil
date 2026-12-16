@@ -45,7 +45,7 @@ export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: W
         ? before.observation.visibleEnemies.filter(e => e.id === event.targetId) : []);
     return { family: 'bow', origin, hits, targetId: undefined, casting: false, start: at, impactAt: at, ready: after.playerReadyAt,
       aim: { kind: 'aim', attack: 'shoot', yaw, pitch },
-      path: { origin, height, distance, dx: Math.sin(yaw), dy: -Math.cos(yaw), slope: Math.tan(pitch), impacts: [], targets: [] } };
+      path: { origin, height, distance, dx: Math.sin(yaw), dy: -Math.cos(yaw), slope: Math.tan(pitch), impacts: [], targets: [], coreId: undefined } };
   }
   if (attack) return { ...attack,
     path: 'aim' in attack && attack.aim ? projectilePath(view, attack.aim) : undefined,

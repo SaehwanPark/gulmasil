@@ -38,8 +38,8 @@ export function visibleBolts(state: ExperimentalClockState, origin: Coord) {
 }
 
 export function applyVolleyHit(state: ExperimentalClockState, owner: string, name: string, power: number,
-  pack: ContentPack): ExperimentalClockState {
-  const { game, events } = rangedImpact(state.game, owner, name, power, pack);
+  pack: ContentPack, ranged = true): ExperimentalClockState {
+  const { game, events } = rangedImpact(state.game, owner, name, power, pack, ranged);
   return { ...state, game, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
 }
 

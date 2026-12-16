@@ -129,7 +129,7 @@ export function enterCourt(game: GameState, pack: ContentPack, active: boolean, 
  * 종 상호작용이 확정된 턴에만 호출한다. 기존 수비대는 새 지면 위에 그대로 선다.
  * 비어 있는 지점에만 증원을 배치하며 주변 후보가 모두 막혀도 출구는 열린다.
  */
-export function ringBell(floor: FloorState, pack: ContentPack): FloorState {
+export function ringBell(floor: FloorState, pack: ContentPack, high = false): FloorState {
   const tiles = floor.map.tiles.map((row, y) => row.map((tile, x): TileKind => {
     if (x === northGate.x && y === northGate.y) return 'stairs_exit';
     return x === 11 && y === 18 ? 'floor' : tile;
@@ -140,7 +140,7 @@ export function ringBell(floor: FloorState, pack: ContentPack): FloorState {
   const occupied = (x: number, y: number) => enemies.some(e => e.pos.x === x && e.pos.y === y);
   const dive = [15, 16, 14].find(x => !occupied(x, 3));
   if (dive !== undefined) enemies.push({ ...guard(pack, 'wraith', { x: dive, y: 3 }),
-    flight: 'dive', name: '급강하 망령' });
+    flight: 'dive', ...(high && { stature: 'specter', attack: 4 }), name: '급강하 망령' });
   const chase = [6, 7, 8].find(y => !occupied(12, y));
   if (chase !== undefined) enemies.push({ ...guard(pack, 'goblin', { x: 12, y: chase }), id: 'court-chase' });
   const potion = pack.items.get('greater_healing_potion');

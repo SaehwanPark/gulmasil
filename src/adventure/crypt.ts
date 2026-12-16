@@ -2,6 +2,7 @@ import type { SceneryCell } from '../application/scenery.ts';
 import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
+import { size } from '../engine/stature.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
@@ -10,6 +11,8 @@ import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
+import { armor, wings } from './giant.ts';
+import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
 import { enemyScale, eyeHeight } from '../application/projectile.ts';
 import { dangerTiles } from './threats.ts';
@@ -169,10 +172,11 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         bolt.pos.y + Math.cos(bolt.yaw) * i * .08, .09, .09, .09, i ? 0xff9630 : 0xffffff, true);
     }
     for (const mark of view.visibleTelegraphs) {
-      if (!view.court && !view.hall && !view.street || mark.radius <= 0) continue;
+      if (mark.radius <= 0 || !view.court && !view.hall && !view.street && !view.visibleBoss) continue;
+      const radius = mark.radius;
       for (let i = 0; i < 32; i++) {
         const a = i * Math.PI / 16;
-        box(mark.targetPos.x + Math.cos(a) * mark.radius, .09, mark.targetPos.y + Math.sin(a) * mark.radius,
+        box(mark.targetPos.x + Math.cos(a) * radius, .09, mark.targetPos.y + Math.sin(a) * radius,
           .14, i % 4 ? .07 : .35, .14, 0xff89fe, true);
       }
     }
@@ -354,6 +358,18 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const { x, y: z } = outline.pos;
       const h = outline.foot - groundHeight(ground, outline.pos);
       const s = outline.scale;
+      if (s >= size.gallery) {
+        // 공개된 윤곽 크기만으로 멀리 있는 어깨와 투구를 그린다. HP·단계·공격 예고는 없다.
+        actor.position.set(x, outline.foot, z);
+        actor.scale.setScalar(s);
+        actor.rotation.set(0, Math.atan2(view.position.x - x, view.position.y - z), 0);
+        actor.updateMatrix();
+        if (s === size.gallery) {
+          wings(box, time, mix.level <= .35);
+          creature(box, 'spirit');
+        } else armor(box, { phase: 1 }, time, true);
+        continue;
+      }
       box(x, h + 1.12 * s, z, .34 * s, .34 * s, .34 * s, 0x91a361);
       box(x, h + .67 * s, z, .47 * s, .6 * s, .38 * s, 0x754343);
       for (const side of [-1, 1]) box(x + side * .12 * s, h + .2 * s, z, .16 * s, .4 * s, .21 * s, 0x473438);
@@ -365,7 +381,8 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const thrust = reaction.thrust;
       const proximity = Math.hypot(enemy.pos.x - view.position.x, enemy.pos.y - view.position.y);
       // 비좁은 길의 반 칸 접촉에서도 뒤쪽 경고와 바닥이 보이도록 한다.
-      const opacity = enemy.rank ? Math.min(reaction.opacity, Math.max(.32, (proximity - .35) * 2)) : reaction.opacity;
+      const edge = proximity - .25 * enemyScale(enemy);
+      const opacity = enemy.rank || enemy.stature ? Math.min(reaction.opacity, Math.max(.32, (edge - .1) * 2)) : reaction.opacity;
       fade = undefined;
       if (opacity < 1) {
         fade = fades[fading] ?? makeFade();
@@ -373,14 +390,22 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         fade.count = 0;
         fade.material.opacity = opacity;
       }
-      const dx = enemy.pos.x - p.x, dy = enemy.pos.y - p.y;
+      const facing = enemy.stature ? view.position : p;
+      const dx = enemy.pos.x - facing.x, dy = enemy.pos.y - facing.y;
       // 방패는 충격을 받아 내고 가벼운 보병은 크게 젖힌다.
       const braced = view.rules >= 23 && view.court && enemy.silhouette === 'shield';
       const recoil = strike?.hits.some(hit => hit.id === enemy.id) ? flinch * (braced ? .4 : 1) : 0;
       highlight = mix.off.includes('flash') || mix.level <= 0.35 ? 0 : Math.min(0.85, recoil * 4);
-      const lean = recoil / Math.hypot(dx, dy);
-      const walk = walks.get(enemy.id);
+      const lean = recoil / Math.max(.1, Math.hypot(dx, dy));
+      const walk = enemy.stature ? undefined : walks.get(enemy.id);
       const pos = walk ? position(walk, now) : { ...enemy.pos, t: 1 };
+      if (enemy.warning?.strike === 'sweep') {
+        for (let i = -16; i <= 16; i++) {
+          const a = enemy.warning.yaw + i * sweep.halfAngle / 16;
+          box(pos.x + Math.sin(a) * sweep.reach, .08, pos.y - Math.cos(a) * sweep.reach,
+            .12, i % 4 ? .09 : .45, .12, 0xff8f22, true);
+        }
+      }
       if (enemy.warning && enemy.rank) {
         const { yaw, ranged: arrow } = enemy.warning;
         for (const angle of arrow ? [yaw] : [yaw - arcs.sword.halfAngle, yaw, yaw + arcs.sword.halfAngle]) {
@@ -395,7 +420,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         }
       }
       const ranged = enemy.role === 'ranged';
-      const offset = lean - (ranged ? 0.035 : 0.14) * thrust / Math.hypot(dx, dy);
+      const offset = enemy.stature ? 0 : lean - (ranged ? 0.035 : 0.14) * thrust / Math.max(.1, Math.hypot(dx, dy));
       const x = pos.x + dx * offset, y = pos.y + dy * offset;
       const scale = enemyScale(enemy);
       // 표식보다 낮게 두어 경고선이 끊기지 않게 한다.
@@ -406,9 +431,15 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       actor.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5).multiplyScalar(scale);
       const floating = enemy.silhouette === 'spirit' || enemy.silhouette === 'flame';
       actor.position.set(x, groundHeight(ground, pos) + (enemy.lift ?? 0) + (floating ? 0.13 : 0.045) * bounce * scale, y);
-      actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
+      if (enemy.stature) actor.rotation.set(0, Math.atan2(-dx, -dy), 0);
+      else actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         Math.atan2(-dx, -dy) + thrust * 0.24, recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
+      if (enemy.stature === 'heart' || enemy.stature === 'shrine') {
+        armor(box, enemy, time, mix.level <= .35);
+        continue;
+      }
+      if (enemy.stature && enemy.lift) wings(box, time, mix.level <= .35);
       ornaments(box, enemy, mix.level <= 0.35 ? 0 : time, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
       if (area?.targets.includes(enemy.id)) box(x, Math.min(1.73, 1.42 * scale), y, 0.18, 0.1, 0.18, 0xffcd4f, true);
       if (creature(box, enemy.silhouette, thrust, swing)) continue;
@@ -495,7 +526,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const animated = mix.level > 0.35 && view.visibleEnemies.some(e => e.eliteTrait || e.regeneration === 'active');
       const walking = view.visibleEnemies.some(enemy => {
         if (enemy.stepProgress !== undefined && enemy.stepProgress < 1) return true;
-        const walk = walks.get(enemy.id);
+        const walk = enemy.stature ? undefined : walks.get(enemy.id);
         return walk && now < walk.start + walk.duration;
       });
       const dynamic = reactions.size > 0 || Boolean(motion) || moving || animated || walking;

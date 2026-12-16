@@ -1,3 +1,5 @@
+import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
+import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
 import { formationGoal, officer, orderPhase, releaseOrders } from './orders.ts';
 import { advanceBolts, applyVolleyHit, launchBolt, visibleBolts, volley, type Bolt } from './volley.ts';
 import { recordCombat, type CombatEntry } from './combatTimeline.ts';
@@ -20,7 +22,7 @@ import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
 import { visibleSamples, sightLane } from './distantBodies.ts';
 import { enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
-import { bodyRadius, cell, crossCell, follow, motionMs, stride, waypoint } from './motion.ts';
+import { bodyRadius, cell, crossCell, follow, motionMs, separation, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { projectObservation } from './session.ts';
 import { publicExperimentalEvents } from './experimentalObservation.ts';
@@ -68,10 +70,11 @@ function meleeProfile(style: keyof typeof meleeTimes) {
 
 const PLAYER_TICK_MS = 600;
 
-type Windup = { readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
+type Windup = { readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 const searchMs = 4800;
 type Sighting = { readonly impact?: true | undefined; readonly at: number; readonly pos: GameState['player']['pos'] };
 type EnemySchedule = {
+  readonly lastStrike?: Strike | undefined;
   readonly rallyAt?: number | undefined;
   readonly commander?: string | undefined;
   readonly shaken?: boolean | undefined;
@@ -120,7 +123,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   /** 플레이어가 확인한 원거리 명중 시각. 숨은 적의 생존·위치로 갱신하지 않는다. */
@@ -168,10 +171,14 @@ function entryGaze(game: GameState, first: boolean) {
   const floor = getCurrentFloorState(game);
   const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
   const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
-  return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
+  // 첫 시선에는 수호자의 윤곽만 담는다. 이름과 단계는 실제로 관찰할 때 공개한다.
+  const keeper = floor.gateBossId && floor.enemies.find(e => e.id === floor.gateBossId)?.stature;
+  const pitch = keeper === 'heart' ? .28 : keeper === 'shrine' ? .11 : keeper === 'gallery' ? .41
+    : floor.map.ground && floor.isHub ? .09 : -.11;
+  return { yaw, pitch };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 24): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 25): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -201,7 +208,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 24, gripEnabled = true) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 25, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
   if (isRoute(game.scenarioId)) return { ...createExperimentalClock(startRoute(game, pack, rules), rules), gripEnabled };
@@ -280,16 +287,11 @@ function enemyProgress(state: ExperimentalClockState, step: EnemySchedule) {
   return 1 + (elapsed - remaining) / stepMs.enemy;
 }
 
-/** 급강하 직후 재사용 시간 동안 지상에 머문다. 재사용 시간은 기존 지역 시계에 저장된다. */
-function liftOf(actor: GameState['player']) {
-  if (actor.flight === 'hover') return .4;
-  return actor.flight === 'dive' && !actor.cooldowns.telegraph ? 1.5 : 0;
-}
-
 function enemyCenter(state: ExperimentalClockState, actor: GameState['player']) {
   const step = state.enemies.find(e => e.id === actor.id);
-  if (!step?.from) return actor.pos;
-  return follow(state.game, step.from, actor.pos, enemyProgress(state, step), liftOf(actor));
+  const lift = liftOf(state, actor);
+  const pos = step?.from ? follow(state.game, step.from, actor.pos, enemyProgress(state, step), lift) : actor.pos;
+  return circle(state, actor, pos, lift);
 }
 
 /** 관문 자체가 미탐험이어도 탑 꼭대기까지 열린 경우에만 원경을 공개한다. */
@@ -312,7 +314,7 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
   return floor.enemies.flatMap(enemy => {
     if (enemy.hp <= 0 || known.has(enemy.id)) return [];
     const pos = enemyCenter(state, enemy);
-    const foot = groundHeight(floor.map.ground, pos) + liftOf(enemy);
+    const foot = groundHeight(floor.map.ground, pos) + liftOf(state, enemy);
     const outline = { pos, foot, scale: enemyScale(enemy) };
     const samples = visibleSamples(floor.map, origin, gaze, outline, state.air?.foot);
     return samples.length ? [{ id: enemy.id, outline, samples }] : [];
@@ -352,10 +354,13 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const keep = visibleKeep(state);
   const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(observation.ground, origin) : 0);
   const seen = observation.visibleEnemies.filter(enemy => {
-    const tile = cell(enemyCenter(state, enemy));
-    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eye, 1.29 + liftOf(enemy));
+    const pos = enemyCenter(state, enemy);
+    const tile = cell(pos);
+    const height = 1.29 * (enemy.stature ? enemyScale(enemy) : 1) + liftOf(state, enemy);
+    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, pos, eye, height);
   });
   const known = new Set(seen.map(e => e.id));
+  const guardian = seen.find(e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
   const outlines = distant.map(entry => entry.outline);
   const floor = getCurrentFloorState(state.game);
@@ -367,7 +372,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       if (!observation.ground) return directionBetween(state.game.player.pos, enemy.pos) !== null;
       const pos = enemyCenter(state, enemy);
       const yaw = Math.atan2(pos.x - origin.x, origin.y - pos.y);
-      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, lift: liftOf(enemy) }], observation.ground, state.air?.foot).length;
+      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, stature: enemy.stature, lift: liftOf(state, enemy) }], observation.ground, state.air?.foot).length;
     }).map(enemy => enemy.id)
     : [];
   const pending = state.pendingAction;
@@ -496,7 +501,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       status: observation.status,
       currentFloor: observation.currentFloor,
       biome: observation.biome,
-      visibleBoss: observation.visibleBoss && known.has(observation.visibleBoss.id) ? observation.visibleBoss : null,
+      visibleBoss: guardian ? {
+        id: guardian.id, name: guardian.name, hp: guardian.hp, maxHp: guardian.maxHp, phase: guardian.bossPhase ?? 1,
+        statuses: guardian.statuses.map(s => s.statusId), telegraph: guardian.pendingTelegraph,
+      } : observation.visibleBoss && known.has(observation.visibleBoss.id) ? observation.visibleBoss : null,
       totalFloors: observation.totalFloors,
       visibleRelicPos: observation.visibleRelicPos,
       relicCollected: observation.relicCollected,
@@ -525,9 +533,11 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const windup = schedule?.windup;
         const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup) } : undefined;
         return {
+          ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
+            recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
-          ...(enemy.flight && { flight: enemy.flight, lift: liftOf(enemy) }),
+          ...(enemy.flight && { flight: enemy.flight, lift: liftOf(state, enemy) }),
           id, name, pos: center, stepProgress: schedule?.from ? enemyProgress(state, schedule) : undefined,
           hp, maxHp, tier, eliteTrait, isBoss, warning,
           role: definition?.role, material: definition?.material ?? 'organic', silhouette: definition?.silhouette,
@@ -547,8 +557,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const actor = seen.find(e => e.id === entry.id);
         const tile = cell(targetPos);
         if (!actor && !observation.visible[tile.y]?.[tile.x]) return [];
+        const effect = entry.windup?.strike ? strikes[entry.windup.strike] : undefined;
         return [{ actorId: actor?.id ?? 'unknown', actorName: actor?.name ?? '균열',
-          targetPos, radius: volley.blast, damage: volley.magic, label: '균열 · 원 밖으로', earliestImpactAt: entry.at }];
+          targetPos, radius: effect?.radius ?? volley.blast, damage: effect?.power ?? volley.magic,
+          label: effect?.label ?? '균열 · 원 밖으로', earliestImpactAt: entry.at }];
       })),
       pendingBossReward: observation.pendingBossReward
         ? { shardAlternative: observation.pendingBossReward.shardAlternative, choices: observation.pendingBossReward.choices.map((item, index) => ({
@@ -678,8 +690,10 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   if (!first) return undefined;
   const sweep = intent.attack === 'melee' && view.classId === 'orc' && fieldCompanies(state.game.scenarioId, state.rules);
   const count = path?.impacts.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : sweep ? 3 : 1);
+  const arm = sweep && view.visibleEnemies.find(e => e.id === first.id &&
+    e.stature === 'heart' && e.phase === 3 && e.recovering);
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
-    targets.slice(0, count).map(target => target.id), cell(first.pos));
+    targets.slice(0, count).map(target => target.id), cell(first.pos), arm ? arm.id : path?.coreId);
 }
 
 function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastIntent, content: ContentPack) {
@@ -928,7 +942,7 @@ function syncEnemyTimers(before: ExperimentalClockState, after: ExperimentalCloc
         ? timer?.queenRegenAt ?? after.timeMs + PLAYER_TICK_MS : undefined,
       stunImmunityAt: (enemy.stunCooldown ?? 0) > 0
         ? timer?.stunImmunityAt ?? after.timeMs + PLAYER_TICK_MS : undefined,
-      telegraphAt: enemy.pendingTelegraph ? timer?.telegraphAt ?? after.timeMs + PLAYER_TICK_MS : undefined,
+      telegraphAt: enemy.pendingTelegraph ? timer?.telegraphAt ?? after.timeMs + (enemy.stature && enemy.flight ? 1100 : PLAYER_TICK_MS) : undefined,
       regenAt: enemy.eliteTrait === 'regenerating' ? timer?.regenAt ?? after.timeMs + PLAYER_TICK_MS : undefined,
       statusTicks: [...new Set(enemy.statuses.map((status) => status.statusId))].map((id) => {
         const existing = timer?.statusTicks.find((entry) => entry.id === id);
@@ -956,7 +970,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
   });
   const settled = settleEnemyConsequences(state.game, result.state);
   const events = [...result.events, ...settled.events];
-  const game = { ...openSanctum(settled.state), eventLog: [...state.game.eventLog, ...events] };
+  const game = { ...openSanctum(fracture(settled.state, content)), eventLog: [...state.game.eventLog, ...events] };
   const actor = getCurrentFloorState(game).enemies.find((enemy) => enemy.id === id);
   const statusRemaining = new Set(actor?.statuses.map((status) => status.statusId) ?? []);
   const enemyTimers = state.enemyTimers.filter((entry) => entry.id !== id || actor).map((entry) => entry.id !== id ? entry : {
@@ -970,8 +984,12 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
     cooldownTicks: entry.cooldownTicks.filter((tick) => (actor?.cooldowns[tick.id] ?? 0) > 0)
       .map((tick) => cooldownIds.has(tick.id) ? { ...tick, at: state.timeMs + PLAYER_TICK_MS } : tick),
   });
+  const living = getCurrentFloorState(game).enemies;
+  const spawned = living.filter(e => !enemyTimers.some(t => t.id === e.id));
+  const fresh = spawned.length ? syncEnemyTimers(state, { ...state, game }).enemyTimers.filter(t =>
+    spawned.some(e => e.id === t.id)) : [];
   return syncEnemySchedules(syncPlayerTimers(state, {
-    ...state, game, enemyTimers,
+    ...state, game, enemyTimers: [...enemyTimers.filter(t => living.some(e => e.id === t.id)), ...fresh],
     publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)],
   }));
 }
@@ -1124,7 +1142,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   const hall = hallTransition(result.floor, course, result.events);
   const triggered = (result.relicCollected || Boolean(hall)) && !state.game.relicCollected;
   const ring = triggered && state.rules >= 20 && course === 'court';
-  const activated = hall ?? (ring ? ringBell(result.floor, content)
+  const activated = hall ?? (ring ? ringBell(result.floor, content, state.rules >= 25 && fieldCompanies(state.game.scenarioId, state.rules))
     : triggered && course === 'bridge' ? lowerBridge(result.floor)
     : stairs && result.events.some(e => e.type === 'encounter_resolved' && e.choiceId === stairs)
     ? lowerStairs(result.floor) : result.floor);
@@ -1163,7 +1181,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   if (pending.kind === 'melee' || pending.kind === 'ranged') {
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
-    game = { ...openSanctum(settled.state), eventLog: [...game.eventLog, ...settled.events] };
+    game = { ...openSanctum(fracture(settled.state, content)), eventLog: [...game.eventLog, ...settled.events] };
   }
   return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' ? alertWitnesses(cleared, result.events) : cleared),
@@ -1190,7 +1208,7 @@ function observePrey(state: ExperimentalClockState, enemy: GameState['player'], 
   const { tiles, ground } = getCurrentFloorState(state.game).map;
   const lift = state.air ? state.air.foot - groundHeight(ground, player) : 0;
   if (distance <= enemy.fovRadius && clearPath(tiles, center, player) &&
-    exposed(ground, center, player, eyeHeight + liftOf(enemy), 1.29 + lift)) {
+    exposed(ground, center, player, eyeHeight + liftOf(state, enemy), 1.29 + lift)) {
     return { at: state.timeMs, pos: cell(player) };
   }
   if (last?.impact) return state.timeMs - last.at < searchMs && !sameCoord(last.pos, center) ? last : undefined;
@@ -1205,11 +1223,13 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
   const floor = getCurrentFloorState(state.game);
   const enemy = floor.enemies.find(e => e.id === id);
   if (!enemy || enemy.pendingTelegraph || isActorStunned(enemy, content)) return null;
+  if (enemy.stature && enemy.flight && liftOf(state, enemy) > 0) return null;
   const definition = content.enemies.get(enemy.kind);
   const player = playerCenter(state);
   // 공격은 걸음이 끝나는 시점에 발동하므로 도착점에서의 방향을 미리 고정한다.
   const dx = player.x - enemy.pos.x, dy = player.y - enemy.pos.y;
   const distance = Math.hypot(dx, dy);
+  if (giant(enemy)) return guardianAim(enemy, player, state.enemies.find(step => step.id === id)?.lastStrike);
   const rank = enemy.company?.rank;
   if (rank === 'hex' && distance <= (enemy.rangedRange ?? 0)) {
     return { yaw: Math.atan2(dx, -dy), ranged: true, mark: player };
@@ -1228,6 +1248,7 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
 
 function enemyConnects(state: ExperimentalClockState, enemy: GameState['player'], aim: Windup) {
   const floor = getCurrentFloorState(state.game);
+  if (aim.strike) return guardianContact(state.game, enemy, playerCenter(state), aim.strike, aim.yaw, aim.mark);
   if (aim.mark) {
     const { tiles, ground } = getCurrentFloorState(state.game).map;
     return inBlast(tiles, aim.mark, volley.blast, playerCenter(state), ground);
@@ -1248,24 +1269,25 @@ function enemyConnects(state: ExperimentalClockState, enemy: GameState['player']
 /** 경로 탐색은 거시 목적지만 정한다. 모서리와 먼저 출발한 몸체의 경로를 재검사한다. */
 function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal: GameState['player']['pos'], visible: boolean) {
   const floor = getCurrentFloorState(state.game);
-  const lift = liftOf(actor);
+  const lift = liftOf(state, actor);
   const occupied = floor.enemies.filter(e => e.hp > 0 && e.id !== actor.id);
   const path = findPath(actor.pos, goal, floor.map.width, floor.map.height, point => {
     const tile = floor.map.tiles[point.y]?.[point.x];
     return Boolean(tile && tile !== 'wall' && !occupied.some(other => sameCoord(other.pos, point)));
-  }, floor.map.ground ? (from, to) => Boolean(waypoint(state.game, from, to, lift)) : undefined);
+  }, floor.map.ground ? (from, to) => Boolean(waypoint(state.game, from, to, lift)) &&
+    flyThrough(state, actor, from, to, lift, lift) : undefined);
   const player = playerCenter(state);
   const bodies = [player, ...occupied.map(other => enemyCenter(state, other))];
   const clear = (to: GameState['player']['pos']) => {
     const middle = waypoint(state.game, actor.pos, to, lift);
-    return middle && !sameCoord(to, state.game.player.pos) && !occupied.some(e => sameCoord(e.pos, to)) &&
+    return middle && flyThrough(state, actor, actor.pos, to, lift, lift) && !sameCoord(to, state.game.player.pos) && !occupied.some(e => sameCoord(e.pos, to)) &&
       !bodies.some(point => Math.hypot(middle.x - point.x, middle.y - point.y) < 2 * bodyRadius ||
         Math.hypot(to.x - point.x, to.y - point.y) < 2 * bodyRadius);
   };
   const to = path?.[0];
   if (to && clear(to)) return to;
   // 같은 인접 칸이라도 중심이 벽 쪽에 치우치면 거리가 길다. 실제로 가까워지는 옆 칸을 찾는다.
-  if (!visible || !to || !sameCoord(to, state.game.player.pos)) return undefined;
+  if (!visible || (to ? !sameCoord(to, state.game.player.pos) : !actor.stature || !actor.flight)) return undefined;
   const distance = (point: GameState['player']['pos']) => Math.hypot(player.x - point.x, player.y - point.y);
   if (distance(actor.pos) <= arcs.sword.reach + bodyRadius) return undefined;
   return DIRECTIONS.map(dir => offsetCoord(actor.pos, dir))
@@ -1282,10 +1304,18 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   const common = { id: schedule.id, sighting, ...(rallyAt !== undefined && { rallyAt }),
     ...(leader && { commander: leader.id }) };
   if (schedule.phase === 'impact') {
+    const lastStrike = schedule.windup?.strike ?? schedule.lastStrike;
+    if (lastStrike && actor && giant(actor)) {
+      const recovery = actor.bossPhase === 3 ? 1200 : 1450;
+      return { ...common, phase: 'ready', at: state.timeMs + recovery, lastStrike };
+    }
     const delay = rank && schedule.windup ? schedule.windup.mark ? 1800 : 950 : ENEMY_RECOVERY_MS;
     return { ...common, phase: 'ready', at: state.timeMs + delay };
   }
   let aim = state.rules >= 7 && !sees ? null : prepareEnemy(state, schedule.id, content);
+  if (aim?.strike && aim.duration) {
+    return { ...common, phase: 'impact', at: state.timeMs + aim.duration, windup: aim };
+  }
   const flank = leader?.phase === '포위';
   const duration = !rank || !aim ? ENEMY_WINDUP_MS : aim.mark ? 1200 : aim.ranged ? flank ? 500 : 750
     : rank === 'shield' || rank === 'captain' ? 800 : flank ? 400 : 550;
@@ -1310,6 +1340,10 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   if (index < 0) return state;
   const actor = phase.enemies[index];
   if (!actor) return state;
+  if (giant(actor)) {
+    return windup?.strike && !isActorStunned(actor, content) && enemyConnects(state, actor, windup)
+      ? applyVolleyHit(state, id, actor.name, strikes[windup.strike].power, content, windup.strike !== 'sweep') : state;
+  }
   if (windup && actor.company && !isActorStunned(actor, content)) {
     if (windup.mark) return enemyConnects(state, actor, windup)
       ? applyVolleyHit(state, id, actor.name, volley.magic, content) : state;
@@ -1333,14 +1367,20 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   // 예고 지점이 점유되면 고정 순서로 인접한 착지면을 찾는다. 피해 중심은 바꾸지 않는다.
   const intended = actor.flight === 'dive' && warning && result.events.some(e => e.type === 'telegraph_executed')
     ? warning.targetPos : undefined;
-  const landing = intended && [intended, ...DIRECTIONS.map(dir => offsetCoord(intended, dir))].find(pos =>
+  const diving = actor.flight === 'dive' && actor.stature;
+  const landing = intended && (diving ? landingSite(state, actor, intended, true) : [intended, ...DIRECTIONS.map(dir => offsetCoord(intended, dir))].find(pos =>
     !sameCoord(pos, phase.player.pos) && !result.state.enemies.some(e => e.hp > 0 && sameCoord(pos, e.pos)) &&
-    clearPath(tiles, actor.pos, pos) && exposed(ground, actor.pos, pos, 1.5 + eyeHeight, 0));
-  const settled = settleEnemyConsequences(state.game, landing ? {
-    ...result.state, enemies: result.state.enemies.map(e => e.id === id ? { ...e, pos: landing } : e),
+    clearPath(tiles, actor.pos, pos) && exposed(ground, actor.pos, pos, 1.5 + eyeHeight, 0)));
+  const settled = settleEnemyConsequences(state.game, landing || diving ? {
+    ...result.state, enemies: result.state.enemies.map(e => {
+      if (e.id !== id) return e;
+      if (intended) return { ...e, pos: landing ?? e.pos,
+        ...(diving && { cooldowns: { ...e.cooldowns, telegraph: landing ? 5 : 0 } }) };
+      return e;
+    }),
   } : result.state);
   const game = {
-    ...openSanctum(settled.state),
+    ...openSanctum(fracture(settled.state, content)),
     eventLog: [...state.game.eventLog, ...result.events, ...settled.events],
   };
   const interrupted = game.status !== 'playing' || isActorStunned(game.player, content);
@@ -1386,7 +1426,7 @@ function applyTelegraphTick(state: ExperimentalClockState, id: string, content: 
   const after = applyEnemy(state, id, content);
   const actor = getCurrentFloorState(after.game).enemies.find(enemy => enemy.id === id);
   const pending = actor?.pendingTelegraph;
-  const recovery = actor?.flight === 'dive' ? 1200 : ENEMY_RECOVERY_MS;
+  const recovery = actor?.flight === 'dive' ? actor.stature ? 2050 : 1200 : ENEMY_RECOVERY_MS;
   return {
     ...after,
     enemyTimers: after.enemyTimers.map((timer) => timer.id === id
@@ -1413,7 +1453,11 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale) : from;
   if (state.rules >= 6 && floor.enemies.some(enemy => {
     const body = enemyCenter(state, enemy);
-    return enemy.hp > 0 && Math.hypot(body.x - position.x, body.y - position.y) < 2 * bodyRadius;
+    const distance = Math.hypot(body.x - position.x, body.y - position.y);
+    // 머리 위를 스치는 강하 중에는 기존 겹침에서 멀어지는 걸음을 허용한다.
+    if (enemy.stature && enemy.flight && (liftOf(state, enemy) > 1.3 ||
+      distance >= Math.hypot(body.x - from.x, body.y - from.y))) return false;
+    return enemy.hp > 0 && distance < separation(enemy.stature);
   })) position = from;
   const level = groundHeight(ground, position);
   if (ledge && !state.air && foot - level > .5 && input &&

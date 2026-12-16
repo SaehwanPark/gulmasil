@@ -25,7 +25,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Press E on a diamond portal to travel. For one-way trips, read the warning and press Enter to confirm or Esc to cancel.
 - In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
 - In new Adventures, approach the Storm Citadel along the exposed ridge or through the sheltered valley. Climb the sanctuary dais via the western steps or the eastern ramp. The gate by the entrance lets you retreat before defeating the lord.
-- When a diving wraith marks its landing, sidestep one tile and strike during recovery. Rangers can also aim up at the airborne target.
+- When a diving wraith marks its landing, step outside the mark and strike during recovery. Rangers can also aim up at the airborne target.
 
 - Press E on stairs to walk up or down in first person. Move or look around to see the destination immediately. Reduced motion skips the transition.
 - When threats overlap, the first warning shows how many additional attacks threaten your position. Press I to compare basic melee reach, arc, time to impact and attack cycle before switching weapons.
@@ -83,6 +83,8 @@ In [Hell Stroll](docs/hell-stroll/README.md), choose a goblin archer (`goblin_ar
 In the bell court, line up scouts for Piercing Shot or draw them together for Flame Nova. An orc can sweep up to three enemies with one swing. Take the outer eastern stairs to bypass the shield bearer.
 
 Back away from slams, sidestep arrows and leave the marked circle before it erupts. Defeating the red-banner captain interrupts orders. Arrows already in flight keep moving.
+
+Track a flying wraith above the direction arrow, or leave the marked circle and strike after it lands. Back away from the Abyss Guardian’s sweep and sidestep its slam and fissures. In the last phase, hit the glowing core or counter with the orc’s mace while the arms are lowered for double damage.
 
 Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 

@@ -1,0 +1,93 @@
+import type { ContentPack } from '../../src/content/schema.ts';
+import { advanceExperimentalClock, observeExperimentalClock, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
+import { replayClock } from '../../src/application/clockReplay.ts';
+import { core, size } from '../../src/engine/stature.ts';
+
+type Frame = ReturnType<typeof observeExperimentalClock>;
+type Input = Parameters<typeof replayClock>[1][number];
+const clamp = (x: number) => Math.max(-.45, Math.min(.45, x));
+
+/** 150ms 관찰, 120ms 지연, 축당 3rad/s. 공개 방향과 신체를 사용하며 중앙 통로를 미리 아는 진단이다. */
+export function duel(frame: Frame, precise: boolean): Input[] {
+  const { observation: view, timeMs } = frame;
+  const at = timeMs + 120;
+  const { position, gaze } = view;
+  const melee = view.classId === 'orc';
+  const boss = view.visibleEnemies.find(e => e.id === view.visibleBoss?.id);
+  const scout = view.visibleEnemies.find(e => e.rank && Math.hypot(e.pos.x - position.x, e.pos.y - position.y) < 3);
+  const enemy = scout ?? boss;
+  const dx = (enemy?.pos.x ?? 9) - position.x;
+  const dy = position.y - (enemy?.pos.y ?? 11);
+  const distance = Math.hypot(dx, dy);
+  const angle = Math.atan2(dx, dy);
+  const current = gaze?.yaw ?? 0, tilt = gaze?.pitch ?? 0;
+  const delta = angle - current + .025 * Math.sin((timeMs / 150 + 1) * 1.3);
+  const yaw = current + clamp(Math.atan2(Math.sin(delta), Math.cos(delta)));
+  const weak = precise && enemy?.stature === 'heart' && enemy.phase === 3;
+  const height = weak ? core.height * size.heart : (enemy?.lift ?? 0) + (enemy?.stature === 'gallery' ? 1.3 : .8);
+  const desired = Math.atan2(height - .86, distance - (weak ? core.forward * size.heart : 0));
+  const pitch = Math.max(-1.25, Math.min(1.25, tilt + clamp(desired - tilt)));
+  const mark = view.visibleTelegraphs[0];
+  const dive = boss?.stature === 'gallery';
+  const danger = mark && Math.hypot(mark.targetPos.x - position.x, mark.targetPos.y - position.y) < mark.radius + .6;
+  const reach = boss?.stature === 'heart' ? 2.25 : 1.35;
+  let steer: number | null = null;
+  if (danger && mark) steer = dive || mark.targetPos.y < 16 ? Math.PI : 0;
+  else if (boss?.warning?.strike === 'sweep') steer = distance < 3.85 ? Math.PI : null;
+  else if (mark) steer = null;
+  else if (!boss) steer = 0;
+  else if (dive && boss.lift) steer = position.y > 15 ? 0 : null;
+  else if (!scout && distance > (melee ? reach : 4.8)) steer = angle;
+  const inputs: Input[] = [{ command: 'look', yaw, pitch, at }, { command: 'steer', yaw: steer, at }];
+  if (enemy && timeMs >= frame.playerReadyAt && Math.cos(yaw - angle) > .94 &&
+    (!melee || !enemy.lift && distance < reach + .65)) {
+    inputs.push({ at, command: 'primary', down: true }, { at, command: 'primary', down: false });
+  }
+  return inputs;
+}
+
+/** 120초 안의 적중·처치는 공개 사건 시각으로, 단계는 첫 관찰 시각으로 집계한다. */
+export function challenge(initial: ExperimentalClockState, pack: ContentPack, precise = false) {
+  let state = initial;
+  const inputs: Input[] = [];
+  const phases: { phase: number; at: number }[] = [];
+  const hits: { at: number; damage: number }[] = [];
+  const start = state.timeMs;
+  let killedAt: number | undefined;
+  let id: string | undefined;
+  for (let i = 0; i < 800; i++) {
+    const frame = observeExperimentalClock(state, pack);
+    const { visibleBoss: boss, status, gateSealed } = frame.observation;
+    if (status !== 'playing' || !gateSealed) break;
+    if (boss && boss.phase !== phases.at(-1)?.phase) {
+      id = boss.id;
+      phases.push({ phase: boss.phase, at: state.timeMs - start });
+    }
+    const next = duel(frame, precise);
+    const before = state.publicEvents.length;
+    const wait = advanceExperimentalClock(state, state.timeMs + 120, pack);
+    if (!wait.ok) throw new Error(wait.reason);
+    state = wait.state;
+    if (state.game.status === 'playing') {
+      const accepted = replayClock(state, next, pack);
+      if (!accepted.ok) throw new Error(accepted.reason);
+      inputs.push(...next);
+      const end = advanceExperimentalClock(accepted.state, frame.timeMs + 150, pack);
+      if (!end.ok) throw new Error(end.reason);
+      state = end.state;
+    }
+    for (const row of state.combat ?? []) {
+      if (row.to <= before) continue;
+      for (const event of state.publicEvents.slice(row.from, row.to)) {
+        if (event.type === 'attacked' && event.targetId === id && event.attackerId === state.game.player.id) {
+          hits.push({ at: row.at - start, damage: event.damage });
+        }
+        if (event.type === 'actor_died' && event.actorId === id) killedAt = row.at - start;
+      }
+    }
+  }
+  inputs.push({ command: 'advance', at: state.timeMs });
+  const summary = { id, start, precise, phases, firstHit: hits[0]?.at, killedAt, hits: hits.length,
+    damage: [...new Set(hits.map(hit => hit.damage))], hp: state.game.player.hp, duration: state.timeMs - start };
+  return { state, summary, inputs };
+}

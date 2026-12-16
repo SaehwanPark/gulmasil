@@ -152,7 +152,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </header>
       {hud.fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
       <MapPanel {...hud}/>
-      {!hud.paused && (hud.focus || hud.phase) && <div className="reticle-info">
+      {!hud.paused && (hud.focus || hud.phase) && <div className={view.visibleBoss && !hud.focus ? "reticle-info under" : "reticle-info"}>
         {hud.phase && hud.focus && <div className="combat-target">{hud.focus}</div>}
         <div className="aim">{hud.phase || hud.focus}</div>
         {hud.progress !== undefined && <progress aria-label="공격 진행" value={hud.progress} max={1}/>}

@@ -13,8 +13,12 @@ function advance(state: ExperimentalClockState, at: number, pack: ContentPack) {
 type Stop = 'victory' | 'defeat' | 'abandoned' | 'timeout' | 'unsupported' | 'stalled' | 'rejected';
 
 /** 정책에는 공개 관찰만 넘긴다. 거부 시 원자적 배치 전 상태와 실패 입력을 분리해 보관한다. */
-export function run(spec: Trial, pack: ContentPack) {
-  const config = settings(spec.policy);
+export function run(spec: Trial, pack: ContentPack, timeoutMs?: number) {
+  const defaults = settings(spec.policy);
+  const config = { ...defaults, timeoutMs: timeoutMs ?? defaults.timeoutMs };
+  if (!Number.isSafeInteger(config.timeoutMs) || config.timeoutMs <= 0 || config.timeoutMs % config.sampleMs !== 0) {
+    throw new Error('종료 시각은 150ms 단위의 양수여야 합니다.');
+  }
   const initial = startAdventure(createNewRun(spec.seed, pack, undefined, spec.scenarioId, spec.classId), pack);
   let state = initial;
   let memory: Memory = { home: observeExperimentalClock(initial, pack).observation.position };
