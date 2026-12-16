@@ -32,6 +32,8 @@
 
 - **P**로 시작·정지·재개합니다. 지옥 마실에서는 Space로 점프하고 턱을 향해 전진하며 길게 눌러 올라갑니다. 기존 일곱 모험에서는 Space로도 정지·재개합니다. 적도 실시간으로 행동하므로 위험할 때 정지하고 다음 행동 하나를 예약하세요. 포커스나 마우스 잠금을 잃으면 자동 정지합니다.
 - WASD를 누르면 시점에 맞춰 이동합니다. 두 방향을 함께 누르면 대각선으로 이동합니다. 방향키 또는 화면 클릭 후 마우스로 둘러봅니다.
+- 새 모험에서 **Shift**를 누르면 지상에서 45% 속도로 조용히 걷습니다. 스태미나가 더 들지 않습니다. 미니맵 아래에 잠행 상태와 보이는 적의 반응이 표시됩니다. 경계 중에 엄폐하세요. 가까이 가거나 오래 보이면 들킵니다. 공격과 점프는 잠행을 중단합니다. 키를 계속 누르면 공격 효과 0.6초 뒤, 착지 0.3초 뒤에 다시 잠행합니다.
+- 달리는 발소리나 빗나간 공격도 적을 불러옵니다. 적이 소리를 조사하는 동안 자리를 옮기세요. 이미 추격 중이라면 먼저 시야를 끊어야 합니다. 키는 도움말·설정에서 바꿀 수 있습니다. 자동 탐색은 평소 속도를 유지합니다.
 - **I 가방**에서 물약을 배정하고 **1~4**로 한 병씩 씁니다. 같은 종류·등급만 자동 보충합니다. 소진 표시가 남은 칸은 다시 주우면 채워집니다. 예비분은 같은 물약의 첫 칸에 합산합니다.
 - **K 기술**에서 배우고 장착한 기술을 선택한 뒤 좌우 클릭 칸 또는 **Z/X/C/V**에 배정합니다. 좌우 클릭은 **Q/G**로도 씁니다. 기본 배정은 좌클릭이 직업 기본 공격이고 우클릭이 첫 보조 기술입니다. 같은 기술의 비용과 재사용 대기는 공유합니다.
 - 화면 클릭으로 마우스를 잠그세요. 기본 공격만 누르는 동안 반복합니다. 사냥꾼의 첫 화살은 즉시 발사됩니다. 휠은 반복만 멈춥니다. F는 근접, T는 사격입니다. 지점 조준 중 Tab으로 지도를 열고 같은 기술 키나 좌우 클릭 또는 Enter로 확정합니다. Esc는 취소입니다. I와 K는 미확정 조준을 취소하고 시간을 멈춥니다.
@@ -74,10 +76,13 @@ npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
 npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
+npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
 npm run mcp        # stdio MCP 서버 실행
 npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
 npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
 ```
+
+모험 CLI와 MCP의 `{"at":0,"command":"steer","yaw":0,"sneak":true}`는 북쪽으로 잠행합니다. 매번 이동 방향과 잠행 여부를 함께 지정합니다. `yaw:null`이면 제자리에 서고 `sneak`을 생략하면 잠행을 풉니다. [같은 복도와 중정의 입력 대조](docs/audit/quiet-approach.md)
 
 모험 CLI·MCP의 [공개 전투 기록](docs/v2/ENGINE.md#v2513-공개-전투-시각)은 공격 시작과 판정 시각을 공개 사건에 연결합니다. [첫 경험 비교](docs/audit/stroll-cycle.md)에서 중정·전편 결과와 [대표 전장 실행 방법](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)을 확인하세요.
 
