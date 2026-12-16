@@ -17,13 +17,15 @@ const statue = { x: 14, y: 19 };
 const supply = { x: 13, y: 19 };
 
 /** 광장 0, 동서 계단은 북쪽으로 한 칸마다 0.25씩 오른다. 배수로는 북단에서만 걸어 나온다. */
-function elevation(x: number, y: number, wideStairs: boolean) {
+function elevation(x: number, y: number, wideStairs: boolean, rules: number) {
   if (y <= 5) return 3.5;
   if (x <= 6 || x >= 17 || x === 16 && (wideStairs || y <= 11)) return Math.max(0, (19 - y) / 4);
   if (x === 9 || x === 10) return y >= 8 && y <= 17 ? -Math.min(1.5, (y - 7) / 4) : 0;
   if (x === 14 || x === 15) {
     if (y <= 10) return 2;
     if (y <= 14) return 1.6;
+    // 동쪽 계단의 0.5칸 높이에서 광장으로 걸어 내려가는 두 단.
+    if (rules >= 27 && y === 17) return x === 15 ? .4 : .2;
     if (y <= 17) return .8;
     if (y <= 19) return .45;
   }
@@ -94,7 +96,7 @@ export function enterCourt(game: GameState, pack: ContentPack, active: boolean, 
     if (gate) gate[northGate.x] = 'wall';
   }
   const ground = tiles.map((row, y) => row.map((_, x) => ({
-    level: elevation(x, y, wideStairs), riseX: 0, riseY: 0, ceiling: null,
+    level: elevation(x, y, wideStairs, rules), riseX: 0, riseY: 0, ceiling: null,
   })));
   const map = { width, height, tiles, ground, startPos };
   const roll = nextInt(createRng('court:' + game.seed), 0, 1);
