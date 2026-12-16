@@ -1,6 +1,7 @@
 import type { ContentPack } from '../content/schema.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import type { Actor, Coord, GameState } from '../engine/types.ts';
+import { anchor } from './fieldPlan.ts';
 import { sentry } from './court.ts';
 import { inBlast, contacts } from './direct.ts';
 
@@ -45,10 +46,12 @@ export function fracture(game: GameState, pack: ContentPack) {
   if (phase <= before) return game;
   const enemies = floor.enemies.map(enemy => enemy === keeper ? { ...enemy, bossPhase: phase } : enemy);
   if (before === 1) {
-    for (const [x, y] of [[5, 8], [13, 8], [9, 7]] as const) {
+    const at = anchor(floor.map, { x: 9, y: 19 });
+    for (const [column, row] of [[5, 8], [13, 8], [9, 7]] as const) {
+      const { x, y } = at(column, row);
       if (floor.map.tiles[y]?.[x] !== 'floor' || Math.hypot(x - game.player.pos.x, y - game.player.pos.y) < 2 ||
         enemies.some(e => e.pos.x === x && e.pos.y === y)) continue;
-      enemies.push({ ...sentry(pack, 'scout', { x, y }, 'breach-' + x, 'breach'), isSummoned: true, fovRadius: 9 });
+      enemies.push({ ...sentry(pack, 'scout', { x, y }, 'breach-' + column, 'breach'), isSummoned: true, fovRadius: 9 });
     }
   }
   return { ...game, floors: game.floors.map(f => f === floor ? { ...floor, enemies } : f) };

@@ -29,12 +29,14 @@ test('중정에서 방문한 길을 정지 지도에 남기고 저장 뒤에도 
 });
 
 test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀 뒤 내려서서 장착한다', async ({ page }) => {
+  // 소프트웨어 WebGL에서도 같은 조작·판정 시각을 쓴다. 500ms 지연 정지 전까지 이동만 묶는다.
+  await page.setViewportSize({ width: 800, height: 540 });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&scenario=practice_02&hero=orc&seed=field-1');
   await page.getByRole('button', { name: '전장 지도 보기' }).waitFor();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   const advance = async (ms: number) => {
-    for (let left = ms; left > 0; left -= 300) await page.clock.fastForward(Math.min(300, left));
+    for (let left = ms; left > 0; left -= 450) await page.clock.fastForward(Math.min(450, left));
   };
   await page.keyboard.press('p');
   await expect(page.locator('.prize')).toHaveCount(0);
