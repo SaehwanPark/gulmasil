@@ -34,7 +34,7 @@ function reject(reason: string, pos: Coord): never {
 }
 
 /** 전환 전후의 실제 바닥을 대조한다. 잠긴 문은 높이를 전부 무시해도 우회할 수 없어야 한다. */
-export function validateField(field: FloorState, opened: FloorState, goals: readonly Coord[], lock: Coord, roofs: readonly Coord[] = []) {
+export function validateField(field: FloorState, opened: FloorState, goals: readonly Coord[], lock: Coord | undefined, roofs: readonly Coord[] = []) {
   const { map, enemies, encounters, groundItems } = field;
   const exit = opened.map.exitPos;
   if (!exit || opened.map.tiles[exit.y]?.[exit.x] !== 'stairs_exit') throw new LayoutError('출구 누락');
@@ -54,7 +54,9 @@ export function validateField(field: FloorState, opened: FloorState, goals: read
   if (field.relicPos) reserve(field.relicPos, '목표');
   for (const e of [...encounters, ...enemies]) reserve(e.pos, e.id);
   for (const e of groundItems) reserve(e.pos, e.item.id);
-  if (map.tiles[lock.y]?.[lock.x] !== 'wall' && walking(map, map.startPos, true).distance(lock) >= 0) {
+  // 시장처럼 출발 칸이 출구인 경우 회수 명령이 열쇠가 된다. 지형으로 잠그는 문과 구분한다.
+  if (!lock && (exit.x !== map.startPos.x || exit.y !== map.startPos.y || !goals.length)) reject('귀환 목표 누락', exit);
+  if (lock && map.tiles[lock.y]?.[lock.x] !== 'wall' && walking(map, map.startPos, true).distance(lock) >= 0) {
     reject('잠긴 관문 우회', lock);
   }
   const before = walking(map, map.startPos);

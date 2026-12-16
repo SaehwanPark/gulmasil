@@ -1,49 +1,64 @@
 import { createHash } from 'node:crypto';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { practices } from '../src/content/stroll.ts';
 import { createNewRun, ENGINE_VERSION, getCurrentFloorState } from '../src/engine/step.ts';
-import { ringBell } from '../src/application/court.ts';
+import type { DungeonMap } from '../src/engine/types.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
-import { expandCourt } from '../src/application/districts.ts';
+import { expandField, openedField } from '../src/application/districts.ts';
+import type { District } from '../src/application/fieldShape.ts';
 import { walking } from '../src/application/fieldPlan.ts';
 
-/** 고정 시드 집합의 내부 진단. 전투를 제외한 직교 거리와 실제 지형·배치 해시를 센다. */
 const pack = getNodeContentPack();
-const layouts = new Set<string>();
-const paths = new Set<string>();
-const rejected = [];
-const failed = [];
 type Measure = 'area' | 'walk' | 'opened' | 'direct' | 'via' | 'enemies';
-const rows: Array<Record<Measure, number> & { seed: string; terrain: string }> = [];
-for (let i = 0; i < 128; i++) {
-  const seed = 'field-' + i;
-  const game = createNewRun(seed, pack, undefined, 'practice_02', 'orc');
-  const base = getCurrentFloorState(startAdventure(game, pack, 29).game);
-  try {
-    const { value, reasons } = expandCourt(base, pack, seed, game.classId);
-    if (reasons.length) rejected.push({ seed, reasons });
-    const { map, enemies, relicPos, groundItems } = value;
-    const opened = ringBell(value, pack, true);
-    const exit = opened.map.exitPos;
-    if (!relicPos || !exit) throw new Error('중정 목표 누락');
-    const fromStart = walking(map, map.startPos);
-    const fromBell = walking(opened.map, relicPos);
-    const fromExit = walking(opened.map, exit);
-    const direct = fromStart.distance(relicPos) + fromBell.distance(exit);
-    const via = Math.max(...groundItems.filter(({ pos }) => fromStart.distance(pos) >= 0).map(({ pos }) => fromStart.distance(pos) + fromBell.distance(pos))) + fromBell.distance(exit);
-    const terrain = createHash('sha256').update(JSON.stringify(map.tiles)).digest('hex');
-    paths.add(terrain);
-    layouts.add(createHash('sha256').update(JSON.stringify([terrain, enemies, groundItems])).digest('hex'));
-    rows.push({ seed, terrain: terrain.slice(0, 10), area: map.width * map.height, walk: fromStart.count,
-      opened: fromExit.count, direct, via, enemies: enemies.length });
-  } catch (error) {
-    failed.push({ seed, error: String(error) });
-  }
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+/** 입구를 원점으로 맞춘다. 여백과 평행 이동만 다른 배치, 높이 차이만 있는 지형은 같은 길이다. */
+function terrain(map: DungeonMap) {
+  return hash(map.tiles.flatMap((row, y) => row.flatMap((tile, x) =>
+    tile === 'wall' ? [] : [[x - map.startPos.x, y - map.startPos.y]])));
 }
-const ranges = (key: Measure) => {
-  const values = rows.map(r => r[key]);
-  return [Math.min(...values), Math.max(...values)];
-};
-console.log(JSON.stringify({ version: ENGINE_VERSION, pack: pack.version, course: 'court', accepted: rows.length,
-  paths: paths.size, layouts: layouts.size, rejected, failed, example: rows.slice(0, 2), area: ranges('area'),
-  walk: ranges('walk'), opened: ranges('opened'), direct: ranges('direct'), via: ranges('via'), enemies: ranges('enemies') }));
-if (failed.length) process.exitCode = 1;
+
+/** 내부 진단. 직행은 필수 목표 경유, 외곽은 걸어서 가장 먼 보급을 먼저 들른 직교 거리다. */
+function survey(course: District) {
+  const scene = practices.find(p => p.course === course);
+  if (!scene) throw new Error(course);
+  const layouts = new Set<string>(), paths = new Set<string>();
+  const rejected = [], failed = [];
+  const rows: Array<Record<Measure, number> & { seed: string; terrain: string }> = [];
+  for (let i = 0; i < 128; i++) {
+    const seed = 'field-' + i;
+    const game = createNewRun(seed, pack, undefined, scene.id, 'orc');
+    const base = getCurrentFloorState(startAdventure(game, pack, 29).game);
+    try {
+      const { value, reasons } = expandField(base, pack, seed, course, game.classId);
+      if (reasons.length) rejected.push({ seed, reasons });
+      const { map, enemies, relicPos, groundItems } = value;
+      const opened = openedField(value, pack, course);
+      const exit = opened.map.exitPos;
+      if (!relicPos || !exit) throw new Error(course + ' 목표 누락');
+      const fromStart = walking(map, map.startPos);
+      const fromGoal = walking(map, relicPos);
+      const fromExit = walking(opened.map, exit);
+      const direct = fromStart.distance(relicPos) + fromExit.distance(relicPos);
+      const via = Math.max(...groundItems.filter(({ pos }) => fromStart.distance(pos) >= 0)
+        .map(({ pos }) => fromStart.distance(pos) + fromGoal.distance(pos))) + fromExit.distance(relicPos);
+      const signature = terrain(map);
+      paths.add(signature);
+      layouts.add(hash([signature, enemies, groundItems]));
+      rows.push({ seed, terrain: signature.slice(0, 10), area: map.width * map.height, walk: fromStart.count,
+        opened: fromExit.count, direct, via, enemies: enemies.length });
+    } catch (error) {
+      failed.push({ seed, error: String(error) });
+    }
+  }
+  const ranges = (key: Measure) => {
+    const values = rows.map(r => r[key]);
+    return [Math.min(...values), Math.max(...values)];
+  };
+  console.log(JSON.stringify({ version: ENGINE_VERSION, pack: pack.version, course, accepted: rows.length,
+    paths: paths.size, layouts: layouts.size, rejected, failed, example: rows.slice(0, 2), area: ranges('area'),
+    walk: ranges('walk'), opened: ranges('opened'), direct: ranges('direct'), via: ranges('via'), enemies: ranges('enemies') }));
+  if (failed.length) process.exitCode = 1;
+}
+
+for (const course of ['bridge', 'court', 'market'] as const) survey(course);

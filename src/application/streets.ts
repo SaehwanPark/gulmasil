@@ -1,3 +1,4 @@
+import { anchor } from './fieldPlan.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { computeFov } from '../engine/fov.ts';
 import { createBaseItemInstance } from '../engine/loot.ts';
@@ -58,7 +59,8 @@ export function enterStreet(game: GameState, pack: ContentPack, market: boolean,
 
 /** 도개교 손잡이를 작동한 뒤에만 가로벽 중앙 세 칸을 건널 수 있다. */
 export function lowerBridge(floor: FloorState): FloorState {
+  const gate = anchor(floor.map, startPos)(9, 5);
   const tiles = floor.map.tiles.map((row, y) => row.map((tile, x): TileKind =>
-    (y === 5 || y === 6) && Math.abs(x - 9) <= 1 ? 'floor' : tile));
+    (y === gate.y || y === gate.y + 1) && Math.abs(x - gate.x) <= 1 ? 'floor' : tile));
   return { ...floor, map: { ...floor.map, tiles } };
 }

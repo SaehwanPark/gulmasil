@@ -22,8 +22,10 @@ function play(state: ExperimentalClockState, inputs: Parameters<typeof replayClo
 /** 공개된 좌표를 60ms마다 확인하고 목적 칸 안쪽까지 전진한다. */
 function walk(state: ExperimentalClockState, local: Coord, attack = false) {
   const entry = state.game.floors[state.game.currentFloor - 1]?.map.startPos;
-  const goal = entry && state.game.currentFloor === 2 && state.game.scenarioId === 'hell_stroll'
-    ? { x: local.x + entry.x - 12, y: local.y + entry.y - 24 } : local;
+  const depth = state.game.currentFloor;
+  const startY = depth === 2 ? 24 : depth === 1 || depth === 4 ? 20 : 19;
+  const goal = entry && state.game.scenarioId === 'hell_stroll'
+    ? { x: local.x + entry.x - (depth === 2 ? 12 : 9), y: local.y + entry.y - startY } : local;
   const view = observeExperimentalClock(state, pack).observation;
   const yaw = Math.atan2(goal.x - view.position.x, view.position.y - goal.y);
   const at = state.timeMs;

@@ -213,7 +213,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{hud.note}</p>
         {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {prompt}</p>}
         {view.grip && <p>재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.</p>}
-        {view.rules >= 30 && view.court && <FieldMap {...hud}/>}
+        {(view.rules >= 30 && view.court || view.rules >= 32 && view.street) && <FieldMap {...hud}/>}
         <dl className="shortcuts">
           {[
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],

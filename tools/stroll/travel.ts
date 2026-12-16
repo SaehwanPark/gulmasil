@@ -144,10 +144,12 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   type Step = [number, number, boolean?] | 'pickup' | 'train' | 'raid' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
   function perform(step: Step) {
     if (typeof step !== 'string') {
-      if (state.game.currentFloor !== 2) return walk(...step);
-      const entry = initial.game.floors[1]?.map.startPos;
-      if (!entry) throw new Error('중정 입구 누락');
-      return walk(entry.x + step[0] - 12, entry.y + step[1] - 24, step[2]);
+      const index = state.game.currentFloor - 1;
+      const entry = initial.game.floors[index]?.map.startPos;
+      if (!entry) throw new Error('전장 입구 누락');
+      const court = index === 1;
+      const startY = court ? 24 : !practice && (index === 0 || index === 3) ? 20 : 19;
+      return walk(entry.x + step[0] - (court ? 12 : 9), entry.y + step[1] - startY, step[2]);
     }
     const { timeMs: at, observation: v } = observe();
     if (step === 'guard' || step === 'heart') return fight(step === 'guard' ? 2 : 4);
