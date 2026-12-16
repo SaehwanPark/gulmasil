@@ -9,10 +9,12 @@ import { challenge } from './duel.ts';
 export const journey = z.enum(['standard', 'bonus', 'skip', 'hazard']);
 export const route = z.union([journey, z.enum(['practice_07', 'practice_08', 'practice_10'])]);
 export const aim = z.enum(['body', 'core']);
+export const movement = z.enum(['instant', 'turn', 'clear']);
 export const itinerary = z.strictObject({
   classId: hero, route, seed: z.string().trim().min(1).max(256), aim,
 });
 type Input = Parameters<typeof replayClock>[1][number];
+type View = ReturnType<typeof observeExperimentalClock>['observation'];
 
 class Interrupted extends Error {
   constructor(readonly stop: 'unsupported' | 'rejected' | 'stalled' | 'timeout', message: string) {
@@ -20,8 +22,27 @@ class Interrupted extends Error {
   }
 }
 
-/** 전편 경로를 아는 진단. 전장별 지점은 고정하고 수호자에게만 공개 위치로 반응한다. */
-export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack) {
+/** 다음 방향을 알고도 시선은 120ms 뒤부터 150ms마다 축당 최대 0.45rad만 회전한다. */
+function turn(view: View, yaw: number, pitch: number) {
+  const from = view.gaze?.yaw ?? 0, tilt = view.gaze?.pitch ?? 0;
+  const diff = Math.atan2(Math.sin(yaw - from), Math.cos(yaw - from));
+  const count = Math.max(1, Math.ceil(Math.max(Math.abs(diff), Math.abs(pitch - tilt)) / .45));
+  return Array.from({ length: count }, (_, i) => ({
+    yaw: from + diff * (i + 1) / count, pitch: tilt + (pitch - tilt) * (i + 1) / count, delay: i ? 150 : 120,
+  }));
+}
+
+/** 알려진 지점으로 가다가 멈췄을 때에만 전방 96° 안에 공개된 근접 표적을 찾는다. */
+function blocker(view: View, yaw: number) {
+  return view.visibleEnemies.some(e => {
+    const dx = e.pos.x - view.position.x, dy = view.position.y - e.pos.y;
+    const distance = Math.hypot(dx, dy);
+    return distance < 1.3 && dx * Math.sin(yaw) + dy * Math.cos(yaw) >= distance * Math.cos(Math.PI * 48 / 180);
+  });
+}
+
+/** 전편 경로를 아는 진단. 결투는 별도 제어기로, 일반 이동은 즉시 회전·제한 회전·전방 돌파로 대조한다. */
+export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode: z.infer<typeof movement> = 'instant') {
   const { classId, route, aim, seed } = spec;
   const practice = route.startsWith('practice_');
   const initial = startAdventure(createNewRun(seed, pack, undefined, practice ? route : 'hell_stroll', classId), pack);
@@ -56,15 +77,36 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack) {
     command({ command: 'primary', down: false, at }, { command: 'steer', yaw: null, at });
   }
   function walk(x: number, y: number, attack = false) {
-    const { timeMs: at, observation: v } = observe();
+    const { observation: v } = observe();
+    const arrived = (pos: typeof v.position) => Math.abs(pos.x - x) <= .12 && Math.abs(pos.y - y) <= .12;
     const yaw = Math.atan2(x - v.position.x, v.position.y - y);
-    command({ command: 'look', at, yaw, pitch: attack ? Math.atan(.25) : 0 },
-      { command: 'steer', at, yaw }, { command: 'primary', at, down: attack });
+    const pitch = attack ? Math.atan(.25) : 0;
+    if (mode === 'instant') command({ command: 'look', at: state.timeMs, yaw, pitch });
+    else {
+      if (arrived(v.position)) return true;
+      for (const frame of turn(v, yaw, pitch)) {
+        if (!advance(frame.delay)) return false;
+        command({ command: 'look', at: state.timeMs, yaw: frame.yaw, pitch: frame.pitch });
+      }
+    }
+    const at = state.timeMs;
+    command({ command: 'steer', at, yaw }, { command: 'primary', at, down: attack });
+    let previous = v.position, blocked = 0, firing = attack;
     for (let i = 0; i < 130; i++) {
-      const { position } = observe().observation;
-      if (Math.abs(position.x - x) <= .12 && Math.abs(position.y - y) <= .12) {
+      const view = observe().observation;
+      const { position } = view;
+      if (arrived(position)) {
         restControls();
-        return true;
+        return mode === 'instant' || advance(Math.max(0, observe().playerReadyAt - state.timeMs));
+      }
+      if (!firing && mode === 'clear' && i > 0) {
+        blocked = Math.hypot(position.x - previous.x, position.y - previous.y) < .01 ? blocked + 60 : 0;
+        previous = position;
+        if (blocked >= 420 && blocker(view, yaw)) {
+          if (!advance(120)) return false;
+          command({ command: 'primary', at: state.timeMs, down: true });
+          firing = true;
+        }
       }
       if (!advance(60)) return false;
     }
@@ -144,7 +186,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack) {
   }
   stages.push(checkpoint());
   const { version, rules, status } = observe().observation;
-  const summary = { version, rules, pack: pack.version, ...spec, stages, departures, duels, status,
+  const summary = { version, rules, pack: pack.version, ...spec, movement: mode, stages, departures, duels, status,
     stop: interrupted?.stop ?? status, interrupted };
   return { initial, state, inputs, summary };
 }

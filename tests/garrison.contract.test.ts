@@ -21,7 +21,7 @@ it.each(['court-1', 'court-2'])('%s 전편과 연습은 같은 부대·보급을
     expect(field.enemies).toEqual(floor.enemies);
     expect(field.groundItems).toEqual(floor.groundItems);
     expect(field.respawnEnabled).toBe(false);
-    // 배치와 수호자가 모두 고정된 일회성 전장이다. 경험치·금화가 있는 일반 몬스터는 쓰지 않는다.
+    // 공통 최소 경험치 1점 외의 추가 경험치·금화가 붙는 적은 배치하지 않는다.
     expect(floor.enemies.every(e => e.xpValue === 0)).toBe(true);
   }
 });

@@ -9,17 +9,17 @@ import { observeExperimentalClock } from '../src/application/experimentalClock.t
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { trial } from './stroll/policy.ts';
 import { run } from './stroll/run.ts';
-import { itinerary, journey, travel } from './stroll/travel.ts';
+import { itinerary, journey, movement, travel } from './stroll/travel.ts';
 
-const [scenarioId, classId, policy, seed, ...extra] = process.argv.slice(2);
-if (extra.length) throw new Error('전장 종족 정책 시드 순서로 지정하세요.');
+const [scenarioId, classId, policy, seed, pace, ...extra] = process.argv.slice(2);
+if (extra.length || pace && scenarioId !== 'hell_stroll') throw new Error('전장 종족 정책 시드 순서로 지정하세요. 이동 방식은 전편에서만 지정합니다.');
 const campaign = itinerary.pick({ classId: true, seed: true }).extend({
   scenarioId: z.literal('hell_stroll'), policy: journey,
 });
 const spec = z.union([trial, campaign]).parse({ scenarioId, classId, policy, seed });
 const pack = getNodeContentPack();
 const { initial, state, inputs, summary } = spec.scenarioId === 'hell_stroll'
-  ? travel({ classId: spec.classId, route: spec.policy, seed: spec.seed, aim: 'body' }, pack) : run(spec, pack);
+  ? travel({ classId: spec.classId, route: spec.policy, seed: spec.seed, aim: 'body' }, pack, movement.optional().parse(pace)) : run(spec, pack);
 const cli: unknown = JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'tools/virtual-clock.ts',
   '--seed', spec.seed, '--scenario', spec.scenarioId, '--class', spec.classId,
   '--trace', '-', '--advance', String(state.timeMs)], { input: JSON.stringify(inputs), encoding: 'utf8' }));
