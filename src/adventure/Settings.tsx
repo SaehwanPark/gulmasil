@@ -6,7 +6,7 @@ const ranges = [
   ['sensitivity', '마우스 감도', 0.25, 3, 0.25], ['fov', '수직 시야각', 55, 95, 1], ['volume', '음량', 0, 1, 0.05],
 ] as const;
 
-export function Settings({ initial, apply, jump }: { jump: boolean; initial: Options; apply: (value: Options) => void }) {
+export function Settings({ initial, apply, jump, sneak }: { jump: boolean; sneak: boolean; initial: Options; apply: (value: Options) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [settings, change] = useState(initial);
   useEffect(() => { change(initial); }, [initial]);
@@ -31,6 +31,9 @@ export function Settings({ initial, apply, jump }: { jump: boolean; initial: Opt
         주황색은 잠긴 관문, 금색 마름모는 정복한 성채입니다. 성채 난이도는 처음 들어갈 때 보유 인장 수에 따라 정해집니다. 군주 네 명을 처치하면 마왕의 성이 열립니다.</p>
       <p>가방에서 1~4에 물약을 배정하고 기술창에서 좌우 클릭과 단축 기술을 배정합니다. 마우스를 잠그면 기본 공격만 누르는 동안 반복합니다. 휠은 반복을 멈춥니다. 지점 조준 중 다시 같은 입력이나 좌우 클릭으로 확정합니다. 다중 사격은 표시된 대상을 확인한 뒤 확정하세요. 조준 중 Tab으로 지도를 열고 방향키로 이동한 뒤 Enter로 확정합니다.
         Esc로 조준이나 예약을 취소합니다. {jump ? '점프와 정지 키는 아래에서 따로 지정합니다.' : 'Space로 정지·재개합니다.'} 자동 탐색은 적이나 피해를 감지하면 멈춥니다.</p>
+      {sneak && <p>잠행 키를 누른 채 이동하면 지상 속도가 45%로 줄고 발소리가 작아집니다. 가까이 다가가거나 오래 보이면 들킵니다.
+        적이 경계하면 엄폐하세요. 소리를 조사하는 적은 소리가 난 자리로 갑니다. 추격을 떨치려면 시야를 끊고 조용히 벗어나세요.
+        점프와 공격이 은폐를 풉니다. 계속 누르면 착지 0.3초 뒤, 공격 효과 0.6초 뒤에 다시 숨습니다.</p>}
       <div className="option-grid">
         {ranges.map(([key, label, min, max, step]) => <label key={key}>{label} {settings[key]}
           <input aria-label={label} type="range" min={min} max={max} step={step} value={settings[key]}
@@ -41,7 +44,7 @@ export function Settings({ initial, apply, jump }: { jump: boolean; initial: Opt
             onChange={event => change({ ...settings, [key]: event.target.checked })}/></label>)}
       </div>
       <h2>조작 키</h2>
-      <p>같은 키를 고르면 두 동작의 키를 맞바꿉니다. 휴식 키는 조준 중 적 선택에 사용합니다.</p>
+      <p>같은 키를 고르면 두 동작의 키를 맞바꿉니다. 점프나 잠행 키를 가져오면 해당 동작은 기본 키로 돌아갑니다. 휴식 키는 조준 중 적 선택에 사용합니다.</p>
       <div className="option-grid">{actions.map(action => <label key={action}>{labels[action]}
         <select aria-label={labels[action]} value={settings.keys[action]} onChange={event => change(rebind(settings, action, event.target.value))}>
           {letters.map(letter => <option key={letter} value={'Key' + letter}>{letter}</option>)}
@@ -50,7 +53,14 @@ export function Settings({ initial, apply, jump }: { jump: boolean; initial: Opt
       {jump && <label>점프
         <select aria-label="점프" value={settings.jump} onChange={event => change({ ...settings, jump: event.target.value })}>
           <option value="Space">Space</option>
-          {letters.map(letter => <option key={letter} disabled={Object.values(settings.keys).includes('Key' + letter)}
+          {letters.map(letter => <option key={letter} disabled={settings.sneak === 'Key' + letter || Object.values(settings.keys).includes('Key' + letter)}
+            value={'Key' + letter}>{letter}</option>)}
+        </select>
+      </label>}
+      {sneak && <label>잠행
+        <select aria-label="잠행" value={settings.sneak} onChange={event => change({ ...settings, sneak: event.target.value })}>
+          <option value="Shift">Shift</option>
+          {letters.map(letter => <option key={letter} disabled={settings.jump === 'Key' + letter || Object.values(settings.keys).includes('Key' + letter)}
             value={'Key' + letter}>{letter}</option>)}
         </select>
       </label>}

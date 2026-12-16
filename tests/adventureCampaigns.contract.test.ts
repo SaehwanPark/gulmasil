@@ -9,6 +9,18 @@ import { simulateAdventure } from '../tools/clockPolicy.ts';
 
 const content = getNodeContentPack();
 
+it.each(['run', 'sneak'] as const)('수동 이동 %s 대조에서 보상으로 멈춘 뒤에도 공개 입력으로 같은 전투와 탈출을 재현한다', pace => {
+  const seed = 'audit-0', scenario = 'crypt_relic', hero = 'pyromancer';
+  const trial = simulateAdventure({ seed, scenario, hero, pace, rules: 29, policy: 'defensive', delay: 0 }, content, 650);
+  expect(trial.metrics).toMatchObject({ moves: 0, status: 'victory', rewards: 1 });
+  expect(trial.inputs.some(i => i.command === 'steer' && i.yaw !== null && i.sneak === (pace === 'sneak'))).toBe(true);
+  const start = startAdventure(createNewRun(seed, content, undefined, scenario, hero), content, 29);
+  const end = replayClock(start, [...trial.inputs, { at: trial.metrics.ms, command: 'advance' }], content);
+  if (!end.ok) throw new Error(end.reason);
+  expect(end.state.publicEvents).toEqual(trial.state.publicEvents);
+  expect(end.state.game.status).toBe('victory');
+});
+
 it.each([
   { scenario: 'golden_abyss', rules: 8, seed: 'audit-0' },
   { scenario: 'forgotten_kingdom', rules: 8, seed: 'audit-0' },

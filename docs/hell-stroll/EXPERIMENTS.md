@@ -210,10 +210,11 @@ node --import tsx tools/strollRoute.ts goblin_archer standard summary
 node --import tsx tools/strollRoute.ts orc bonus pressure body clear
 node --import tsx tools/strollRoute.ts fire_elemental practice_10 summary core
 node --import tsx tools/strollReplay.ts hell_stroll orc bonus route-1 clear
+node --import tsx tools/strollReplay.ts hell_stroll orc standard route-1 sneak
 node --import tsx tools/strollRoute.ts goblin_archer standard trace > /tmp/stroll-inputs.json
 ```
 
-- [이동](../../tools/stroll/travel.ts)은 전편 `route-1`, 연습 `battle-1`이다. 일반 지점은 60ms마다 위치를 읽고 130회 안에 도달하지 못하면 정체다. 기본 `instant`는 즉시 회전한다. `turn`은 120ms 후 첫 회전, 150ms마다 축당 최대 0.45rad로 돈 뒤 이동하고 행동이 회복될 때까지 기다린다. `clear`는 여기에 420ms 이상 진로가 막히고 앞 96°·1.3칸 안에 공개된 적이 있으면 120ms 후 다음 지점까지 기본 공격을 유지한다. 세 조건 모두 광산 손잡이 뒤와 7층 장비 접근 시 기본 공격을 미리 누른다. 연습 v1의 동명 정책과 분리한다.
-- [결투](../../tools/stroll/duel.ts)는 세 이동 조건 모두 공개된 전방위 관찰, 150ms 갱신, 120ms 지연, 3rad/s와 방위 오차 최대 0.025rad를 쓴다. 120초 이내에 관문이 열려야 한다. `body`는 몸체, `core`는 마지막 단계의 핵을 노린다.
+- [이동](../../tools/stroll/travel.ts)은 전편 `route-1`, 연습 `battle-1`이다. 일반 지점은 60ms마다 위치를 읽고 130회 안에 도달하지 못하면 정체다. 기본 `instant`는 즉시 회전한다. `turn`은 120ms 후 첫 회전, 150ms마다 축당 최대 0.45rad로 돈 뒤 이동하고 행동이 회복될 때까지 기다린다. `clear`는 여기에 420ms 이상 진로가 막히고 앞 96°·1.3칸 안에 공개된 적이 있으면 120ms 후 다음 지점까지 기본 공격을 유지한다. `sneak`은 `clear` 경로와 판단을 유지하고 결투를 포함해 잠행한다. 지점별 보행 거리를 맞추기 위해 이때만 최대 289회까지 허용한다. [속도 대조와 한계](../audit/quiet-approach.md)를 참조한다. 네 조건 모두 광산 손잡이 뒤와 7층 장비 접근 시 기본 공격을 미리 누른다. 연습 v1의 동명 정책과 분리한다.
+- [결투](../../tools/stroll/duel.ts)는 네 이동 조건 모두 공개된 전방위 관찰, 150ms 갱신, 120ms 지연, 3rad/s와 방위 오차 최대 0.025rad를 쓴다. 120초 이내에 관문이 열려야 한다. `body`는 몸체, `core`는 마지막 단계의 핵을 노린다.
 - `summary`의 stages는 진입과 최종 상태, departures는 출구 사용 직전이다. stop은 승패와 입력 거부, 경로 정체, 미지원 결정, 결투 시간 초과를 구분한다. `trace`는 수락한 명령이며 마지막 at이 종료 시각이다. 전편 [재생기](../../tools/strollReplay.ts)는 입력 시드를 별도로 받고 전환 때마다 저장·재개한 결과까지 CLI와 실제 MCP stdio의 공개 관찰·사건에 대조한다.
 - [pressure](../../tools/stroll/pressure.ts)는 확정된 입력을 150ms 간격으로 재생한다. active는 최근 600ms 내 적이 직접 목격했거나 준비 중인 수, visible은 카메라 각도 제한 전 공개 적 수, warnings는 공개 직접 예고와 지면 표식의 합이다. 각 항목의 최댓값은 시점이 다를 수 있다. quietMs는 관여 적·공개 예고·비행 중인 탄이 모두 없는 최장 표본 구간이다. 적 일정과 잔존 수 등은 사후 진단에만 사용한다.

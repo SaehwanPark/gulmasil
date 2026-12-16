@@ -58,7 +58,7 @@ export function collectOnEntry(state: ExperimentalClockState, content: ContentPa
   if (!here.length) return state;
   for (const [index, entry] of here.entries()) {
     if (isInventoryFull(game, game.player)) {
-      return { ...publish(state, game), paused: true, steering: undefined, primaryHeld: undefined, jumpHeld: undefined, queued: undefined,
+      return { ...publish(state, game), paused: true, sneakHeld: undefined, steering: undefined, primaryHeld: undefined, jumpHeld: undefined, queued: undefined,
         lootIds: here.slice(index).map(next => next.item.id) };
     }
     game = take(game, entry.item, content, state.rules);

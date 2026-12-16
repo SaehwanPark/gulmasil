@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sneakScale } from '../../src/application/awareness.ts';
 import type { ContentPack } from '../../src/content/schema.ts';
 import { createNewRun } from '../../src/engine/step.ts';
 import { advanceExperimentalClock, observeExperimentalClock, startAdventure } from '../../src/application/experimentalClock.ts';
@@ -9,7 +10,7 @@ import { challenge } from './duel.ts';
 export const journey = z.enum(['standard', 'bonus', 'skip', 'hazard']);
 export const route = z.union([journey, z.enum(['practice_07', 'practice_08', 'practice_10'])]);
 export const aim = z.enum(['body', 'core']);
-export const movement = z.enum(['instant', 'turn', 'clear']);
+export const movement = z.enum(['instant', 'turn', 'clear', 'sneak']);
 export const itinerary = z.strictObject({
   classId: hero, route, seed: z.string().trim().min(1).max(256), aim,
 });
@@ -41,9 +42,11 @@ function blocker(view: View, yaw: number) {
   });
 }
 
-/** 전편 경로를 아는 진단. 결투는 별도 제어기로, 일반 이동은 즉시 회전·제한 회전·전방 돌파로 대조한다. */
+/** 전편 경로를 아는 진단. 결투는 별도 제어기로, 일반 이동은 즉시 회전·제한 회전·전방 돌파·전 구간 잠행으로 대조한다. */
 export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode: z.infer<typeof movement> = 'instant') {
   const { classId, route, aim, seed } = spec;
+  const sneak = mode === 'sneak';
+  const pace = sneak ? { sneak: true } : {};
   const practice = route.startsWith('practice_');
   const initial = startAdventure(createNewRun(seed, pack, undefined, practice ? route : 'hell_stroll', classId), pack);
   let state = initial;
@@ -74,7 +77,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   }
   function restControls() {
     const { timeMs: at } = observe();
-    command({ command: 'primary', down: false, at }, { command: 'steer', yaw: null, at });
+    command({ command: 'primary', down: false, at }, { command: 'steer', yaw: null, at, ...pace });
   }
   function walk(x: number, y: number, attack = false) {
     const { observation: v } = observe();
@@ -90,16 +93,18 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       }
     }
     const at = state.timeMs;
-    command({ command: 'steer', at, yaw }, { command: 'primary', at, down: attack });
+    command({ command: 'steer', at, yaw, ...pace }, { command: 'primary', at, down: attack });
     let previous = v.position, blocked = 0, firing = attack;
-    for (let i = 0; i < 130; i++) {
+    // 속도만으로 제한에 걸리지 않도록 지점마다 같은 최대 보행 거리를 허용한다.
+    const limit = sneak ? Math.ceil(130 / sneakScale) : 130;
+    for (let i = 0; i < limit; i++) {
       const view = observe().observation;
       const { position } = view;
       if (arrived(position)) {
         restControls();
         return mode === 'instant' || advance(Math.max(0, observe().playerReadyAt - state.timeMs));
       }
-      if (!firing && mode === 'clear' && i > 0) {
+      if (!firing && (mode === 'clear' || sneak) && i > 0) {
         blocked = Math.hypot(position.x - previous.x, position.y - previous.y) < .01 ? blocked + 60 : 0;
         previous = position;
         if (blocked >= 420 && blocker(view, yaw)) {
@@ -113,7 +118,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     throw new Interrupted('stalled', '경로 정체 ' + JSON.stringify({ x, y, at }));
   }
   function fight(y: number) {
-    const result = challenge(state, pack, aim === 'core');
+    const result = challenge(state, pack, aim === 'core', sneak);
     duels.push(result.summary);
     inputs.push(...result.inputs);
     damage += Math.max(0, state.game.player.hp - result.state.game.player.hp);

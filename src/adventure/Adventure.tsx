@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { connect, type Hud } from './controller.ts';
 import { Casting } from './Casting.tsx';
 import { Boss, ThreatHud, Warning } from './ThreatHud.tsx';
-import { dangerTiles } from './threats.ts';
+import { dangerTiles, relativeArrow } from './threats.ts';
 import { Encounter, Pack } from './Pack.tsx';
 import { Lab } from './Lab.tsx';
 import './adventure.css';
@@ -57,6 +57,23 @@ function objective(view: Hud['view'], formations: boolean) {
   return '탈출 계단 찾기';
 }
 
+function Awareness({ view, facing }: Pick<Hud, 'view' | 'facing'>) {
+  const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
+  // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
+  const alerts = view.visibleEnemies.filter(enemy => enemy.reaction).sort((a, b) =>
+    Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
+  const alert = alerts[0];
+  if (!alert) return null;
+  const counts = new Map<string, number>();
+  for (const { reaction } of alerts) {
+    if (reaction) counts.set(reaction, (counts.get(reaction) ?? 0) + 1);
+  }
+  const summary = alerts.length === 1 ? alert.reaction : Array.from(counts, ([label, n]) => label + ' ' + n + '명').join(' · ');
+  return <small className="awareness">
+    {relativeArrow(view.position, alert.pos, facing)} {alert.name} · {summary}
+  </small>;
+}
+
 function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud) {
   const { x, y } = view.player.pos;
   const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
@@ -84,6 +101,8 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud
         d="M-.85 -1.95L0 -2.7 .85 -1.95 .85 -1.45 0 -2.05 -.85 -1.45Z" fill="#7ffff4" stroke="#10282f" strokeWidth=".13"/>}
       <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
     </svg>
+    {view.sneakHeld && <small className="sneaking">{view.sneaking ? '잠행 중' : '잠행 중단'}</small>}
+    <Awareness view={view} facing={facing}/>
     {fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
     {hint && <small>{hint.step ? compass[(Math.round(angle / 45) + 8) % 8] : keyName(settings, 'KeyI')} · {hint.label}</small>}
   </div>;
@@ -194,6 +213,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
             [key('KeyZ') + key('KeyX') + key('KeyC') + key('KeyV'), '단축 기술'], ['Tab', '조준 중 지도'],
             [key('KeyE'), view.reforgeShards === null ? '장치 / 줍기 / 계단' : '장치 / 줍기 / 이동 / 대장간'], [key('KeyO'), '자동 탐색·줍기'],
             [key('KeyR'), '휴식'], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), '정지'],
+            ...(view.rules >= 29 ? [[hud.settings.sneak.replace(/^Key/, ''), '잠행']] : []),
             ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), '점프']] : []),
           ].map(([code, action]) => <div key={action}><dt>{code}</dt><dd>{action}</dd></div>)}
         </dl>
@@ -209,7 +229,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
               onChange={event => driver.current?.limitBag(event.target.checked)}/>
             가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
           </label>}
-          <Settings jump={Boolean(view.jumpEnabled)} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
+          <Settings jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={() => driver.current?.save()}>{practice ? '연습 저장' : '모험 저장'}</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
           {(hud.timeMs === 0 || hud.saved) && <a href="?">시작 화면</a>}

@@ -32,6 +32,8 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 
 - **P** starts, pauses and resumes play. In Hell Stroll, press Space to jump and hold it while moving toward a ledge to climb. Space still pauses and resumes the original seven adventures. Enemies act independently. Pause to queue one action. Losing focus or pointer lock also pauses the game.
 - Hold WASD to move relative to the camera. Combine directions to move diagonally. Look with the arrow keys or click the view to capture the mouse.
+- In new Adventure runs, hold **Shift** to walk quietly at 45% of normal ground speed for no extra stamina. Watch the minimap for your stance and the reactions of visible enemies. Take cover when they grow wary. Staying close or in sight for too long gives you away. Keep holding the key to resume sneaking 0.6 seconds after an attack resolves or 0.3 seconds after landing.
+- Running and missed attacks can draw enemies to the source of the sound. Move away while they investigate. Break line of sight to shake off pursuit. You can rebind Shift in Help and Settings. Auto-exploration uses normal speed.
 - Press **I** to assign potions from your bag. Tap **1–4** to drink one. Depleted slots remember the exact type and grade and refill on pickup. The first slot of each type counts the spares.
 - Press **K** to learn and equip skills. Select a skill and click a slot or press its key. Left and right click also work on **Q/G**, with four more shortcuts on **Z/X/C/V**. By default, left click uses your class attack and right click uses the first secondary skill. Duplicate bindings share costs and cooldowns.
 - Click the view to capture the mouse. Hold your class attack to repeat it. Rangers fire the first arrow immediately. Scrolling stops repetition and keeps your assignments. F attacks in melee and T shoots. While aiming, Tab opens the tactical map. Confirm with the same skill key, either mouse button in the view, or Enter. Esc cancels. I and K cancel unconfirmed aim and pause the game.
@@ -74,9 +76,12 @@ npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
 npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
+npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
 npm run mcp        # Start stdio MCP server
 npm run playtest   # Run paired-seed policy balance simulation
 ```
+
+In Adventure CLI and MCP, `{"at":0,"command":"steer","yaw":0,"sneak":true}` moves north quietly. Each steer input sets both direction and stance. Set `yaw` to `null` to stand still. Omit `sneak` to release it. [Paired corridor and courtyard inputs (Korean)](docs/audit/quiet-approach.md)
 
 Adventure CLI and MCP expose a [combat timeline](docs/v2/ENGINE.md#v2513-공개-전투-시각) linking player attack starts and resolutions to public event cursors. See the [first combat comparison](docs/audit/stroll-cycle.md) and [paired trial commands](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교) for practice and campaign results.
 
