@@ -68,7 +68,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.51.5';
+export const ENGINE_VERSION = '2.52.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -3225,11 +3225,13 @@ function resolvePlayerAction(
       return reject('blocked_by_wall', '벽으로 가로막혀 있습니다.');
     }
 
-    const targetIndex = enemies.findIndex(
-      (e) => e.hp > 0 && sameCoord(e.pos, dest),
-    );
-    if (targetIndex !== -1) {
-      const target = enemies[targetIndex]!;
+    const occupant = enemies.find(e => e.hp > 0 && sameCoord(e.pos, dest));
+    // 공간 엔진이 정한 순서를 지킨다. 처치 때 배열이 줄어드므로 매번 ID로 다시 찾는다.
+    const meleeIds = action.type === 'melee_hit' ? hits ?? [] : occupant ? [occupant.id] : [];
+    for (const id of meleeIds) {
+      const targetIndex = enemies.findIndex(e => e.id === id && e.hp > 0);
+      const target = enemies[targetIndex];
+      if (!target) continue;
       const damage = computeDamage(player, target, content);
       const nextHp = Math.max(0, target.hp - damage);
       enemies[targetIndex] = { ...target, hp: nextHp };
@@ -3245,7 +3247,7 @@ function resolvePlayerAction(
 
       if (nextHp <= 0) {
         const killRes = resolvePlayerEnemyKill({
-          dead: enemies[targetIndex]!,
+          dead: { ...target, hp: nextHp },
           player,
           enemies,
           groundItems,
@@ -3268,7 +3270,7 @@ function resolvePlayerAction(
         pendingRewards = killRes.pendingRewards;
         rewardHistory = killRes.rewardHistory;
       } else {
-        const hitRes = applyEquippedWeaponOnHit(player, enemies[targetIndex]!, rng, turnEvents);
+        const hitRes = applyEquippedWeaponOnHit(player, { ...target, hp: nextHp }, rng, turnEvents);
         enemies[targetIndex] = hitRes.target;
         rng = hitRes.rng;
 
@@ -3326,7 +3328,8 @@ function resolvePlayerAction(
           rng = bonusHitRes.rng;
         }
       }
-    } else {
+    }
+    if (!meleeIds.length) {
       const from = player.pos;
       player = { ...player, pos: dest };
       turnEvents.push({

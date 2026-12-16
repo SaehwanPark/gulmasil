@@ -70,14 +70,12 @@ src/engine/step.ts	non-null-assertion	entry	shop.stock[entryIdx]!
 src/engine/step.ts	non-null-assertion	firstFloor	floors[0]!
 src/engine/step.ts	non-null-assertion	graph	scenario.graph!
 src/engine/step.ts	non-null-assertion	hitRes	enemies[enemyIdx]!
-src/engine/step.ts	non-null-assertion	hitRes	enemies[targetIndex]!
 src/engine/step.ts	non-null-assertion	item	player.inventory[idx]!
 src/engine/step.ts	non-null-assertion	item	player.inventory[idx]!
 src/engine/step.ts	non-null-assertion	item	player.inventory[idx]!
 src/engine/step.ts	non-null-assertion	itemToSell	state.player.inventory[invIdx]!
 src/engine/step.ts	non-null-assertion	killRes	enemies[curIdx]!
 src/engine/step.ts	non-null-assertion	killRes	enemies[enemyIdx]!
-src/engine/step.ts	non-null-assertion	killRes	enemies[targetIndex]!
 src/engine/step.ts	non-null-assertion	movedEnemy	enemies[i]!
 src/engine/step.ts	non-null-assertion	picked	groundItems[idx]!
 src/engine/step.ts	non-null-assertion	pickedDef	gearDefs[Math.floor(idxRoll.value * gearDefs.length) % gearDefs.length]!
@@ -86,7 +84,6 @@ src/engine/step.ts	non-null-assertion	spec	portalSpecs[pIdx]!
 src/engine/step.ts	non-null-assertion	startNode	scenario.graph!
 src/engine/step.ts	non-null-assertion	startNode	scenario.graph.nodes.find( (n) => n.id === scenario.graph!.startNodeId, )!
 src/engine/step.ts	non-null-assertion	target	enemies[enemyIdx]!
-src/engine/step.ts	non-null-assertion	target	enemies[targetIndex]!
 src/engine/step.ts	non-null-assertion	targetFloor	state.floors[existingIdx]!
 src/engine/step.ts	non-null-assertion	tmp	nextEquipped[action.slotIndex]!
 src/engine/tactics.ts	non-null-assertion	pos	DIRECTIONS[i]!

@@ -242,8 +242,8 @@ function throughMarket(hero: string, scenario: string) {
   const at = court.timeMs;
   const trained = play(court, [{ at, command: 'pause' }, { at, command: 'manage', action: { type: 'learn_skill', skillId } },
     { at, command: 'resume' }]);
-  const east = walk(walk(trained, { x: 12, y: 22 }), { x: 17, y: 22 });
-  const bell = walk(walk(east, { x: 17, y: 4 }), { x: 18, y: 4 });
+  const east = walk(walk(trained, { x: 12, y: 22 }), { x: 22, y: 22 });
+  const bell = walk(walk(east, { x: 22, y: 4 }), { x: 18, y: 4 });
   const north = walk(walk(interact(bell, 'pickup'), { x: 18, y: 2 }), { x: 12, y: 2 });
   const next = restore(interact(north, 'descend'));
   const market = scenario === 'stroll_route' ? next : escapePrison(next);

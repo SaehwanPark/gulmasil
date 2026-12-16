@@ -16,6 +16,8 @@ export function drawCourt(view: View, block: Block) {
     const span = kind === 'bell' ? .88 : 1.4;
     for (const side of [-1, 1]) {
       const col = x + side * span;
+      // 충돌 없는 장식 기둥이 종을 울린 직후 서쪽 퇴로와 추격대를 가리지 않게 한다.
+      if (Math.hypot(view.position.x - col, view.position.y - z) < 1.45) continue;
       block(col, level + 1.8, z, .35, 3.6, .58, stone);
       block(col, level + 3.68, z, .52, .28, .75, copper);
       block(col, level + 2.1, z + .31, .1, .56, .06, brass, true);
