@@ -36,6 +36,8 @@
 
 ### 직접 설계하는 전장
 
+[외곽 생성](../src/application/districts.ts)은 지역 좌표에 입구를 맞춘 뒤 [검증](../src/application/fieldPlan.ts)에서 통행·고립·배치 충돌과 잠긴 문을 확인한다. 배치가 잘못되면 최대 네 번 시도하고 실패한 시드와 이유를 남긴다. 지형을 추가할 때 전환 전후의 실제 지형과 목표를 함께 넘긴다.
+
 [지옥 마실 전장](hell-stroll/ENCOUNTERS.md#고정할-것과-바꿀-것)은 정식 전편과 연습이 같은 생성기를 쓴다. 중정은 [court](../src/application/court.ts), 일반 부대·시야·곁길 보급은 [garrisons](../src/application/garrisons.ts), 수호자와 귀환로는 [heart](../src/application/heart.ts)에서 정한다. ID·시작점·목표·보급·통행면 충돌을 검사하고 [전편 대조](audit/stroll-campaign.md)로 시드별 실제 배치와 저장을 확인한다. 출발 구도·시야선·안전한 지상 경로·목표 전환은 고정하고 같은 역할 안에서 적과 보상을 바꾼다. [검증 계획](hell-stroll/VALIDATION.md)에 따라 하강 뒤 복귀와 사건 전후 출구까지 확인한다. 새 필드는 로더와 스키마를 구현할 때 이 안내에 추가한다.
 
 ### 같은 층의 모험 전장

@@ -86,11 +86,11 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud
     <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={`지도 ${x}, ${y} · ${compass[facing]}쪽`}>
       {view.tiles.slice(Math.max(0, y - 6), y + 7).map((row, dy) =>
         row.slice(Math.max(0, x - 6), x + 7).map((tile, dx) => {
-        const i = Math.max(0, x - 6) + dx, j = Math.max(0, y - 6) + dy;
-        if (tile === 'unknown' || !known({ x: i, y: j })) return null;
-        const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
-        return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
-      }))}
+          const i = Math.max(0, x - 6) + dx, j = Math.max(0, y - 6) + dy;
+          if (tile === 'unknown' || !known({ x: i, y: j })) return null;
+          const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
+          return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
+        }))}
       {view.visiblePortals.filter(p => !view.campaign || known(p.pos)).map(({id, pos, conquered, bossLocked, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
         d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || bossLocked || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
       {view.forge && <text x={view.forge.x} y={view.forge.y + .9} fontSize="1" fill="#ff9056">⚒</text>}

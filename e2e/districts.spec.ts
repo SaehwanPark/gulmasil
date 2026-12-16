@@ -21,6 +21,7 @@ test('중정에서 방문한 길을 정지 지도에 남기고 저장 뒤에도 
   await page.getByRole('button', { name: '전장 지도 접기' }).click();
   await page.getByRole('button', { name: '연습 저장' }).click();
   await expect(page.getByText('연습 저장 완료')).toBeVisible();
+  await page.clock.resume();
   await page.goto('/?mode=adventure&resume=practice');
   await toggle.click();
   await expect(map).toBeVisible();
