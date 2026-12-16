@@ -487,8 +487,11 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       })),
       itemsHere: observation.itemsHere,
       relicHere: observation.relicHere,
-      learnedSkills: observation.learnedSkills,
-      pendingSkillChoices: observation.pendingSkillChoices,
+      skillLock: state.pendingAction || state.queued ? '행동 또는 예약을 먼저 마치세요'
+        : searchDeadline(state) ? '원거리 교전 중' : !observation.canSwapSkills ? '적이 보이는 동안 학습·장착 불가' : undefined,
+      learnedSkills: observation.learnedSkills.map(skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })),
+      pendingSkillChoices: observation.pendingSkillChoices.map(tier => ({ ...tier,
+        choices: tier.choices.map(skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })) })),
       canSwapSkills: observation.canSwapSkills,
       wielded: weapon === 'bow' ? 'bow' as const : weapon === 'staff' ? 'spell' as const : style,
       meleeArc: arcs[style],
@@ -834,6 +837,9 @@ export function manageClock(
   if (state.lootIds || !state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.pendingAction || state.queued) return { ok: false, reason: 'busy' };
   if (searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
+  if (state.rules >= 28 && action.type === 'learn_skill' && !projectObservation(state.game, content).canSwapSkills) {
+    return { ok: false, reason: 'cannot_rest_in_danger' };
+  }
   return applyFreeAction(state, action, content);
 }
 

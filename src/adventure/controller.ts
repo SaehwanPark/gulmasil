@@ -47,7 +47,7 @@ export interface Hud {
   guide: ReturnType<typeof guidance>;
   trail: ReturnType<typeof createExperimentalClock>['trail'];
   fixture: boolean;
-  packOpen: boolean;
+  packOpen: false | 'KeyI' | 'KeyK';
   choosing: boolean;
   saved: boolean;
   settings: Options;
@@ -97,7 +97,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let walks: Walks = new Map();
   let damage = '', damageUntil = 0;
   let auto: AutoPlan | undefined;
-  let packOpen = false;
+  let packOpen: Hud['packOpen'] = false;
   let feedback: { text: string; until: number } | undefined;
   let held = '', note = restored ? '저장된 모험 · 일시 정지' : '시계를 시작하려면 탐험을 선택하세요';
   const movement = new Set<string>();
@@ -468,9 +468,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (view.lootChoice || view.pendingBossReward || view.status !== 'playing') return;
     if (packOpen) {
-      if (code === 'Escape' || code === 'KeyI') {
+      if (code === 'Escape' || code === packOpen) {
         packOpen = false;
         pause('일시 정지');
+      } else if (code === 'KeyI' || code === 'KeyK') {
+        packOpen = code;
+        note = '시간 정지';
+        show();
       }
       return;
     }
@@ -480,7 +484,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       show();
       if (code === 'Escape' || code === 'KeyE') return;
     }
-    if (!selection && (code === 'KeyE' || code === 'KeyI')) {
+    if (code === 'KeyI' || code === 'KeyK' || !selection && code === 'KeyE') {
       if (code === 'KeyE') {
         const action = interaction(view);
         if (action.kind === 'locked') {
@@ -500,7 +504,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
         }
       }
       if (lab) return;
-      packOpen = true;
+      clearSelection();
+      packOpen = code === 'KeyK' ? 'KeyK' : 'KeyI';
       return pause('한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');
     }
     if (view.jumpEnabled && code === 'Space') {
@@ -579,13 +584,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (event.code === 'Tab' && state.paused && !selection && !packOpen && !view.pendingBossReward) return trapDialogTab(event);
     const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
       : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
-    if (view.pendingBossReward || (packOpen && code !== 'KeyI')) return;
+    if (view.pendingBossReward || (packOpen && code !== 'KeyI' && code !== 'KeyK')) return;
     if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
       event.target instanceof HTMLSelectElement) return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && (event.code === 'Space' || code === 'Space')) return;
     if (code === 'Tab' && (!selection || event.shiftKey || event.target !== canvas)) return;
     if (code === 'Enter' && (!selection || event.target instanceof HTMLButtonElement)) return;
-    if (!moves.has(code) && !/^Digit[1-9]$/.test(code) && !['Tab', 'Enter', 'KeyI', 'KeyO', 'KeyR', 'KeyT', 'KeyF', 'KeyE', 'KeyP', 'Escape', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) return;
+    if (!moves.has(code) && !/^Digit[1-9]$/.test(code) && !['Tab', 'Enter', 'KeyI', 'KeyK', 'KeyO', 'KeyR', 'KeyT', 'KeyF', 'KeyE', 'KeyP', 'Escape', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) return;
     event.preventDefault();
     if (event.repeat) return;
     if (!tactical && !state.paused && moves.has(code)) {

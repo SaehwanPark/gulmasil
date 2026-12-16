@@ -87,7 +87,7 @@ function MapPanel({ view, facing, trail, guide, aiming, settings }: Hud) {
   </div>;
 }
 
-const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'KeyO', 'KeyR', 'KeyI', 'KeyE', 'KeyF', 'KeyP'] as const;
+const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'KeyO', 'KeyR', 'KeyI', 'KeyK', 'KeyE', 'KeyF', 'KeyP'] as const;
 
 export default function Adventure({ launch }: { launch: Launch }) {
   const query = new URLSearchParams(location.search);
@@ -171,7 +171,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </div>}
       <strong aria-hidden="true" className={hud.flash ? "hit" : ""}>＋</strong>
       {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.lootChoice || view.pendingBossReward || hud.packOpen) && driver.current
-        ? <Pack key={view.lootChoice?.id} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && '연습 · '}{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>{practice ? '다시 연습' : '다시 탐험'}</a>　<a href="?">시작 화면</a></section>
+        ? <Pack key={view.lootChoice?.id ?? String(hud.packOpen)} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && '연습 · '}{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>{practice ? '다시 연습' : '다시 탐험'}</a>　<a href="?">시작 화면</a></section>
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>
       : hud.paused ? <section className="pause" role="dialog" aria-modal="true" aria-label="탐험 정지">
         <b>G U L M A S I L · 3D 모험</b>
@@ -197,7 +197,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {hud.timeMs > 0 && <div>{view.skills.map((skill, index) => skill.aoe &&
           <button key={skill.id} onClick={() => driver.current?.command('Digit' + (index + 1))}>{skill.name} 예약</button>)}</div>}
         <div className="pause-actions">
-          <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방·기술{view.currentNodeId && '·관문'}</button>
+          <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방{view.currentNodeId && '·관문'}</button>
+          <button onClick={() => driver.current?.command('KeyK')}>{key('KeyK')} 기술</button>
           {view.rules >= 10 && <label>
             <input type="checkbox" checked={!view.unlimitedInventory} disabled={view.inventory.length > MAX_INVENTORY_SIZE}
               onChange={event => driver.current?.limitBag(event.target.checked)}/>
@@ -213,7 +214,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         {view.isHub && view.ground && <div>서쪽 상점 · 동쪽 대장간{view.forgeSpent && ' (제작 완료)'} · 정복 {view.collectedSeals.length}/7 · 마왕의 성 {view.collectedSeals.length >= (view.requiredSeals ?? 4) ? '개방' : '잠김'} · {key('KeyE')} {prompt} · Esc 닫기</div>}
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (!prompt && goal)}
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyK') + ' 기술 학습 가능 · '}{hud.note || (!prompt && goal)}
           {!hud.choosing && prompt && !(view.isHub && view.ground) && <>
             {hud.note && ' · '}{key('KeyE')} {prompt}
             {encounter && <small> · {encounter.description}</small>}
