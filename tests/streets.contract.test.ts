@@ -65,7 +65,7 @@ it.each(['practice_01', 'practice_04'])('%s의 이전 배치와 새 지붕에서
   const { map, groundItems } = getCurrentFloorState(start.game);
   const prize = groundItems.find(e => e.item.kind === 'weapon');
   if (!prize) throw new Error('무기고 누락');
-  const plan = raidInputs(0, map.startPos, prize.pos);
+  const plan = raidInputs(0, map.startPos, prize.pos, id === 'practice_01' ? 'bridge' : 'market');
   const failed = replayClock(start, plan.retreat, pack);
   if (!failed.ok) throw new Error(failed.reason);
   expect(failed.state.game.player.pos).toEqual(map.startPos);

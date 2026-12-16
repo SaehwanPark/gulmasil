@@ -1,15 +1,17 @@
+import type { full } from '../../src/content/stroll.ts';
 import type { replayClock } from '../../src/application/clockReplay.ts';
 import type { Coord } from '../../src/engine/types.ts';
 
 type Input = Parameters<typeof replayClock>[1][number];
 
 /** 보관소 위치를 제공하는 진단이다. 순간 회전으로 조준하되 도약·낙하와 착지는 실제 입력만 사용한다. */
-export function raidInputs(start: number, entry: Coord, prize: Coord) {
+export function raidInputs(start: number, entry: Coord, prize: Coord, course: typeof full[number]['course']) {
   const out = Math.sign(prize.x - entry.x) * Math.PI / 2;
   const distance = Math.abs(prize.x - entry.x);
-  // 중정은 석상 남쪽을 지나고 그 외 거리에서는 입구 높이로 빠져나간다.
-  const corner = distance === 29 ? entry.y - 2 : entry.y;
-  const turn = distance === 29 ? 9 : 14;
+  // 중정은 석상 남쪽, 회랑 동쪽은 마지막 기둥 뒤로 돈다.
+  const pillar = course === 'gallery' && out > 0;
+  const corner = course === 'court' ? entry.y - 2 : pillar ? entry.y + 1 : entry.y;
+  const turn = course === 'court' ? 9 : pillar ? 6 : 14;
   const approach = prize.y + 2;
   const inputs: Input[] = [];
   let at = start;
@@ -21,7 +23,7 @@ export function raidInputs(start: number, entry: Coord, prize: Coord) {
     inputs.push({ command: 'steer', at, yaw: null });
     if (jump) inputs.push({ command: 'jump', at, down: false });
   }
-  walk(0, (entry.y - corner) * 300);
+  walk(pillar ? Math.PI : 0, Math.abs(entry.y - corner) * 300);
   walk(out, turn * 300);
   walk(0, (corner - approach) * 300);
   walk(out, (distance - turn - 8) * 300);
@@ -47,7 +49,7 @@ export function raidInputs(start: number, entry: Coord, prize: Coord) {
   walk(-out, (distance - turn - 8) * 300);
   walk(Math.PI, (corner - approach) * 300);
   walk(-out, turn * 300);
-  walk(Math.PI, (entry.y - corner) * 300);
+  walk(pillar ? 0 : Math.PI, Math.abs(entry.y - corner) * 300);
   // 낭떠러지에 등을 돌린 채 뒤로 걸으면 가장자리에서 멈추므로 출발점 쪽을 본다.
   const shift = release + 600 + 1030 - exit;
   retreat.push(...inputs.filter(i => i.at >= exit).map(i => ({ ...i, at: i.at + shift })));

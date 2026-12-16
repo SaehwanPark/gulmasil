@@ -160,7 +160,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       const kind = route === 'armory' ? 'weapon' : 'armor';
       const prize = field?.groundItems.find(e => e.item.kind === kind && e.item.rarity === 'rare');
       if (!field || !prize) throw new Interrupted('unsupported', '보관소 위치 없음');
-      const plan = raidInputs(at, field.map.startPos, prize.pos);
+      const plan = raidInputs(at, field.map.startPos, prize.pos, 'court');
       command(...plan.inputs);
       const after = observe().observation;
       damage += Math.max(0, v.player.hp - after.player.hp);

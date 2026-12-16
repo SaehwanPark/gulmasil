@@ -10,6 +10,7 @@ export const profiles = {
   mine: { since: 33, posts: 3, high: [5, 8] },
   doors: { since: 33, posts: 5, high: [5, 7] },
   shrine: { since: 34, posts: 4, high: [7, 10] },
+  gallery: { since: 34, posts: 5, high: [8, 12] },
 } as const;
 export type District = keyof typeof profiles;
 
@@ -27,6 +28,10 @@ export function outskirts(course: District, x: number, y: number): Surface {
   if (course === 'court') return flat(Math.max(0, Math.min(3.5, (19 - y) / 4)) -
     Math.max(0, Math.min(1.5, (y - 22) / 4, (40 - y) / 4)));
   const rise = Math.max(0, Math.abs(x - 9) - 9) / 4;
+  if (course === 'gallery') {
+    // 중앙 아치의 11칸 높이를 유지한다. 좁은 양측 회랑과 바깥 기둥 너머는 낮은 천장으로 덮는다.
+    return { ...flat(0), ceiling: Math.abs(x - 9) > 11 ? 4 : 11 };
+  }
   if (course === 'shrine') return flat(Math.min(1.5, Math.max(0, (18 - y) / 4)) +
     Math.max(0, Math.min(1.5, (3 - y) / 4, rise)));
   if (course === 'bridge') return flat(Math.max(0, Math.min(2, (13 - y) / 4, rise)));
