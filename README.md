@@ -106,6 +106,8 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 성문에서는 줄지어 오는 척후를 노리거나 서쪽으로 돌아가세요. 시장 중앙 경사로는 양방향으로 걸을 수 있습니다. 수호자 뒤 북문에서 7층은 서쪽에 무기, 8층은 동쪽에 방어구가 있고 반대편에는 회복약이 있습니다. 장비를 건너뛰어도 2·5·7·10층에 들어서면 레벨이 오르고 자원이 회복됩니다. 요새의 두 장치를 켜면 양옆 지름길과 중앙 계단이 열립니다. 계단 북쪽에서 출발문을 향해 올라가세요.
 
+[열 전장 비교 결과](docs/audit/stroll-benchmarks.md)에서 직행과 장비 탐험의 시간, 브라우저 성능과 이전 저장 검사를 확인하세요. 같은 시드로 세 종족을 비교하려면 `node --import tsx tools/strollBalance.ts campaign field-1`을 실행하고, 독립 연습은 `campaign`을 `practice`로 바꾸세요.
+
 CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
 
 ## 지향점

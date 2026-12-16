@@ -6,6 +6,10 @@
 
 공개 이후의 밀도·내구도·난이도·타격감 개선은 [경험 기준](EXPERIENCE.md)과 [실험 절차](EXPERIMENTS.md)를 함께 적용한다. 이 문서는 출시·호환·진행 계약을 담당하며, 새 문서는 정책 조건·계측 해석·후보 비교를 담당한다. [구현 계획](IMPROVEMENT_PLAN.md)의 미구현 요구와 기존 검증 결과를 구분한다.
 
+## 확장 후 재생 호환성
+
+[규칙 29~35 대조](../audit/stroll-benchmarks.md)에는 전편 마지막 계단의 실제 저장과 해당 버전에서 기록한 입력을 쓴다. 이전 소스에 [기록기](../../tools/strollHistory.ts)만 복사하고 `node --import tsx tools/strollHistory.ts capture > prior.json`을 실행한다. 새 버전에서 `node --import tsx tools/strollHistory.ts check < prior.json`으로 최종 공개 관찰·사건과 다른 모드 전 층 지도를 검사한다. 전장 연습 저장의 전편 침범은 `.agents/check.sh browser e2e/probe.spec.ts`의 정식 팩 경로에서 따로 확인한다.
+
 ## 확대 순서
 
 | 시점 | 다음 단계에 들어가기 전에 확인할 것 |

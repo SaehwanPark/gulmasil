@@ -103,6 +103,8 @@ Track a flying wraith above the direction arrow, or leave the marked circle and 
 
 At the gate, line up the scouts or take the western detour. Walk up or down the central market ramp. Beyond the guardians, look west of the north exit on floor 7 for a weapon and east on floor 8 for armor. Each opposite wing has a healing potion. You can skip the gear and still level up and recover on entry to floors 2, 5, 7 and 10. Activate both fortress switches to open the side passages and raise the central stairs. Approach the stairs from the north and climb toward the entrance.
 
+The [ten-stage comparison](docs/audit/stroll-benchmarks.md) covers direct routes, equipment detours, browser performance and older saves. Run `node --import tsx tools/strollBalance.ts campaign field-1` to compare all three races on one seed. Use `practice` in place of `campaign` for individual stages.
+
 Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 
 Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.
