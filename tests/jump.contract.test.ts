@@ -69,3 +69,15 @@ it('공개 입력 기록을 정점에서 복원하면 손을 뗀 상태로 착�
   const next = run([{ command: 'resume', at: 300 }, { ...press, at: 600 }], session.state);
   expect(next.air?.speed).toBeGreaterThan(0);
 });
+
+const east = { command: 'steer', yaw: Math.PI / 2, at: 0 } as const;
+
+it.each([[200, 6], [600, 7], [800, 8]])('첫 도약 %ims까지 출발 칸과 통과 칸을 걷기와 같이 기억한다', (at, last) => {
+  const advance = { command: 'advance', at } as const;
+  const jump = run([east, press, advance]);
+  const walk = run([east, advance]);
+  expect(jump.game.player.pos).toEqual({ x: last, y: 8 });
+  expect(jump.trail).toEqual(walk.trail);
+  expect(decodeAdventure(encodeAdventure(jump), pack)?.state.trail).toEqual(walk.trail);
+  expect(run([east, press, { command: 'advance', at: 173 }, advance])).toEqual(jump);
+});
