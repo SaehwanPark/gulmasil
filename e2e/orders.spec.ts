@@ -52,7 +52,7 @@ test('심장에서 마력원을 회수한 뒤 남문까지 돌아와야 탈출�
 });
 
 test('무음·동작 감소에서도 사선과 지면 위험을 구분하고 전진해 마법진을 벗어난다', async ({ page }) => {
-  const { game } = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'goblin_archer'), pack);
+  const { game } = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'goblin_archer'), pack, 29);
   const floor = game.floors[0];
   if (!floor) throw new Error('중정 누락');
   const enemies = ([['captain', 12, 20], ['bow', 10, 21], ['scout', 13, 21], ['hex', 14, 20]] as const)

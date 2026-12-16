@@ -1,3 +1,4 @@
+import { expandCourt } from './districts.ts';
 import { depths, full, practiceStage, stages } from '../content/stroll.ts';
 import { computeFov } from '../engine/fov.ts';
 import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
@@ -45,7 +46,9 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true, formations))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
-    const field = formations ? garrison(floor, course, pack, game.classId, rules >= 27) : floor;
+    const defended = formations ? garrison(floor, course, pack, game.classId, rules >= 27) : floor;
+    const field = formations && rules >= 30 && course === 'court'
+      ? expandCourt(defended, pack, game.seed).value : defended;
     return { ...field, depth: index + 1, zoneName: name,
       explored: index ? field.explored.map(row => row.map(() => false)) : field.explored };
   });

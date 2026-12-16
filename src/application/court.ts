@@ -1,3 +1,4 @@
+import { anchor } from './fieldPlan.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
 import { computeFov } from '../engine/fov.ts';
@@ -11,8 +12,8 @@ import { groundWaypoint } from './ground.ts';
 
 /** 남문에서 출발하는 02 중정의 고정 배치. */
 const startPos = { x: 12, y: 24 };
-export const bell = { x: 18, y: 4 };
-export const northGate = { x: 12, y: 2 };
+const bell = { x: 18, y: 4 };
+const northGate = { x: 12, y: 2 };
 const statue = { x: 14, y: 19 };
 const supply = { x: 13, y: 19 };
 
@@ -132,41 +133,46 @@ export function enterCourt(game: GameState, pack: ContentPack, active: boolean, 
  * 비어 있는 지점에만 증원을 배치하며 주변 후보가 모두 막혀도 출구는 열린다.
  */
 export function ringBell(floor: FloorState, pack: ContentPack, high = false): FloorState {
+  const at = anchor(floor.map, startPos);
+  const gate = at(northGate.x, northGate.y), passage = at(11, 18);
+  const stair = at(12, 19);
   const tiles = floor.map.tiles.map((row, y) => row.map((tile, x): TileKind => {
-    if (x === northGate.x && y === northGate.y) return 'stairs_exit';
-    return x === 11 && y === 18 ? 'floor' : tile;
+    if (x === gate.x && y === gate.y) return 'stairs_exit';
+    return x === passage.x && y === passage.y ? 'floor' : tile;
   }));
   const ground = floor.map.ground?.map((row, y) => row.map((cell, x) =>
-    x === 12 && y > 5 && y < 19 ? { ...cell, level: (19 - y) / 4 } : cell));
+    x === stair.x && y > stair.y - 14 && y < stair.y ? { ...cell, level: (stair.y - y) / 4 } : cell));
   const enemies = [...floor.enemies];
-  const occupied = (x: number, y: number) => enemies.some(e => e.pos.x === x && e.pos.y === y);
-  const dive = [15, 16, 14].find(x => !occupied(x, 3));
-  if (dive !== undefined) enemies.push({ ...guard(pack, 'wraith', { x: dive, y: 3 }),
+  const occupied = ({ x, y }: Coord) => enemies.some(e => e.pos.x === x && e.pos.y === y);
+  const dive = [15, 16, 14].find(x => !occupied(at(x, 3)));
+  if (dive !== undefined) enemies.push({ ...guard(pack, 'wraith', at(dive, 3)),
     flight: 'dive', ...(high && { stature: 'specter', attack: 4 }), name: '급강하 망령' });
-  const chase = [6, 7, 8].find(y => !occupied(12, y));
-  if (chase !== undefined) enemies.push({ ...guard(pack, 'goblin', { x: 12, y: chase }), id: 'court-chase' });
+  const chase = [6, 7, 8].find(y => !occupied(at(12, y)));
+  if (chase !== undefined) enemies.push({ ...guard(pack, 'goblin', at(12, chase)), id: 'court-chase' });
   const potion = pack.items.get('greater_healing_potion');
   if (!potion) throw new Error('중정 성벽 보상 누락');
-  const bonus = { pos: { x: 3, y: 3 }, item: createBaseItemInstance(potion, 'court-bonus') };
+  const bonus = { pos: at(3, 3), item: createBaseItemInstance(potion, 'court-bonus') };
   // 변한 칸과 새 보상은 다시 보일 때까지 지도에서 보류한다.
   const explored = floor.explored.map((row, y) => row.map((known, x) => known &&
     tiles[y]?.[x] === floor.map.tiles[y]?.[x] && ground?.[y]?.[x] === floor.map.ground?.[y]?.[x] &&
     (x !== bonus.pos.x || y !== bonus.pos.y)));
   return { ...floor, explored, enemies, groundItems: [...floor.groundItems, bonus],
-    map: { ...floor.map, tiles, ground, exitPos: northGate } };
+    map: { ...floor.map, tiles, ground, exitPos: gate } };
 }
 
 /** 노출된 구조물만 전달한다. 석상의 소모품과 수비대는 일반 관찰을 따른다. */
 export function courtLandmarks(map: DungeonMap, from: Coord, foot = groundHeight(map.ground, from)) {
   // 잠긴 문도 표면은 보인다. 시선이 문에 들어가기 직전까지만 차폐를 확인한다.
-  const dx = from.x - northGate.x, dy = from.y - northGate.y;
+  const at = anchor(map, startPos);
+  const gate = at(northGate.x, northGate.y);
+  const dx = from.x - gate.x, dy = from.y - gate.y;
   const fraction = .50001 / Math.max(.50001, Math.abs(dx), Math.abs(dy));
-  const face = { x: northGate.x + dx * fraction, y: northGate.y + dy * fraction };
+  const face = { x: gate.x + dx * fraction, y: gate.y + dy * fraction };
   const eye = eyeHeight + (foot - groundHeight(map.ground, from));
   return [
-    { ...bell, kind: 'bell' as const, height: 4.5 },
-    { ...northGate, kind: 'gate' as const, height: 4 },
-    { ...statue, kind: 'statue' as const, height: .6 },
+    { ...at(bell.x, bell.y), kind: 'bell' as const, height: 4.5 },
+    { ...gate, kind: 'gate' as const, height: 4 },
+    { ...at(statue.x, statue.y), kind: 'statue' as const, height: .6 },
   ].flatMap(point => clearPath(map.tiles, from, point.kind === 'gate' ? face : point) && exposed(map.ground, from, point, eye, point.height)
     ? [{ ...point, level: groundHeight(map.ground, point) }] : []);
 }

@@ -57,11 +57,12 @@ it('중정의 같은 경사에서 두 속도 모두 오를 수 있는 단만 통
   const yaw = Math.atan2(2, 7);
   const run = view(play(start, steer(0, yaw, false), to(2500)));
   const walk = view(play(start, steer(0, yaw), to(5560)));
-  expect(walk.player.pos).toEqual({ x: 14, y: 17 });
+  const entry = start.game.player.pos;
+  expect(walk.player.pos).toEqual({ x: entry.x + 2, y: entry.y - 7 });
   expect(groundHeight(walk.ground, walk.position)).toBeCloseTo(.2);
   expect(walk.position.x).toBeCloseTo(run.position.x, 1);
   expect(walk.position.y).toBeCloseTo(run.position.y);
-  expect(walk.position.y).toBeGreaterThanOrEqual(16.5);
+  expect(walk.position.y).toBeGreaterThanOrEqual(entry.y - 7.5);
 });
 
 it.each([[2, 600], [3, 1800], [4, 2400], [6, 4200]] as const)(
