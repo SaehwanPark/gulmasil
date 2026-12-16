@@ -248,7 +248,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         {view.isHub && view.ground && <div>서쪽 상점 · 동쪽 대장간{view.forgeSpent && ' (제작 완료)'} · 정복 {view.collectedSeals.length}/7 · 마왕의 성 {view.collectedSeals.length >= (view.requiredSeals ?? 4) ? '개방' : '잠김'} · {key('KeyE')} {prompt} · Esc 닫기</div>}
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyK') + ' 기술 학습 가능 · '}{hud.note || (!prompt && (ledgeHint(view, hud.facing, hud.settings.jump) || goal))}
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyK') + ' 기술 학습 가능 · '}{hud.note || (!prompt && (ledgeHint(view, hud.facing, hud.settings.jump) ?? goal))}
           {!hud.choosing && prompt && !(view.isHub && view.ground) && <>
             {hud.note && ' · '}{key('KeyE')} {prompt}
             {encounter && <small> · {encounter.description}</small>}
