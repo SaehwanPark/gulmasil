@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { itemPerformanceSignature } from '../src/engine/loot.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
@@ -80,4 +81,23 @@ it('중정에서 얻은 창의 좁고 빠른 공격은 감옥과 마지막 수�
   if (!before || !after) throw new Error('근접 공격 정보 누락');
   expect(after.halfAngle).toBeLessThan(before.halfAngle);
   expect(after.cycleMs).toBeLessThan(before.cycleMs);
+});
+
+it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s의 연속 전장에서 같은 장비를 반복하지 않고 과거 저장은 원래 조합을 쓴다', hero => {
+  const game = createNewRun('field-1', pack, undefined, 'hell_stroll', hero);
+  const rewards = (state: ExperimentalClockState) => state.game.floors.map(floor =>
+    (['weapon', 'armor'] as const).map(kind => {
+      const prize = floor.groundItems.find(g => g.item.kind === kind && g.item.rarity === 'rare');
+      if (!prize) throw new Error('외곽 장비 누락');
+      return itemPerformanceSignature(prize.item);
+    }));
+  const current = startAdventure(game, pack);
+  const sets = rewards(current);
+  expect(new Set(sets.map(pair => JSON.stringify(pair))).size).toBe(10);
+  for (const [i, pair] of sets.entries()) {
+    if (i > 0) pair.forEach((item, slot) => expect(item).not.toBe(sets[i - 1]?.[slot]));
+  }
+  const prior = decodeAdventure(encodeAdventure(startAdventure(game, pack, 35)), pack);
+  if (!prior) throw new Error('규칙 35 복원 실패');
+  expect(rewards(prior.state)).toEqual(sets.map(() => sets[1]));
 });

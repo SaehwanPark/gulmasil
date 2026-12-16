@@ -137,7 +137,7 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     const roofs = vaults.flatMap(vault => carveVault(vault, tiles, ground));
     const count = rules >= 31 ? profiles[course].posts : 6;
     const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, count);
-    const field = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults) : defended;
+    const field = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults, rules) : defended;
     const opened = openedField(field, pack, course);
     const keeper = field.enemies.find(e => e.id === field.gateBossId);
     const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(e => e.pos);
