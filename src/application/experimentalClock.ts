@@ -1381,7 +1381,9 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   const support = schedule.support;
   const joining = support && actor && !sighting && support.until > state.timeMs && !sameCoord(support.pos, actor.pos) &&
     state.enemies.some(e => e.id === schedule.commander && e.rallyAt !== undefined) &&
-    !getCurrentFloorState(state.game).enemies.some(e => sameCoord(e.pos, support.pos));
+    // 대장이 집결 칸을 가로지르는 동안에는 같은 명령을 유지한다. 점유 중에는 걸어 들어가지 않는다.
+    !getCurrentFloorState(state.game).enemies.some(e => sameCoord(e.pos, support.pos) &&
+      (state.rules < 37 || e.id !== schedule.commander));
   const rallyAt = rank === 'captain' && sighting && sighting.lostAt === undefined &&
     (state.rules < 27 || !sighting.impact) ? schedule.rallyAt ?? state.timeMs : undefined;
   const leader = actor && sees ? officer(state, actor) : undefined;

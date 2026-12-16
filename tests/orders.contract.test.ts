@@ -168,3 +168,21 @@ it('중정 대장이 열린 길에서는 계속 추격하고 석상 뒤로 서�
   expect(out.enemies.some(e => e.commander !== undefined || e.support !== undefined || e.rallyAt !== undefined)).toBe(false);
   expect(out.game.player.hp).toBe(32);
 });
+
+it.each(['court-1', 'court-2'])('%s 집결 칸을 대장이 지나가면 사수는 한 번 받은 명령을 마치고 직접 본 뒤에만 쏜다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_02', 'orc'), pack);
+  const bow = (s: ExperimentalClockState) => s.enemies.find(e => e.id === 'court-goblin_archer');
+  const rally = play(start, { at: 0, command: 'steer', yaw: 0 }, { at: 2500, command: 'steer', yaw: null }, advance(3000));
+  const goal = bow(rally)?.support;
+  expect(goal).toBeDefined();
+  const crossing = play(rally, advance(3900));
+  expect(crossing.game.floors[0]?.enemies.find(e => e.id === 'court-captain')?.pos).toEqual(goal?.pos);
+  expect(bow(crossing)?.support).toEqual(goal);
+  expect(bow(crossing)?.sighting).toBeUndefined();
+  expect(bow(crossing)?.windup).toBeFalsy();
+  const ready = play(crossing, advance(6000));
+  expect(bow(ready)?.support).toBeUndefined();
+  expect(bow(ready)?.sighting?.pos).toEqual(ready.game.player.pos);
+  expect(bow(ready)?.windup?.ranged).toBe(true);
+  expect(play(resume(crossing), advance(4732), advance(6000))).toEqual(ready);
+});

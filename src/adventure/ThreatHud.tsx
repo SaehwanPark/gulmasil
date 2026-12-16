@@ -1,4 +1,5 @@
 import type { Hud } from './controller.ts';
+import { markedEnemies } from './sightings.ts';
 import { relativeArrow, traits, warning } from './threats.ts';
 
 export function Warning({ view, facing, timeMs }: Hud) {
@@ -21,15 +22,17 @@ export function Boss({ view }: Hud) {
   </div>;
 }
 
-export function ThreatHud({ view, facing }: Hud) {
+export function ThreatHud({ view, facing, fieldSigns, sightings }: Hud) {
+  // 등 뒤의 대장 상태는 갱신하지 않는다. 급강하 방향과 임박한 공격 예고는 기존 감각 단서다.
+  const marked = markedEnemies(view, fieldSigns ? sightings : undefined);
   return <div className="elites">
-    {view.visibleEnemies.filter(e => e.rank === 'captain').map(e =>
-      <div key={e.id}>⚑ {relativeArrow(view.position, e.pos, facing)} {e.name} · {e.order ?? '순찰'} · {e.hp}/{e.maxHp}</div>)}
-    {view.visibleEnemies.some(e => e.order === '지휘 상실') && <div>⚐ 지휘 상실 · 포위 해제</div>}
+    {marked.filter(e => e.rank === 'captain').map(e =>
+      <div key={e.id}>⚑ {relativeArrow(view.position, e.pos, facing)} {e.name} · {e.order ?? (fieldSigns ? e.reaction : undefined) ?? '순찰'} · {e.hp}/{e.maxHp}</div>)}
+    {marked.some(e => e.order === '지휘 상실') && <div>⚐ 지휘 상실 · 포위 해제</div>}
     {view.visibleEnemies.map(e => e.flight && <div key={'flight-' + e.id}>
       {e.stature && relativeArrow(view.position, e.pos, facing)} {e.name} · {e.lift ? e.stature ? '공중 ↑ 위를 보세요' : '공중' : '착지 회복'} · {view.meleeTargets.includes(e.id) ? '근접 가능' : '근접 불가'}
     </div>)}
-    {view.visibleEnemies.map(e => e.eliteTrait &&
+    {marked.map(e => e.eliteTrait &&
       <div key={e.id}>✦ {e.name} · {traits[e.eliteTrait].label}</div>)}
   </div>;
 }

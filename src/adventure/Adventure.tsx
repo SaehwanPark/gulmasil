@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { connect, type Hud } from './controller.ts';
 import { Casting } from './Casting.tsx';
 import { Boss, ThreatHud, Warning } from './ThreatHud.tsx';
+import { markedEnemies } from './sightings.ts';
 import { dangerTiles, relativeArrow } from './threats.ts';
 import { Encounter, Pack } from './Pack.tsx';
 import { Lab } from './Lab.tsx';
@@ -63,8 +64,7 @@ function objective(view: Hud['view'], formations: boolean) {
 function Awareness({ view, facing, fieldSigns, sightings }: Pick<Hud, 'view' | 'facing' | 'fieldSigns' | 'sightings'>) {
   const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
   // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
-  const alerts = view.visibleEnemies.filter(enemy => enemy.reaction &&
-    (!fieldSigns || sightings.some(mark => mark.current && mark.id === enemy.id))).sort((a, b) =>
+  const alerts = markedEnemies(view, fieldSigns ? sightings : undefined).filter(enemy => enemy.reaction).sort((a, b) =>
     Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
   const alert = alerts[0];
   if (!alert) return null;

@@ -174,4 +174,10 @@ test('현재 중정에서 시선을 돌리는 의심부터 고도 경계와 추�
   await page.clock.fastForward(300);
   await expect(marker).toContainText('추격 1명');
   await expect(page.locator('.mini title', { hasText: '추격' })).toHaveCount(1);
+  const orders = page.locator('.elites');
+  await expect(orders).toContainText('붉은 깃 대장');
+  await page.keyboard.up('s');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect(orders).not.toContainText('붉은 깃 대장');
+  await expect(marker).toHaveCount(0);
 });
