@@ -1,3 +1,4 @@
+import { expanded } from './fieldShape.ts';
 import { expandField } from './districts.ts';
 import { depths, full, practiceStage, stages } from '../content/stroll.ts';
 import { computeFov } from '../engine/fov.ts';
@@ -47,7 +48,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
     const defended = formations ? garrison(floor, course, pack, game.classId, rules >= 27) : floor;
-    const field = formations && (rules >= 30 && course === 'court' || rules >= 32 && (course === 'bridge' || course === 'market'))
+    const field = formations && expanded(course, rules)
       ? expandField(defended, pack, game.seed, course, rules >= 31 ? game.classId : undefined).value : defended;
     return { ...field, depth: index + 1, zoneName: name,
       explored: index ? field.explored.map(row => row.map(() => false)) : field.explored };

@@ -1,3 +1,4 @@
+import { anchor } from './fieldPlan.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { createBaseItemInstance } from '../engine/loot.ts';
 import type { FloorState, TileKind } from '../engine/types.ts';
@@ -52,8 +53,10 @@ export function buildHall(base: FloorState, pack: ContentPack, hall: Hall): Floo
 
 /** 열리는 지점은 이전에 벽이어서 점유자가 없다. 새 통로는 다시 보일 때 지도에 반영한다. */
 export function openHall(floor: FloorState, blast: boolean): FloorState {
+  const at = anchor(floor.map, startPos);
+  const door = at(9, 4), breach = at(6, 8);
   const tiles = floor.map.tiles.map((row, y) => row.map((t, x): TileKind =>
-    y === 4 && x === 9 || blast && y === 8 && x === 6 ? 'floor' : t));
+    y === door.y && x === door.x || blast && y === breach.y && x === breach.x ? 'floor' : t));
   const explored = floor.explored.map((row, y) => row.map((seen, x) => seen && tiles[y]?.[x] === floor.map.tiles[y]?.[x]));
   return { ...floor, explored, map: { ...floor.map, tiles } };
 }

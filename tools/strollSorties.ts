@@ -1,4 +1,6 @@
-import { practiceStage } from '../src/content/stroll.ts';
+import { expanded } from '../src/application/fieldShape.ts';
+import { currentClockRules } from '../src/application/clockRules.ts';
+import { practices, practiceStage } from '../src/content/stroll.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
@@ -40,7 +42,8 @@ function inspect(id: string, seed: string, classId: string) {
   return { course, seed, classId, rules: start.rules, groups: [...groups], routes };
 }
 
-for (const id of ['practice_01', 'practice_02', 'practice_04']) {
+for (const { id, course } of practices) {
+  if (!expanded(course, currentClockRules)) continue;
   for (const seed of ['field-1', 'field-2']) {
     for (const classId of hero.options) console.log(JSON.stringify(inspect(id, seed, classId)));
   }

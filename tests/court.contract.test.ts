@@ -1,3 +1,4 @@
+import { full, practiceStage } from '../src/content/stroll.ts';
 import { expect, it } from 'vitest';
 import { challenge } from '../tools/stroll/duel.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
@@ -22,10 +23,10 @@ function play(state: ExperimentalClockState, inputs: Parameters<typeof replayClo
 /** 공개된 좌표를 60ms마다 확인하고 목적 칸 안쪽까지 전진한다. */
 function walk(state: ExperimentalClockState, local: Coord, attack = false) {
   const entry = state.game.floors[state.game.currentFloor - 1]?.map.startPos;
-  const depth = state.game.currentFloor;
-  const startY = depth === 2 ? 24 : depth === 1 || depth === 4 ? 20 : 19;
-  const goal = entry && state.game.scenarioId === 'hell_stroll'
-    ? { x: local.x + entry.x - (depth === 2 ? 12 : 9), y: local.y + entry.y - startY } : local;
+  const stage = state.game.scenarioId === 'hell_stroll' ? full[state.game.currentFloor - 1] : practiceStage(state.game.scenarioId);
+  const startY = stage?.course === 'court' ? 24 : stage?.course === 'bridge' || stage?.course === 'market' ? 20 : 19;
+  const goal = entry && stage
+    ? { x: local.x + entry.x - (stage.course === 'court' ? 12 : 9), y: local.y + entry.y - startY } : local;
   const view = observeExperimentalClock(state, pack).observation;
   const yaw = Math.atan2(goal.x - view.position.x, view.position.y - goal.y);
   const at = state.timeMs;
@@ -213,6 +214,30 @@ function useDevice(state: ExperimentalClockState, choiceId: string) {
     { command: 'advance', at: at + 650 },
   ]);
 }
+
+/** 기본 공격을 유지하며 지정한 지점까지 통과한 뒤 장치를 사용할 수 있게 회복한다. */
+function clearPath(state: ExperimentalClockState, ...points: [number, number][]) {
+  return points.reduce((start, [x, y]) => {
+    const next = walk(start, { x, y }, true);
+    return play(next, [{ command: 'advance', at: Math.max(next.timeMs, next.playerReadyAt) }]);
+  }, state);
+}
+
+it.each(['field-1', 'field-2'])('%s의 감옥에서 세 빗장 중 어느 두 곳을 골라도 두 번째 이후에만 북문을 건넌다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_03', 'orc'), pack);
+  const { x, y } = start.game.player.pos;
+  for (const first of [4, 9, 14]) {
+    const one = useDevice(clearPath(walk(start, { x: first, y: 19 }), [first, 12]), 'cell_bolt');
+    expect(one.game.relicCollected).toBe(false);
+    expect(one.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('wall');
+    for (const second of [4, 9, 14].filter(n => n !== first)) {
+      const two = useDevice(clearPath(one, [first, 16], [second, 16], [second, 12]), 'cell_bolt');
+      expect(two.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('floor');
+      const exit = clearPath(two, [second, 6], [9, 6], [9, 2]);
+      expect(interact(exit, 'use_exit').game.status).toBe('victory');
+    }
+  }
+});
 
 function escapePrison(start: ExperimentalClockState) {
   const center = useDevice(walk(start, { x: 9, y: 12 }), 'cell_bolt');
