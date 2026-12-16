@@ -1,3 +1,4 @@
+import { noticeLimit } from './awareness.ts';
 import { initialLoadout, loadoutSchema, validLoadout } from './loadout.ts';
 import { clockRules } from './clockRules.ts';
 import { boltSchema, pointSchema } from './volley.ts';
@@ -31,6 +32,8 @@ const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
     support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
     lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
+    sound: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
+    notice: z.strictObject({ at, exposure: at.lt(noticeLimit) }).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
     windup: z.strictObject({ strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
@@ -49,7 +52,7 @@ const pending = z.discriminatedUnion('kind', [
 const outcome = z.strictObject({ outcome: z.enum(['resolved', 'hit', 'miss', 'interrupted']), timeMs: at });
 const snapshot = z.strictObject({
   loadout: loadoutSchema.optional(),
-  distantHitAt: at.optional(),
+  distantHitAt: at.optional(), revealedUntil: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
   bolts: z.array(boltSchema).min(1).max(64).optional(),
@@ -101,8 +104,10 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
     if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
       entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
-    if (entry.sighting) {
-      const { pos, at } = entry.sighting;
+    if (entry.notice && entry.notice.at > time || entry.sound && entry.sighting) return false;
+    for (const clue of [entry.sighting, entry.sound]) {
+      if (!clue) continue;
+      const { pos, at } = clue;
       const tile = floor.map.tiles[pos.y]?.[pos.x];
       if (at > time || !tile || tile === 'wall') return false;
     }
@@ -137,7 +142,7 @@ function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
 export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?.yaw ?? 0, pitch = state.gaze?.pitch ?? 0) {
   const { game, rules, gaze: _gaze, ...clock } = state;
   return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game),
-    clock: { ...clock, primaryHeld: undefined, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
+    clock: { ...clock, sneakHeld: undefined, primaryHeld: undefined, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
 }
 
 export function decodeAdventure(raw: string, content: ContentPack) {
@@ -165,6 +170,8 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
   if (game.floors.some(f => f.enemies.some(e => e.company && (!companies ||
     f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
+  if (clock.revealedUntil !== undefined && (parsed.data.rules < 29 || clock.revealedUntil > time + 600)) return undefined;
+  if (parsed.data.rules < 29 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.sound || e.notice))) return undefined;
   if (parsed.data.rules < 27 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.support))) return undefined;
   if (clock.bolts?.some(b => {
     const tile = game.floors[game.currentFloor - 1]?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];

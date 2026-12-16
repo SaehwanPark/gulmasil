@@ -53,7 +53,7 @@ export const clockInput = z.discriminatedUnion('command', [
   z.strictObject({ at, command: z.literal('primary'), down: z.boolean() }),
   z.strictObject({ at, command: z.literal('jump'), down: z.boolean() }),
   z.strictObject({ at, command: z.literal('look'), yaw: z.number().finite(), pitch }),
-  z.strictObject({ at, command: z.literal('steer'), yaw: z.number().finite().nullable() }),
+  z.strictObject({ at, command: z.literal('steer'), yaw: z.number().finite().nullable(), sneak: z.boolean().optional() }),
   z.strictObject({ at, command: z.literal('submit'), intent }),
   z.strictObject({ at, command: z.literal('queue'), intent }),
   z.strictObject({ at, command: z.literal('manage'), action: management }),
@@ -89,7 +89,7 @@ export function replayClock(initial: ExperimentalClockState, inputs: readonly z.
       }
       case 'look':
       case 'steer': {
-        const next = input.command === 'look' ? turnView(state, input.yaw, input.pitch) : steer(state, input.yaw);
+        const next = input.command === 'look' ? turnView(state, input.yaw, input.pitch) : steer(state, input.yaw, input.sneak);
         if (next === state) return { ok: false, index, reason: 'unavailable' } as const;
         state = next;
         break;

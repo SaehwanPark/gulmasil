@@ -1,0 +1,92 @@
+import { expect, it } from 'vitest';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
+import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { createNewRun } from '../src/engine/step.ts';
+import { corridor } from './fixtures/pass.ts';
+
+const pack = getNodeContentPack();
+const steer = (at: number, yaw: number | null, sneak = true) => ({ command: 'steer', at, yaw, sneak } as const);
+const to = (at: number) => ({ command: 'advance', at } as const);
+const view = (state: ExperimentalClockState) => observeExperimentalClock(state, pack).observation;
+function play(state: ExperimentalClockState, ...inputs: Parameters<typeof replayClock>[1]) {
+  const result = replayClock(state, inputs, pack);
+  if (!result.ok) throw new Error(result.reason);
+  return result.state;
+}
+
+function court() {
+  return startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+}
+
+it('방향·속도 전환이 10ms 이동 경계를 늦추지 않고 대각선·벽 충돌과 자원 비용을 유지한다', () => {
+  const start = corridor();
+  const mixed = play(start, steer(0, 0, false), steer(295, 0), steer(595, Math.PI / 4), to(890));
+  const { position, player } = view(mixed);
+  expect(position.y).toBeCloseTo(30 - 29 / 30 - .45 - .45 / Math.SQRT2);
+  expect(position.x).toBeCloseTo(3 + .45 / Math.SQRT2);
+  expect(player.stamina).toBe(view(start).player.stamina);
+  const wall = play(start, steer(0, Math.PI / 2), to(2000));
+  expect(view(wall).position.x).toBeLessThanOrEqual(5.25);
+  expect(view(wall).position.x).toBeGreaterThan(5.2);
+  expect(play(start, steer(0, Math.PI / 2), to(705), to(1700), to(2000))).toEqual(wall);
+  expect(clockTrace.safeParse([{ ...steer(0, 0), sneak: 1 }]).success).toBe(false);
+  expect(replayClock({ ...start, rules: 28 }, [steer(0, 0)], pack)).toMatchObject({ ok: false, reason: 'unavailable' });
+});
+
+it('공중·착지 후 300ms와 공격 준비·효과 후 600ms에는 저속 입력만 유지한다', () => {
+  const shift = steer(0, null);
+  const jump = play(court(), shift, { command: 'jump', at: 0, down: true }, to(300));
+  expect(view(jump).sneaking).toBe(false);
+  const landing = play(jump, to(899));
+  expect(landing.air).toBeUndefined();
+  expect(view(landing)).toMatchObject({ sneakHeld: true, sneaking: false });
+  expect(view(play(landing, to(900))).sneaking).toBe(true);
+  const attack = play(court(), shift, { command: 'primary', at: 0, down: true },
+    { command: 'primary', at: 1, down: false }, to(100));
+  expect(view(attack).sneaking).toBe(false);
+  const recovery = play(attack, to(600));
+  const saved = decodeAdventure(encodeAdventure(recovery), pack);
+  if (!saved) throw new Error('공격 후 저장 실패');
+  expect(view(saved.state).sneakHeld).toBe(false);
+  const held = play(saved.state, { command: 'resume', at: 600 }, steer(600, null), to(959));
+  expect(view(held).sneaking).toBe(false);
+  expect(view(play(held, to(960))).sneaking).toBe(true);
+});
+
+it('시련의 같은 복도에서 경계만 받고 지나가거나 직접 발견된 뒤 엄폐한다', () => {
+  const start = startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
+  const run = play(start, steer(0, 0, false), steer(300, null, false), to(600));
+  const reaction = (state: ExperimentalClockState) => view(state).visibleEnemies.find(e => e.pos.x === 8)?.reaction;
+  expect(reaction(run)).toBe('추격');
+  const continued = play(run, steer(600, null), to(800));
+  expect(reaction(continued)).toBe('추격');
+  const away = play(continued, steer(800, Math.PI / 2), steer(4800, null), to(6200));
+  expect(away.enemies.some(e => e.sighting)).toBe(false);
+  const walk = play(start, steer(0, 0), to(600));
+  expect(reaction(walk)).toBe('경계');
+  const quiet = play(walk, steer(670, null), steer(970, Math.PI / 2), steer(4970, null), to(6200));
+  expect(view(quiet).player.pos).toEqual(view(away).player.pos);
+  expect(quiet.enemies.some(e => e.notice || e.sighting || e.windup)).toBe(false);
+  expect(quiet.game.player.hp).toBe(start.game.player.hp);
+});
+
+it('중정에서 노출 중 정지·복원 후 다시 잠행해도 분할 간격과 무관하게 한 명만 추격한다', () => {
+  const start = court();
+  const at = 4700;
+  const part = play(start, steer(0, .55), to(1800), to(3600), { at, command: 'pause' });
+  expect(view(part).sneakHeld).toBe(false);
+  expect(view(part).visibleEnemies.some(e => e.reaction === '경계')).toBe(true);
+  const raw = encodeAdventure(part);
+  const restore = decodeAdventure(raw, pack);
+  if (!restore) throw new Error('경계 저장 복원 실패');
+  expect(decodeAdventure(raw.replace(/"exposure":\d+/, '"exposure":3600'), pack)).toBeUndefined();
+  const back = steer(5450, .55 + Math.PI);
+  const run = play(start, steer(0, .55), back, to(6600));
+  const resumed = play(restore.state, { command: 'resume', at }, steer(at, .55), to(5100), back, to(6120), to(6600));
+  expect(resumed).toEqual(run);
+  expect(view(run).visibleEnemies.filter(e => e.reaction === '추격').map(e => e.id)).toEqual(['court-18-15']);
+  const running = play(start, steer(0, .55, false), steer(2450, .55 + Math.PI, false), to(2750));
+  expect(running.enemies.filter(e => e.sighting && !e.sighting.impact)).toHaveLength(5);
+});
