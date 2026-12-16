@@ -1,6 +1,6 @@
 import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
-import { compass, EntryMark, entryBearing, FieldMap, returnLane } from './FieldMap.tsx';
+import { Atlas, Destination, compass, EntryMark, entryBearing, FieldMap, returnLane } from './FieldMap.tsx';
 import { QuickBar } from './QuickBar.tsx';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
@@ -77,14 +77,15 @@ function Awareness({ view, facing }: Pick<Hud, 'view' | 'facing'>) {
   </small>;
 }
 
-function MapPanel({ view, facing, trail, guide, aiming, settings, fixture, fieldSigns }: Hud) {
+function MapPanel({ view, facing, trail, guide, aiming, settings, fixture, fieldSigns, destination }: Hud) {
   const { x, y } = view.player.pos;
   const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
   visited.add(x + ',' + y);
   const known = (p: { x: number; y: number }) => visited.has(Math.round(p.x) + ',' + Math.round(p.y));
   const hint = aiming ? undefined : guide;
   const entry = entryBearing({ view, trail, fieldSigns });
-  const label = `지도 ${x}, ${y} · ${compass[facing]}쪽` + (entry ? ' · ' + entry.label : '');
+  const label = `지도 ${x}, ${y} · ${compass[facing]}쪽` + (entry ? ' · ' + entry.label : '') +
+    (destination ? ' · 목적지 ' + destination.x + ', ' + destination.y : '');
   const rare = view.loot.find(item => item.rarity === 'rare');
   const angle = hint?.step ? Math.atan2(hint.step.x - x, y - hint.step.y) * 180 / Math.PI : 0;
   return <div className="mini">
@@ -104,6 +105,7 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture, field
       {view.shop && known(view.shop) && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
       {view.loot.filter(item => known(item.pos)).map(({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
       {entry && <EntryMark {...entry}/>}
+      {destination && <Destination point={destination} origin={{ x, y }}/> }
       {dangerTiles(view).filter(known).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
       {view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
       {hint?.step && <path transform={`translate(${x + .5} ${y + .5}) rotate(${angle})`}
@@ -219,6 +221,9 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{hud.note}</p>
         {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {prompt}</p>}
         {view.grip && <p>재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.</p>}
+        {hud.fieldSigns && <button onClick={() => driver.current?.command('KeyM')}>{key('KeyM')} 큰 지도</button>}
+        {hud.atlasOpen && <Atlas {...hud} close={() => driver.current?.command('KeyM')}
+          mark={point => driver.current?.markDestination(point)}/>}
         {expanded(view.court ? 'court' : view.street ?? view.hall, view.rules) && <FieldMap {...hud}/>}
         <dl className="shortcuts">
           {[

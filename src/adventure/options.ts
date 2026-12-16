@@ -5,10 +5,10 @@ const storageKey = 'gulmasil:adventure:options:v1';
 const legacy = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyT', 'KeyE', 'KeyI', 'KeyO', 'KeyR', 'KeyP'] as const;
 export const combatKeys = ['KeyQ', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV'] as const;
 const added = ['KeyK', ...combatKeys] as const;
-export const actions = [...legacy, ...added] as const;
+export const actions = [...legacy, ...added, 'KeyM'] as const;
 export type Action = typeof actions[number];
 export const labels: Record<Action, string> = {
-  KeyW: '전진', KeyA: '좌', KeyS: '후진', KeyD: '우', KeyF: '근접', KeyT: '사격', KeyE: '조사',
+  KeyM: '큰 전장 지도', KeyW: '전진', KeyA: '좌', KeyS: '후진', KeyD: '우', KeyF: '근접', KeyT: '사격', KeyE: '조사',
   KeyI: '가방', KeyK: '기술', KeyQ: '좌클릭 기술', KeyG: '우클릭 기술',
   KeyZ: '단축 기술 1', KeyX: '단축 기술 2', KeyC: '단축 기술 3', KeyV: '단축 기술 4', KeyO: '탐색', KeyR: '휴식', KeyP: '정지',
 };
@@ -34,12 +34,18 @@ export function defaults(reduced: boolean): Options {
 /** 이전 설정의 물리 키와 점프를 먼저 확보한 뒤, 남은 글자만 새 입력에 사용한다. */
 export function parseOptions(value: unknown): Options {
   const old = z.object({ keys: z.record(z.enum(legacy), z.string()), jump: z.string().optional() }).passthrough().safeParse(value);
-  if (!old.success) return schema.parse(value);
+  if (!old.success) {
+    const previous = z.object({ keys: z.record(z.enum([...legacy, ...added]), z.string()) }).passthrough().safeParse(value);
+    if (!previous.success) return schema.parse(value);
+    const used = new Set([...Object.values(previous.data.keys), previous.data.jump, previous.data.sneak]);
+    const key = Array.from('MABCDEFGHIJKLMNOPQRSTUVWXYZ', letter => 'Key' + letter).find(code => !used.has(code));
+    return schema.parse({ ...previous.data, keys: { ...previous.data.keys, KeyM: key } });
+  }
   const used = new Set([...Object.values(old.data.keys), old.data.jump, old.data.sneak]);
   const keys: Record<string, string> = { ...old.data.keys };
   const spare = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', letter => 'Key' + letter)
-    .filter(key => !added.some(code => code === key) && !used.has(key));
-  for (const code of added) {
+    .filter(key => key !== 'KeyM' && !added.some(code => code === key) && !used.has(key));
+  for (const code of [...added, 'KeyM']) {
     const key = used.has(code) ? spare.shift() : code;
     if (key) keys[code] = key;
   }
