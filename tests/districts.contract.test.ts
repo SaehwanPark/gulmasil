@@ -83,3 +83,14 @@ it.each(['orc', 'fire_elemental', 'goblin_archer'])('%s는 서쪽 외곽 회랑�
   expect(getCurrentFloorState(restored.state.game)).toEqual(opened);
   expect(decodeAdventure(raw.replace(/(rows\\":\[\\")\w/, '$1!'), pack)).toBeUndefined();
 });
+
+it('같은 높이의 천장·경사·건널목은 저장과 복원 뒤에도 구분한다', () => {
+  const start = court('field-0');
+  const field = getCurrentFloorState(start.game);
+  const flat = { level: 0, riseX: 0, riseY: 0, ceiling: null };
+  const variants = [flat, { ...flat, ceiling: 4 }, { ...flat, riseY: .25 }, { ...flat, crossing: true as const }];
+  const ground = field.map.ground?.map((row, y) => y === 1 ? [...variants, ...row.slice(variants.length)] : row);
+  const game = { ...start.game, floors: [{ ...field, map: { ...field.map, ground } }] };
+  const restored = decodeAdventure(encodeAdventure({ ...start, game }), pack);
+  expect(restored?.state.game.floors[0]?.map.ground?.[1]?.slice(0, variants.length)).toEqual(variants);
+});
