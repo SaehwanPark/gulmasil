@@ -117,7 +117,7 @@ function enqueueMajorReward(
 
 function promoteAvailableMajorReward(
   pending: PendingMajorRewardState,
-  allEnemies: readonly Actor[],
+  floors: readonly FloorState[],
   rewardHistory: MajorRewardHistory,
   turnEvents: GameEvent[],
 ): {
@@ -125,10 +125,11 @@ function promoteAvailableMajorReward(
   readonly rewardHistory: MajorRewardHistory;
 } {
   if (pending.current) return { pending, rewardHistory };
+  // 새 보상 후보가 있을 때만 필요한 적을 확인한다. 적 한 명의 행동마다 원정 전체를 복사하지 않는다.
   const index = pending.queued.findIndex((entry) =>
     (entry.requiredEnemyIds ?? []).every(
       (enemyId) =>
-        !allEnemies.some((enemy) => enemy.id === enemyId && enemy.hp > 0),
+        !floors.some(floor => floor.enemies.some(enemy => enemy.id === enemyId && enemy.hp > 0)),
     ),
   );
   if (index === -1) return { pending, rewardHistory };
@@ -495,7 +496,7 @@ function resolveReforgeAction(
     );
     const promotion = promoteAvailableMajorReward(
       { current: undefined, queued: state.pendingMajorRewards ?? [] },
-      state.floors.flatMap((floor) => floor.enemies),
+      state.floors,
       declinedHistory,
       turnEvents,
     );
@@ -2142,7 +2143,7 @@ function resolvePlayerAction(
     );
     const promotion = promoteAvailableMajorReward(
       { current: undefined, queued: state.pendingMajorRewards ?? [] },
-      state.floors.flatMap((floor) => floor.enemies),
+      state.floors,
       claimedHistory,
       turnEvents,
     );
@@ -3387,7 +3388,7 @@ export function settleEnemyConsequences(
   const events: GameEvent[] = [];
   const promotion = promoteAvailableMajorReward(
     current.pendingRewards,
-    floors.flatMap((currentFloor) => currentFloor.enemies),
+    floors,
     current.rewardHistory,
     events,
   );

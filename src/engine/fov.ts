@@ -71,7 +71,7 @@ export function computeFov(
   radius: number,
 ): boolean[][] {
   const visible: boolean[][] = Array.from({ length: map.height }, () =>
-    Array.from({ length: map.width }, () => false),
+    Array<boolean>(map.width).fill(false),
   );
 
   const minX = Math.max(0, origin.x - radius);
@@ -100,7 +100,9 @@ export function mergeExplored(
   explored: readonly (readonly boolean[])[],
   visible: readonly (readonly boolean[])[],
 ): boolean[][] {
-  return explored.map((row, y) =>
-    row.map((wasExplored, x) => wasExplored || Boolean(visible[y]?.[x])),
-  );
+  return explored.map((row, y) => {
+    const seen = visible[y];
+    if (!seen?.includes(true)) return row.slice();
+    return row.map((wasExplored, x) => wasExplored || Boolean(seen[x]));
+  });
 }

@@ -1490,6 +1490,23 @@ function applyTelegraphTick(state: ExperimentalClockState, id: string, content: 
   };
 }
 
+/** 위치 보간이 필요한 것은 직전에 걸었던 적과 비행체뿐이다. 액터와 일정은 처치 후 순서가 다를 수 있다. */
+function touchingEnemy(state: ExperimentalClockState, enemies: readonly GameState['player'][], from: Coord, to: Coord) {
+  const walking = state.enemies.filter(e => e.from);
+  return enemies.some(enemy => {
+    if (enemy.hp <= 0) return false;
+    const step = walking.find(e => e.id === enemy.id);
+    const body = step || enemy.flight ? enemyCenter(state, enemy, step) : enemy.pos;
+    const limit = separation(enemy.stature);
+    if (Math.abs(body.x - to.x) >= limit || Math.abs(body.y - to.y) >= limit) return false;
+    const distance = Math.hypot(body.x - to.x, body.y - to.y);
+    // 머리 위를 스치는 강하 중에는 기존 겹침에서 멀어지는 걸음을 허용한다.
+    if (enemy.stature && enemy.flight && (liftOf(state, enemy) > 1.3 ||
+      distance >= Math.hypot(body.x - from.x, body.y - from.y))) return false;
+    return distance < limit;
+  });
+}
+
 function applyMotion(state: ExperimentalClockState, content: ContentPack): ExperimentalClockState {
   const stunned = isActorStunned(state.game.player, content);
   const input = stunned ? undefined : state.steering;
@@ -1503,14 +1520,7 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const steering = input && { ...input, at };
   const movement = state.air?.launch !== undefined ? drift(state.air.launch, input?.yaw) : input && { yaw: input.yaw, scale: state.sneakHeld && !state.air ? sneakScale : 1 };
   let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale) : from;
-  if (state.rules >= 6 && floor.enemies.some((enemy, index) => {
-    const body = enemyCenter(state, enemy, state.enemies[index]);
-    const distance = Math.hypot(body.x - position.x, body.y - position.y);
-    // 머리 위를 스치는 강하 중에는 기존 겹침에서 멀어지는 걸음을 허용한다.
-    if (enemy.stature && enemy.flight && (liftOf(state, enemy) > 1.3 ||
-      distance >= Math.hypot(body.x - from.x, body.y - from.y))) return false;
-    return enemy.hp > 0 && distance < separation(enemy.stature);
-  })) position = from;
+  if (state.rules >= 6 && touchingEnemy(state, floor.enemies, from, position)) position = from;
   const level = groundHeight(ground, position);
   if (ledge && !state.air && foot - level > .5 && input &&
     Math.cos(input.yaw - (state.gaze?.yaw ?? 0)) < -1e-8) return { ...state, steering };
