@@ -21,16 +21,16 @@ export function pulseView(pulse: Pulse, player: Coord) {
   return { kind, x: 5, y, height, start, arrives };
 }
 
-export function rangedImpact(game: GameState, attackerId: string, attackerName: string, power: number, content: ContentPack) {
+export function rangedImpact(game: GameState, attackerId: string, attackerName: string, power: number, content: ContentPack, isRanged = true) {
   const actor = game.player;
   const damage = Math.max(1, power - effectiveDefense(actor, content));
   const hp = Math.max(0, actor.hp - damage);
   const events: GameEvent[] = [{ type: 'attacked', attackerId, attackerName,
-    targetId: actor.id, targetName: actor.name, damage, targetHpAfter: hp, isRanged: true }];
+    targetId: actor.id, targetName: actor.name, damage, targetHpAfter: hp, isRanged }];
   if (!hp) events.push({ type: 'actor_died', actorId: actor.id, actorName: actor.name, byActorId: attackerId },
     { type: 'defeat_slain', turn: game.turn });
   const next: GameState = { ...game, player: { ...actor, hp }, eventLog: [...game.eventLog, ...events],
-    ...(!hp && { status: 'defeat', deathCause: { kind: 'direct_attack', attackerId, attackerName, damage, isRanged: true } }) };
+    ...(!hp && { status: 'defeat', deathCause: { kind: 'direct_attack', attackerId, attackerName, damage, isRanged } }) };
   return { game: next, events };
 }
 

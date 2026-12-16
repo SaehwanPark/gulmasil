@@ -88,6 +88,10 @@ export function createSound() {
   }
   let side = 1;
   return {
+    wings(mix: Mix, pan: number) {
+      voice(980, 210, .31, level(mix) * .15, pan, 'noise');
+      voice(245, 88, .23, level(mix) * .08, pan, 'triangle');
+    },
     start() {
       if (!window.AudioContext) return false;
       try {

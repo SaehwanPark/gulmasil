@@ -42,7 +42,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, rules >= 22, fieldCompanies(game.scenarioId, rules) ? rules : 0))
       : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
-      : buildFinale(getCurrentFloorState(game), pack, course);
+      : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25);
     return { ...floor, depth: index + 1, zoneName: name, explored: index ? floor.explored.map(row => row.map(() => false)) : floor.explored };
   });
   const initial = floors[0];

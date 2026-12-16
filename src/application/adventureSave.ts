@@ -18,7 +18,7 @@ import { direction, field, intent, portal, ranged, travel } from './clockReplay.
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 /** 저장 형식과 별도로 시간 규칙이 바뀔 때 올려 기록 순위와 복원 호환성을 구분한다. */
-const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19), z.literal(20), z.literal(21), z.literal(22), z.literal(23), z.literal(24)]);
+const rules = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19), z.literal(20), z.literal(21), z.literal(22), z.literal(23), z.literal(24), z.literal(25)]);
 const at = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 60_000);
 const id = z.string().min(1);
 const ticks = z.array(z.strictObject({ id, at }));
@@ -26,12 +26,13 @@ const timers = z.strictObject({
   id, statusTicks: ticks, cooldownTicks: ticks,
   regenAt: at.optional(), telegraphAt: at.optional(), queenRegenAt: at.optional(), stunImmunityAt: at.optional(),
 }).transform(t => ({ ...t, regenAt: t.regenAt, telegraphAt: t.telegraphAt, queenRegenAt: t.queenRegenAt, stunImmunityAt: t.stunImmunityAt }));
+const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
-    rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
+    lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
-    windup: z.strictObject({ mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
+    windup: z.strictObject({ strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
       slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
@@ -85,12 +86,16 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
       entries.some(e => !actors.has(e.id))) return false;
   }
   for (const entry of clock.enemies) {
-    const unit = floor.enemies.find(actor => actor.id === entry.id)?.company;
+    const member = floor.enemies.find(actor => actor.id === entry.id);
+    const unit = member?.company;
+    const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
+    if ((entry.lastStrike || entry.windup?.strike) && !guardian ||
+      entry.windup?.strike && Boolean(entry.windup.mark) !== (entry.windup.strike !== 'sweep')) return false;
     if (entry.rallyAt !== undefined && (entry.rallyAt > time || unit?.rank !== 'captain') ||
       entry.commander && (!unit || !floor.enemies.some(e => e.id === entry.commander &&
         e.company?.rank === 'captain' && e.company.band === unit.band)) ||
       entry.shaken && (!unit || entry.phase !== 'ready') ||
-      entry.windup?.duration && !unit || entry.windup?.mark && (unit?.rank !== 'hex' ||
+      entry.windup?.duration && !unit && !guardian || entry.windup?.mark && (!guardian && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
     if (entry.sighting) {
       const { pos, at } = entry.sighting;
@@ -151,6 +156,8 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
   const companies = parsed.data.rules >= 24 && fieldCompanies(game.scenarioId, parsed.data.rules);
+  if (game.floors.some(f => f.enemies.some(e => e.stature && (parsed.data.rules < 25 || !companies ||
+    Boolean(e.flight) !== (e.stature === 'specter' || e.stature === 'gallery'))))) return undefined;
   if (game.floors.some(f => f.enemies.some(e => e.company && (!companies ||
     f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
   if (clock.bolts?.some(b => {

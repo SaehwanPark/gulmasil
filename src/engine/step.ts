@@ -68,7 +68,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.53.0';
+export const ENGINE_VERSION = '2.54.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -1440,7 +1440,7 @@ export function runSingleEnemyTurn(
           : enemyDef.role === 'charger'
             ? '돌진 강타'
             : '심연의 화염 폭발';
-    const baseRadius = enemyDef.telegraphRadius ?? 0;
+    const baseRadius = enemy.flight === 'dive' && enemy.stature ? 1 : enemyDef.telegraphRadius ?? 0;
     const radius =
       isBossActor(enemy) &&
       (enemy.bossPhase ?? 1) >= 2 &&
@@ -1974,12 +1974,12 @@ export function applyPlayerAction(
 /** 모드의 공간 판정이 끝난 뒤 공통 비용, 피해, 처치와 보상을 한 번만 적용한다. */
 export function applyAttackEffects(
   state: GameState, content: ContentPack,
-  attack: 'melee' | 'shoot' | { skillId: string }, ids: readonly string[], point: Coord,
+  attack: 'melee' | 'shoot' | { skillId: string }, ids: readonly string[], point: Coord, weakPointId?: string,
 ): PlayerActionResult {
   const action: GameAction | { type: 'melee_hit' } = attack === 'melee' ? { type: 'melee_hit' }
     : attack === 'shoot' ? { type: 'shoot', target: point }
     : { type: 'use_skill', skillId: attack.skillId, target: point };
-  return resolvePlayerAction(state, action, content, 'normal', 'external', ids);
+  return resolvePlayerAction(state, action, content, 'normal', 'external', ids, weakPointId);
 }
 
 function resolvePlayerAction(
@@ -1989,6 +1989,7 @@ function resolvePlayerAction(
   repeatWeighting: MajorRewardRepeatWeighting = 'normal',
   cooldownClock: 'classic' | 'external' = 'classic',
   hits?: readonly string[],
+  weakPointId?: string,
 ): PlayerActionResult {
   if (state.status !== 'playing') {
     return reject('game_over', '게임이 이미 종료되었습니다.');
@@ -3035,7 +3036,7 @@ function resolvePlayerAction(
         if (!target || target.hp <= 0) break;
 
         if (effect.type === 'damage') {
-          const dmg = computeCombatDamage({
+          const dmg = (weakPointId === target.id ? 2 : 1) * computeCombatDamage({
             attacker: player,
             defender: target,
             content,
@@ -3164,7 +3165,7 @@ function resolvePlayerAction(
       const enemyIdx = enemies.findIndex((e) => e.id === targetId && e.hp > 0);
       if (enemyIdx === -1) continue;
       const target = enemies[enemyIdx]!;
-      const damage = computeCombatDamage({
+      const damage = (weakPointId === target.id ? 2 : 1) * computeCombatDamage({
         attacker: player,
         defender: target,
         content,
@@ -3232,7 +3233,7 @@ function resolvePlayerAction(
       const targetIndex = enemies.findIndex(e => e.id === id && e.hp > 0);
       const target = enemies[targetIndex];
       if (!target) continue;
-      const damage = computeDamage(player, target, content);
+      const damage = (weakPointId === target.id ? 2 : 1) * computeDamage(player, target, content);
       const nextHp = Math.max(0, target.hp - damage);
       enemies[targetIndex] = { ...target, hp: nextHp };
       turnEvents.push({

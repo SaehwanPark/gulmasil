@@ -26,12 +26,12 @@ function tile(stage: Finale, x: number, y: number): TileKind {
   return 'floor';
 }
 
-export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale): FloorState {
+export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale, giants = false): FloorState {
   const width = 19, height = 22;
   const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => tile(stage, x, y)));
   const ground = tiles.map((row, y) => row.map((_, x) => ({
     level: stage === 'shrine' && (x <= 5 || x >= 13) ? Math.min(1.5, Math.max(0, (18 - y) / 4)) : 0,
-    riseX: 0, riseY: 0, ceiling: stage === 'gallery' ? 4 : null,
+    riseX: 0, riseY: 0, ceiling: stage === 'gallery' ? giants ? 11 : 4 : null,
   })));
   const exitPos = stage === 'fort' ? { x: 9, y: 17 } : stage === 'heart' ? entrance : north;
   const map = { width, height, tiles, ground, startPos: entrance, exitPos };
@@ -43,8 +43,10 @@ export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale):
   })) : [];
   const kind = stage === 'gallery' ? 'wraith' : stage === 'heart' ? 'march_sluice' : 'orc';
   const enemy = guard(pack, kind, { x: 9, y: 11 });
+  const hp = stage === 'gallery' ? 136 : stage === 'shrine' ? 144 : 320;
   const enemies = stage === 'fort' ? [guard(pack, 'goblin', { x: 9, y: 3 })]
     : [{ ...enemy, id: stage + '-keeper', name: stage === 'gallery' ? '급강하 망령' : stage === 'heart' ? '심연의 수호자' : '성소 수호자',
+      ...(giants && { stature: stage, hp, maxHp: hp, attack: 4, defense: 1, fovRadius: 10 }),
       ...(stage === 'gallery' && { flight: 'dive' as const }) }];
   return { ...base, map, enemies, encounters, gateBossId: stage === 'fort' ? undefined : stage + '-keeper',
     groundItems: [{ pos: { x: 8, y: 18 }, item: createBaseItemInstance(potion, stage + '-tonic') }],
@@ -73,6 +75,7 @@ export function openSanctum(game: GameState): GameState {
   const map = { ...floor.map, tiles, ...(descend && { exitPos: undefined, stairsDownPos: north }) };
   const visible = computeFov(map, game.player.pos, game.player.fovRadius);
   const opened = { ...floor, map, gateBossId: undefined, explored: mergeExplored(floor.explored, visible),
+    enemies: floor.enemies.filter(e => !e.isSummoned),
     relicPos: final ? { x: 9, y: 4 } : undefined };
   return { ...game, visible, relicCollected: Boolean(practice && !final), floors: game.floors.map(f => f === floor ? opened : f) };
 }

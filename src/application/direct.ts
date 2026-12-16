@@ -1,6 +1,7 @@
 import { exposed, groundHeight, type Ground } from '../engine/elevation.ts';
 import type { Coord } from '../engine/types.ts';
-import { bodyRadius, cell } from './motion.ts';
+import type { Stature } from '../engine/stature.ts';
+import { bodyRadius, cell, reachRadius } from './motion.ts';
 
 export type Direct =
   | { readonly kind: 'aim'; readonly attack: 'melee' | 'shoot'; readonly yaw: number; readonly pitch?: number | undefined }
@@ -42,7 +43,7 @@ export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: read
   return undefined;
 }
 
-interface Target { readonly lift?: number; readonly pos: Coord; readonly id: string }
+interface Target { readonly stature?: Stature | undefined; readonly lift?: number; readonly pos: Coord; readonly id: string }
 
 /** 근접 부채꼴과 원거리 선분에 몸체가 닿는 후보를 가까운 순으로 돌려준다. */
 export function contacts<T extends Target>(
@@ -53,10 +54,11 @@ export function contacts<T extends Target>(
   return candidates.flatMap(target => {
     const dx = target.pos.x - origin.x, dy = target.pos.y - origin.y;
     const distance = Math.hypot(dx, dy);
-    if (distance > shape.reach + bodyRadius + 1e-9) return [];
+    const radius = reachRadius(target.stature);
+    if (distance > shape.reach + radius + 1e-9) return [];
     if (ground) {
       const rise = (target.lift ?? 0) + groundHeight(ground, target.pos) - foot;
-      if (shape.halfAngle && Math.hypot(distance, rise) > shape.reach + bodyRadius) return [];
+      if (shape.halfAngle && Math.hypot(distance, rise) > shape.reach + radius) return [];
       if (!exposed(ground, origin, target.pos, 0.86 + (foot - groundHeight(ground, origin)), 1.29 + (target.lift ?? 0))) return [];
     }
     const along = dx * sin - dy * cos;
@@ -66,7 +68,7 @@ export function contacts<T extends Target>(
     const outside = Math.max(0, angle - shape.halfAngle);
     const nearest = Math.min(shape.reach, Math.max(0, distance * Math.cos(outside)));
     const gap = Math.hypot(distance * Math.cos(outside) - nearest, distance * Math.sin(outside));
-    if (gap > bodyRadius + (shape.halfAngle ? 0 : 0.12)) return [];
+    if (gap > radius + (shape.halfAngle ? 0 : 0.12)) return [];
     // 부채꼴의 가장 가까운 점이 몸체에 닿으면 그 접점까지의 벽을 검사한다.
     const bearing = yaw + Math.sign(lateral) * Math.min(angle, shape.halfAngle);
     const point = { x: origin.x + nearest * Math.sin(bearing), y: origin.y - nearest * Math.cos(bearing) };

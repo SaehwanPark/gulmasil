@@ -65,7 +65,8 @@ function spatialArea(view: View, skill: Skill, cursor?: Coord): Preview {
       .sort((a, b) => byDistance(a.pos, b.pos) || (a.id < b.id ? -1 : 1))
       : contacts(view.tiles, origin, yaw, sweep, list, view.ground, foot);
   const tiles = affected(cells).map(e => e.pos);
-  const targets = affected(view.visibleEnemies).slice(0, shape.shape === 'line_pierce' ? shape.maxTargets : undefined);
+  const bodies = view.visibleEnemies.filter(e => !e.stature || (e.lift ?? 0) <= 1.3);
+  const targets = affected(bodies).slice(0, shape.shape === 'line_pierce' ? shape.maxTargets : undefined);
   if (skill.target !== 'self' && !skillAllowsEmptyTile(skill) && !targets.length) return invalid('적이 필요합니다');
   return { skill, center, error: '', tiles, targets: targets.map(e => e.id), uncertain };
 }

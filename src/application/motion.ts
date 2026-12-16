@@ -1,3 +1,4 @@
+import { size, type Stature } from '../engine/stature.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { groundWaypoint, headroom } from './ground.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
@@ -8,6 +9,16 @@ import { sameCoord, type Coord, type GameEvent, type GameState } from '../engine
 /** 타일 중심 간격 1, 초당 10/3칸. 한 번에 반지름보다 짧게 전진한다. */
 export const motionMs = 10;
 export const bodyRadius = 0.25;
+
+export function reachRadius(stature?: Stature) {
+  return bodyRadius * (stature ? size[stature] : 1);
+}
+
+/** 거인의 발과 어깨 안으로 카메라가 파고들지 않게 한다. 단검도 정면에서 몸체에 닿는다. */
+export function separation(stature?: Stature) {
+  const margin = stature === 'heart' ? .6 : stature === 'shrine' ? .25 : 0;
+  return bodyRadius + reachRadius(stature) + margin;
+}
 
 export function cell(point: Coord): Coord {
   return { x: Math.round(point.x), y: Math.round(point.y) };
@@ -32,7 +43,7 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
     }
   }
   return !floor.enemies.some(e => e.hp > 0 && (sameCoord(e.pos, center) ||
-    Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < 2 * bodyRadius));
+    Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < separation(e.stature)));
 }
 
 /** 축별로 벽을 따라 미끄러진다. 대각선 속도는 직선과 동일하다. */
