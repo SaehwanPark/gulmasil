@@ -1,3 +1,4 @@
+import { identified, remember, type Sighting } from './sightings.ts';
 import { contact } from './contact.ts';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
@@ -48,6 +49,7 @@ export interface Hud {
   trail: ReturnType<typeof createExperimentalClock>['trail'];
   fixture: boolean;
   fieldSigns: boolean;
+  sightings: readonly Sighting[];
   atlasOpen: boolean;
   destination: Coord | undefined;
   packOpen: false | 'KeyI' | 'KeyK';
@@ -177,6 +179,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (code === 'KeyT') return pickTarget(view, yaw, 'shoot');
     return pickTarget(view, yaw, 'skill', view.skills[Number(code.slice(5)) - 1]?.id);
   }
+  let sightings: Sighting[] = [];
+  function updateSightings(deaths: readonly string[] = []) {
+    if (!fieldSigns || state.paused) return;
+    const seen = identified(view, { yaw, pitch, fov: settings.fov, aspect: canvas.clientWidth / canvas.clientHeight });
+    sightings = remember(sightings, seen, view.position, state.timeMs, deaths);
+  }
   function show() {
     const attacking = strike && state.timeMs < strike.ready ? strike : undefined;
     const enemy = attacking && 'aim' in attacking && attacking.aim && state.timeMs < attacking.impactAt
@@ -194,7 +202,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state.timeMs >= strike.impactAt && state.timeMs < strike.impactAt + 100);
     const hurt = !mix.off.includes('flash') && mix.level > 0.35 && !state.paused && view.status === 'playing'
       ? Math.max(0, (damageUntil - state.timeMs - 200) / 350) : 0;
-    publish({ view, atlasOpen: Boolean(atlas), destination, pin, guide, fieldSigns, trail: state.trail, failedSlot: failed && state.timeMs < failed.until ? failed.slot : undefined, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
+    publish({ view, sightings, atlasOpen: Boolean(atlas), destination, pin, guide, fieldSigns, trail: state.trail, failedSlot: failed && state.timeMs < failed.until ? failed.slot : undefined, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
   }
   function refresh(redraw = true) {
     const old = view;
@@ -211,6 +219,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (old.currentFloor !== view.currentFloor) {
       pin = undefined;
       destination = undefined;
+      sightings = [];
     }
     if (guidanceChanged(old, view)) guide = directions();
     strike = strikeAt(before, snapshot, strike, walks);
@@ -256,6 +265,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     const count = snapshot.eventCount - before.eventCount;
     const recent = view.recentEvents.slice(Math.max(0, view.recentEvents.length - count)).reverse();
+    updateSightings(recent.flatMap(e => e.type === 'actor_died' ? [e.actorId] : []));
     const incoming = recent.filter(e => e.type === 'attacked').filter(e => e.targetId === view.player.id);
     reactions = settings.reduced ? new Map() : trackReactions(old, view, reactions,
       new Set(incoming.map(event => event.attackerId)), state.timeMs);
@@ -422,7 +432,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       scene.invalidate();
     }
     if (selection && !tactical && (dx || dy)) cursor = undefined;
-    if (hadOutlines || view.outlines || selection || before !== heading(yaw) || oldTarget !== target(primary())?.enemy.id) show();
+    if (fieldSigns) updateSightings();
+    if (fieldSigns || hadOutlines || view.outlines || selection || before !== heading(yaw) || oldTarget !== target(primary())?.enemy.id) show();
   }
   function selectTile(point: Coord) {
     canvas.focus();
@@ -651,6 +662,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }
   const abort = new AbortController();
   const options = { signal: abort.signal };
+  window.addEventListener('resize', () => {
+    if (fieldSigns) { updateSightings(); show(); }
+  }, options);
   window.addEventListener('keydown', (event) => {
     if (view.lootChoice || event.target instanceof Element && event.target.closest('.options')) return;
     if (event.code === settings.keys.KeyM && (!fieldSigns || selection || lab)) return;
