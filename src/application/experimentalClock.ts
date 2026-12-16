@@ -123,7 +123,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25;
+  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   /** 플레이어가 확인한 원거리 명중 시각. 숨은 적의 생존·위치로 갱신하지 않는다. */
@@ -178,7 +178,7 @@ function entryGaze(game: GameState, first: boolean) {
   return { yaw, pitch };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 25): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 26): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -208,7 +208,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 25, gripEnabled = true) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 26, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
   if (isRoute(game.scenarioId)) return { ...createExperimentalClock(startRoute(game, pack, rules), rules), gripEnabled };

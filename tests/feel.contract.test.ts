@@ -95,11 +95,13 @@ it('추격 중 양발을 교대로 내딛고 정지·동작 감소 시 기본 �
 });
 
 it.each([
-  ['practice_10', 0, Math.PI, '벽에 막힘'],
-  ['practice_10', 1250, .66, '빗나감'],
-  ['practice_01', 2100, .35, '고블린 궁수 · 9 피해 · 처치 완료'],
-] as const)('즉발 사격의 공개 결과 %s %i ms는 한 번만 표시한다', (scenario, at, yaw, text) => {
-  const initial = startAdventure(createNewRun('battle-1', pack, undefined, scenario, 'goblin_archer'), pack);
+  ['practice_10', 0, Math.PI, '벽에 막힘', undefined],
+  ['practice_10', 1250, .66, '빗나감', undefined],
+  ['practice_01', 2100, .35, '고블린 궁수 · 9 피해 · 처치 완료', 25],
+  ['practice_01', 500, 0, '척후 졸개 · 9 피해 · 처치 완료', undefined],
+  ['practice_01', 2100, .35, '회랑 보병 · 9 피해', undefined],
+] as const)('즉발 사격의 공개 결과 %s %i ms는 한 번만 표시한다', (scenario, at, yaw, text, rules) => {
+  const initial = startAdventure(createNewRun('battle-1', pack, undefined, scenario, 'goblin_archer'), pack, rules);
   const walk = replayClock(initial, [{ command: 'steer', yaw: 0, at: 0 },
     { command: 'steer', yaw: null, at }, { command: 'look', at, yaw, pitch: -.06 }], pack);
   if (!walk.ok) throw new Error(walk.reason);

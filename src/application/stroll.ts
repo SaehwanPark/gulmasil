@@ -3,6 +3,7 @@ import { computeFov } from '../engine/fov.ts';
 import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
 import { awardXp, getCurrentFloorState } from '../engine/step.ts';
 import type { FloorState, GameEvent, GameState, TileKind } from '../engine/types.ts';
+import { garrison } from './garrisons.ts';
 import { buildFinale, raiseFort } from './heart.ts';
 import { buildHall, openHall } from './depths.ts';
 import { enterCourt } from './court.ts';
@@ -36,14 +37,17 @@ export function onward(floor: FloorState): FloorState {
 }
 
 export function startRoute(game: GameState, pack: ContentPack, rules: number): GameState {
+  const formations = rules >= 26 && fieldCompanies(game.scenarioId, rules);
   const first = enterStreet(game, pack, false);
   const floors = route(game.scenarioId).map(({ course, name }, index) => {
     const floor = course === 'bridge' ? getCurrentFloorState(first)
       : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, rules >= 22, fieldCompanies(game.scenarioId, rules) ? rules : 0))
-      : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true))
+      : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true, formations))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25);
-    return { ...floor, depth: index + 1, zoneName: name, explored: index ? floor.explored.map(row => row.map(() => false)) : floor.explored };
+    const field = formations ? garrison(floor, course, pack) : floor;
+    return { ...field, depth: index + 1, zoneName: name,
+      explored: index ? field.explored.map(row => row.map(() => false)) : field.explored };
   });
   const initial = floors[0];
   if (!initial) throw new Error('전장 누락 ' + game.scenarioId);
