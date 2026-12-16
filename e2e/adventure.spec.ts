@@ -98,7 +98,7 @@ for (const hero of ['ranger', 'pyromancer']) {
     await expect(page.locator('.aim')).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await page.keyboard.press(hero === 'ranger' ? 't' : '1');
+    await page.keyboard.press(hero === 'ranger' ? 't' : 'z');
     await page.clock.fastForward(280);
     await expect(page.locator('.aim')).toHaveText('준비 중');
     await expect(page.locator('.combat-target')).toContainText('고블린 궁수');
@@ -147,12 +147,12 @@ test('화염 작렬의 조준 취소, 지도 정지 예약 및 효과 시 비용
   await page.getByText('탐험 시작').waitFor();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
-  await page.keyboard.press('2');
+  await page.keyboard.press('x');
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.casting p')).toContainText('(8, 14)');
   await page.keyboard.press('Escape');
   await expect(page.locator('aside')).toContainText('MP 19');
-  await page.keyboard.press('2');
+  await page.keyboard.press('x');
   await page.keyboard.press('Tab');
   await page.keyboard.press('p');
   await page.getByRole('button', { name: '지도 8, 13', exact: true }).click();
@@ -209,7 +209,7 @@ test('철벽 방어가 확정되면 강화 이름과 잔여 틱을 표시한다'
   await page.getByText('탐험 시작').waitFor();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
-  await page.keyboard.press('2');
+  await page.keyboard.press('x');
   const stats = page.locator('aside dl');
   await expect(stats).toContainText(/수습생 검.*근접 공격8.*가죽 갑옷.*방어5/);
   const effects = page.getByRole('list', { name: '상태 효과' });
@@ -233,7 +233,7 @@ for (const hero of ['ranger', 'pyromancer']) {
     await page.keyboard.press('ArrowDown');
     await expect(page.locator('.aim')).toHaveCount(0);
     await page.keyboard.press('ArrowUp');
-    await page.keyboard.press(hero === 'ranger' ? 't' : '1');
+    await page.keyboard.press(hero === 'ranger' ? 't' : 'z');
     await page.clock.fastForward(150);
     await page.keyboard.press('ArrowRight');
     await page.clock.fastForward(150);

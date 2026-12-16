@@ -24,7 +24,7 @@ test('경사 너머의 적을 보며 광역 조준을 취소한다', async ({ pa
   await page.getByText('저장된 모험 · 일시 정지').waitFor();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
-  await page.keyboard.press('2');
+  await page.keyboard.press('x');
   await expect(page.locator('.casting p')).toBeVisible();
   await info.attach('경사', { body: await page.screenshot(), contentType: 'image/png' });
   await page.keyboard.press('Escape');

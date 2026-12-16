@@ -20,7 +20,7 @@ test('모험 가방에서 정지하고 물약을 예약해 재개 후 한 번만
   await expect(page.getByText(/한 행동 예약됨/)).toBeVisible();
   await page.keyboard.press('p');
   await page.clock.fastForward(200);
-  await page.getByText('I 가방').click();
+  await page.getByRole('button', { name: 'I 가방', exact: true }).click();
   await expect(pack).toContainText('가방 0/');
   await page.keyboard.press('Escape');
   await expect(page.getByText('탐험 계속')).toBeFocused();

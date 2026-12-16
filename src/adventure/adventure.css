@@ -152,3 +152,60 @@
 .crypt .march-map summary:focus-visible { outline: 2px solid #ffda93; }
 .crypt .march-map p { line-height: 1.55; margin: .4rem 0; }
 .crypt .field-choices { background: #14121bed; width: fit-content; margin: auto; padding: .5rem; border: 1px solid #a08960; }
+
+/* 물약 · 마우스 · 단축 기술은 색을 빼도 위치, 입력 이름과 상태로 구분한다. */
+.crypt footer { bottom: 1.4%; }
+.quickbar, .quickbar > div, .assign-grid, .belt-grid { display: grid; gap: 4px; }
+.quickbar {
+  width: min(98%, 72em);
+  margin: .45em auto;
+  grid-template-columns: 4fr 2.5fr 4fr;
+  gap: .8em;
+  align-items: end;
+}
+.quickbar > div, .belt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.quickbar > div:nth-child(2) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crypt .quickbar button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  margin: 0;
+  padding: .32em .1em;
+  min-width: 0;
+  min-height: 5em;
+  line-height: 1.35;
+  font-size: clamp(12px, 1.15vw, 1em);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.crypt .quickbar > div:nth-child(2) button { min-height: 5.6em; font-weight: 700; border-width: 2px; }
+.quickbar kbd { font: 700 .86em system-ui; letter-spacing: .03em; }
+.quickbar small { font-size: .88em; font-variant-numeric: tabular-nums; }
+.crypt .quickbar button:is(:hover,:focus-visible) small, .crypt .assign-grid button:is(:hover,:focus-visible) :is(b,small) { color: inherit; }
+.crypt footer .quickbar > div:first-child button.quick:not(:hover,:focus-visible) { background: linear-gradient(#253d42,#101c29); border-color: #7bc0c6; }
+.crypt footer .quickbar > div:last-child button.quick:not(:hover,:focus-visible) { background: linear-gradient(#322940,#171624); border-color: #b29acb; }
+.crypt footer .quickbar button.quick[data-empty=true]:not(:hover,:focus-visible) { color: #c6c4cd; border-style: dashed; border-width: 1px; background: #141520ed; }
+.crypt .quickbar button[data-failed=true] { outline: 2px solid #ff8065; }
+.crypt .field-controls button { font-size: .82em; padding: .28em .6em; margin: 1px; }
+.crypt .pack { box-sizing: border-box; }
+.pack .assign-grid { grid-template-columns: repeat(3, minmax(0,1fr)); margin: .55em 0; }
+.pack .assign-grid button { display: grid; gap: 2px; margin: 0; }
+.pack .choices button[aria-pressed=true] { background: #f2ce84; color: #19131c; }
+.pack .belt-grid label { padding: .4em; background: #1b323e; border-radius: 4px; }
+.pack .belt-grid select { display: block; color: #fff3d5; background: #141520; font: inherit; font-size: .9em; width: 100%; padding: .4em 0; }
+@media (max-width: 850px) {
+  .quickbar { gap: .35em; }
+  .crypt .field-controls button { padding: .25em .4em; }
+}
+@media (max-width: 680px) {
+  .quickbar { grid-template-columns: 4fr 3fr 4fr; align-items: stretch; }
+  .quickbar > div, .belt-grid, .pack .assign-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .quickbar > div:nth-child(2) { grid-template-columns: 1fr; }
+  .crypt .quickbar button { min-height: 0; font-size: 11px; padding: 2px 0; }
+  .crypt .quickbar > div:nth-child(2) button { min-height: 0; }
+  .crypt .field-controls button { padding: .15em .3em; }
+  .crypt .vitals { width: 32vw; }
+  .crypt header { max-width: 30vw; padding: .2em; font-size: .9em; }
+  .crypt .mini { width: 22vw; }
+  .crypt .loadout { grid-template-columns: auto 1fr; }
+}

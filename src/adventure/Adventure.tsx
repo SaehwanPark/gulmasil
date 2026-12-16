@@ -1,3 +1,4 @@
+import { QuickBar } from './QuickBar.tsx';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/index.ts';
@@ -186,7 +187,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
           {[
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],
             [key('KeyF'), '근접 공격'], [key('KeyT'), '활 사격'],
-            ['휠 / 우클릭', '기술 선택 / 사용'], ['숫자', '기술 단축키'], ['Tab', '조준 중 지도'],
+            ['1~4', '물약 사용'], [key('KeyQ') + ' / ' + key('KeyG'), '좌 / 우클릭 기술'],
+            [key('KeyZ') + key('KeyX') + key('KeyC') + key('KeyV'), '단축 기술'], ['Tab', '조준 중 지도'],
             [key('KeyE'), view.reforgeShards === null ? '장치 / 줍기 / 계단' : '장치 / 줍기 / 이동 / 대장간'], [key('KeyO'), '자동 탐색·줍기'],
             [key('KeyR'), '휴식'], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), '정지'],
             ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), '점프']] : []),
@@ -195,7 +197,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>화면 클릭으로 마우스 잠금 · Esc로 해제</p>
         <p>{view.scenarioName} · {view.currentNodeId ? '방문 ' + view.visitedNodeIds.length + '곳' : view.currentFloor + '/' + view.totalFloors + '층'} · 시드 {view.seed}<br/>{goal}</p>
         {hud.timeMs > 0 && <div>{view.skills.map((skill, index) => skill.aoe &&
-          <button key={skill.id} onClick={() => driver.current?.command('Digit' + (index + 1))}>{skill.name} 예약</button>)}</div>}
+          <button key={skill.id} onClick={() => driver.current?.command('Skill' + (index + 1))}>{skill.name} 예약</button>)}</div>}
         <div className="pause-actions">
           <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방{view.currentNodeId && '·관문'}</button>
           <button onClick={() => driver.current?.command('KeyK')}>{key('KeyK')} 기술</button>
@@ -228,17 +230,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
           <button autoFocus onClick={() => driver.current?.confirmTravel(portal.id)}>편도 이동 확정</button>
           <button onClick={() => driver.current?.command('Escape')}>취소 Esc</button>
         </div>}
+        {driver.current && <QuickBar hud={hud} driver={driver.current}/>}
+        <div className="field-controls">
         {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} 사격</button>}
-        {view.skills.map((skill, index) => <button className="quick" aria-current={hud.slot === index} key={skill.id} disabled={!skill.usableNow}
-          onClick={() => driver.current?.command('Digit' + (index + 1))}>
-          {hud.slot === index && '▶ '}{index + 1} {skill.name}
-          {skill.manaCost > 0 && ' · MP ' + skill.manaCost}
-          {skill.staminaCost > 0 && ' · ST ' + skill.staminaCost}
-          {!skill.usableNow && (skill.cooldownRemaining ? ' · 대기 ' + skill.cooldownRemaining + '틱' : ' · 자원 부족')}
-        </button>)}
-        {view.skills.length > 0 && <br/>}
         {controls.map(code => <button key={code} onClick={() => { canvas.current?.focus(); driver.current?.command(code); }}>
           {code === 'ArrowLeft' ? '↶' : code === 'ArrowRight' ? '↷' : key(code) + ' ' + labels[code]}</button>)}
+        </div>
       </footer>}
     </>}
   </main>;

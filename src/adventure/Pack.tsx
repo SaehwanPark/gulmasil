@@ -1,3 +1,4 @@
+import { Belt, Bindings } from './QuickBar.tsx';
 import { keyName } from './options.ts';
 import { lockReason } from './guidance.ts';
 import { MarchMap } from './MarchMap.tsx';
@@ -76,7 +77,8 @@ function Connections({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
                   {label}{pin === link.id && ' · 안내 중'}
                 </button>
                 : label}
-              {locked && ' · ' + locked}
+              <Bindings hud={hud} driver={driver}/>
+    {locked && ' · ' + locked}
             </div>;
           })}
         </div>
@@ -115,6 +117,7 @@ function SkillWindow({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
   const tier = view.pendingSkillChoices[0];
   const locked = view.skillLock;
   return <>
+    <Bindings hud={hud} driver={driver}/>
     {locked && <p role="status">{locked}</p>}
     {tier && <>
       <h2>Lv.{tier.level} 기술 학습</h2>
@@ -232,6 +235,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
       </button>)}
       {view.currentNodeId && <Routes view={view} driver={driver}/>}
       {encounter && <Encounter view={view} reserve onChoice={choiceId => driver.field({ type: 'interact', choiceId })}/>}
+      <Belt hud={hud} driver={driver}/>
       <h2>가방 {view.inventory.length}/{view.unlimitedInventory ? '무제한' : MAX_INVENTORY_SIZE}</h2>
       <p>장착 중 · {view.weapon?.name ?? '맨손'} / {view.armor?.name ?? '갑옷 없음'}</p>
       {view.itemsHere.length > 0 && <button onClick={driver.pickup}>줍기 예약 · {view.itemsHere.map(i => i.name).join(', ')}</button>}

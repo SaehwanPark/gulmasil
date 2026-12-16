@@ -40,7 +40,7 @@ test('세 지도에서 미확인 입구를 숨기고 조준 취소 후 시점으
   await expect(page.locator('canvas')).toBeFocused();
   await expect(page.getByRole('img', { name: /지도 10, 19/ })).toBeVisible();
   await expect(page.locator('.mini small')).toContainText('탐색');
-  await page.keyboard.press('2');
+  await page.keyboard.press('x');
   await expect(page.locator('.mini small')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '전술 지도 Tab' })).toBeVisible();
   await page.keyboard.press('Tab');
