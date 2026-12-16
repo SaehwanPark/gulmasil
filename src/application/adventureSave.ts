@@ -28,6 +28,7 @@ const timers = z.strictObject({
 const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
+    support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
     lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
@@ -96,6 +97,8 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
       entry.shaken && (!unit || entry.phase !== 'ready') ||
       entry.windup?.duration && !unit && !guardian || entry.windup?.mark && (!guardian && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
+    if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
+      entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
     if (entry.sighting) {
       const { pos, at } = entry.sighting;
       const tile = floor.map.tiles[pos.y]?.[pos.x];
@@ -160,6 +163,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
   if (game.floors.some(f => f.enemies.some(e => e.company && (!companies ||
     f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
+  if (parsed.data.rules < 27 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.support))) return undefined;
   if (clock.bolts?.some(b => {
     const tile = game.floors[game.currentFloor - 1]?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
