@@ -1,3 +1,4 @@
+import { initialLoadout, loadoutSchema, validLoadout } from './loadout.ts';
 import { clockRules } from './clockRules.ts';
 import { boltSchema, pointSchema } from './volley.ts';
 import { fieldCompanies } from './stroll.ts';
@@ -47,6 +48,7 @@ const pending = z.discriminatedUnion('kind', [
 ]);
 const outcome = z.strictObject({ outcome: z.enum(['resolved', 'hit', 'miss', 'interrupted']), timeMs: at });
 const snapshot = z.strictObject({
+  loadout: loadoutSchema.optional(),
   distantHitAt: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
@@ -222,9 +224,12 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     const floor = game.floors[depth - 1];
     return !floor?.explored[y]?.[x] || floor.map.tiles[y]?.[x] === 'wall';
   })) return undefined;
+  if (!clock.loadout && parsed.data.rules >= 28 || clock.queued?.intent.kind === 'potion') return undefined;
+  const loadout = clock.loadout ?? initialLoadout(game);
+  if (!validLoadout(loadout, game, content)) return undefined;
   const state: ExperimentalClockState = {
     ...(parsed.data.rules >= 15 && { gaze: { yaw, pitch } }),
-    ...clock, rules: parsed.data.rules, game, pendingAction: clock.pendingAction, queued: clock.queued, respawnTickAt: clock.respawnTickAt,
+    ...clock, loadout, rules: parsed.data.rules, game, pendingAction: clock.pendingAction, queued: clock.queued, respawnTickAt: clock.respawnTickAt,
     lastMeleeOutcome: clock.lastMeleeOutcome, lastRangedOutcome: clock.lastRangedOutcome,
   };
   return { state, yaw, pitch };
