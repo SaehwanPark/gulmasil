@@ -63,6 +63,16 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   await advance(300);
   await expect(page.locator('.prize')).toContainText('희귀 무기');
   await expect(page.locator('.elites')).toContainText('무기고 정예 대장');
+  await expect(page.locator('.prize')).toContainText('회랑 파수창');
+  await page.keyboard.up('w');
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: '전장 지도 보기' }).focus();
+  await page.keyboard.press('Enter');
+  const compare = page.locator('.survey-prize');
+  await expect(compare).toContainText('회랑 파수창');
+  await expect(compare).toContainText('근접 위력');
+  await page.keyboard.press('p');
+  await page.keyboard.down('w');
   await advance(300);
   await page.keyboard.up('w');
   await advance(400);

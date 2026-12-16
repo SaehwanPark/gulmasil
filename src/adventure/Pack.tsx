@@ -37,7 +37,7 @@ function meleeSummary(profile: Profile) {
   return `${styles[profile.style]} · 거리 ${profile.reach}칸 · 폭 ${degrees}° · 타격 ${profile.impactMs}ms · 주기 ${profile.cycleMs}ms`;
 }
 
-function Comparison({ view, item }: { view: View; item: ItemInstance }) {
+export function Comparison({ view, item }: { view: View; item: ItemInstance }) {
   const profiles = view.meleeProfiles;
   const next = profiles?.candidates.find(entry => entry.itemId === item.id);
   return <>

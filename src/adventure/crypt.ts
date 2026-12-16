@@ -17,7 +17,7 @@ import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
 import { enemyScale, eyeHeight } from '../application/projectile.ts';
 import { dangerTiles } from './threats.ts';
-import { ornaments, creature } from './ornaments.ts';
+import { ornaments, creature, prizeLight } from './ornaments.ts';
 import { createRig } from './rig.ts';
 import { castLight, pose, type Strike, type Mix } from './feel.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
@@ -298,10 +298,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const level = groundHeight(ground, item.pos);
       actor.position.set(x + offset, level + .026, z);
       if (item.rarity === 'rare') {
-        // 이미 시야에 들어온 장비만 기둥과 양쪽 빛으로 구분한다.
-        const light = item.kind === 'weapon' ? 0xffba47 : 0x83e4ff;
-        for (const side of [-1, 1]) box(x + offset + side * .24, .58, z, .035, 1.16, .035, light, true);
-        box(x + offset, 1.25, z, .14, .14, .14, light, true);
+        prizeLight(worldBox, x + offset, level, z, item.kind === 'weapon');
       }
       actor.scale.setScalar(stacked ? .62 : .84);
       const side = weaponShape(item) === 'bow' ? Math.PI / 2 : 0;

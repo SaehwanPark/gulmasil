@@ -347,9 +347,15 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const powers = { melee: observation.effectiveMeleePower, ranged: observation.effectiveRangedPower, spell: observation.effectiveSpellPower };
   const conquered = new Set(scenario?.graph?.nodes.flatMap(entry =>
     entry.citadelId && entry.grantsSealId && observation.collectedSeals.includes(entry.grantsSealId) ? [entry.citadelId] : []));
+  // 원경이나 지도 기억에만 있는 물건은 이름과 교체 결과, 근접 후보 모두에서 제외한다.
+  const visibleLoot = observation.visibleGroundItems.filter(({ pos }) => observation.visible[pos.y]?.[pos.x]);
+  const graded = state.rules >= 31 && fieldCompanies(state.game.scenarioId, state.rules);
+  const assess = (item: ItemInstance) => graded && state.rules >= 36 && item.rarity === 'rare' &&
+    (item.kind === 'weapon' || item.kind === 'armor');
   const previewItems = [
     ...(observation.forgeHere?.offers.flatMap(offer => offer.choices) ?? []),
     ...observation.player.inventory, ...observation.itemsHere,
+    ...visibleLoot.flatMap(({ pos, item }) => assess(item) && !sameCoord(pos, observation.player.pos) ? [item] : []),
     ...(observation.shopHere?.stock.map(entry => entry.item) ?? []),
     ...(observation.pendingBossReward?.choices ?? []),
   ];
@@ -485,9 +491,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       armor: observation.player.equippedArmor,
       level: observation.player.level,
       equipmentPreviews: observation.equipmentPreviews.filter(item => previewIds.has(item.itemId)),
-      loot: observation.visibleGroundItems.filter(({ pos }) => observation.visible[pos.y]?.[pos.x])
-        .map(({ item, pos }) => ({ pos, kind: item.kind, defId: item.defId, weaponType: item.weaponType, armorWeight: item.armorWeight,
-          ...(state.rules >= 31 && fieldCompanies(state.game.scenarioId, state.rules) && { rarity: item.rarity }) })),
+      loot: visibleLoot.map(({ item, pos }) => ({
+        pos, kind: item.kind, defId: item.defId, weaponType: item.weaponType, armorWeight: item.armorWeight,
+        ...(graded && { rarity: item.rarity }), ...(assess(item) && { prize: item }),
+      })),
       encounters: observation.visibleEncounters.map(entry => entry.pos),
       shop: observation.visibleShop?.pos,
       gold: observation.gold,

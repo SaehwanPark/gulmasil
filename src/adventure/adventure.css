@@ -234,6 +234,16 @@
   position: static;
   display: block;
   width: 100%;
-  height: min(44dvh, 25em);
+  height: auto;
+  max-height: min(44dvh, 25em);
   margin: .35em auto;
 }
+
+.crypt .mini .prize { color: #ffdb91; background: #2c2115f2; word-break: keep-all; }
+.crypt .mini .prize[data-kind="armor"] { color: #a9edff; background: #142935f2; }
+.crypt .mini .prize b { display: block; color: #fff6df; }
+.crypt .survey-prize { border-block-start: 1px solid #81715a; padding: .6em 0; }
+.crypt .survey-prize .item-presentation-badges { justify-content: center; }
+.crypt .survey-prize .item-presentation-summary { color: #d5ede5; }
+.crypt .survey-prize b { color: #ffe0a1; }
+.crypt .survey-prize p { margin: .25em 0; }

@@ -3,6 +3,24 @@ import { traits } from './threats.ts';
 
 type Block = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit?: boolean, local?: boolean) => void;
 
+/** 시야에 들어온 장비의 빛은 두 번째 턱에서도 보이게 한다. 별의 높이는 충돌·가시성 판정에 쓰지 않는다. */
+export function prizeLight(box: Block, x: number, level: number, z: number, weapon: boolean) {
+  const color = weapon ? 0xffba47 : 0x83e4ff;
+  const core = weapon ? 0xfff5c0 : 0xe2fffc;
+  for (const side of [-1, 1]) {
+    box(x + side * .23, level + .6, z, .026, 1.2, .026, color, true);
+    box(x, level + .04, z + side * .23, .48, .025, .03, color, true);
+    box(x + side * .23, level + .04, z, .03, .025, .48, color, true);
+    for (let i = 0; i < 3; i++) {
+      box(x + side * (.19 - .05 * i), level + 1.34 + i * .21, z, .036, .09, .036, color, true);
+    }
+  }
+  box(x, level + 2.04, z, .2, .032, .03, color, true);
+  box(x, level + 2.04, z, .03, .032, .2, color, true);
+  box(x, level + 2.04, z, .035, .28, .035, color, true);
+  box(x, level + 2.04, z, .087, .087, .087, core, true);
+}
+
 /** 장식은 모델 기준 좌표이며 실제 위치·점유와 독립이다. */
 export function ornaments(box: Block, enemy: View['visibleEnemies'][number], time: number, preparing: boolean) {
   const { eliteTrait: trait, silhouette, phase, regeneration } = enemy;

@@ -1,6 +1,6 @@
 import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
-import { FieldMap } from './FieldMap.tsx';
+import { FieldMap, returnLane } from './FieldMap.tsx';
 import { QuickBar } from './QuickBar.tsx';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
@@ -110,8 +110,9 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud
     </svg>
     {view.sneakHeld && <small className="sneaking">{view.sneaking ? '잠행 중' : '잠행 중단'}</small>}
     <Awareness view={view} facing={facing}/>
-    {!aiming && rare && <small className="prize">
+    {!aiming && rare && <small className="prize" data-kind={rare.kind}>
       {relativeArrow(view.position, rare.pos, facing)} 희귀 {rare.kind === 'weapon' ? '무기' : '방어구'} · 선택
+      {rare.prize && <b>{rare.prize.name}</b>}
     </small>}
     {fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
     {hint && <small>{hint.step ? compass[(Math.round(angle / 45) + 8) % 8] : keyName(settings, 'KeyI')} · {hint.label}</small>}
@@ -152,6 +153,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const view = hud?.view;
   const player = view?.player;
   const goal = view && objective(view, view.rules >= 26 && (Boolean(practice) || scenario === 'hell_stroll'));
+  const tip = view?.loot.some(item => item.prize) ? key('KeyP') + ' → 전장 지도에서 장비 비교' : hud && returnLane(hud);
   const prompt = view && interaction(view).label;
   const encounter = view?.encounterHere;
   const portal = view?.portalHere;
@@ -250,7 +252,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         {view.isHub && view.ground && <div>서쪽 상점 · 동쪽 대장간{view.forgeSpent && ' (제작 완료)'} · 정복 {view.collectedSeals.length}/7 · 마왕의 성 {view.collectedSeals.length >= (view.requiredSeals ?? 4) ? '개방' : '잠김'} · {key('KeyE')} {prompt} · Esc 닫기</div>}
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyK') + ' 기술 학습 가능 · '}{hud.note || (!prompt && (ledgeHint(view, hud.facing, hud.settings.jump) ?? goal))}
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyK') + ' 기술 학습 가능 · '}{hud.note || (!prompt && (ledgeHint(view, hud.facing, hud.settings.jump) ?? tip ?? goal))}
           {!hud.choosing && prompt && !(view.isHub && view.ground) && <>
             {hud.note && ' · '}{key('KeyE')} {prompt}
             {encounter && <small> · {encounter.description}</small>}

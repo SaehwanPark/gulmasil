@@ -51,8 +51,12 @@ it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s는 두 보관소의 경�
     const { field, initial, until, plan, prize } = practice(hero, gear);
     const view = (s: ExperimentalClockState) => observeExperimentalClock(s, pack).observation;
     expect(view(initial).loot.some(i => i.rarity === 'rare')).toBe(false);
+    const preview = (state: ExperimentalClockState) => view(state).equipmentPreviews.find(p => p.itemId === prize.item.id);
+    expect(preview(initial)).toBeUndefined();
     const ledge = until(plan.edge);
-    expect(view(ledge).loot.some(i => i.rarity === 'rare')).toBe(true);
+    const known = view(ledge).loot.find(i => i.rarity === 'rare');
+    expect(known?.prize).toEqual(prize.item);
+    expect(preview(ledge)?.slot).toBe(gear);
     const officer = view(ledge).visibleEnemies.find(e => e.rank === 'captain');
     expect(officer?.tier).toBe(gear === 'armor' ? 'boss' : 'elite');
     expect(view(ledge).gateSealed).toBe(false);
@@ -100,4 +104,19 @@ it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s의 연속 전장에서 �
   const prior = decodeAdventure(encodeAdventure(startAdventure(game, pack, 35)), pack);
   if (!prior) throw new Error('규칙 35 복원 실패');
   expect(rewards(prior.state)).toEqual(sets.map(() => sets[1]));
+});
+
+it('장비를 남기고 돌아오면 지도 기억에 바닥만 남고 교체 후보도 사라진다', () => {
+  const { plan, until, prize } = practice('orc', 'weapon');
+  const at = plan.edge;
+  const retreat = play(until(at),
+    { command: 'look', at, yaw: Math.PI, pitch: 0 }, { command: 'steer', at, yaw: Math.PI },
+    { command: 'look', at: at + 300, yaw: Math.PI / 2, pitch: 0 },
+    { command: 'steer', at: at + 300, yaw: Math.PI / 2 }, { command: 'advance', at: at + 3900 });
+  const view = observeExperimentalClock(retreat, pack).observation;
+  expect(getCurrentFloorState(retreat.game).groundItems).toContainEqual(prize);
+  expect(view.tiles[prize.pos.y]?.[prize.pos.x]).toBe('floor');
+  expect(view.loot.some(i => i.prize?.id === prize.item.id)).toBe(false);
+  expect(view.equipmentPreviews.some(p => p.itemId === prize.item.id)).toBe(false);
+  expect(view.meleeProfiles?.candidates.some(p => p.itemId === prize.item.id)).toBe(false);
 });
