@@ -9,7 +9,9 @@ export function ornaments(box: Block, enemy: View['visibleEnemies'][number], tim
   const cycle = time / 850;
   if (enemy.rank === 'captain') {
     box(.27, 1, -.18, .045, 1.13, .045, 0xffdb7e, true, true);
-    box(.44, 1.44, -.18, .34, .24, .055, 0xe33432, true, true);
+    const golden = enemy.tier === 'boss';
+    box(.44, 1.44, -.18, .34, .24, .055, golden ? 0xffae24 : 0xe33432, true, true);
+    if (golden) box(.42, 1.18, -.18, .3, .16, .055, 0xffae24, true, true);
     box(.44, 1.44, -.14, .07, .13, .025, 0xffefbf, true, true);
     for (const side of [-1, 1]) box(.28 * side, .85, 0, .23, .22, .42, 0xe8ad47, false, true);
   }

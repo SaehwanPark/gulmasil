@@ -1,3 +1,4 @@
+import { raidInputs } from './raid.ts';
 import { z } from 'zod';
 import { sneakScale } from '../../src/application/awareness.ts';
 import type { ContentPack } from '../../src/content/schema.ts';
@@ -7,7 +8,7 @@ import { replayClock } from '../../src/application/clockReplay.ts';
 import { hero } from './policy.ts';
 import { challenge } from './duel.ts';
 
-export const journey = z.enum(['standard', 'bonus', 'skip', 'hazard']);
+export const journey = z.enum(['standard', 'bonus', 'skip', 'hazard', 'armory', 'vault']);
 export const route = z.union([journey, z.enum(['practice_07', 'practice_08', 'practice_10'])]);
 export const aim = z.enum(['body', 'core']);
 export const movement = z.enum(['instant', 'turn', 'clear', 'sneak']);
@@ -140,7 +141,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       // 아래 수치는 사후 대조용이다. 경로 선택과 조준은 읽지 않는다.
       xp: state.game.player.xp, remaining: state.game.floors[v.currentFloor - 1]?.enemies.length };
   }
-  type Step = [number, number, boolean?] | 'pickup' | 'train' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
+  type Step = [number, number, boolean?] | 'pickup' | 'train' | 'raid' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
   function perform(step: Step) {
     if (typeof step !== 'string') {
       if (state.game.currentFloor !== 2) return walk(...step);
@@ -150,6 +151,21 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     }
     const { timeMs: at, observation: v } = observe();
     if (step === 'guard' || step === 'heart') return fight(step === 'guard' ? 2 : 4);
+    if (step === 'raid') {
+      const field = initial.game.floors[v.currentFloor - 1];
+      const kind = route === 'armory' ? 'weapon' : 'armor';
+      const prize = field?.groundItems.find(e => e.item.kind === kind && e.item.rarity === 'rare');
+      if (!field || !prize) throw new Interrupted('unsupported', '보관소 위치 없음');
+      const plan = raidInputs(at, field.map.startPos, prize.pos);
+      command(...plan.inputs);
+      const after = observe().observation;
+      damage += Math.max(0, v.player.hp - after.player.hp);
+      if (after.status !== 'playing') return false;
+      if (after[kind]?.id !== prize.item.id || Math.hypot(after.position.x - v.position.x, after.position.y - v.position.y) > .15) {
+        throw new Interrupted('stalled', '보관소 탈취 또는 귀환 정체');
+      }
+      return true;
+    }
     if (step === 'train') {
       if (route === 'skip') return true;
       const skillId = v.pendingSkillChoices[0]?.choices[0]?.id;
@@ -168,9 +184,10 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   const detour: Step[] = route === 'bonus' ? [[18, 3], [3, 3], [12, 3]] : [[18, 2]];
   const returnPath: Step[] = route === 'hazard' ? [[9, 10]] : [[9, 19]];
   if (route === 'hazard') for (let i = 0; i < 10; i++) returnPath.push([14, 10], [4, 10]);
+  const raid: Step[] = route === 'armory' || route === 'vault' ? ['raid'] : [];
   const floors: Step[][] = practice ? [route === 'practice_10' ? ['heart', 'pickup', ...returnPath] : ['guard']] : [
     [[5, 20], [5, 13], [4, 13], [4, 7], [9, 7], 'pickup', [9, 2]],
-    ['train', [12, 22], [22, 22], [22, 4], [18, 4], 'pickup', ...detour, [12, 2]],
+    ['train', ...raid, [12, 22], [22, 22], [22, 4], [18, 4], 'pickup', ...detour, [12, 2]],
     [[9, 12], 'cell_bolt', [9, 16], [4, 16], [4, 12], 'cell_bolt', [4, 6], [9, 6], [9, 2]],
     [[4, 20], [4, 3], [9, 3], 'pickup', [4, 3], [4, 20], [9, 20]],
     [[4, 19], [4, 12], 'mine_winch', [4, 5, true], [9, 5], [9, 2]],

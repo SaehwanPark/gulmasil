@@ -50,3 +50,25 @@ export function guidanceChanged(a: View, b: View) {
     a.gateSealed !== b.gateSealed || a.collectedSeals.length !== b.collectedSeals.length ||
     a.visibleEnemies.length !== b.visibleEnemies.length || a.visibleTelegraphs.length !== b.visibleTelegraphs.length;
 }
+
+/** 시야 안의 높은 모서리만 표시한다. 점유·천장·도약 시점에 따른 진입 가능 여부는 엔진이 판정한다. */
+export function brassRim(view: View, x: number, y: number, dx: number, dy: number) {
+  if (!view.visible[y]?.[x] || view.tiles[y]?.[x] !== 'floor' || view.tiles[y + dy]?.[x + dx] !== 'floor') return false;
+  const near = view.ground?.[y + dy]?.[x + dx], high = view.ground?.[y]?.[x];
+  if (!near || !high) return false;
+  const rise = high.level - near.level;
+  return rise > .25 && rise <= 1.1;
+}
+
+/** 정면의 두 단에 집중할 때는 먼 목표 대신 현재 지정한 도약 키를 알려 준다. */
+export function ledgeHint(view: View, facing: number, key: string) {
+  if (view.rules < 31 || !view.jumpEnabled || view.grip || view.verticalSpeed !== undefined || facing % 2) return;
+  const dx = Math.round(Math.sin(facing * Math.PI / 4)), dy = -Math.round(Math.cos(facing * Math.PI / 4));
+  let { x, y } = view.player.pos;
+  for (let i = 0; i < 4; i++) {
+    x += dx;
+    y += dy;
+    if (!view.visible[y]?.[x] || view.tiles[y]?.[x] !== 'floor') return;
+    if (brassRim(view, x, y, -dx, -dy)) return '황동 턱 · ' + key.replace(/^Key/, '') + ' 점프 · 높은 턱은 길게 누르기';
+  }
+}
