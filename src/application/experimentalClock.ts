@@ -1,3 +1,4 @@
+import { bearing, directional, guardYaw, investigate, profile, sampleMs, watch } from './sentry.ts';
 import { attackSound, makeSound, perceive, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
 import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
 import { currentClockRules, type ClockRules } from './clockRules.ts';
@@ -557,6 +558,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const windup = schedule?.windup;
         const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup) } : undefined;
         return {
+          ...(directional(state) && { facing: windup?.yaw ?? schedule?.facing ?? guardYaw(floor.map, enemy) }),
           ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
             recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike) }),
           ...(state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
@@ -1078,7 +1080,8 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(entry => ({
       ...entry, at: entry.at + elapsed,
-      sighting: entry.sighting && { ...entry.sighting, at: entry.sighting.at + elapsed },
+      sighting: entry.sighting && { ...entry.sighting, at: entry.sighting.at + elapsed,
+        ...(entry.sighting.lostAt !== undefined && { lostAt: entry.sighting.lostAt + elapsed }) },
       ...(entry.sound && { sound: { ...entry.sound, at: entry.sound.at + elapsed } }),
       ...(entry.notice && { notice: { ...entry.notice, at: entry.notice.at + elapsed } }),
     })),
@@ -1093,22 +1096,33 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
 /** 피격을 본 가까운 동료에게만 공격 당시의 출발 칸을 전한다. 이후 위치는 추적하지 않는다. */
 function alertWitnesses(state: ExperimentalClockState, events: readonly GameEvent[]) {
   const floor = getCurrentFloorState(state.game);
+  const directed = directional(state);
+  const struck = new Set(events.flatMap(e => e.type === 'attacked' && e.attackerId === state.game.player.id ? [e.targetId] : []));
   const hits = events.flatMap(event => {
     if (event.type !== 'attacked' || event.attackerId !== state.game.player.id) return [];
     const target = floor.enemies.find(enemy => enemy.id === event.targetId);
     return target && !state.game.visible[target.pos.y]?.[target.pos.x] ? [enemyCenter(state, target)] : [];
   });
-  if (!hits.length) return state;
+  if (!hits.length && !(directed && struck.size)) return state;
   const sighting: Sighting = { impact: true, at: state.timeMs, pos: cell(playerCenter(state)) };
   const enemies = state.enemies.map(entry => {
     const actor = floor.enemies.find(enemy => enemy.id === entry.id);
     if (!actor) return entry;
     const center = enemyCenter(state, actor);
+    if (directed && struck.has(entry.id)) {
+      const origin = playerCenter(state);
+      const facing = entry.windup?.yaw ?? bearing(center, origin);
+      const close = Math.hypot(origin.x - center.x, origin.y - center.y) <= actor.fovRadius * profile(actor).range &&
+        clearPath(floor.map.tiles, center, origin) && exposed(floor.map.ground, center, origin,
+          eyeHeight + liftOf(state, actor), 1.29 + (state.air ? state.air.foot - groundHeight(floor.map.ground, origin) : 0));
+      return { ...entry, facing, sighting: close ? { at: state.timeMs, pos: sighting.pos } : sighting,
+        support: undefined, sound: undefined, notice: undefined };
+    }
     const saw = hits.some(hit => Math.hypot(hit.x - center.x, hit.y - center.y) <= 3 &&
       clearPath(floor.map.tiles, center, hit) && exposed(floor.map.ground, center, hit));
     return saw ? { ...entry, sighting, sound: undefined, notice: undefined } : entry;
   });
-  return { ...state, enemies, distantHitAt: state.timeMs };
+  return { ...state, enemies, ...(hits.length && { distantHitAt: state.timeMs }) };
 }
 
 function recordStep(before: ExperimentalClockState, after: ExperimentalClockState, content: ContentPack) {
@@ -1240,7 +1254,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     game = { ...openSanctum(fracture(settled.state, content)), eventLog: [...game.eventLog, ...settled.events] };
   }
   return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
-    ...(state.rules >= 17 && pending.kind === 'ranged' ? alertWitnesses(cleared, result.events) : cleared),
+    ...(state.rules >= 17 && pending.kind === 'ranged' || directional(state) && pending.kind === 'melee' ? alertWitnesses(cleared, result.events) : cleared),
     ...(ring && state.trail && { trail: state.trail.filter(p => p.depth !== game.currentFloor || floor.explored[p.y]?.[p.x]) }),
     loadout: syncLoadout(state.loadout, state.game, game),
     position: pending.kind === 'move' ? undefined : state.position,
@@ -1256,11 +1270,25 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   })));
 }
 
-/** 적의 준비·효과 시각에만 갱신한다. 가려진 동안에는 마지막으로 본 칸만 추적한다. */
-function observePrey(state: ExperimentalClockState, enemy: GameState['player'], memory: Awareness): Awareness {
+/** 100ms마다 노출을 한 번만 적립한다. 동시각 이동과 공격 뒤의 재확인은 누적 시간을 늘리지 않는다. */
+function sampleWatches(state: ExperimentalClockState): ExperimentalClockState {
+  const actors = getCurrentFloorState(state.game).enemies;
+  const player = playerCenter(state);
+  const enemies = state.enemies.map((entry, index) => {
+    const actor = actors[index]?.id === entry.id ? actors[index] : actors.find(e => e.id === entry.id);
+    if (!actor || actor.pendingTelegraph) return entry;
+    const { facing, notice, sighting, sound } = watch(state, actor, entry, player, enemyCenter(state, actor, entry), sampleMs);
+    return { ...entry, facing, notice, sighting, sound };
+  });
+  return { ...state, enemies };
+}
+
+/** 공격 직전의 시야를 다시 확인한다. 규칙 36까지는 준비·효과 시각에만 갱신한다. */
+function observePrey(state: ExperimentalClockState, enemy: GameState['player'], memory: EnemySchedule): Awareness {
   if (state.rules < 7) return {};
   const player = playerCenter(state);
-  const center = enemyCenter(state, enemy);
+  const center = enemyCenter(state, enemy, memory);
+  if (directional(state)) return watch(state, enemy, memory, player, center, 0);
   const { tiles, ground } = getCurrentFloorState(state.game).map;
   const lift = state.air ? state.air.foot - groundHeight(ground, player) : 0;
   const visible = Math.hypot(player.x - center.x, player.y - center.y) <= enemy.fovRadius &&
@@ -1347,16 +1375,17 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
 }
 
 function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, actor: GameState['player'] | undefined,
-  { sighting, notice, sound }: Awareness, content: ContentPack): EnemySchedule {
-  const sees = sighting && !sighting.impact && sighting.at === state.timeMs;
+  { sighting, notice, sound, facing }: Awareness, content: ContentPack): EnemySchedule {
+  const sees = sighting && !sighting.impact && sighting.lostAt === undefined && sighting.at === state.timeMs;
   const rank = actor?.company?.rank;
   const support = schedule.support;
   const joining = support && actor && !sighting && support.until > state.timeMs && !sameCoord(support.pos, actor.pos) &&
     state.enemies.some(e => e.id === schedule.commander && e.rallyAt !== undefined) &&
     !getCurrentFloorState(state.game).enemies.some(e => sameCoord(e.pos, support.pos));
-  const rallyAt = rank === 'captain' && sighting && (state.rules < 27 || !sighting.impact) ? schedule.rallyAt ?? state.timeMs : undefined;
+  const rallyAt = rank === 'captain' && sighting && sighting.lostAt === undefined &&
+    (state.rules < 27 || !sighting.impact) ? schedule.rallyAt ?? state.timeMs : undefined;
   const leader = actor && sees ? officer(state, actor) : undefined;
-  const common = { id: schedule.id, sighting, ...(notice && { notice }), ...(sound && !joining && { sound }), ...(rallyAt !== undefined && { rallyAt }),
+  const common = { id: schedule.id, sighting, ...(facing !== undefined && { facing }), ...(notice && { notice }), ...(sound && !joining && { sound }), ...(rallyAt !== undefined && { rallyAt }),
     ...(leader && { commander: leader.id }), ...(joining && { support, commander: schedule.commander }) };
   if (schedule.phase === 'impact') {
     const lastStrike = schedule.windup?.strike ?? schedule.lastStrike;
@@ -1413,11 +1442,15 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
     : undefined;
   const entry = state.enemies.find(entry => entry.id === id);
   const seen = entry?.sighting;
-  const goal = entry?.support?.pos ?? entry?.sound?.pos ?? formationGoal(state, actor, seen?.pos);
+  const search = entry && directional(state) ? investigate(entry, actor, getCurrentFloorState(state.game).map, state.timeMs) : undefined;
+  const goal = entry?.support?.pos ?? entry?.sound?.pos ?? search ?? formationGoal(state, actor, seen?.pos) ??
+    (directional(state) && actor.company && !sameCoord(actor.pos, actor.company.home) ? actor.company.home : undefined);
   // 격자 사거리 안에서도 높이나 실거리 때문에 쏠 수 없으면 다음 사선으로 전진한다.
   const reposition = state.rules >= 27 && actor.company?.rank === 'bow' && direct === 'approach' &&
-    seen?.at === state.timeMs && !seen.impact && !prepareEnemy(state, id, content);
-  const sight = state.rules >= 7 ? { visible: !reposition && !seen?.impact && seen?.at === state.timeMs && goal === seen.pos, target: goal } : undefined;
+    seen?.at === state.timeMs && !seen.impact && seen.lostAt === undefined && !prepareEnemy(state, id, content);
+  const sight = state.rules >= 7 ? {
+    visible: !reposition && seen?.at === state.timeMs && !seen.impact && seen.lostAt === undefined && goal === seen.pos, target: goal,
+  } : undefined;
   const navigation = state.rules >= 6 ? {
     sight, route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
   } : undefined;
@@ -1600,6 +1633,7 @@ function nextEvent(state: ExperimentalClockState) {
       next = { at, priority, id };
     }
   }
+  if (directional(state)) consider(state.timeMs + sampleMs - state.timeMs % sampleMs, -1);
   for (const timer of state.statusTicks) consider(timer.at, 0);
   for (const timer of state.cooldownTicks) consider(timer.at, 0);
   consider(state.air?.at ?? state.steering?.at, 2);
@@ -1621,7 +1655,7 @@ function nextEvent(state: ExperimentalClockState) {
   return next;
 }
 
-/** 논리 시각을 정수 ms로만 전진한다. 같은 시각은 플레이어 틱, 적 틱, 이동, 플레이어 효과, 예고, 적 효과, 적 준비, 재출현, 예약 입력, 기본 공격 반복 순이며 각 단계는 ID 순이다. */
+/** 논리 시각을 정수 ms로만 전진한다. 같은 시각은 직전 구간의 노출, 플레이어 틱, 적 틱, 이동, 플레이어 효과, 예고, 적 효과, 적 준비, 재출현, 예약 입력, 기본 공격 반복 순이며 각 단계는 ID 순이다. */
 export function advanceExperimentalClock(
   initial: ExperimentalClockState,
   targetMs: number,
@@ -1639,7 +1673,9 @@ export function advanceExperimentalClock(
     const wasAirborne = state.air;
     state = { ...state, timeMs: next.at };
     const before = state;
-    if (next.priority === 0) {
+    if (next.priority === -1) {
+      state = sampleWatches(state);
+    } else if (next.priority === 0) {
       state = applyPlayerTick(state, content);
     } else if (next.priority === 1) {
       state = applyEnemyTick(state, next.id, content);
@@ -1667,7 +1703,7 @@ export function advanceExperimentalClock(
       const { sighting } = replacement;
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
       if (state.rules >= 27 && actor && replacement.rallyAt !== undefined && schedule.rallyAt === undefined &&
-        sighting && !sighting.impact && sighting.at === state.timeMs) {
+        sighting && !sighting.impact && sighting.lostAt === undefined && sighting.at === state.timeMs) {
         state = rally(state, actor, sighting.pos, (ally, pos) => Boolean(pursuit(state, ally, pos, false)));
       }
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);

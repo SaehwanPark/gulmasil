@@ -1,3 +1,4 @@
+import type { ClockRules } from './clockRules.ts';
 import type { ContentPack } from '../content/schema.ts';
 import type { full } from '../content/stroll.ts';
 import type { Company } from '../engine/company.ts';
@@ -14,7 +15,7 @@ type Patrol = readonly [band: string, sight: number, ...posts: Post[]];
  * 첫 부대에 기존 경비가 합류한다. 시장 동쪽 보병만 상단에 배속한다.
  * 구역별 시야를 제한해 이웃 전투를 분리하고, 부대마다 공격은 둘까지만 준비한다.
  */
-const patrols: Partial<Record<Course, readonly Patrol[]>> = {
+const posts = (watches: boolean): Partial<Record<Course, readonly Patrol[]>> => ({
   bridge: [
     ['approach', 6, ['scout', 9, 14], ['scout', 9, 13], ['scout', 9, 12], ['soldier', 10, 12]],
     ['bastion', 4, ['scout', 15, 16], ['shield', 16, 14], ['bow', 15, 11], ['scout', 16, 12]],
@@ -33,7 +34,8 @@ const patrols: Partial<Record<Course, readonly Patrol[]>> = {
     ['arcade', 4, ['bow', 1, 11], ['hex', 1, 7], ['bow', 1, 16]],
   ],
   mine: [
-    ['shaft', 4, ['hex', 8, 8], ['scout', 10, 8], ['scout', 11, 9], ['shield', 8, 7]],
+    // 방패병이 서쪽으로 돌아오는 지름길 대신 동쪽 결정을 지킨다.
+    ['shaft', 4, ['hex', 8, 8], ['scout', 10, 8], ['scout', 11, 9], ['shield', watches ? 10 : 8, 7]],
     ['winch', 4, ['scout', 3, 8], ['scout', 4, 8], ['soldier', 4, 7], ['bow', 2, 6]],
     ['crystal', 4, ['bow', 12, 10], ['scout', 12, 9]],
     ['pit', 5, ['captain', 16, 12], ['bow', 16, 10], ['scout', 14, 12], ['shield', 15, 13]],
@@ -59,11 +61,15 @@ const patrols: Partial<Record<Course, readonly Patrol[]>> = {
   ],
   fort: [
     ['north', 5, ['captain', 10, 4], ['bow', 13, 3], ['shield', 11, 5], ['scout', 8, 4], ['scout', 7, 3]],
-    ['west', 4, ['scout', 2, 14], ['scout', 2, 13], ['shield', 1, 12], ['bow', 2, 8], ['hex', 1, 10]],
+    // 열린 회랑을 끝까지 따라오는 척후를 남서쪽으로 물려 두 장치 사이에 퇴로를 둔다.
+    ['west', 4, ['scout', watches ? 1 : 2, watches ? 16 : 14], ['scout', watches ? 1 : 2, watches ? 15 : 13], ['shield', 1, 12], ['bow', 2, 8], ['hex', 1, 10]],
     ['east', 4, ['captain', 17, 9], ['scout', 16, 10], ['shield', 16, 12], ['bow', 17, 11], ['scout', 15, 9]],
     ['roof', 5, ['bow', 7, 7], ['hex', 11, 7], ['scout', 10, 7], ['scout', 8, 7]],
   ],
-};
+});
+
+const patrols = posts(false);
+const guarded = posts(true);
 
 /** 7·8층 수호자 뒤쪽 서고와 무기고. 중앙 출구에서는 보급도 장비 교체도 강제하지 않는다. */
 function supplies(floor: FloorState, course: Course, pack: ContentPack, hero: string) {
@@ -80,8 +86,8 @@ function supplies(floor: FloorState, course: Course, pack: ContentPack, hero: st
 }
 
 /** 시드별 경비의 가로 위치를 보존하고, 목표·보급·출구를 점유한 배치나 중복 ID를 거부한다. */
-export function garrison(floor: FloorState, course: Course, pack: ContentPack, hero: string, forward = false): FloorState {
-  const bands = patrols[course];
+export function garrison(floor: FloorState, course: Course, pack: ContentPack, hero: string, rules: ClockRules): FloorState {
+  const bands = rules >= 37 ? guarded[course] : patrols[course];
   const home = bands?.[0];
   if (!home) return floor;
   const { map } = floor;
@@ -90,7 +96,7 @@ export function garrison(floor: FloorState, course: Course, pack: ContentPack, h
     if (e.stature) return e;
     const archer = e.kind === 'goblin_archer';
     const band = course === 'market' && !archer ? 'caravan' : home[0];
-    const pos = forward && course === 'bridge' && archer ? { ...e.pos, y: 11 } : e.pos;
+    const pos = rules >= 27 && course === 'bridge' && archer ? { ...e.pos, y: 11 } : e.pos;
     return { ...sentry(pack, archer ? 'bow' : 'soldier', pos, e.id, band), fovRadius: 5 };
   });
   for (const [band, sight, ...posts] of bands) {

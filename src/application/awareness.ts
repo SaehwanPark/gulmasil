@@ -7,11 +7,12 @@ import type { ExperimentalClockState } from './experimentalClock.ts';
 import { cell } from './motion.ts';
 
 type Clue = { readonly at: number; readonly pos: Coord };
-export type Sighting = Clue & { readonly impact?: true | undefined };
+export type Sighting = Clue & { readonly impact?: true | undefined; readonly lostAt?: number | undefined };
 export type Awareness = {
+  readonly facing?: number | undefined;
   readonly sighting?: Sighting | undefined;
   readonly sound?: Clue | undefined;
-  readonly notice?: { readonly at: number; readonly exposure: number } | undefined;
+  readonly notice?: { readonly at: number; readonly exposure: number; readonly pos?: Coord | undefined } | undefined;
 };
 
 /** 평지와 경사에서 같은 충돌 판정을 적용하는 수동 보행 속도 비율. */
@@ -19,9 +20,9 @@ export const sneakScale = .45;
 export const recoveryMs = { landing: 300, attack: 600 } as const;
 /** 먼 적 피격 뒤 조사 및 휴식 제한 시간(ms). */
 export const searchMs = 4800;
-/** 노출량은 거리에 따라 가중한 ms. 고정된 적 준비·효과 시점에서만 표본을 취한다. */
+/** 노출량은 거리에 따라 가중한 ms. 시선 규칙은 100ms마다, 이전 규칙은 적 준비·효과 시점에 누적한다. */
 export const noticeLimit = 3600;
-const soundMs = 1800;
+export const soundMs = 1800;
 const radii = { run: 3, quiet: .75, landing: 4, melee: 3, sweep: 4, shot: 6, area: 6 };
 type Sound = keyof typeof radii;
 
@@ -40,9 +41,13 @@ export function sneaking(state: ExperimentalClockState) {
 }
 
 export function reaction(memory: Awareness | undefined, timeMs: number) {
-  if (memory?.sighting) return memory.sighting.impact ? '수색' : '추격';
+  if (memory?.sighting) return memory.sighting.impact || memory.sighting.lostAt !== undefined ? '수색' : '추격';
   if (memory?.sound && timeMs - memory.sound.at < soundMs) return '조사';
-  if (memory?.notice) return '경계';
+  if (memory?.notice) {
+    if (memory.notice.pos && memory.notice.exposure < noticeLimit * .3) return '의심';
+    if (memory.notice.pos && memory.notice.exposure >= noticeLimit * .7) return '고도 경계';
+    return '경계';
+  }
 }
 
 /** 한 모서리까지 양쪽 길이 실제로 열리면 꺾인 거리와 감쇠 1칸을 더한다. 벽을 관통하지 않는다. */

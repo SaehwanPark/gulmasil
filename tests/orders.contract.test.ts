@@ -139,10 +139,32 @@ it('지휘 범위 밖·다른 부대·벽 뒤에는 집결 명령이 닿지 않�
   expect(after.enemies.some(e => e.support)).toBe(false);
 });
 
-it('집결 중 플레이어가 이탈하면 새 위치를 공유하지 않고 수색을 마친다', () => {
-  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+it('규칙 36 집결 중 플레이어가 이탈하면 새 위치를 공유하지 않고 수색을 마친다', () => {
+  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack, 36);
   const after = play(start, { at: 0, command: 'steer', yaw: 0 }, { at: 2500, command: 'steer', yaw: Math.PI },
     { at: 3900, command: 'steer', yaw: -1.8 }, { at: 5300, command: 'steer', yaw: null }, advance(9000));
   expect(after.enemies.some(e => e.support || e.windup || e.sighting || e.commander)).toBe(false);
   expect(after.game.player.hp).toBe(32);
+});
+
+it('중정 대장이 열린 길에서는 계속 추격하고 석상 뒤로 서진하면 부대에 위치를 알리지 않고 수색한다', () => {
+  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+  const rally = play(start, { at: 0, command: 'steer', yaw: 0 }, { at: 2500, command: 'steer', yaw: Math.PI }, advance(3500));
+  const captain = (s: ExperimentalClockState) => s.enemies.find(e => e.id === 'court-captain');
+  expect(rally.enemies.filter(e => e.support)).toHaveLength(1);
+  const open = play(rally, { at: 3900, command: 'steer', yaw: -1.8 }, { at: 5300, command: 'steer', yaw: null });
+  const lost = play(open, advance(7000));
+  expect(captain(lost)?.sighting?.lostAt).toBeDefined();
+  expect(captain(play(lost, advance(7500)))?.sighting).toEqual({ at: 7500, pos: open.game.player.pos });
+  const west = play(rally, { at: 3500, command: 'steer', yaw: -Math.PI / 2 }, advance(4200));
+  const last = captain(west)?.sighting;
+  expect(last?.lostAt).toBeDefined();
+  expect(last?.pos).not.toEqual(west.game.player.pos);
+  const search = play(west, advance(7500));
+  expect(captain(search)?.sighting).toEqual(last);
+  expect(search.game.floors[0]?.enemies.find(e => e.id === 'court-captain')?.pos).toEqual(last?.pos);
+  const out = play(search, advance(9000));
+  expect(captain(out)?.sighting).toBeUndefined();
+  expect(out.enemies.some(e => e.commander !== undefined || e.support !== undefined || e.rallyAt !== undefined)).toBe(false);
+  expect(out.game.player.hp).toBe(32);
 });

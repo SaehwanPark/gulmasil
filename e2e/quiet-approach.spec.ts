@@ -10,8 +10,8 @@ const pack = getNodeContentPack();
 const saveKey = 'gulmasil:adventure:save:v1';
 test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 저장 전용');
 
-async function enter(page: Page, court = false, yaw?: number) {
-  const state = court ? startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack)
+async function enter(page: Page, court = false, yaw?: number, rules?: 36) {
+  const state = court ? startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack, rules)
     : startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
   await page.addInitScript(({ save, key, options }) => {
     localStorage.setItem(key, save);
@@ -59,10 +59,10 @@ test('W 이동 도중 양쪽 Shift를 전환한 결과가 같은 시각 공개 �
   expect(actual.publicEvents).toEqual(run.state.publicEvents);
 });
 
-test('중정에서 잠행으로 물러날 때 보이는 적의 추격과 경계 인원을 구분한다', async ({ page }) => {
+test('규칙 36 중정에서 잠행으로 물러날 때 보이는 적의 추격과 경계 인원을 구분한다', async ({ page }) => {
   // 5.45초, 6초, 7.8초의 경계·추격 전환을 유지한다.
   await page.setViewportSize({ width: 800, height: 540 });
-  await enter(page, true, 0.55);
+  await enter(page, true, 0.55, 36);
   await page.keyboard.press('p');
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('w');
@@ -153,4 +153,25 @@ test('중정의 밟지 않은 적 칸을 목격하고 뒤돌아 정지해도 마
   expect(Number(await memory.first().getAttribute('opacity'))).toBeLessThan(.9);
   for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
   await expect(memory).toHaveCount(0);
+});
+
+test('현재 중정에서 시선을 돌리는 의심부터 고도 경계와 추격까지 실제 목격과 함께 읽는다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 540 });
+  await enter(page, true, .55);
+  await page.keyboard.press('p');
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  const marker = page.locator('.awareness');
+  for (let i = 0; i < 10; i++) await page.clock.fastForward(400);
+  await expect(marker).toContainText('의심');
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(400);
+  await page.clock.fastForward(250);
+  await expect(marker).toContainText('경계');
+  await page.keyboard.up('w');
+  await page.keyboard.down('s');
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(350);
+  await expect(marker).toContainText('고도 경계');
+  await page.clock.fastForward(300);
+  await expect(marker).toContainText('추격 1명');
+  await expect(page.locator('.mini title', { hasText: '추격' })).toHaveCount(1);
 });

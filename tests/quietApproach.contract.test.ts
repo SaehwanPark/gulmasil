@@ -18,8 +18,8 @@ function play(state: ExperimentalClockState, ...inputs: Parameters<typeof replay
   return result.state;
 }
 
-function court() {
-  return startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+function court(rules?: 36) {
+  return startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack, rules);
 }
 
 it('방향·속도 전환이 10ms 이동 경계를 늦추지 않고 대각선·벽 충돌과 자원 비용을 유지한다', () => {
@@ -66,9 +66,9 @@ it('중정의 같은 경사에서 두 속도 모두 오를 수 있는 단만 통
 });
 
 it.each([[2, 600], [3, 1800], [4, 2400], [6, 4200]] as const)(
-  '잠행 중 %i칸 앞에서 계속 노출되면 %ims에 추격으로 바뀐다', (distance, at) => {
+  '규칙 36 잠행 중 %i칸 앞에서 계속 노출되면 %ims에 추격으로 바뀐다', (distance, at) => {
     const arena = makeOpenArena(court().game, { x: 2, y: 4 }, [makeEnemy('guard', 2 + distance, 4)]);
-    const start = createExperimentalClock(arena);
+    const start = createExperimentalClock(arena, 36);
     const before = play(start, steer(0, null), to(at - 1));
     expect(view(before).visibleEnemies[0]?.reaction).toBe(at === 600 ? undefined : '경계');
     expect(view(play(before, to(at))).visibleEnemies[0]?.reaction).toBe('추격');
@@ -112,8 +112,8 @@ it('시련의 같은 복도에서 경계만 받고 지나가거나 직접 발견
   expect(quiet.game.player.hp).toBe(start.game.player.hp);
 });
 
-it('중정에서 노출 중 정지·복원 후 다시 잠행해도 분할 간격과 무관하게 한 명만 추격한다', () => {
-  const start = court();
+it('규칙 36 중정에서 노출 중 정지·복원 후 다시 잠행해도 분할 간격과 무관하게 한 명만 추격한다', () => {
+  const start = court(36);
   const at = 4700;
   const part = play(start, steer(0, .55), to(1800), to(3600), { at, command: 'pause' });
   expect(view(part).sneakHeld).toBe(false);
