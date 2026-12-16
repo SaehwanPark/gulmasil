@@ -10,6 +10,7 @@ import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
+import { arcs } from '../application/direct.ts';
 import { enemyScale, eyeHeight } from '../application/projectile.ts';
 import { dangerTiles } from './threats.ts';
 import { ornaments, creature } from './ornaments.ts';
@@ -162,6 +163,18 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       if (kind === 'flame') box(x, height, y, .3, 3, .3, 0xff4811, true);
       else box(x, height, y, wave ? 3 : .3, wave ? .2 : .3, .3, wave ? 0xffb832 : 0x72dfff, true);
       box(x, height, y, wave ? 2.9 : .15, .08, .32, 0xffffff, true);
+    }
+    for (const bolt of view.bolts ?? []) {
+      for (let i = 0; i < 6; i++) worldBox(bolt.pos.x - Math.sin(bolt.yaw) * i * .08, bolt.height,
+        bolt.pos.y + Math.cos(bolt.yaw) * i * .08, .09, .09, .09, i ? 0xff9630 : 0xffffff, true);
+    }
+    for (const mark of view.visibleTelegraphs) {
+      if (!view.court && !view.hall && !view.street || mark.radius <= 0) continue;
+      for (let i = 0; i < 32; i++) {
+        const a = i * Math.PI / 16;
+        box(mark.targetPos.x + Math.cos(a) * mark.radius, .09, mark.targetPos.y + Math.sin(a) * mark.radius,
+          .14, i % 4 ? .07 : .35, .14, 0xff89fe, true);
+      }
     }
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
@@ -348,7 +361,11 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     let fading = 0;
     for (const mesh of fades) mesh.count = 0;
     for (const enemy of view.visibleEnemies) {
-      const { opacity, thrust } = reactionPose(reactions.get(enemy.id), now);
+      const reaction = reactionPose(reactions.get(enemy.id), now);
+      const thrust = reaction.thrust;
+      const proximity = Math.hypot(enemy.pos.x - view.position.x, enemy.pos.y - view.position.y);
+      // 비좁은 길의 반 칸 접촉에서도 뒤쪽 경고와 바닥이 보이도록 한다.
+      const opacity = enemy.rank ? Math.min(reaction.opacity, Math.max(.32, (proximity - .35) * 2)) : reaction.opacity;
       fade = undefined;
       if (opacity < 1) {
         fade = fades[fading] ?? makeFade();
@@ -364,6 +381,19 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const lean = recoil / Math.hypot(dx, dy);
       const walk = walks.get(enemy.id);
       const pos = walk ? position(walk, now) : { ...enemy.pos, t: 1 };
+      if (enemy.warning && enemy.rank) {
+        const { yaw, ranged: arrow } = enemy.warning;
+        for (const angle of arrow ? [yaw] : [yaw - arcs.sword.halfAngle, yaw, yaw + arcs.sword.halfAngle]) {
+          for (let d = .35; d <= (arrow ? 4 : arcs.sword.reach); d += .2) {
+            const px = pos.x + Math.sin(angle) * d, py = pos.y - Math.cos(angle) * d;
+            if (!view.visible[Math.round(py)]?.[Math.round(px)]) break;
+            if (arrow && Math.hypot(px - view.position.x, py - view.position.y) < .72) break;
+            if (arrow) worldBox(px, groundHeight(ground, pos) + eyeHeight + d * (enemy.warning.slope ?? 0),
+              py, .09, .06, .09, 0xffdb5e, true);
+            else box(px, .08, py, .09, .06, .09, 0xff6734, true);
+          }
+        }
+      }
       const ranged = enemy.role === 'ranged';
       const offset = lean - (ranged ? 0.035 : 0.14) * thrust / Math.hypot(dx, dy);
       const x = pos.x + dx * offset, y = pos.y + dy * offset;

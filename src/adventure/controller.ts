@@ -205,6 +205,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       note = '북문 개방 · 중앙 계단과 측면 통로 열림';
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
+    const captain = view.visibleEnemies.find(e => e.order === '측면 준비' &&
+      !old.visibleEnemies.some(prev => prev.id === e.id && prev.order === e.order));
+    if (captain) sound.play('heavy', mix, 'metal', bearing(view.position, captain.pos, yaw));
+    if (view.visibleEnemies.some(e => e.order === '지휘 상실') && !old.visibleEnemies.some(e => e.order === '지휘 상실')) {
+      sound.play('heavy', mix, 'stone');
+    }
     const warning = view.visibleTelegraphs.find(t => !old.visibleTelegraphs.some(prior => prior.actorId === t.actorId));
     if (warning) {
       sound.play('spell', mix, undefined, bearing(view.player.pos, warning.targetPos, yaw));
@@ -674,7 +680,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (auto) {
       if (view.status !== 'playing' || view.pendingBossReward) auto = undefined;
       else if (didPlayerTakeDamage(state.publicEvents.slice(events)) || view.player.hp < before.player.hp) return pause('피해 감지');
-      else if (view.searchUntil || view.visibleEnemies.length || view.visibleTelegraphs.length) return pause('위협 발견');
+      else if (view.bolts?.length || view.searchUntil || view.visibleEnemies.length || view.visibleTelegraphs.length) return pause('위협 발견');
       else if (!before.shop && view.shop) return pause('상점 발견');
       else nextAuto();
     }

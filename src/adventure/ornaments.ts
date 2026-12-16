@@ -7,6 +7,13 @@ type Block = (x: number, y: number, z: number, w: number, h: number, d: number, 
 export function ornaments(box: Block, enemy: View['visibleEnemies'][number], time: number, preparing: boolean) {
   const { eliteTrait: trait, silhouette, phase, regeneration } = enemy;
   const cycle = time / 850;
+  if (enemy.rank === 'captain') {
+    box(.27, 1, -.18, .045, 1.13, .045, 0xffdb7e, true, true);
+    box(.44, 1.44, -.18, .34, .24, .055, 0xe33432, true, true);
+    box(.44, 1.44, -.14, .07, .13, .025, 0xffefbf, true, true);
+    for (const side of [-1, 1]) box(.28 * side, .85, 0, .23, .22, .42, 0xe8ad47, false, true);
+  }
+  if (enemy.order === '명령 수행') box(0, 1.4, 0, .23, .06, .06, 0xffb831, true, true);
   if (trait) {
     const color = traits[trait].tint;
     for (const side of [-1, 1]) {

@@ -82,6 +82,8 @@ In [Hell Stroll](docs/hell-stroll/README.md), choose a goblin archer (`goblin_ar
 
 In the bell court, line up scouts for Piercing Shot or draw them together for Flame Nova. An orc can sweep up to three enemies with one swing. Take the outer eastern stairs to bypass the shield bearer.
 
+Back away from slams, sidestep arrows and leave the marked circle before it erupts. Defeating the red-banner captain interrupts orders. Arrows already in flight keep moving.
+
 Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 
 Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.

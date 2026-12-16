@@ -21,17 +21,16 @@ export function pulseView(pulse: Pulse, player: Coord) {
   return { kind, x: 5, y, height, start, arrives };
 }
 
-function impact(game: GameState, pulse: Pulse, content: ContentPack) {
+export function rangedImpact(game: GameState, attackerId: string, attackerName: string, power: number, content: ContentPack) {
   const actor = game.player;
-  const attackerName = pulse.kind === 'wave' ? '지면 충격파' : pulse.kind === 'flame' ? '높은 불기둥' : '마력구';
-  const damage = Math.max(1, 9 - effectiveDefense(actor, content));
+  const damage = Math.max(1, power - effectiveDefense(actor, content));
   const hp = Math.max(0, actor.hp - damage);
-  const events: GameEvent[] = [{ type: 'attacked', attackerId: pulse.kind, attackerName,
+  const events: GameEvent[] = [{ type: 'attacked', attackerId, attackerName,
     targetId: actor.id, targetName: actor.name, damage, targetHpAfter: hp, isRanged: true }];
-  if (!hp) events.push({ type: 'actor_died', actorId: actor.id, actorName: actor.name, byActorId: pulse.kind },
+  if (!hp) events.push({ type: 'actor_died', actorId: actor.id, actorName: actor.name, byActorId: attackerId },
     { type: 'defeat_slain', turn: game.turn });
   const next: GameState = { ...game, player: { ...actor, hp }, eventLog: [...game.eventLog, ...events],
-    ...(!hp && { status: 'defeat', deathCause: { kind: 'direct_attack', attackerId: pulse.kind, attackerName, damage, isRanged: true } }) };
+    ...(!hp && { status: 'defeat', deathCause: { kind: 'direct_attack', attackerId, attackerName, damage, isRanged: true } }) };
   return { game: next, events };
 }
 
@@ -55,6 +54,7 @@ export function tickPulse(state: ExperimentalClockState, player: Coord, pack: Co
   const following: Pulse | undefined = pulse.kind === 'wave' ? { kind: 'orb', at: launch.orb }
     : pulse.kind === 'orb' && state.rules >= 21 ? { kind: 'flame', at: launch.flame } : undefined;
   if (!hit) return { ...state, pulse: following };
-  const { game, events } = impact(state.game, pulse, pack);
+  const name = pulse.kind === 'wave' ? '지면 충격파' : pulse.kind === 'flame' ? '높은 불기둥' : '마력구';
+  const { game, events } = rangedImpact(state.game, pulse.kind, name, 9, pack);
   return { ...state, game, pulse: following, publicEvents: [...state.publicEvents, ...events] };
 }
