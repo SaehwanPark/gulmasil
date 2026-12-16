@@ -1,6 +1,6 @@
 import { recordCombat, type CombatEntry } from './combatTimeline.ts';
 import { openSanctum } from './heart.ts';
-import { activeCourse, arriveRoute, hallTransition, isRoute, onward, startRoute } from './stroll.ts';
+import { activeCourse, arriveRoute, fieldCompanies, hallTransition, isRoute, onward, startRoute } from './stroll.ts';
 import { enterStreet, lowerBridge } from './streets.ts';
 import { pulseView, tickPulse, type Pulse } from './pulse.ts';
 import { courtLandmarks, enterCourt, ringBell } from './court.ts';
@@ -657,7 +657,8 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground, view.foot);
   const first = targets[0];
   if (!first) return undefined;
-  const count = path?.impacts.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : 1);
+  const sweep = intent.attack === 'melee' && view.classId === 'orc' && fieldCompanies(state.game.scenarioId, state.rules);
+  const count = path?.impacts.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : sweep ? 3 : 1);
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
     targets.slice(0, count).map(target => target.id), cell(first.pos));
 }
