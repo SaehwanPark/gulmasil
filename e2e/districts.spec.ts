@@ -40,6 +40,7 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   };
   await page.keyboard.press('p');
   await expect(page.locator('.prize')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /^지도 .*입구/ })).toHaveCount(0);
   await page.keyboard.down('w');
   await advance(900);
   await page.keyboard.up('w');
@@ -48,6 +49,7 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   await page.keyboard.down('w');
   await advance(6300);
   await expect(page.locator('footer')).toContainText('황동 턱 · Space 점프');
+  await expect(page.getByRole('img', { name: /^지도 .*서쪽 · 입구 동쪽/ })).toBeVisible();
   await page.keyboard.down('Space');
   await advance(900);
   await page.keyboard.up('Space');
@@ -71,6 +73,7 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   const compare = page.locator('.survey-prize');
   await expect(compare).toContainText('회랑 파수창');
   await expect(compare).toContainText('근접 위력');
+  await expect(page.locator('.survey')).toContainText('입구 동쪽 · 직선 약');
   await page.keyboard.press('p');
   await page.keyboard.down('w');
   await advance(300);

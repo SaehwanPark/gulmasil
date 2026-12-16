@@ -17,17 +17,17 @@ export const masonry = {
 /** 면 중앙에서의 가로 위치, 바닥부터 높이 및 벽에서 돌출한 깊이를 칸 단위로 받는다. */
 type Panel = (u: number, h: number, width: number, height: number, depth: number, color: number, lit?: boolean) => void;
 
-function awning(panel: Panel, course: number) {
+function awning(panel: Panel, column: number) {
   for (const side of [-1, 1]) {
-    const cloth = (Math.floor(course / 2) + (side > 0 ? 1 : 0)) % 2 ? 0xe45532 : 0xffd995;
-    for (let i = 0; i < 3; i++) panel(side * .25, 2.4 - .15 * i, .5, .16, .09 + i * .08, cloth);
-    panel(side * .25, 1.96, .45, .16, .25, cloth);
+    const cloth = (Math.floor(column / 2) + (side > 0 ? 1 : 0)) % 2 ? 0xe45532 : 0xffd995;
+    for (let i = 0; i < 3; i++) panel(side * .25, 2.38 - .18 * i, .5, .19, .11 + i * .12, cloth);
+    panel(side * .25, 1.82, .46, .22, .35, cloth);
   }
-  if (course % 3 === 0) panel(0, .97, .16, 1.92, .082, 0x653d27);
+  if (column % 3 === 0) panel(0, .97, .16, 1.92, .082, 0x653d27);
 }
 
 function windowBars(panel: Panel) {
-  panel(0, 1.06, .92, 1.55, .034, 0x1c232d);
+  panel(0, 1.06, .92, 1.55, .034, 0x27363e);
   for (const i of [-1, 0, 1]) panel(i * .27, 1.06, .067, 1.58, .067, 0x789099);
   for (const h of [.37, 1.74]) {
     panel(0, h, .97, .14, .088, 0x3a393c);
@@ -37,11 +37,39 @@ function windowBars(panel: Panel) {
 
 function mineral(panel: Panel, seed: number) {
   const side = seed % 2 ? 1 : -1;
-  for (let i = -2; i <= 2; i++) {
-    const h = 1 + i * .17 + (seed % 3) * .1;
-    panel(side * i * .14, h, .25, .25, .038, 0x34313c);
-    panel(side * i * .14, h, .13, i % 2 ? .19 : .12, .055, i % 2 ? 0x327f89 : 0x71d8d8, true);
+  for (let i = -1; i <= 1; i++) {
+    const x = side * i * .22;
+    const y = 1 + i * .13 + (seed % 3) * .083;
+    const h = i === 0 ? .55 : i < 0 ? .25 : .31;
+    panel(x, y, .27, h + .12, .032, 0x352b35);
+    panel(x, y, .19, h, .071, 0x158e94);
+    panel(x + .035, y + h * .08, .067, h * .71, .086, 0x5bd2c3, true);
+    panel(x, y + h / 2, .11, .082, .073, 0x9decd8, true);
   }
+}
+
+function seal(panel: Panel) {
+  // 아치에 일곱 황동 못을 놓고 열쇠구멍의 색은 중앙 봉인과 구별한다.
+  panel(0, 2.13, .81, .91, .05, 0x342252);
+  panel(0, 2.65, .53, .14, .05, 0x342252);
+  for (let i = -3; i <= 3; i++) {
+    const a = i * Math.PI / 6;
+    panel(Math.sin(a) * .31, 2.25 + Math.cos(a) * .31, .093, .093, .069, 0xfcba64, true);
+  }
+  panel(0, 2.18, .24, .21, .078, 0xdeb2ff, true);
+  panel(0, 1.94, .093, .29, .078, 0xdeb2ff, true);
+}
+
+function sun(panel: Panel) {
+  for (let i = 0; i < 8; i++) {
+    const a = 2 * Math.PI * i / 8;
+    panel(Math.sin(a) * .39, 2.21 + Math.cos(a) * .39, i % 4 ? .12 : .09, i % 2 ? .11 : .19, .064, 0xffce68, true);
+  }
+  panel(0, 2.21, .57, .4, .067, 0x88512c);
+  panel(0, 2.21, .4, .57, .067, 0x88512c);
+  panel(0, 2.21, .47, .29, .08, 0xffb638, true);
+  panel(0, 2.21, .29, .47, .08, 0xffb638, true);
+  panel(0, 2.21, .26, .26, .094, 0xffedab, true);
 }
 
 /** 장식은 벽면에 붙인다. 색만 달라지는 횃불과 달리 형태로도 전장을 구별할 수 있다. */
@@ -78,6 +106,18 @@ export function relief(panel: Panel, field: District, column: number, seed: numb
     }
     return;
   }
+  if (field === 'fort' && end && !lamp) {
+    // 두 빗장을 새긴 낮은 방패가 입구 정면의 기둥에도 보인다.
+    panel(0, 1.43, .89, .12, .074, 0xffbf6f);
+    panel(0, 1.02, .74, .74, .071, 0x411f34);
+    panel(0, .57, .5, .18, .071, 0x411f34);
+    for (const side of [-1, 1]) {
+      panel(side * .15, 1.03, .076, .41, .087, accent);
+      panel(side * .15, 1.18, .19, .15, .091, accent);
+      panel(side * .21, .89, .14, .062, .09, accent);
+    }
+    return;
+  }
   if (!end && column % 4 !== 1) return;
   if (field === 'bridge' || field === 'fort') {
     const cloth = field === 'fort' ? 0x381f31 : accent;
@@ -96,17 +136,13 @@ export function relief(panel: Panel, field: District, column: number, seed: numb
   }
   if (field === 'court') {
     panel(0, 2.18, .76, 1.12, .053, 0x265a55);
-    panel(0, 2.18, .28, .44, .074, accent);
-    panel(0, 1.96, .5, .1, .085, accent);
+    panel(0, 2.5, .14, .16, .074, accent);
+    panel(0, 2.36, .27, .15, .074, accent);
+    panel(0, 2.16, .38, .26, .074, accent);
+    panel(0, 1.98, .54, .12, .085, accent);
     panel(0, 1.84, .11, .11, .085, 0xf2a13c);
     return;
   }
-  // 일곱 문의 일곱 황동 못과 성소의 여덟 갈래 태양 문양.
-  const rays = field === 'doors' ? 7 : 8;
-  panel(0, 2.13, .86, .92, .047, field === 'doors' ? sill : 0x8e6532);
-  for (let i = 0; i < rays; i++) {
-    const a = 2 * Math.PI * i / rays;
-    panel(Math.sin(a) * .31, 2.13 + Math.cos(a) * .31, .115, .115, .066, accent, true);
-  }
-  panel(0, 2.13, field === 'doors' ? .1 : .34, .34, .07, field === 'doors' ? 0xab85d6 : accent);
+  if (field === 'doors') seal(panel);
+  else sun(panel);
 }

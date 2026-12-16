@@ -55,7 +55,7 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
     if (torch) lamp(box, x, y, z, dx, dz, fungal, detailed, flames);
     if (!detailed) continue;
     if (field) {
-      const end = open(x - dz, z - dx) || open(x + dz, z + dx);
+      const end = open(x - dz, z - dx) && open(x + dz, z + dx);
       relief((u, h, width, length, depth, tint, lit) => {
         // 천장이 낮은 바깥 회랑에서는 위쪽 무늬를 천장에 맞춘다.
         const size = Math.min(length, height - h + length / 2);

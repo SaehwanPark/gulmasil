@@ -2,7 +2,32 @@ import { useState } from 'react';
 import { Comparison } from './Pack.tsx';
 import type { Hud } from './controller.ts';
 
-type MapProps = Pick<Hud, 'view' | 'trail' | 'facing'>;
+type MapProps = Pick<Hud, 'view' | 'trail' | 'facing' | 'fieldSigns'>;
+
+export const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+
+/** 북쪽이 위인 지도에서 첫 발자취가 화면 밖으로 나갈 때만 테두리에 표시한다. 통로를 추정하지 않는다. */
+export function entryBearing({ view, trail, fieldSigns }: Omit<MapProps, 'facing'>) {
+  if (!fieldSigns) return;
+  const entry = trail?.find(p => p.depth === view.currentFloor);
+  if (!entry) return;
+  const { x, y } = view.player.pos;
+  const dx = entry.x - x, dy = entry.y - y;
+  const span = Math.max(Math.abs(dx), Math.abs(dy));
+  if (span <= 6) return;
+  const angle = Math.round(Math.atan2(dx, -dy) * 4 / Math.PI);
+  return { x: x + dx * 5.8 / span, y: y + dy * 5.8 / span,
+    label: '입구 ' + compass[(angle + 8) % 8] + '쪽', distance: Math.round(Math.hypot(dx, dy)) };
+}
+
+/** 실제 입구와 미니맵 밖의 방향 표식에 같은 흰 문을 쓴다. */
+export function EntryMark({ x, y }: { x: number; y: number }) {
+  return <g transform={`translate(${x + .5} ${y + .5})`}>
+    <circle r=".68" fill="#171320" stroke="none"/>
+    <path d="M-.48 .42V-.17Q-.48 -.56 0 -.56T.48 -.17V.42H.2V-.13Q.2 -.3 0 -.3T-.2 -.13V.42Z"
+      fill="#fff" stroke="none"/>
+  </g>;
+}
 
 /** 실제로 넘은 회랑의 남쪽 줄을 세 칸 이상 본 경우에만 귀환 선택을 알린다. */
 export function returnLane({ view, trail }: Pick<MapProps, 'view' | 'trail'>) {
@@ -18,10 +43,11 @@ export function returnLane({ view, trail }: Pick<MapProps, 'view' | 'trail'>) {
 }
 
 /** 정지 중 현재 층의 관찰과 발자취만 맞춰 본다. 원경 지형과 적·보물의 내부 위치는 사용하지 않는다. */
-function Survey({ view, trail, facing }: MapProps) {
+function Survey({ view, trail, facing, fieldSigns }: MapProps) {
   const { x, y } = view.player.pos;
   const visited = trail?.filter(p => p.depth === view.currentFloor) ?? [];
   const entry = visited[0];
+  const bearing = entryBearing({ view, trail, fieldSigns });
   let left = x - 6, top = y - 6, right = x + 6, bottom = y + 6;
   const paths = new Map<string, string>();
   const paint = (x: number, y: number, color: string) => {
@@ -50,8 +76,9 @@ function Survey({ view, trail, facing }: MapProps) {
       aria-label={`북쪽이 위인 전장 지도 · 현재 ${x}, ${y} · 방문 ${visited.length || 1}칸`}>
       {Array.from(paths, ([color, d]) => <path key={color} fill={color} d={d}/>)}
       <g stroke="#171320" strokeWidth=".15">
-        {entry && <circle cx={entry.x + .5} cy={entry.y + .5} r=".72" fill="white"/>}
+        {entry && !fieldSigns && <circle cx={entry.x + .5} cy={entry.y + .5} r=".72" fill="white"/>}
         {exits.map(p => <rect key={p.x + ',' + p.y} x={p.x - .25} y={p.y - .25} width="1.5" height="1.5" fill="#b7fc83"/>)}
+        {entry && fieldSigns && <EntryMark {...entry}/>}
         {[...view.encounters, ...(objective ? [objective] : [])].map(p =>
           <path key={p.x + ',' + p.y} transform={`translate(${p.x + .5} ${p.y + .5})`} d="M0 -1L.86 0 0 1-.86 0Z" fill="#ffad74"/>)}
         {prizes.map(({ pos, prize }) => <path key={prize.id} transform={`translate(${pos.x + .5} ${pos.y + .5}) scale(${nextToPrize ? .54 : 1})`}
@@ -65,7 +92,8 @@ function Survey({ view, trail, facing }: MapProps) {
       <b>✦ {prize.name} · 착용 시 변화</b>
       <Comparison view={view} item={prize}/>
     </div>)}
-    <p>↑ 북쪽　▲ 현재　● 입구　◆ 목표·장치　■ 계단<br/>청록색은 지나온 길입니다.</p>
+    <p>↑ 북쪽　▲ 현재　{fieldSigns ? '흰 문' : '●'} 입구　◆ 목표·장치　■ 계단<br/>청록색은 지나온 길입니다.</p>
+    {bearing && <p>{bearing.label} · 직선 약 {bearing.distance}칸</p>}
   </>;
 }
 

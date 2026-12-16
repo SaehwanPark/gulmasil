@@ -1,6 +1,6 @@
 import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
-import { FieldMap, returnLane } from './FieldMap.tsx';
+import { compass, EntryMark, entryBearing, FieldMap, returnLane } from './FieldMap.tsx';
 import { QuickBar } from './QuickBar.tsx';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
@@ -20,7 +20,6 @@ import { Encounter, Pack } from './Pack.tsx';
 import { Lab } from './Lab.tsx';
 import './adventure.css';
 
-const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
 function objective(view: Hud['view'], formations: boolean) {
   if (view.hall === 'heart') return view.gateSealed ? '심연의 수호자 처치'
     : view.relicCollected ? '마력원을 들고 남쪽 입구로 탈출' : '북쪽 마력원 회수';
@@ -78,16 +77,18 @@ function Awareness({ view, facing }: Pick<Hud, 'view' | 'facing'>) {
   </small>;
 }
 
-function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud) {
+function MapPanel({ view, facing, trail, guide, aiming, settings, fixture, fieldSigns }: Hud) {
   const { x, y } = view.player.pos;
   const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
   visited.add(x + ',' + y);
   const known = (p: { x: number; y: number }) => visited.has(Math.round(p.x) + ',' + Math.round(p.y));
   const hint = aiming ? undefined : guide;
+  const entry = entryBearing({ view, trail, fieldSigns });
+  const label = `지도 ${x}, ${y} · ${compass[facing]}쪽` + (entry ? ' · ' + entry.label : '');
   const rare = view.loot.find(item => item.rarity === 'rare');
   const angle = hint?.step ? Math.atan2(hint.step.x - x, y - hint.step.y) * 180 / Math.PI : 0;
   return <div className="mini">
-    <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={`지도 ${x}, ${y} · ${compass[facing]}쪽`}>
+    <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={label}>
       {view.tiles.slice(Math.max(0, y - 6), y + 7).map((row, dy) =>
         row.slice(Math.max(0, x - 6), x + 7).map((tile, dx) => {
           const i = Math.max(0, x - 6) + dx, j = Math.max(0, y - 6) + dy;
@@ -102,6 +103,7 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud
       {view.visibleRelicPos && known(view.visibleRelicPos) && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}
       {view.shop && known(view.shop) && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
       {view.loot.filter(item => known(item.pos)).map(({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
+      {entry && <EntryMark {...entry}/>}
       {dangerTiles(view).filter(known).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
       {view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
       {hint?.step && <path transform={`translate(${x + .5} ${y + .5}) rotate(${angle})`}
@@ -242,7 +244,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
               onChange={event => driver.current?.limitBag(event.target.checked)}/>
             가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
           </label>}
-          <Settings jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
+          <Settings fieldSigns={hud.fieldSigns} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={() => driver.current?.save()}>{practice ? '연습 저장' : '모험 저장'}</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
           {(hud.timeMs === 0 || hud.saved) && <a href="?">시작 화면</a>}
