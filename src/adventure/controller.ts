@@ -511,7 +511,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (lab) return;
       clearSelection();
       packOpen = code === 'KeyK' ? 'KeyK' : 'KeyI';
-      return pause('한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');
+      return pause(packOpen === 'KeyK' ? '기술 · 학습과 장착, 입력 배정' : '한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');
     }
     if (view.jumpEnabled && code === 'Space') {
       if (state.paused || tactical) return;
@@ -631,7 +631,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
     if (view.pendingBossReward || (packOpen && code !== 'KeyI' && code !== 'KeyK')) return;
     if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
-      event.target instanceof HTMLSelectElement) return;
+      event.target instanceof HTMLSelectElement && code !== 'KeyI' && code !== 'KeyK') return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && (event.code === 'Space' || code === 'Space')) return;
     if (code === 'Tab' && (!selection || event.shiftKey || event.target !== canvas)) return;
     if (code === 'Enter' && (!selection || event.target instanceof HTMLButtonElement)) return;

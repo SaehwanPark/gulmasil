@@ -1,0 +1,203 @@
+import { expect, test, type Page } from '@playwright/test';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { startAdventure } from '../src/application/experimentalClock.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { createNewRun } from '../src/engine/step.ts';
+import { defaults, rebind } from '../src/adventure/options.ts';
+
+test.use({ channel: 'chromium' });
+const pack = getNodeContentPack();
+
+async function start(page: Page, practice: boolean, lowMana = false) {
+  test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 저장 전용');
+  const scenario = practice ? 'practice_02' : 'deep_gauntlet';
+  const initial = startAdventure(createNewRun('court-1', pack, undefined, scenario, practice ? 'orc' : 'pyromancer'), pack);
+  const { game } = initial;
+  const potion = game.player.inventory.find(i => i.defId === 'healing_potion');
+  if (!potion) throw new Error('시작 물약 누락');
+  const player = { ...game.player, ...(lowMana && { mana: 0 }), inventory: [...game.player.inventory, { ...potion, id: 'reserve' }] };
+  const supply = { pos: { ...player.pos, y: player.pos.y - 2 }, item: { ...potion, id: 'supply' } };
+  const floors = game.floors.map((floor, i) => i ? floor : { ...floor, groundItems: [...floor.groundItems, supply] });
+  const options = rebind({ ...defaults(true), volume: 0 }, 'KeyV', 'KeyJ');
+  const key = 'gulmasil:adventure:save:v1' + (practice ? ':practice' : '');
+  await page.addInitScript(({ key, save, options }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, save);
+    localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));
+  }, { key, save: encodeAdventure({ ...initial, game: { ...game, player, floors } }), options });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&resume=' + (practice ? 'practice' : '1'));
+  await page.getByText('저장된 모험 · 일시 정지').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  return key;
+}
+
+for (const practice of [false, true]) {
+  test((practice ? '중정' : '시련') + ' 배정과 전투 후 물약 한 병만 소비하고 저장한다', async ({ page }) => {
+    const key = await start(page, practice);
+    const skill = practice ? '철벽 방어' : '비전 방벽';
+    await page.keyboard.press('i');
+    await page.getByLabel('4번 물약').selectOption({ label: '치유 물약' });
+    await page.getByRole('button', { name: 'K 기술' }).click();
+    await page.locator('.choices').getByRole('button', { name: skill }).click();
+    await page.keyboard.press('j');
+    await page.locator('.assign-grid button').first().click();
+    await expect(page.locator('.assign-grid button').last()).toContainText(skill);
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('탐험 시작')).toBeFocused();
+    await expect(page.locator('header')).toContainText('0.0 s');
+    await page.keyboard.press('p');
+    await page.locator('canvas').click();
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.tagName)).toBe('CANVAS');
+    await page.keyboard.down('w');
+    await page.mouse.down();
+    await page.clock.fastForward(350);
+    await page.keyboard.up('w');
+    await page.clock.fastForward(400);
+    await page.mouse.up();
+    await expect(page.locator('.quickbar button').last()).toContainText('J');
+    await expect(page.locator('.quickbar button').last()).toContainText('대기');
+    await page.keyboard.press('j');
+    await expect(page.locator('.quickbar button').last()).toContainText('실패');
+    await page.keyboard.down('1');
+    await page.clock.fastForward(220);
+    await page.keyboard.down('1');
+    await page.clock.fastForward(350);
+    await page.keyboard.up('1');
+    const belt = page.getByRole('group', { name: '물약' }).getByRole('button');
+    await expect(belt.first()).toContainText('소진');
+    await expect(belt.last()).toContainText('1병');
+    await page.keyboard.down('w');
+    await page.clock.fastForward(250);
+    await page.keyboard.up('w');
+    await expect(belt.first()).toContainText('1병');
+    await page.keyboard.press('p');
+    await page.getByText(practice ? '연습 저장' : '모험 저장', { exact: true }).click();
+    await expect(page.getByText(/저장 완료/)).toBeVisible();
+    const save = await page.evaluate(key => localStorage.getItem(key), key);
+    const state = decodeAdventure(save ?? '', pack)?.state;
+    expect(state?.loadout.belt[0]?.itemId).toBe('supply');
+    expect(state?.loadout.belt[3]?.itemId).toBe('reserve');
+    expect(state?.loadout.bindings[0]).toEqual(state?.loadout.bindings[5]);
+    expect(state?.game.player.inventory.filter(i => i.defId === 'healing_potion')).toHaveLength(2);
+    expect(state?.combat?.filter(row => row.attack)).toHaveLength(1);
+    await page.clock.resume();
+    await page.reload();
+    await page.getByText('저장된 모험 · 일시 정지').waitFor();
+    await page.clock.pauseAt(new Date('2026-01-01T00:02:00Z'));
+    await page.keyboard.press('p');
+    await expect(belt.first()).toContainText('1병');
+    await expect(belt.last()).toContainText('1병');
+    await expect(page.locator('.quickbar button').last()).toContainText(skill);
+  });
+}
+
+test('조준 중 기술창으로 전환하면 시계를 멈추고 잠금과 미확정 조준을 해제한다', async ({ page }) => {
+  await start(page, false);
+  await page.keyboard.press('p');
+  await page.locator('canvas').click();
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up({ button: 'right' });
+  await expect(page.locator('.casting')).toBeVisible();
+  await page.keyboard.press('k');
+  await expect(page.getByRole('dialog', { name: '기술' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await page.keyboard.press('i');
+  await page.getByRole('button', { name: '닫기 Esc' }).click();
+  await page.clock.fastForward(400);
+  await expect(page.locator('header')).toContainText('0.0 s');
+  await page.keyboard.press('p');
+  await expect(page.locator('.casting')).toHaveCount(0);
+  await expect(page.locator('.combat-target')).toHaveCount(0);
+});
+
+test('무음의 좁은 창에서도 전투 칸과 경고가 조준선을 가리지 않는다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.addInitScript(options => localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options)),
+    { ...defaults(true), volume: 0 });
+  await page.goto('/?mode=adventure&signals=guardian');
+  await page.getByText('탐험 시작').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  for (let i = 0; i < 12; i++) await page.clock.fastForward(400);
+  for (const [width, height] of [[320, 568], [390, 640], [700, 390], [800, 540], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.clock.fastForward(20);
+    await expect(page.locator('.quickbar button')).toHaveCount(10);
+    await expect(page.locator('.quickbar')).toBeInViewport({ ratio: 1 });
+    const rect = (selector: string) => page.locator(selector).evaluate(el => {
+      const { top, right, bottom, left } = el.getBoundingClientRect();
+      return { top, right, bottom, left };
+    });
+    const [alarm, bar, hp, boss, mini, header, target, goal] = await Promise.all(
+      ['.warning', '.quickbar', 'aside', '.boss', '.mini', 'header', '.reticle-info', 'footer p'].map(rect));
+    if (!alarm || !bar || !hp || !boss || !mini || !header || !target || !goal) throw new Error('표시 누락');
+    expect(hp.right).toBeLessThanOrEqual(boss.left);
+    expect(boss.right).toBeLessThanOrEqual(mini.left);
+    expect(header.bottom).toBeLessThanOrEqual(boss.top);
+    expect(boss.bottom).toBeLessThanOrEqual(target.top);
+    expect(target.bottom).toBeLessThan(height / 2 - 10);
+    expect(alarm.top).toBeGreaterThan(height / 2 + 10);
+    expect(alarm.bottom).toBeLessThanOrEqual(goal.top);
+    expect(goal.bottom).toBeLessThanOrEqual(bar.top);
+  }
+});
+
+test('전진 점프 중 기술 발동과 기본 공격 홀드는 포커스를 잃으면 반복하지 않는다', async ({ page }) => {
+  await start(page, true);
+  await page.keyboard.press('p');
+  await page.keyboard.down('w');
+  await page.keyboard.down('Space');
+  await page.clock.fastForward(100);
+  await expect(page.locator('header')).toContainText('상승');
+  await page.keyboard.press('x');
+  await expect(page.locator('.aim')).toContainText('준비 중');
+  await page.clock.fastForward(350);
+  await expect(page.getByText(/빗나감/)).toBeVisible();
+  await expect(page.locator('.aim')).toContainText('회복 중');
+  await page.keyboard.up('Space');
+  await page.keyboard.up('w');
+  await page.clock.fastForward(400);
+  await page.keyboard.down('q');
+  await page.clock.fastForward(180);
+  await expect(page.locator('.aim')).toContainText('준비 중');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.getByText('포커스 이탈')).toBeVisible();
+  await page.keyboard.press('p');
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(300);
+  await expect(page.locator('.aim').filter({ hasText: /준비 중|회복 중/ })).toHaveCount(0);
+  await page.keyboard.up('q');
+});
+
+test('마법 기본 공격 자원이 모자랄 때 근접으로 바뀌지 않고 숫자는 물약만 쓴다', async ({ page }) => {
+  const key = await start(page, false, true);
+  await page.keyboard.press('p');
+  await page.keyboard.press('q');
+  await expect(page.getByRole('group', { name: '마우스 기술' }).getByRole('button').first()).toContainText('실패 · MP 4 부족');
+  await page.keyboard.press('1');
+  await page.clock.fastForward(170);
+  await page.keyboard.press('p');
+  await page.getByText('모험 저장', { exact: true }).click();
+  const save = await page.evaluate(key => localStorage.getItem(key), key);
+  const state = decodeAdventure(save ?? '', pack)?.state;
+  expect(state?.game.player.inventory.filter(i => i.defId === 'healing_potion')).toHaveLength(1);
+  expect(state?.game.player.mana).toBe(0);
+  expect(state?.combat?.some(row => row.attack)).toBeFalsy();
+});
+
+test('이전 설정에서 K로 가방을 열면 기술창은 빈 키의 안내와 입력이 일치한다', async ({ page }) => {
+  const keys = { KeyW: 'KeyW', KeyA: 'KeyA', KeyS: 'KeyS', KeyD: 'KeyD', KeyF: 'KeyF', KeyT: 'KeyT',
+    KeyE: 'KeyE', KeyI: 'KeyK', KeyO: 'KeyO', KeyR: 'KeyR', KeyP: 'KeyP' };
+  await page.addInitScript(options => localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options)),
+    { ...defaults(true), keys });
+  await page.goto('/?mode=adventure');
+  await page.getByText('탐험 시작').waitFor();
+  await page.keyboard.press('k');
+  const bag = page.getByRole('dialog', { name: '가방' });
+  const code = await bag.getByRole('button', { name: /^[A-Z] 기술$/ }).innerText();
+  await page.keyboard.press(code.slice(0, 1).toLowerCase());
+  await expect(page.getByRole('dialog', { name: '기술' })).toBeVisible();
+  await page.getByRole('button', { name: 'K 가방' }).click();
+  await expect(bag).toBeVisible();
+  await page.keyboard.press('k');
+  await expect(page.getByText('탐험 시작')).toBeFocused();
+});

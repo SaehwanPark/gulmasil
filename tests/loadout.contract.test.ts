@@ -70,3 +70,23 @@ it('한 행동만 예약하며 취소와 빈 칸·잘못된 배정 거부는 물
   const raw = encodeAdventure(state);
   expect(decodeAdventure(raw.replace('"itemId":"a"', '"itemId":"mana"'), pack)).toBeUndefined();
 });
+
+it.each([
+  ['deep_gauntlet', 'pyromancer', 'firebolt'],
+  ['practice_02', 'fire_elemental', 'ember'],
+] as const)('기존 %s 저장의 원래 장착을 유지하며 기본 주문과 물약을 분리하고 복원한다', (scenario, hero, spell) => {
+  const game = createNewRun('court-1', pack, undefined, scenario, hero);
+  const old = createExperimentalClock(game, 27);
+  const withoutInputs = (state: ExperimentalClockState) =>
+    JSON.stringify(JSON.parse(encodeAdventure(state)), (key, value: unknown) => key === 'loadout' ? undefined : value);
+  const state = decodeAdventure(withoutInputs(old), pack)?.state;
+  if (!state) throw new Error('이전 저장 로드 실패');
+  expect(state.rules).toBe(27);
+  expect(state.game.player.skills).toEqual(game.player.skills);
+  expect(state.loadout.bindings.slice(0, 3)).toEqual(['primary', { skillId: 'flame_nova' }, { skillId: spell }]);
+  expect(belt(state)[0]?.defId).toBe('healing_potion');
+  const clear = play(state, manage(0, { type: 'bind_skill', slot: 0, binding: null }));
+  expect(restore(clear).loadout.bindings[0]).toBeNull();
+  expect(play(clear, manage(0, { type: 'reset_bindings' })).loadout).toEqual(state.loadout);
+  expect(decodeAdventure(withoutInputs(createExperimentalClock(game)), pack)).toBeUndefined();
+});

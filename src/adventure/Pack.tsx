@@ -77,8 +77,7 @@ function Connections({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
                   {label}{pin === link.id && ' · 안내 중'}
                 </button>
                 : label}
-              <Bindings hud={hud} driver={driver}/>
-    {locked && ' · ' + locked}
+              {locked && ' · ' + locked}
             </div>;
           })}
         </div>
@@ -127,6 +126,7 @@ function SkillWindow({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
       </article>)}
     </>}
     <h2>습득한 기술 · 장착</h2>
+    <p>재사용 대기 중인 기술은 다른 칸으로 옮기거나 교체할 수 없습니다.</p>
     {view.learnedSkills.map(skill => <article key={skill.id}>
       <b>{skill.name}</b> · {skill.description} · MP {skill.manaCost} · ST {skill.staminaCost} · 재사용 {skill.cooldown}틱
       {skill.cooldownRemaining > 0 && <b> · 대기 {skill.cooldownRemaining}틱</b>}
