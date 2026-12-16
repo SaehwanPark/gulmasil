@@ -17,6 +17,7 @@ test('중정에서 방문한 길을 정지 지도에 남기고 저장 뒤에도 
   await page.keyboard.press('Enter');
   const map = page.getByRole('img', { name: /북쪽이 위인 전장 지도.*방문 4칸/ });
   await expect(map).toBeVisible();
+  await expect(page.locator('.survey')).not.toContainText('회랑 남쪽 줄');
   const position = await map.getAttribute('aria-label');
   await page.getByRole('button', { name: '전장 지도 접기' }).click();
   await page.getByRole('button', { name: '연습 저장' }).click();
@@ -40,6 +41,7 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   };
   await page.keyboard.press('p');
   await expect(page.locator('.prize')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /^지도 .*입구/ })).toHaveCount(0);
   await page.keyboard.down('w');
   await advance(900);
   await page.keyboard.up('w');
@@ -48,6 +50,7 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   await page.keyboard.down('w');
   await advance(6300);
   await expect(page.locator('footer')).toContainText('황동 턱 · Space 점프');
+  await expect(page.getByRole('img', { name: /^지도 .*서쪽 · 입구 동쪽/ })).toBeVisible();
   await page.keyboard.down('Space');
   await advance(900);
   await page.keyboard.up('Space');
@@ -71,6 +74,8 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   const compare = page.locator('.survey-prize');
   await expect(compare).toContainText('회랑 파수창');
   await expect(compare).toContainText('근접 위력');
+  await expect(page.locator('.survey')).toContainText('입구 동쪽 · 직선 약');
+  await expect(page.locator('.survey')).toContainText('동쪽으로 복귀 · 경비가 막으면 회랑 남쪽 줄로');
   await page.keyboard.press('p');
   await page.keyboard.down('w');
   await advance(300);

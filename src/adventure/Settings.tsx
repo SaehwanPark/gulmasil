@@ -6,7 +6,7 @@ const ranges = [
   ['sensitivity', '마우스 감도', 0.25, 3, 0.25], ['fov', '수직 시야각', 55, 95, 1], ['volume', '음량', 0, 1, 0.05],
 ] as const;
 
-export function Settings({ initial, apply, jump, sneak }: { jump: boolean; sneak: boolean; initial: Options; apply: (value: Options) => void }) {
+export function Settings({ initial, apply, jump, sneak, fieldSigns }: { fieldSigns: boolean; jump: boolean; sneak: boolean; initial: Options; apply: (value: Options) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [settings, change] = useState(initial);
   useEffect(() => { change(initial); }, [initial]);
@@ -24,6 +24,8 @@ export function Settings({ initial, apply, jump, sneak }: { jump: boolean; sneak
       <p>상태창은 장비와 강화 효과를 합산한 직업 주 공격력과 방어력을 표시합니다.
         미니맵의 노란 표시는 시선, 청록색 꺾쇠는 다음 이동 방향입니다. 탐색은 아직 살피지 않은 곳 근처로 안내합니다.
         가방의 지역 연결도에서 현재 지역의 관문을 선택하거나 다시 눌러 해제하세요. 지역을 옮기면 선택이 풀립니다.</p>
+      {fieldSigns && <p>미니맵 가장자리의 흰 문은 이 전장에 들어온 방향을 가리킵니다. 벽이나 적이 가로막을 수 있습니다.
+        정지 화면에서 전장 지도를 열면 입구와 청록색 발자취를 볼 수 있습니다. 희귀 장비가 보일 때 열면 착용 효과도 비교합니다.</p>}
       <p>새 모험에서는 물건 위를 지나가면 자동으로 줍습니다. 직업에 맞는 무기와 방어구는 주 공격력이나 방어력이 오르면 자동 장착합니다.
         정지 화면에서 가방을 12칸으로 제한하면 가방이 찼을 때 교환할 물건을 고르거나 Esc로 획득을 포기할 수 있습니다.</p>
       <p>장기 캠페인에서는 가방에서 여분 장비를 분해하고 모루에서 조각으로 장비를 제작합니다.

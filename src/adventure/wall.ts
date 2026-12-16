@@ -1,4 +1,6 @@
 import { Vector3 } from 'three';
+import type { District } from '../application/fieldShape.ts';
+import { masonry, relief } from './masonry.ts';
 import type { BiomeKind, Surface, TileKind } from '../engine/types.ts';
 
 type Box = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit?: boolean) => void;
@@ -30,21 +32,38 @@ function lamp(box: Box, x: number, y: number, z: number, dx: number, dz: number,
 /** 월드 좌표로 그린다. 공개된 각 면을 독립적으로 처리해 다른 면이 드러나도 등불이 옮겨가지 않는다. */
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
-  seed: number, detailed: boolean, flames: Vector3[]) {
+  seed: number, detailed: boolean, flames: Vector3[], field?: District) {
   const y = surface?.level ?? 0;
   const height = surface ? (surface.ceiling ?? y + 3) - y : 1.8;
   const base = surface ? 4 : 0;
   const fungal = biome === 'fungal_cavern';
-  const stone = fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74;
+  const palette = field && masonry[field];
+  const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
   // 높은 벽의 윗부분과 모서리도 거리와 무관하게 같은 석재로 이어진다.
   box(x, y + (height - base) / 2, z, 1, height + base, 1, stone + 2 * 0x060605);
-  box(x, y + .08, z, 1.08, .16, 1.08, 0x48434c);
-  box(x, y + 1.54, z, 1.09, .12, 1.09, 0x78695b);
+  // 외곽에 길과 닿는 면이 없는 벽에는 바닥과 띠를 덧대지 않는다.
+  const open = (a: number, b: number) => {
+    const tile = tileAt(a, b);
+    return tile !== undefined && tile !== 'wall';
+  };
+  if (field && !faces.some(([dx, dz]) => open(x + dx, z + dz))) return;
+  box(x, y + .08, z, 1.08, .16, 1.08, palette?.sill ?? 0x48434c);
+  box(x, y + 1.54, z, 1.09, .12, 1.09, palette?.band ?? 0x78695b);
   for (const [dx, dz] of faces) {
-    const adjacent = tileAt(x + dx, z + dz);
-    if (!adjacent || adjacent === 'wall') continue;
-    if ((x + z * 2) % 4 === 0) lamp(box, x, y, z, dx, dz, fungal, detailed, flames);
+    if (!open(x + dx, z + dz)) continue;
+    const torch = (x + z * 2) % 4 === 0;
+    if (torch) lamp(box, x, y, z, dx, dz, fungal, detailed, flames);
     if (!detailed) continue;
+    if (field) {
+      const end = open(x - dz, z - dx) && open(x + dz, z + dx);
+      relief((u, h, width, length, depth, tint, lit) => {
+        // 천장이 낮은 바깥 회랑에서는 위쪽 무늬를 천장에 맞춘다.
+        const size = Math.min(length, height - h + length / 2);
+        if (size <= 0) return;
+        box(x + (dx ? dx * (.5 + depth / 2) : u), y + h + (size - length) / 2,
+          z + (dz ? dz * (.5 + depth / 2) : u), dx ? depth : width, size, dz ? depth : width, tint, lit);
+      }, field, dx ? z : x, seed, torch, end);
+    }
     for (let j = 0; j < 6; j++) {
       const split = j % 2 ? .31 : .64;
       for (const side of [-1, 1]) {

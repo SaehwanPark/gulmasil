@@ -5,8 +5,9 @@ import type { View } from './crypt.ts';
 export function createSky(scene: THREE.Scene) {
   const geometry = new THREE.SphereGeometry(60, 32, 24);
   const tint = new THREE.Color(0xffffff);
+  const ember = { value: false };
   const material = new THREE.ShaderMaterial({
-    uniforms: { tint: { value: tint } },
+    uniforms: { tint: { value: tint }, ember },
     side: THREE.BackSide, depthWrite: false,
     vertexShader: `
       varying vec3 direction;
@@ -16,6 +17,7 @@ export function createSky(scene: THREE.Scene) {
       }`,
     fragmentShader: `
       uniform vec3 tint;
+      uniform bool ember;
       varying vec3 direction;
       void main() {
         vec3 d = normalize(direction);
@@ -30,6 +32,12 @@ export function createSky(scene: THREE.Scene) {
         vec3 horizon = mix(clouds, vec3(.44,.50,.63), 1.-smoothstep(ridge-.003,ridge,d.y));
         horizon = mix(horizon, vec3(.30,.35,.47), 1.-smoothstep(hills-.002,hills,d.y));
         horizon = mix(horizon, vec3(.22,.22,.28), smoothstep(.0,.12,-d.y));
+        if (ember) {
+          vec3 ash = mix(vec3(.84,.27,.12), vec3(.13,.06,.18), smoothstep(.0,.63,d.y));
+          ash += vec3(.065,.026,.02) * band * smoothstep(.02,.2,d.y);
+          horizon = mix(vec3(.21,.09,.15), ash, smoothstep(ridge-.004,ridge,d.y));
+          horizon = mix(vec3(.105,.06,.12), horizon, smoothstep(hills-.003,hills,d.y));
+        }
         gl_FragColor = vec4(horizon * tint, 1.);
       }`,
   });
@@ -38,6 +46,7 @@ export function createSky(scene: THREE.Scene) {
   scene.add(sky);
   const indoor = scene.fog;
   const outdoor = new THREE.FogExp2(0xadb6ca, .019);
+  const cinders = new THREE.FogExp2(0xa64b36, .021);
   const night = new THREE.FogExp2(0x263353, .048);
   const mist = new THREE.FogExp2(0xb8c7ca, .082);
   const storm = new THREE.FogExp2(0x657993, .052);
@@ -55,12 +64,13 @@ export function createSky(scene: THREE.Scene) {
   }));
   scene.add(rain);
   return {
-    update(camera: THREE.PerspectiveCamera, view: View, time: number, animate: boolean) {
+    update(camera: THREE.PerspectiveCamera, view: View, time: number, animate: boolean, heart: boolean) {
+      ember.value = heart;
       const outside = Boolean(view.ground?.some(row => row.some(s => s?.ceiling === null)));
       sky.visible = outside;
       sky.position.copy(camera.position);
       const weather = view.campaign?.weather;
-      const fog = weather === '밤' ? night : weather === '비' ? storm : weather === '안개' ? mist : outdoor;
+      const fog = heart ? cinders : weather === '밤' ? night : weather === '비' ? storm : weather === '안개' ? mist : outdoor;
       scene.fog = outside && (!view.campaign || weather) ? fog : indoor;
       tint.setHex(weather === '밤' ? 0x5363a0 : weather === '비' ? 0x9ab0cd : 0xffffff);
       rain.visible = weather === '비';
