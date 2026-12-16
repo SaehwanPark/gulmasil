@@ -25,18 +25,19 @@ function streetTile(market: boolean, x: number, y: number): TileKind {
   return 'floor';
 }
 
-/** 지붕의 두 단은 걸어 오를 수 없고 양쪽 골목은 끝까지 같은 높이다. */
-function rooftop(x: number, y: number) {
+/** 지붕 양쪽 턱은 도약용이다. 새 전장은 중앙 세 칸만 양방향으로 걸을 수 있다. */
+function rooftop(x: number, y: number, ramp: boolean) {
   if (x < 7 || x > 11 || y < 5 || y > 18) return 0;
+  if (ramp && x >= 8 && x <= 10) return Math.min(4, y - 4, 19 - y) / 4;
   return y < 8 || y > 15 ? .5 : 1;
 }
 
-export function enterStreet(game: GameState, pack: ContentPack, market: boolean): GameState {
+export function enterStreet(game: GameState, pack: ContentPack, market: boolean, ramp = false): GameState {
   const width = 19, height = 23;
   const tiles = Array.from({ length: height }, (_, y) =>
     Array.from({ length: width }, (_, x) => streetTile(market, x, y)));
   const ground = tiles.map((row, y) => row.map((_, x) => ({
-    level: market ? rooftop(x, y) : 0, riseX: 0, riseY: 0, ceiling: null,
+    level: market ? rooftop(x, y, ramp) : 0, riseX: 0, riseY: 0, ceiling: null,
   })));
   const map = { width, height, tiles, ground, startPos, exitPos: market ? startPos : { x: 9, y: 2 } };
   const visible = computeFov(map, startPos, game.player.fovRadius);

@@ -1,3 +1,5 @@
+import { clockRules, currentClockRules } from '../src/application/clockRules.ts';
+import { onlyStrollHeroes } from '../src/content/heroes.ts';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -11,12 +13,16 @@ const { values } = parseArgs({ options: {
 } });
 const policies = ['aggressive', 'defensive', 'resource_conserving', 'exploration_focused'] as const;
 const delays = [0, 200, 450, 800];
-const rules = z.union([z.literal(1), z.literal(2), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(12), z.literal(13), z.literal(14), z.literal(15), z.literal(16), z.literal(17), z.literal(18), z.literal(19), z.literal(20), z.literal(21), z.literal(22)]).parse(Number(values.rules ?? '22'));
+const rules = clockRules.parse(Number(values.rules ?? currentClockRules));
+// 감사 정책이 지원하는 기존 이동은 규칙 1·2와 공간 입력을 쓰는 규칙 6 이후다.
+if (rules === 3 || rules === 4 || rules === 5) throw new Error('감사 정책에서 지원하지 않는 이동 규칙입니다.');
 if (values.scenario && content.scenarios.get(values.scenario)?.adventureCourse && rules < 21 && !content.version.includes('-probe.')) {
   throw new Error('정식 지옥 마실은 규칙 21부터 지원합니다.');
 }
 const seeds = values.seed ? [values.seed] : ['audit-0', 'audit-1', 'audit-2'];
-const heroes = values.hero ? [values.hero] : Array.from(content.classes.keys());
+const roster = onlyStrollHeroes(content, values.scenario) ? content.courtHeroes : content.classes;
+if (!roster?.size) throw new Error('시나리오의 캐릭터가 없습니다.');
+const heroes = values.hero ? [values.hero] : Array.from(roster.keys());
 const scenarios = values.scenario ? [values.scenario] : Array.from(content.scenarios.values()).filter(s => s.adventure && !s.adventureCourse).map(s => s.id);
 for (const seed of seeds) for (const scenario of scenarios) for (const hero of heroes) {
   for (const policy of values.policy ? [z.enum(policies).parse(values.policy)] : policies) {

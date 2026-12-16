@@ -49,7 +49,7 @@ export function warning(view: View, now: number, facing: number) {
     const arrow = relativeArrow(origin, t.targetPos, facing);
     const ms = t.earliestImpactAt === null ? Infinity : Math.max(0, t.earliestImpactAt - now);
     const time = Number.isFinite(ms) ? `최단 ${(Math.ceil(ms / 100) / 10).toFixed(1)}초` : '대기';
-    return { danger, ms, text: `${danger ? '⚠ 위험' : arrow} · ${t.label} · ${time}` };
+    return { danger, ms, brief: `${t.label} ${time}`, text: `${danger ? '⚠ 위험' : arrow} · ${t.label} · ${time}` };
   });
   const direct = view.visibleEnemies.flatMap(enemy => {
     const attack = enemy.warning;
@@ -57,18 +57,27 @@ export function warning(view: View, now: number, facing: number) {
     const ms = Math.max(0, attack.impactAt - now);
     const direction = relativeArrow(view.position, enemy.pos, facing);
     const label = attack.strike === 'sweep' ? '팔 휩쓸기 · 뒤로' : enemy.rank ? attack.ranged ? '사격 · 옆으로' : '내려찍기 · 뒤로' : attack.ranged ? '사격' : '근접';
-    const text = `${attack.danger ? '⚠ 위험' : '범위 밖'} ${direction} ${enemy.name} · ${label} ${(Math.ceil(ms / 100) / 10).toFixed(1)}초`;
-    return [{ ms, danger: attack.danger, text }];
+    const time = `${(Math.ceil(ms / 100) / 10).toFixed(1)}초`;
+    const text = `${attack.danger ? '⚠ 위험' : '범위 밖'} ${direction} ${enemy.name} · ${label} ${time}`;
+    const brief = `${direction} ${label} ${time}`;
+    return [{ ms, danger: attack.danger, text, brief }];
   });
   const incoming = (view.bolts ?? []).flatMap(bolt => {
     const dx = view.position.x - bolt.pos.x, dy = view.position.y - bolt.pos.y;
     const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
     if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
     const ms = Math.max(0, (along - bodyRadius - volley.radius) / volley.speed);
-    return [{ ms, danger: true, text: '⚠ ' + relativeArrow(view.position, bolt.pos, facing) + ' 날아오는 화살 · 옆으로' }];
+    const brief = relativeArrow(view.position, bolt.pos, facing) + ' 날아오는 화살 · 옆으로';
+    return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
   });
   const ordered = [...entries, ...direct, ...incoming].sort((a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);
   const first = ordered[0];
+  // 다른 부대의 공격이 겹쳐도 늦게 터지는 지면 예고의 회피 지시가 묻히지 않게 한다.
+  if (view.rules >= 26 && ordered[2]?.danger && view.visibleEnemies.some(e => e.rank)) {
+    const extra = ordered.slice(3).filter(e => e.danger).length;
+    const alarms = ordered.slice(0, 3).map(e => e.brief).join(' / ');
+    return '⚠ 위험 ' + alarms + (extra ? ' · 추가 위험 ' + extra + '건' : '');
+  }
   if (first && ordered[1] && (incoming.length || view.visibleEnemies.some(e => e.rank))) {
     return [first, ordered[1]].map(e => e.text).join('　/　');
   }

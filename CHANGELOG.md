@@ -16,6 +16,10 @@
 
 ## [Unreleased]
 
+## [2.55.0] - 2026-12-16
+
+- 전편의 부대 배치와 선택 장비 · [검증](docs/audit/stroll-campaign.md)
+
 ## [2.54.0] - 2026-12-16
 
 - 고공 급강하와 거대 수호자 · [검증](docs/audit/stroll-guardians.md)

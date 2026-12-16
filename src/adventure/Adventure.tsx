@@ -17,10 +17,17 @@ import { Lab } from './Lab.tsx';
 import './adventure.css';
 
 const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
-function objective(view: Hud['view']) {
+function objective(view: Hud['view'], formations: boolean) {
   if (view.hall === 'heart') return view.gateSealed ? '심연의 수호자 처치'
     : view.relicCollected ? '마력원을 들고 남쪽 입구로 탈출' : '북쪽 마력원 회수';
-  if (view.hall === 'fort') return view.relicCollected ? '중앙 계단으로 올라 남쪽 문 통과' : '양쪽 장치 켜기 · ' + view.switches + '/2';
+  if (view.hall === 'fort') {
+    if (!view.relicCollected) return '양쪽 장치 켜기 · ' + view.switches + '/2';
+    return formations ? '양쪽 길 확장 · 중앙 계단으로 남문 통과' : '중앙 계단으로 올라 남쪽 문 통과';
+  }
+  if (formations && !view.gateSealed) {
+    if (view.hall === 'shrine') return '북문 열림 · 서쪽 무기 또는 동쪽 회복약';
+    if (view.hall === 'gallery') return '북문 열림 · 동쪽 방어구 또는 서쪽 회복약';
+  }
   if (view.hall === 'shrine' || view.hall === 'gallery') return view.gateSealed
     ? view.hall === 'shrine' ? '성소 수호자 처치' : '급강하를 피하고 망령 처치' : '열린 북쪽 길로 이동';
   if (view.hall && view.relicCollected) return '중앙문 열림 · 북쪽으로 이동';
@@ -28,6 +35,9 @@ function objective(view: Hud['view']) {
   if (view.hall === 'mine') return '서쪽 손잡이 또는 중앙 결정으로 운반로 열기';
   if (view.hall === 'doors') return '중앙 봉인 해제 · 서쪽 곁방에 보급';
   if (view.street === 'bridge') return view.relicCollected ? '도개교를 건너 북쪽으로 탈출' : '북쪽 도개교 손잡이 찾기 · 서쪽 우회 가능';
+  if (view.street === 'market' && formations) {
+    return view.relicCollected ? '경사로나 양옆 골목으로 남쪽 문 복귀' : '중앙 경사로나 양옆 골목을 지나 북쪽 인장 찾기';
+  }
   if (view.street === 'market') return view.relicCollected ? '남쪽 상단 문으로 복귀' : '지붕 또는 양옆 골목을 지나 북쪽 인장 찾기';
   if (view.court && view.relicCollected) return '북문 개방 · 중앙 계단과 측면 통로 열림 · 북문에서 탈출';
   if (view.court && view.relicHere) return '종을 울려 북문 열기';
@@ -90,7 +100,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
     return Boolean(practiceStage(slot?.state.game.scenarioId)) === training ? slot : undefined;
   });
   const game = saved?.state.game;
-  const practice = practiceStage(game?.scenarioId ?? launch.scenarioId);
+  const scenario = game?.scenarioId ?? launch.scenarioId;
+  const practice = practiceStage(scenario);
   const retry = game ? '?' + new URLSearchParams({ mode: 'adventure', hero: game.classId, scenario: game.scenarioId, seed: game.seed }) : location.search;
   const canvas = useRef<HTMLCanvasElement>(null);
   const driver = useRef<ReturnType<typeof connect> | null>(null);
@@ -109,6 +120,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const key = (action: Action) => hud ? keyName(hud.settings, action) : '';
   const view = hud?.view;
   const player = view?.player;
+  const goal = view && objective(view, view.rules >= 26 && (Boolean(practice) || scenario === 'hell_stroll'));
   const prompt = view && interaction(view).label;
   const encounter = view?.encounterHere;
   const portal = view?.portalHere;
@@ -181,7 +193,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
           ].map(([code, action]) => <div key={action}><dt>{code}</dt><dd>{action}</dd></div>)}
         </dl>
         <p>화면 클릭으로 마우스 잠금 · Esc로 해제</p>
-        <p>{view.scenarioName} · {view.currentNodeId ? '방문 ' + view.visitedNodeIds.length + '곳' : view.currentFloor + '/' + view.totalFloors + '층'} · 시드 {view.seed}<br/>{objective(view)}</p>
+        <p>{view.scenarioName} · {view.currentNodeId ? '방문 ' + view.visitedNodeIds.length + '곳' : view.currentFloor + '/' + view.totalFloors + '층'} · 시드 {view.seed}<br/>{goal}</p>
         {hud.timeMs > 0 && <div>{view.skills.map((skill, index) => skill.aoe &&
           <button key={skill.id} onClick={() => driver.current?.command('Digit' + (index + 1))}>{skill.name} 예약</button>)}</div>}
         <div className="pause-actions">
@@ -201,7 +213,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         {view.isHub && view.ground && <div>서쪽 상점 · 동쪽 대장간{view.forgeSpent && ' (제작 완료)'} · 정복 {view.collectedSeals.length}/7 · 마왕의 성 {view.collectedSeals.length >= (view.requiredSeals ?? 4) ? '개방' : '잠김'} · {key('KeyE')} {prompt} · Esc 닫기</div>}
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (!prompt && objective(view))}
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (!prompt && goal)}
           {!hud.choosing && prompt && !(view.isHub && view.ground) && <>
             {hud.note && ' · '}{key('KeyE')} {prompt}
             {encounter && <small> · {encounter.description}</small>}

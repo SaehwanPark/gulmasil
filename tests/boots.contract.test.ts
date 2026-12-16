@@ -39,7 +39,7 @@ it.each([...pack.classes.keys()])('%s 은광의 부유 길은 장비와 공개�
   expect(decodeAdventure(encodeAdventure(crossed.state, 0, 0), pack)?.state.game.player.pos).toEqual(dest);
   const armor = game.player.inventory.find(i => i.kind === 'armor');
   if (!armor) throw new Error('교체할 방어구 누락');
-  expect(upgrade(game, armor, pack).player.equippedArmor).toEqual(item);
+  expect(upgrade(game, armor, pack, crossed.state.rules).player.equippedArmor).toEqual(item);
   const change = { kind: 'field', action: { type: 'equip_item', itemId: armor.id } } as const;
   expect(replayClock(crossed.state, [{ command: 'submit', at: at + 1350, intent: change }], pack))
     .toMatchObject({ ok: false, reason: 'item_not_equippable' });

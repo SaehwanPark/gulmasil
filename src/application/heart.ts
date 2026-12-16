@@ -26,11 +26,12 @@ function tile(stage: Finale, x: number, y: number): TileKind {
   return 'floor';
 }
 
-export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale, giants = false): FloorState {
+export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale, giants = false, caches = false): FloorState {
   const width = 19, height = 22;
   const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => tile(stage, x, y)));
   const ground = tiles.map((row, y) => row.map((_, x) => ({
-    level: stage === 'shrine' && (x <= 5 || x >= 13) ? Math.min(1.5, Math.max(0, (18 - y) / 4)) : 0,
+    level: stage === 'shrine' && caches && y < 6 ? Math.max(0, Math.abs(x - 9) - 3) / 4
+      : stage === 'shrine' && (x <= 5 || x >= 13) ? Math.min(1.5, Math.max(0, (18 - y) / 4)) : 0,
     riseX: 0, riseY: 0, ceiling: stage === 'gallery' ? giants ? 11 : 4 : null,
   })));
   const exitPos = stage === 'fort' ? { x: 9, y: 17 } : stage === 'heart' ? entrance : north;
@@ -54,11 +55,12 @@ export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale, 
 }
 
 /** 두 번째 장치가 귀환 계단을 올린다. 현재 플레이어는 반드시 측면 장치 앞에 있다. */
-export function raiseFort(floor: FloorState): FloorState {
-  const tiles = floor.map.tiles.map((row, y) => row.map((t, x): TileKind => y === 17 && x === 9 ? 'stairs_exit' : t));
+export function raiseFort(floor: FloorState, widen: boolean): FloorState {
+  const tiles = floor.map.tiles.map((row, y) => row.map((t, x): TileKind =>
+    y === 17 && x === 9 ? 'stairs_exit' : widen && y === 12 && (x === 6 || x === 12) ? 'floor' : t));
   const ground = floor.map.ground?.map((row, y) => row.map((s, x) =>
     x === 9 && y >= 12 && y <= 17 ? { ...s, level: (y - 11) / 4 } : s));
-  const explored = floor.explored.map((row, y) => row.map((seen, x) => seen && (x !== 9 || y < 12 || y > 17)));
+  const explored = floor.explored.map((row, y) => row.map((seen, x) => seen && tiles[y]?.[x] === floor.map.tiles[y]?.[x] && (x !== 9 || y < 12 || y > 17)));
   return { ...floor, explored, map: { ...floor.map, tiles, ground } };
 }
 

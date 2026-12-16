@@ -1,3 +1,4 @@
+import { currentClockRules, type ClockRules } from './clockRules.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
 import { formationGoal, officer, orderPhase, releaseOrders } from './orders.ts';
@@ -123,7 +124,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
-  readonly rules: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25;
+  readonly rules: ClockRules;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
   /** 플레이어가 확인한 원거리 명중 시각. 숨은 적의 생존·위치로 갱신하지 않는다. */
@@ -178,7 +179,7 @@ function entryGaze(game: GameState, first: boolean) {
   return { yaw, pitch };
 }
 
-export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 25): ExperimentalClockState {
+export function createExperimentalClock(game: GameState, rules: ClockRules = currentClockRules): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
@@ -208,7 +209,7 @@ export function createExperimentalClock(game: GameState, rules: ExperimentalCloc
 }
 
 /** 새 런과 입력 재생의 공통 진입점. 저장 복원과 전장 진단에는 배치를 다시 적용하지 않는다. */
-export function startAdventure(game: GameState, pack: ContentPack, rules: ExperimentalClockState['rules'] = 25, gripEnabled = true) {
+export function startAdventure(game: GameState, pack: ContentPack, rules: ClockRules = currentClockRules, gripEnabled = true) {
   if (!supportsMode(pack.scenarios.get(game.scenarioId), 'adventure')) throw new Error('지원하지 않는 모험 시나리오입니다.');
   const course = pack.scenarios.get(game.scenarioId)?.adventureCourse;
   if (isRoute(game.scenarioId)) return { ...createExperimentalClock(startRoute(game, pack, rules), rules), gripEnabled };
@@ -814,7 +815,7 @@ function applyFreeAction(
   if (!result.ok) return { ok: false, reason: result.reason };
   const reward = state.rules >= 10 && action.type === 'claim_boss_reward'
     ? result.state.player.inventory.find(item => item.id === action.itemId) : undefined;
-  const game = reward ? upgrade(result.state, reward, content) : result.state;
+  const game = reward ? upgrade(result.state, reward, content, state.rules) : result.state;
   return { ok: true, state: syncPlayerTimers(state, {
     ...state, game,
     publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, result.events),
@@ -1139,7 +1140,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
   const course = activeCourse(content.scenarios.get(state.game.scenarioId), state.game.currentFloor);
-  const hall = hallTransition(result.floor, course, result.events);
+  const hall = hallTransition(result.floor, course, result.events, state.rules >= 26);
   const triggered = (result.relicCollected || Boolean(hall)) && !state.game.relicCollected;
   const ring = triggered && state.rules >= 20 && course === 'court';
   const activated = hall ?? (ring ? ringBell(result.floor, content, state.rules >= 25 && fieldCompanies(state.game.scenarioId, state.rules))
@@ -1177,7 +1178,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   if (state.rules >= 10 && pending.kind === 'travel' && pending.action === 'pickup') {
     const picked = events.find(event => event.type === 'item_picked_up');
     const item = picked && game.player.inventory.find(entry => entry.id === picked.itemId);
-    if (item) game = upgrade(game, item, content);
+    if (item) game = upgrade(game, item, content, state.rules);
   }
   if (pending.kind === 'melee' || pending.kind === 'ranged') {
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
