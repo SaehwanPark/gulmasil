@@ -42,6 +42,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - Aim area skills at the floor or a cell center on the tactical map. In new runs, strafe when the enemy shot warning appears to dodge. Direct attacks commit to a direction at windup. Position and walls at impact determine hits and misses.
 - In Hell Stroll, take the drawbridge or flank the guards along the broken western wall. In the Ash Market, collect the northern seal and return through the alleys or across the roof.
 - In Hell Stroll the outer paths in the bell courtyard vary by seed. Reach the bell by the east stairs or the west arcade, then leave by the north gate. Press **P** and select **전장 지도 보기** to see your trail and entry point.
+- Open any two cell bolts in the prison. The mine crystal also opens a western shortcut. After breaking the central seal at the Seven Doors, return to the entrance to find new side paths to the vaults.
 - Jump toward a brass rim on the outer path. Press and hold **Space** again to climb the next ledge. Look down from the roof for a weapon in the west or armor in the east. You can leave the guards alive.
 
 - In Hell Stroll, the flag arrow points toward a visible captain. A nearby ally can join the fight. Sidestep arrows or take the captain down to interrupt orders.
