@@ -94,8 +94,8 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
   const layout = node?.adventureLayout;
   if (floor.map.ground || layout === 'village' || layout === 'pass' && rules < 12) return game;
   if (node?.rooms) {
-    // 규칙 21·22는 회피장·중정에만 영향을 준다. 기존 원정의 같은 시드에서 방 배치를 바꾸지 않는다.
-    const layoutRules = rules === 21 || rules === 22 ? 20 : rules;
+    // 규칙 21부터는 회피장·지옥 마실에만 영향을 준다. 기존 원정의 같은 시드에서 방 배치를 바꾸지 않는다.
+    const layoutRules = rules >= 21 ? 20 : rules;
     const next = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, layoutRules, node.id]), node.crossing, Boolean(node.sideEntry));
     const clues = content.scenarios.get(game.scenarioId)?.graph?.clues;
     const side = node.sideEntry && clues && journal(game, clues).some(f => f.destination === node.sideEntry && f.status === 'solved');

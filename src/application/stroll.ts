@@ -31,11 +31,11 @@ export function onward(floor: FloorState): FloorState {
   return { ...floor, map: { ...floor.map, tiles, exitPos: undefined, stairsDownPos: pos } };
 }
 
-export function startRoute(game: GameState, pack: ContentPack, wideStairs: boolean): GameState {
+export function startRoute(game: GameState, pack: ContentPack, rules: number): GameState {
   const first = enterStreet(game, pack, false);
   const floors = route(game.scenarioId).map(({ course, name }, index) => {
     const floor = course === 'bridge' ? getCurrentFloorState(first)
-      : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, wideStairs))
+      : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, rules >= 22, rules >= 23 && (game.scenarioId === 'hell_stroll' || Boolean(practiceStage(game.scenarioId)))))
       : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course);

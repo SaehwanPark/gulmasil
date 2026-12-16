@@ -65,7 +65,7 @@ function validate(map: DungeonMap, enemies: readonly Actor[], seed: string) {
   }
 }
 
-export function enterCourt(game: GameState, pack: ContentPack, active: boolean, wideStairs: boolean): GameState {
+export function enterCourt(game: GameState, pack: ContentPack, active: boolean, wideStairs: boolean, companies = false): GameState {
   const floor = getCurrentFloorState(game);
   const width = 25, height = 27;
   const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => tile(x, y)));
@@ -82,6 +82,12 @@ export function enterCourt(game: GameState, pack: ContentPack, active: boolean, 
     guard(pack, 'goblin_archer', { x: 19 + roll.value, y: 11 }),
     guard(pack, 'goblin', { x: 5, y: 13 + nextInt(roll.next, 0, 1).value }),
   ];
+  if (companies) {
+    // 남문 시야 바깥의 두 무리. 같은 종이라도 저장·행동 순서에 쓰는 ID는 구분한다.
+    for (const [x, y] of [[18, 15], [18, 14], [19, 15], [5, 16], [3, 14]] as const) {
+      enemies.push({ ...guard(pack, 'goblin', { x, y }), id: 'court-' + x + '-' + y });
+    }
+  }
   validate(map, enemies, game.seed);
   const potion = pack.items.get('healing_potion');
   if (!potion) throw new Error('중정 석상 회복 물약 누락');
