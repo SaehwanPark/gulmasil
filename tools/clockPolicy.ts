@@ -1,21 +1,23 @@
 import { heroFor } from '../src/content/heroes.ts';
+import { sneakScale } from '../src/application/awareness.ts';
 import { groundWaypoint } from '../src/application/ground.ts';
 import { groundHeight } from '../src/engine/elevation.ts';
 import { z } from 'zod';
 import { clearPath, contacts } from '../src/application/direct.ts';
 import { previewSkill } from '../src/application/skillPreview.ts';
-import { cell } from '../src/application/motion.ts';
+import { cell, motionMs } from '../src/application/motion.ts';
 import type { Coord } from '../src/engine/types.ts';
 import { directionBetween } from '../src/engine/pathfinding.ts';
 import { createNewRun, formatDeathCause, offsetCoord, sameCoord, type GameAction } from '../src/engine/index.ts';
 import type { ContentPack } from '../src/content/schema.ts';
 import { findKnownPath, projectObservation, type PlayerObservation } from '../src/application/session.ts';
-import { advanceExperimentalClock, startAdventure, observeExperimentalClock, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, startAdventure, observeExperimentalClock, stepMs, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { decideAuto, type AutoPlan } from '../src/application/clockAuto.ts';
 import { chooseActionForPolicy, type PolicyName } from './playtest.ts';
 
 type Input = z.infer<typeof clockInput>;
+export const pace = z.enum(['run', 'sneak']);
 export interface Trial {
   scenario: string;
   hero: string;
@@ -24,6 +26,7 @@ export interface Trial {
   delay: number;
   rules: Exclude<ExperimentalClockState['rules'], 3 | 4 | 5>;
   overlap?: boolean;
+  pace?: z.infer<typeof pace>;
 }
 
 interface Memory {
@@ -214,24 +217,47 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   return [{ command: 'steer', at: input.at, yaw }, { command: 'steer', at: input.at + 120, yaw: null }];
 }
 
+/** 격자 정책이 정한 다음 칸까지 수동 이동한다. 벽에 미끄러진 뒤에는 실제 공개 위치에서 다시 판단한다. */
+function manualStride(batch: Input[], obs: PlayerObservation, position: Coord, sneak: boolean) {
+  const first = batch[0];
+  const goal = first?.command === 'submit' && first.intent.kind === 'move' ? offsetCoord(obs.player.pos, first.intent.dir) : undefined;
+  const yaw = goal ? Math.atan2(goal.x - position.x, position.y - goal.y) : first?.command === 'steer' ? first.yaw : null;
+  if (!first || yaw === null) return;
+  const ms = goal ? Math.hypot(goal.x - position.x, goal.y - position.y) * stepMs.player : (batch[1]?.at ?? first.at) - first.at;
+  const steps = Math.max(1, Math.round(ms / (sneak ? sneakScale : 1) / motionMs));
+  return { input: { at: first.at, command: 'steer', yaw, sneak } as const, end: first.at + steps * motionMs };
+}
+
 /** 지연은 전투 중 입력 가능 시각부터 측정한다. 보상·관리·자동 탐색에는 부과하지 않는다. */
 export function simulateAdventure(trial: Trial, content: ContentPack, limit = 3000) {
   const { seed, scenario, hero, policy, delay } = trial;
+  const sneak = trial.pace === 'sneak';
+  if (trial.pace && trial.rules < 6 || sneak && trial.rules < 29) throw new Error('해당 규칙에서 지원하지 않는 이동 방식입니다.');
   if (!content.scenarios.get(scenario)?.adventure || !heroFor(content, scenario, hero)) throw new Error('지원하지 않는 설정');
   let state: ExperimentalClockState = startAdventure(createNewRun(seed, content, undefined, scenario, hero), content, trial.rules);
   const memory: Memory = { plan: { mode: 'explore', steps: 0 } };
   const inputs: Input[] = [];
   let idle = 0;
+  let blocked = 0;
   let sawEnemy = false;
   function advance(target: number) {
     const result = advanceExperimentalClock(state, target, content);
     if (!result.ok) throw new Error(result.reason);
     state = result.state;
   }
+  function steer(input: Extract<Input, { command: 'steer' }>) {
+    const result = replayClock(state, [input], content);
+    if (!result.ok) throw new Error(result.reason);
+    state = result.state;
+    inputs.push(input);
+  }
   for (let i = 0; i < limit && state.game.status === 'playing'; i++) {
     const previous = state.timeMs;
     if (!state.game.pendingBossReward && state.playerReadyAt > state.timeMs) advance(state.playerReadyAt);
     if (state.game.status !== 'playing') break;
+    if (sneak && !state.sneakHeld && !state.game.pendingBossReward && !state.paused) {
+      steer({ at: state.timeMs, command: 'steer', yaw: null, sneak });
+    }
     let obs = policyObservation(state, content);
     if (delay && obs.visibleEnemies.length && !obs.pendingBossReward) {
       // 직전 결정 때 적이 보인 경우에만 준비·회복 동안 다음 입력을 생각할 수 있다.
@@ -243,6 +269,24 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
     sawEnemy = obs.visibleEnemies.length > 0;
     const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs);
     const batch = state.rules >= 7 ? roundCorner(obs, spatial, memory) : spatial;
+    if (trial.pace) {
+      const position = observeExperimentalClock(state, content).observation.position;
+      const walk = manualStride(batch, obs, position, sneak);
+      if (walk) {
+        steer(walk.input);
+        advance(walk.end);
+        // 지속 피해로 적이 쓰러져 보상 선택이 뜨면 엔진이 이동을 해제한다.
+        if (state.game.status !== 'playing') break;
+        if (state.game.pendingBossReward) continue;
+        steer({ command: 'steer', at: state.timeMs, yaw: null, sneak });
+        const after = observeExperimentalClock(state, content).observation.position;
+        blocked = Math.hypot(after.x - position.x, after.y - position.y) < .01 ? blocked + 1 : 0;
+        if (blocked >= 12) break;
+        idle = 0;
+        continue;
+      }
+      blocked = 0;
+    }
     const result = replayClock(state, batch, content);
     if (!batch.length || !result.ok) {
       if (++idle === 12 || obs.pendingBossReward) break;
@@ -265,7 +309,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   }).length;
   const dot = events.reduce((n, e) => e.type === 'status_ticked' && e.targetId === game.player.id ? n + e.damage : n, 0);
   const metrics = {
-    warningHits, dot, idle,
+    warningHits, dot, idle, ...(trial.pace && { blocked }),
     ...trial, status: game.status, floor: game.currentFloor, ms: state.timeMs, actions: game.turn,
     cause: game.deathCause ? formatDeathCause(game.deathCause) : '', damage,
     hp: game.player.hp, mana: game.player.mana, stamina: game.player.stamina, level: game.player.level,
