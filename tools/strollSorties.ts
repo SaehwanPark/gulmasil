@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { expanded } from '../src/application/fieldShape.ts';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { practices, practiceStage } from '../src/content/stroll.ts';
@@ -9,6 +10,8 @@ import { hero } from './stroll/policy.ts';
 import { raidInputs } from './stroll/raid.ts';
 
 const pack = getNodeContentPack();
+const lane = process.argv[2] === '--approach' ? 'approach' : 'south';
+const seeds = z.array(z.string().trim().min(1).max(256)).parse(process.argv.slice(lane === 'approach' ? 3 : 2));
 type Input = Parameters<typeof replayClock>[1][number];
 
 /** 진입 지점과 장비 위치를 제공한다. 숨은 경계·지원 상태는 입력이 모두 끝난 뒤에만 집계한다. */
@@ -36,7 +39,7 @@ function inspect(id: string, seed: string, classId: string) {
   for (const kind of ['weapon', 'armor'] as const) {
     const prize = field.groundItems.find(e => e.item.kind === kind && e.item.rarity === 'rare');
     if (!prize) throw new Error(course + ' 보관소 누락');
-    const plan = raidInputs(returnTrip.at(-1)?.at ?? 0, startPos, prize.pos, course);
+    const plan = raidInputs(returnTrip.at(-1)?.at ?? 0, startPos, prize.pos, course, lane);
     for (const path of ['inputs', 'retreat'] as const) {
       const state = play([...returnTrip, ...plan[path]]);
       const view = observeExperimentalClock(state, pack).observation;
@@ -45,12 +48,12 @@ function inspect(id: string, seed: string, classId: string) {
         return: distance <= .15, status: view.status, delta: Math.round(distance * 100) / 100 });
     }
   }
-  return { course, seed, classId, rules: start.rules, groups: [...groups], routes };
+  return { course, seed, classId, lane, rules: start.rules, groups: [...groups], routes };
 }
 
 for (const { id, course } of practices) {
   if (!expanded(course, currentClockRules)) continue;
-  for (const seed of ['field-1', 'field-2']) {
+  for (const seed of seeds.length ? seeds : ['field-1', 'field-2']) {
     for (const classId of hero.options) console.log(JSON.stringify(inspect(id, seed, classId)));
   }
 }

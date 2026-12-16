@@ -9,7 +9,7 @@ import { replayClock } from '../../src/application/clockReplay.ts';
 import { hero } from './policy.ts';
 import { challenge } from './duel.ts';
 
-export const journey = z.enum(['standard', 'bonus', 'skip', 'hazard', 'armory', 'vault']);
+export const journey = z.enum(['standard', 'bonus', 'skip', 'hazard', 'armory', 'vault', 'expedition', 'rush', 'crossing', 'forge']);
 export const route = z.union([journey, z.enum(practices.map(p => p.id))]);
 export const aim = z.enum(['body', 'core']);
 export const movement = z.enum(['instant', 'turn', 'clear', 'sneak']);
@@ -144,7 +144,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       // 아래 수치는 사후 대조용이다. 경로 선택과 조준은 읽지 않는다.
       xp: state.game.player.xp, remaining: state.game.floors[v.currentFloor - 1]?.enemies.length };
   }
-  type Step = [number, number, boolean?] | 'pickup' | 'train' | 'raid' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
+  type Step = [number, number, boolean?] | 'pickup' | 'train' | 'weapon' | 'armor' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
   function perform(step: Step) {
     if (typeof step !== 'string') {
       const index = state.game.currentFloor - 1;
@@ -157,12 +157,13 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     }
     const { timeMs: at, observation: v } = observe();
     if (step === 'guard' || step === 'heart') return fight(step === 'guard' ? 2 : 4);
-    if (step === 'raid') {
+    if (step === 'weapon' || step === 'armor') {
       const field = initial.game.floors[v.currentFloor - 1];
-      const kind = route === 'armory' ? 'weapon' : 'armor';
+      const course = floors[v.currentFloor - 1]?.course;
+      const kind = step;
       const prize = field?.groundItems.find(e => e.item.kind === kind && e.item.rarity === 'rare');
-      if (!field || !prize) throw new Interrupted('unsupported', '보관소 위치 없음');
-      const plan = raidInputs(at, field.map.startPos, prize.pos, 'court');
+      if (!field || !prize || !course) throw new Interrupted('unsupported', '보관소 위치 없음');
+      const plan = raidInputs(at, field.map.startPos, prize.pos, course);
       command(...plan.inputs);
       const after = observe().observation;
       damage += Math.max(0, v.player.hp - after.player.hp);
@@ -190,7 +191,9 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   const detour: Step[] = route === 'bonus' ? [[18, 3], [3, 3], [12, 3]] : [[18, 2]];
   const returnPath: Step[] = route === 'hazard' ? [[9, 10]] : [[9, 19]];
   if (route === 'hazard') for (let i = 0; i < 10; i++) returnPath.push([14, 10], [4, 10]);
-  const raid: Step[] = route === 'armory' || route === 'vault' ? ['raid'] : [];
+  // 마력원을 얻은 뒤 같은 두 불길을 왕복한다. 요새에서 방어구를 구하는 조건만 다르다.
+  if (route === 'crossing' || route === 'forge') returnPath.unshift([9, 10], [14, 10], [4, 10], [9, 10]);
+  const raid: Step[] = route === 'armory' ? ['weapon'] : route === 'vault' ? ['armor'] : [];
   const plan: Record<typeof full[number]['course'], Step[]> = {
     bridge: [[5, 20], [5, 13], [4, 13], [4, 7], [9, 7], 'pickup', [9, 2]],
     court: ['train', ...raid, [12, 22], [22, 22], [22, 4], [18, 4], 'pickup', ...detour, [12, 2]],
@@ -203,6 +206,12 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     fort: [[4, 19], [4, 11], 'fort_lock', [14, 11], 'fort_lock', [14, 12], [9, 12], [9, 17]],
     heart: ['heart', 'pickup', ...returnPath],
   };
+  if (route === 'expedition') {
+    plan.prison.unshift('weapon');
+    plan.shrine.unshift('armor');
+  }
+  if (route === 'rush') plan.fort.unshift('weapon');
+  if (route === 'forge') plan.fort.unshift('armor');
   let interrupted;
   try {
     for (const { course } of floors) {

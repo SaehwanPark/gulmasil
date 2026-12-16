@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { itemPerformanceSignature } from '../src/engine/loot.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
@@ -50,8 +51,12 @@ it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s는 두 보관소의 경�
     const { field, initial, until, plan, prize } = practice(hero, gear);
     const view = (s: ExperimentalClockState) => observeExperimentalClock(s, pack).observation;
     expect(view(initial).loot.some(i => i.rarity === 'rare')).toBe(false);
+    const preview = (state: ExperimentalClockState) => view(state).equipmentPreviews.find(p => p.itemId === prize.item.id);
+    expect(preview(initial)).toBeUndefined();
     const ledge = until(plan.edge);
-    expect(view(ledge).loot.some(i => i.rarity === 'rare')).toBe(true);
+    const known = view(ledge).loot.find(i => i.rarity === 'rare');
+    expect(known?.prize).toEqual(prize.item);
+    expect(preview(ledge)?.slot).toBe(gear);
     const officer = view(ledge).visibleEnemies.find(e => e.rank === 'captain');
     expect(officer?.tier).toBe(gear === 'armor' ? 'boss' : 'elite');
     expect(view(ledge).gateSealed).toBe(false);
@@ -80,4 +85,38 @@ it('중정에서 얻은 창의 좁고 빠른 공격은 감옥과 마지막 수�
   if (!before || !after) throw new Error('근접 공격 정보 누락');
   expect(after.halfAngle).toBeLessThan(before.halfAngle);
   expect(after.cycleMs).toBeLessThan(before.cycleMs);
+});
+
+it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s의 연속 전장에서 같은 장비를 반복하지 않고 과거 저장은 원래 조합을 쓴다', hero => {
+  const game = createNewRun('field-1', pack, undefined, 'hell_stroll', hero);
+  const rewards = (state: ExperimentalClockState) => state.game.floors.map(floor =>
+    (['weapon', 'armor'] as const).map(kind => {
+      const prize = floor.groundItems.find(g => g.item.kind === kind && g.item.rarity === 'rare');
+      if (!prize) throw new Error('외곽 장비 누락');
+      return itemPerformanceSignature(prize.item);
+    }));
+  const current = startAdventure(game, pack);
+  const sets = rewards(current);
+  expect(new Set(sets.map(pair => JSON.stringify(pair))).size).toBe(10);
+  for (const [i, pair] of sets.entries()) {
+    if (i > 0) pair.forEach((item, slot) => expect(item).not.toBe(sets[i - 1]?.[slot]));
+  }
+  const prior = decodeAdventure(encodeAdventure(startAdventure(game, pack, 35)), pack);
+  if (!prior) throw new Error('규칙 35 복원 실패');
+  expect(rewards(prior.state)).toEqual(sets.map(() => sets[1]));
+});
+
+it('장비를 남기고 돌아오면 지도 기억에 바닥만 남고 교체 후보도 사라진다', () => {
+  const { plan, until, prize } = practice('orc', 'weapon');
+  const at = plan.edge;
+  const retreat = play(until(at),
+    { command: 'look', at, yaw: Math.PI, pitch: 0 }, { command: 'steer', at, yaw: Math.PI },
+    { command: 'look', at: at + 300, yaw: Math.PI / 2, pitch: 0 },
+    { command: 'steer', at: at + 300, yaw: Math.PI / 2 }, { command: 'advance', at: at + 3900 });
+  const view = observeExperimentalClock(retreat, pack).observation;
+  expect(getCurrentFloorState(retreat.game).groundItems).toContainEqual(prize);
+  expect(view.tiles[prize.pos.y]?.[prize.pos.x]).toBe('floor');
+  expect(view.loot.some(i => i.prize?.id === prize.item.id)).toBe(false);
+  expect(view.equipmentPreviews.some(p => p.itemId === prize.item.id)).toBe(false);
+  expect(view.meleeProfiles?.candidates.some(p => p.itemId === prize.item.id)).toBe(false);
 });

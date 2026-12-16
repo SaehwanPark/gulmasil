@@ -1,7 +1,21 @@
 import { useState } from 'react';
+import { Comparison } from './Pack.tsx';
 import type { Hud } from './controller.ts';
 
 type MapProps = Pick<Hud, 'view' | 'trail' | 'facing'>;
+
+/** 실제로 넘은 회랑의 남쪽 줄을 세 칸 이상 본 경우에만 귀환 선택을 알린다. */
+export function returnLane({ view, trail }: Pick<MapProps, 'view' | 'trail'>) {
+  const gate = view.court ? 12 : view.hall === 'doors' && view.relicCollected ? -9 : 0;
+  if (!gate || view.rules < 36) return;
+  const entry = trail?.find(p => p.depth === view.currentFloor);
+  if (!entry || Math.abs(view.player.pos.y - entry.y) > 7) return;
+  const x = entry.x + gate;
+  if ((view.player.pos.x - x) * gate <= 0) return;
+  const crossing = trail?.find(p => p.depth === view.currentFloor && p.x === x && Math.abs(p.y - entry.y) <= 5);
+  if (!crossing || ![-1, 0, 1].every(dx => view.tiles[crossing.y + 1]?.[x + dx] === 'floor')) return;
+  return (gate > 0 ? '서쪽' : '동쪽') + '으로 복귀 · 경비가 막으면 회랑 남쪽 줄로';
+}
 
 /** 정지 중 현재 층의 관찰과 발자취만 맞춰 본다. 원경 지형과 적·보물의 내부 위치는 사용하지 않는다. */
 function Survey({ view, trail, facing }: MapProps) {
@@ -28,6 +42,9 @@ function Survey({ view, trail, facing }: MapProps) {
   }
   for (const p of visited) paint(p.x, p.y, '#65d9d0');
   const objective = view.visibleRelicPos;
+  const prizes = view.loot.flatMap(({ pos, prize }) => prize ? [{ pos, prize }] : []);
+  const nextToPrize = prizes.some(({ pos }) => Math.hypot(pos.x - x, pos.y - y) <= 1.5);
+  const retreat = returnLane({ view, trail });
   return <>
     <svg viewBox={`${left - 2} ${top - 2} ${right - left + 5} ${bottom - top + 5}`} role="img"
       aria-label={`북쪽이 위인 전장 지도 · 현재 ${x}, ${y} · 방문 ${visited.length || 1}칸`}>
@@ -37,9 +54,17 @@ function Survey({ view, trail, facing }: MapProps) {
         {exits.map(p => <rect key={p.x + ',' + p.y} x={p.x - .25} y={p.y - .25} width="1.5" height="1.5" fill="#b7fc83"/>)}
         {[...view.encounters, ...(objective ? [objective] : [])].map(p =>
           <path key={p.x + ',' + p.y} transform={`translate(${p.x + .5} ${p.y + .5})`} d="M0 -1L.86 0 0 1-.86 0Z" fill="#ffad74"/>)}
-        <path transform={`translate(${x + .5} ${y + .5}) rotate(${45 * facing})`} d="M0 -1.3L.8 .85 0 .5-.8 .85Z" fill="#ffe45d"/>
+        {prizes.map(({ pos, prize }) => <path key={prize.id} transform={`translate(${pos.x + .5} ${pos.y + .5}) scale(${nextToPrize ? .54 : 1})`}
+          d="M0 -.93L.24 -.25 .87 0 .24 .25 0 .93-.24 .25-.87 0-.24-.25Z"
+          fill={prize.kind === 'weapon' ? '#ffba47' : '#83e4ff'}/>)}
+        <path transform={`translate(${x + .5} ${y + .5}) rotate(${45 * facing}) scale(${nextToPrize ? .48 : 1})`} d="M0 -1.3L.8 .85 0 .5-.8 .85Z" fill="#ffe45d"/>
       </g>
     </svg>
+    {retreat && <p>{retreat}</p>}
+    {prizes.map(({ prize }) => <div key={prize.id} className="survey-prize">
+      <b>✦ {prize.name} · 착용 시 변화</b>
+      <Comparison view={view} item={prize}/>
+    </div>)}
     <p>↑ 북쪽　▲ 현재　● 입구　◆ 목표·장치　■ 계단<br/>청록색은 지나온 길입니다.</p>
   </>;
 }

@@ -1,3 +1,4 @@
+import { currentClockRules } from './clockRules.ts';
 import { raiseFort, unsealSanctum } from './heart.ts';
 import { openHall } from './depths.ts';
 import { carveVault, stockVaults } from './vaults.ts';
@@ -74,14 +75,25 @@ function moveField(base: FloorState, origin: Coord, tiles: TileKind[][], ground:
   };
 }
 
-const posts = [[0, 2], [2, 1], [-2, 0], [2, -1], [-1, -2], [1, -2]] as const;
+const originalPosts = [[0, 2], [2, 1], [-2, 0], [2, -1], [-1, -2], [1, -2]] as const;
+
+/** 부대와 보급은 함께 옮긴다. 동쪽 두 초소 사이에 보관소가 들어선 중앙 마당을 비운다. */
+function patrols(roll: Roll, course: District, rules: number) {
+  if (rules < 31) return originalPosts;
+  const count = profiles[course].posts;
+  if (rules < 36) return originalPosts.slice(0, count);
+  if (!count) return [];
+  const sites = [[roll(-1, 1), 2], [2, roll(1, 2)], [-2, roll(-1, 0)],
+    [2, roll(-2, -1)], [roll(-1, 0), -2]] as const;
+  return sites.slice(0, count);
+}
 
 /** 외곽 경계는 각 초소에서 독립적이다. 다음 교전까지 열린 회랑이나 빈 마당을 하나 이상 둔다. */
-function watch(field: FloorState, pack: ContentPack, station: Station, roll: Roll, course: string, countPosts: number) {
+function watch(field: FloorState, pack: ContentPack, station: Station, roll: Roll, course: District, rules: number) {
   const enemies = [...field.enemies], groundItems = [...field.groundItems];
   const potion = pack.items.get('healing_potion');
   if (!potion) throw new Error('외곽 회복약 누락');
-  for (const [i, [x, y]] of posts.slice(0, countPosts).entries()) {
+  for (const [i, [x, y]] of patrols(roll, course, rules).entries()) {
     const center = station(x, y);
     const band = (course === 'court' ? '' : course + '-') + 'watch-' + i;
     const lineup = ['soldier', 'scout', 'bow', 'shield', 'scout', 'hex'] as const;
@@ -107,7 +119,7 @@ export function openedField(field: FloorState, pack: ContentPack, course: Distri
 }
 
 /** 생성 난수는 전투와 분리한다. 전편의 층 번호 대신 연습과 공통인 전장 이름을 쓴다. */
-export function expandField(base: FloorState, pack: ContentPack, seed: string, course: District, hero?: string) {
+export function expandField(base: FloorState, pack: ContentPack, seed: string, course: District, hero: string, rules: number = currentClockRules) {
   return generateField(seed, course, attempt => {
     let rng = createRng(course + ':district:' + attempt + ':' + seed);
     const roll: Roll = (low, high) => {
@@ -132,11 +144,10 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     districts(station, roll, pave, course);
     base.map.tiles.forEach((row, y) => row.forEach((tile, x) =>
       pave(origin.x + x, origin.y + y, tile, base.map.ground?.[y]?.[x])));
-    const vaults = passages(course, center, origin.y, base.map.startPos.y, roll, pave, Boolean(hero));
+    const vaults = passages(course, center, origin.y, base.map.startPos.y, roll, pave, rules);
     const roofs = vaults.flatMap(vault => carveVault(vault, tiles, ground));
-    const count = hero ? profiles[course].posts : 6;
-    const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, count);
-    const field = hero ? stockVaults(defended, pack, hero, course, vaults) : defended;
+    const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, rules);
+    const field = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults, rules) : defended;
     const opened = openedField(field, pack, course);
     const keeper = field.enemies.find(e => e.id === field.gateBossId);
     const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(e => e.pos);

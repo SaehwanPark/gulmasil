@@ -45,6 +45,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - In the shrine and gallery, defeat the central guardian and check both sides of the north gate for gear. The eastern vault boss is optional.
 - Open any two cell bolts in the prison. The mine crystal also opens a western shortcut. After breaking the central seal at the Seven Doors, return to the entrance to find new side paths to the vaults.
 - Jump toward a brass rim on the outer path. Press and hold **Space** again to climb the next ledge. Look down from the roof for a weapon in the west or armor in the east. You can leave the guards alive.
+- When you spot a star above rare gear, press **P** and open **전장 지도 보기** to compare it with your equipment. Prison weapons heal on kills. Armor from the market or fort protects against fire. Follow the turquoise trail back to the entrance.
 
 - In Hell Stroll, the flag arrow points toward a visible captain. A nearby ally can join the fight. Sidestep arrows or take the captain down to interrupt orders.
 - In new Adventure runs, enemies walk continuously while chasing you. Reduced motion suppresses the walking animation while keeping positions and hit detection unchanged.
@@ -103,7 +104,7 @@ Track a flying wraith above the direction arrow, or leave the marked circle and 
 
 At the gate, line up the scouts or take the western detour. Walk up or down the central market ramp. Beyond the guardians, look west of the north exit on floor 7 for a weapon and east on floor 8 for armor. Each opposite wing has a healing potion. You can skip the gear and still level up and recover on entry to floors 2, 5, 7 and 10. Activate both fortress switches to open the side passages and raise the central stairs. Approach the stairs from the north and climb toward the entrance.
 
-The [ten-stage comparison](docs/audit/stroll-benchmarks.md) covers direct routes, equipment detours, browser performance and older saves. Run `node --import tsx tools/strollBalance.ts campaign field-1` to compare all three races on one seed. Use `practice` in place of `campaign` for individual stages.
+The [ten-stage comparison](docs/audit/ten-fields.md) covers direct routes, equipment detours, browser performance and older saves. Run `node --import tsx tools/strollBalance.ts campaign field-1` to compare all three races on one seed. Use `practice` in place of `campaign` for individual stages.
 
 Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 

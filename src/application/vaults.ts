@@ -1,35 +1,10 @@
 import type { ContentPack } from '../content/schema.ts';
 import type { Company } from '../engine/company.ts';
 import { createBaseItemInstance } from '../engine/loot.ts';
-import type { Coord, FloorState, ItemInstance, Surface, TileKind } from '../engine/types.ts';
-import { primaryAttack } from './clockLoot.ts';
+import type { Coord, FloorState, Surface, TileKind } from '../engine/types.ts';
+import type { District } from './fieldShape.ts';
+import { prize, type Gear } from './vaultRewards.ts';
 import { sentry } from './court.ts';
-
-type Gear = 'weapon' | 'armor';
-type Prize = readonly [base: string, name: string, properties: Partial<Pick<ItemInstance,
-  'attackBonus' | 'shootPierceCount' | 'aoeRadiusBonus' | 'defenseBonus' | 'onKillHealHp' | 'onKillGainMana'>>];
-
-/** 초반에는 측면·관통·범위를 선택한다. 성소 무기와 회랑 방어구는 각각 위력과 직업 능력에서 이점이 남는다. */
-const stock = {
-  weapon: {
-    melee: ['steel_spear', '회랑 파수창', { attackBonus: 6 }],
-    ranged: ['hunting_bow', '바람구멍 단궁', { attackBonus: 4, shootPierceCount: 1 }],
-    spell: ['oak_staff', '잿불꽃 지팡이', { aoeRadiusBonus: 1 }],
-  },
-  armor: {
-    melee: ['chain_mail', '종지기 사슬갑옷', { defenseBonus: 4, onKillHealHp: 1 }],
-    ranged: ['leather_armor', '추적자의 가죽옷', { defenseBonus: 3, onKillHealHp: 1 }],
-    spell: ['apprentice_robe', '불씨의 예복', { defenseBonus: 2, onKillGainMana: 1 }],
-  },
-} as const satisfies Record<Gear, Record<ReturnType<typeof primaryAttack>['kind'], Prize>>;
-
-function prize(pack: ContentPack, hero: string, gear: Gear, id: string): ItemInstance {
-  const [base, name, properties] = stock[gear][primaryAttack(hero).kind];
-  const def = pack.items.get(base);
-  if (!def || def.kind !== gear) throw new Error('전장 장비 정의 오류 ' + base);
-  return { ...createBaseItemInstance(def, id), ...properties, name, rarity: 'rare',
-    description: gear === 'weapon' ? '외곽 무기고에 숨겨 둔 무기.' : '보물방을 지키던 부대의 방어구.' };
-}
 
 export interface Vault {
   readonly gear: Gear;
@@ -69,11 +44,11 @@ export function carveVault(vault: Vault, tiles: TileKind[][], ground: Surface[][
 }
 
 /** 선택 지휘관은 보스 등급이어도 gateBossId나 isBoss를 부여하지 않는다. */
-export function stockVaults(field: FloorState, pack: ContentPack, hero: string, course: string, vaults: readonly Vault[]) {
+export function stockVaults(field: FloorState, pack: ContentPack, hero: string, course: District, vaults: readonly Vault[], rules: number) {
   const enemies = [...field.enemies], groundItems = [...field.groundItems];
   for (const { gear, at } of vaults) {
     const band = course + '-' + gear;
-    groundItems.push({ pos: at(9, 2), item: prize(pack, hero, gear, band + '-prize') });
+    groundItems.push({ pos: at(9, 2), item: prize(pack, hero, gear, band + '-prize', course, rules) });
     if (gear === 'weapon') {
       const potion = pack.items.get('greater_healing_potion');
       if (!potion) throw new Error('다락 보급 누락');

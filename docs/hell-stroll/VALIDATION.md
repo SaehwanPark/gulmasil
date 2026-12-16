@@ -8,6 +8,8 @@
 
 ## 확장 후 재생 호환성
 
+[규칙 36 종합 검사](../audit/ten-fields.md)는 열 전장 각 1,024개 시드의 경로와 적·보급 배치를 분리한다. 세 종족의 직행·탈취·철수와 공개 관찰 정책을 따로 집계한다. 시야를 벗어난 장비의 비교 정보와 지도 표시는 남지 않아야 한다. 기존 저장은 최초 생성 규칙으로 마지막 계단부터 계속한다.
+
 [규칙 29~35 대조](../audit/stroll-benchmarks.md)에는 전편 마지막 계단의 실제 저장과 해당 버전에서 기록한 입력을 쓴다. 이전 소스에 [기록기](../../tools/strollHistory.ts)만 복사하고 `node --import tsx tools/strollHistory.ts capture > prior.json`을 실행한다. 새 버전에서 `node --import tsx tools/strollHistory.ts check < prior.json`으로 최종 공개 관찰·사건과 다른 모드 전 층 지도를 검사한다. 전장 연습 저장의 전편 침범은 `.agents/check.sh browser e2e/probe.spec.ts`의 정식 팩 경로에서 따로 확인한다.
 
 ## 확대 순서

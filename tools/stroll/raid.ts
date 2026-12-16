@@ -5,7 +5,8 @@ import type { Coord } from '../../src/engine/types.ts';
 type Input = Parameters<typeof replayClock>[1][number];
 
 /** 보관소 위치를 제공하는 진단이다. 순간 회전으로 조준하되 도약·낙하와 착지는 실제 입력만 사용한다. */
-export function raidInputs(start: number, entry: Coord, prize: Coord, course: typeof full[number]['course']) {
+export function raidInputs(start: number, entry: Coord, prize: Coord, course: typeof full[number]['course'],
+  lane: 'south' | 'approach' = 'south') {
   const out = Math.sign(prize.x - entry.x) * Math.PI / 2;
   const distance = Math.abs(prize.x - entry.x);
   // 중정은 석상 남쪽, 회랑 동쪽은 마지막 기둥 뒤로 돈다.
@@ -44,14 +45,24 @@ export function raidInputs(start: number, entry: Coord, prize: Coord, course: ty
   walk(out, 600);
   walk(Math.PI, 1200);
   walk(-out, 3000);
-  walk(0, 600);
+  // 중정 동쪽과 일곱 문 서쪽의 두 칸 폭 회랑은 경비가 들어오는 북쪽 줄을 피한다.
+  const store = course === 'doors' && out < 0 && approach === corner;
+  const offset = lane === 'south' && (course === 'court' && out > 0 || store) ? 1 : 0;
+  walk(0, (2 - offset) * 300);
   const exit = at;
-  walk(-out, (distance - turn - 8) * 300);
-  walk(Math.PI, (corner - approach) * 300);
-  walk(-out, turn * 300);
+  const back = offset && store ? 5 : turn;
+  walk(-out, (distance - back - 8) * 300);
+  const steps = corner - approach - offset;
+  walk(steps < 0 ? 0 : Math.PI, Math.abs(steps) * 300);
+  walk(-out, back * 300);
   walk(pillar ? 0 : Math.PI, Math.abs(entry.y - corner) * 300);
   // 낭떠러지에 등을 돌린 채 뒤로 걸으면 가장자리에서 멈추므로 출발점 쪽을 본다.
-  const shift = release + 600 + 1030 - exit;
+  const landed = release + 600 + 1030;
+  if (offset) {
+    retreat.push({ command: 'look', at: landed, yaw: Math.PI, pitch: 0 },
+      { command: 'steer', at: landed, yaw: Math.PI });
+  }
+  const shift = landed + offset * 300 - exit;
   retreat.push(...inputs.filter(i => i.at >= exit).map(i => ({ ...i, at: i.at + shift })));
   return { inputs, launch, second, edge, pickup, end: at, retreat };
 }

@@ -225,8 +225,10 @@ node --import tsx tools/strollRoute.ts goblin_archer standard trace > /tmp/strol
 
 브라우저에서는 두 배포 빌드의 같은 화면 크기·브라우저·시드로 시작과 복원을 반복한다. 전진·추격·귀환의 프레임 간격은 실시간으로 재고, 저장 문자열의 크기는 UTF-8 바이트로 잰다. 정지 시계로 재현한 키 입력과 실제 사람의 평가를 구분한다. 이동 궤적과 전투는 입력 이후에 대조한다.
 
-[열 전장 비교](../audit/stroll-benchmarks.md)의 재현 순서다.
+[초기 대조](../audit/stroll-benchmarks.md)와 [규칙 36 결과](../audit/ten-fields.md)의 재현 순서다.
 
-1. `node --import tsx tools/strollFields.ts`로 실제 지형·배치 중복, 거부와 실패를 구한다. `node --import tsx tools/strollSorties.ts`는 각 전장 연습의 양쪽 장비 회수와 도약 철수를 확인한다.
+규칙 36의 전편에서는 감옥 무기와 성소 방어구를 챙기는 `expedition`, 요새에서 무기를 바꾸는 `rush`가 있다. 같은 불길을 왕복하는 `crossing`과 요새의 내화 장비를 입고 왕복하는 `forge`를 한 쌍으로 본다. 반복 횡단으로 사망을 확인하는 `hazard`와 구분한다.
+
+1. `node --import tsx tools/strollFields.ts`로 실제 지형·배치 중복, 거부와 실패를 구한다. `node --import tsx tools/strollSorties.ts`는 각 전장 연습의 양쪽 장비 회수와 도약 철수를 확인한다. 전자는 표본 수(기본 128, 최대 4,096), 후자는 시드 목록을 받는다. 시드 앞에 `--approach`를 넣으면 돌아갈 때도 진입한 줄을 쓴다.
 2. `node --import tsx tools/strollBalance.ts campaign field-1` 또는 `node --import tsx tools/strollBalance.ts practice field-1`로 종족·경로별 공개 피해와 장비, 수호자 결투 시각을 JSON 줄로 출력한다. 마지막에 `turn`, `clear`, `sneak`을 붙이면 일반 이동 조건이 바뀐다. 보관소 왕복 구간은 항상 시점을 즉시 돌리는 지정 입력이다.
 3. `node --import tsx tools/strollBrowser.ts`는 브라우저에서 엔진만 묶어 생성·저장·복원 시간을 따로 잰다. 이전판과 현재판 배포 빌드를 각각 띄우고 `node --import tsx tools/strollBrowser.ts 4281 4282`로 페이지 시작과 복원, 실제 키 이동과 추격을 대조한다.

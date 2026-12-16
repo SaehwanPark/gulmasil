@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { createHash } from 'node:crypto';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -9,6 +10,7 @@ import { expandField, openedField } from '../src/application/districts.ts';
 import { expanded, type District } from '../src/application/fieldShape.ts';
 import { walking } from '../src/application/fieldPlan.ts';
 
+const [count = 128] = z.tuple([z.coerce.number().int().min(1).max(4096).optional()]).parse(process.argv.slice(2));
 const pack = getNodeContentPack();
 type Measure = 'area' | 'walk' | 'opened' | 'direct' | 'via' | 'enemies';
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -24,9 +26,10 @@ function survey(course: District) {
   const scene = practices.find(p => p.course === course);
   if (!scene) throw new Error(course);
   const layouts = new Set<string>(), paths = new Set<string>();
+  const placements = new Set<string>(), prizes = new Set<string>();
   const rejected = [], failed = [];
   const rows: Array<Record<Measure, number> & { seed: string; terrain: string }> = [];
-  for (let i = 0; i < 128; i++) {
+  for (let i = 0; i < count; i++) {
     const seed = 'field-' + i;
     const game = createNewRun(seed, pack, undefined, scene.id, 'orc');
     const base = getCurrentFloorState(startAdventure(game, pack, 29).game);
@@ -54,8 +57,16 @@ function survey(course: District) {
       const via = Math.max(...groundItems.filter(({ pos }) => fromStart.distance(pos) >= 0)
         .map(({ pos }) => fromStart.distance(pos) + remaining(pos)));
       const signature = terrain(map);
+      // 지형이 다르더라도 같은 적·보급 배치는 한 번만 센다. 입구의 이동과 개체 ID는 무시한다.
+      const relative = ({ x, y }: Coord) => [x - map.startPos.x, y - map.startPos.y];
+      const placement = hash([
+        enemies.map(e => [e.company?.rank ?? e.name, relative(e.pos)]),
+        groundItems.map(e => [e.item.defId, relative(e.pos)]),
+      ]);
       paths.add(signature);
-      layouts.add(hash([signature, enemies, groundItems]));
+      placements.add(placement);
+      prizes.add(hash(groundItems.filter(g => g.item.rarity === 'rare').map(g => relative(g.pos))));
+      layouts.add(hash([signature, placement]));
       rows.push({ seed, terrain: signature.slice(0, 10), area: map.width * map.height, walk: fromStart.count,
         opened: fromExit.count, direct, via, enemies: enemies.length });
     } catch (error) {
@@ -67,7 +78,8 @@ function survey(course: District) {
     return [Math.min(...values), Math.max(...values)];
   };
   console.log(JSON.stringify({ version: ENGINE_VERSION, pack: pack.version, course, accepted: rows.length,
-    paths: paths.size, layouts: layouts.size, rejected, failed, example: rows.slice(0, 2), area: ranges('area'),
+    paths: paths.size, layouts: layouts.size, placements: placements.size, prizes: prizes.size,
+    rejected, failed, example: rows.slice(0, 2), area: ranges('area'),
     walk: ranges('walk'), opened: ranges('opened'), direct: ranges('direct'), via: ranges('via'), enemies: ranges('enemies') }));
   if (failed.length) process.exitCode = 1;
 }
