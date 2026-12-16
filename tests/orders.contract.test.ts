@@ -87,3 +87,32 @@ it('벽 뒤 부대가 공개 관찰과 공격 일정에 흔적을 남기지 않�
   const view = (units: Unit[]) => observeExperimentalClock(play(scene(units), advance(2000)), pack);
   expect(view([['captain', 3, 12], ['scout', 3, 13]])).toEqual(view([]));
 });
+
+it.each(['court-1', 'court-2'])('%s 광장에 들어선 뒤 사수는 직접 볼 때까지 집결만 하고 대장과 다른 각도로 준비한다', seed => {
+  const game = createNewRun(seed, pack, undefined, 'practice_02', 'orc');
+  const enter = (yaw: number, at: number, rules: 26 | 27) => play(startAdventure(game, pack, rules),
+    { command: 'steer', yaw, at: 0 }, { command: 'steer', yaw: null, at });
+  const old = enter(0, 2500, 26);
+  const start = enter(0, 2500, 27);
+  const joining = start.enemies.filter(e => e.support);
+  expect(joining).toHaveLength(1);
+  expect(joining[0]?.sighting).toBeUndefined();
+  expect(joining[0]?.windup).toBeFalsy();
+  expect(JSON.stringify(observeExperimentalClock(start, pack))).not.toContain('"support"');
+  const moved = play(start, advance(2600));
+  expect(moved.enemies.filter(e => e.from).map(e => e.id).sort()).toEqual(['court-captain', 'court-goblin_archer']);
+  const captain = (s: ExperimentalClockState) => s.enemies.find(e => e.id === 'court-captain');
+  expect(captain(play(old, advance(9600)))?.at).toBe(10400);
+  const archer = play(moved, advance(seed === 'court-1' ? 5400 : 6000));
+  expect(archer.enemies.find(e => e.id === 'court-goblin_archer')?.windup?.ranged).toBe(true);
+  const close = play(archer, advance(6600));
+  expect(captain(close)).toMatchObject({ at: 7400, windup: { ranged: false } });
+  const end = play(start, advance(12000));
+  expect(play(resume(start), advance(5381), advance(12000))).toEqual(end);
+  const retreat = play(close, { at: 6720, command: 'steer', yaw: Math.PI }, advance(7400));
+  expect(retreat.game.player.hp).toBeGreaterThan(play(close, advance(7400)).game.player.hp);
+  for (const [yaw, at] of [[0, 0], [0, 2000], [-.588, 2500]] as const) {
+    expect(play(enter(yaw, at, 27), advance(12000)).game.player.hp).toBe(32);
+  }
+  expect(play(enter(.588, 2500, 27), advance(12000)).game.player.hp).toBeLessThan(32);
+});

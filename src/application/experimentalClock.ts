@@ -1,7 +1,7 @@
 import { currentClockRules, type ClockRules } from './clockRules.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
-import { formationGoal, officer, orderPhase, releaseOrders } from './orders.ts';
+import { formationGoal, officer, orderPhase, rally, releaseOrders } from './orders.ts';
 import { advanceBolts, applyVolleyHit, launchBolt, visibleBolts, volley, type Bolt } from './volley.ts';
 import { recordCombat, type CombatEntry } from './combatTimeline.ts';
 import { openSanctum } from './heart.ts';
@@ -77,6 +77,7 @@ type Sighting = { readonly impact?: true | undefined; readonly at: number; reado
 type EnemySchedule = {
   readonly lastStrike?: Strike | undefined;
   readonly rallyAt?: number | undefined;
+  readonly support?: { readonly pos: Coord; readonly until: number } | undefined;
   readonly commander?: string | undefined;
   readonly shaken?: boolean | undefined;
   readonly sighting?: Sighting | undefined;
@@ -1300,10 +1301,14 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   sighting: Sighting | undefined, content: ContentPack): EnemySchedule {
   const sees = sighting && !sighting.impact && sighting.at === state.timeMs;
   const rank = actor?.company?.rank;
-  const rallyAt = rank === 'captain' && sighting ? schedule.rallyAt ?? state.timeMs : undefined;
+  const support = schedule.support;
+  const joining = support && actor && !sighting && support.until > state.timeMs && !sameCoord(support.pos, actor.pos) &&
+    state.enemies.some(e => e.id === schedule.commander && e.rallyAt !== undefined) &&
+    !getCurrentFloorState(state.game).enemies.some(e => sameCoord(e.pos, support.pos));
+  const rallyAt = rank === 'captain' && sighting && (state.rules < 27 || !sighting.impact) ? schedule.rallyAt ?? state.timeMs : undefined;
   const leader = actor && sees ? officer(state, actor) : undefined;
   const common = { id: schedule.id, sighting, ...(rallyAt !== undefined && { rallyAt }),
-    ...(leader && { commander: leader.id }) };
+    ...(leader && { commander: leader.id }), ...(joining && { support, commander: schedule.commander }) };
   if (schedule.phase === 'impact') {
     const lastStrike = schedule.windup?.strike ?? schedule.lastStrike;
     if (lastStrike && actor && giant(actor)) {
@@ -1357,9 +1362,13 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const areaHit = state.rules >= 5 && warning
     ? inBlast(tiles, warning.targetPos, warning.radius, playerCenter(state), ground)
     : undefined;
-  const seen = state.enemies.find(entry => entry.id === id)?.sighting;
-  const goal = formationGoal(state, actor, seen?.pos);
-  const sight = state.rules >= 7 ? { visible: !seen?.impact && seen?.at === state.timeMs && goal === seen.pos, target: goal } : undefined;
+  const entry = state.enemies.find(entry => entry.id === id);
+  const seen = entry?.sighting;
+  const goal = entry?.support?.pos ?? formationGoal(state, actor, seen?.pos);
+  // 격자 사거리 안에서도 높이나 실거리 때문에 쏠 수 없으면 다음 사선으로 전진한다.
+  const reposition = state.rules >= 27 && actor.company?.rank === 'bow' && direct === 'approach' &&
+    seen?.at === state.timeMs && !seen.impact && !prepareEnemy(state, id, content);
+  const sight = state.rules >= 7 ? { visible: !reposition && !seen?.impact && seen?.at === state.timeMs && goal === seen.pos, target: goal } : undefined;
   const navigation = state.rules >= 6 ? {
     sight, route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
   } : undefined;
@@ -1585,6 +1594,10 @@ export function advanceExperimentalClock(
         ? observePrey(state, actor, schedule.sighting) : schedule.sighting;
       const replacement = nextSchedule(state, schedule, actor, sighting, content);
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
+      if (state.rules >= 27 && actor && replacement.rallyAt !== undefined && schedule.rallyAt === undefined &&
+        sighting && !sighting.impact && sighting.at === state.timeMs) {
+        state = rally(state, actor, sighting.pos, (ally, pos) => Boolean(pursuit(state, ally, pos, false)));
+      }
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
     }
     // 즉발 사격은 입력 시점에도 가능해 firePrimary에서 직접 기록한다.

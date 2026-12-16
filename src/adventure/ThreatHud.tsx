@@ -22,7 +22,7 @@ export function ThreatHud({ view, facing }: Hud) {
     </div>}
     <div className="elites">
       {view.visibleEnemies.filter(e => e.rank === 'captain').map(e =>
-        <div key={e.id}>⚑ {e.name} · {e.order ?? '순찰'} · {e.hp}/{e.maxHp}</div>)}
+        <div key={e.id}>⚑ {relativeArrow(view.position, e.pos, facing)} {e.name} · {e.order ?? '순찰'} · {e.hp}/{e.maxHp}</div>)}
       {view.visibleEnemies.some(e => e.order === '지휘 상실') && <div>⚐ 지휘 상실 · 포위 해제</div>}
       {view.visibleEnemies.map(e => e.flight && <div key={'flight-' + e.id}>
         {e.stature && relativeArrow(view.position, e.pos, facing)} {e.name} · {e.lift ? e.stature ? '공중 ↑ 위를 보세요' : '공중' : '착지 회복'} · {view.meleeTargets.includes(e.id) ? '근접 가능' : '근접 불가'}
