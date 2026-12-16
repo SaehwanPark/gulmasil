@@ -17,6 +17,7 @@ test('중정에서 방문한 길을 정지 지도에 남기고 저장 뒤에도 
   await page.keyboard.press('Enter');
   const map = page.getByRole('img', { name: /북쪽이 위인 전장 지도.*방문 4칸/ });
   await expect(map).toBeVisible();
+  await expect(page.locator('.survey')).not.toContainText('회랑 남쪽 줄');
   const position = await map.getAttribute('aria-label');
   await page.getByRole('button', { name: '전장 지도 접기' }).click();
   await page.getByRole('button', { name: '연습 저장' }).click();
@@ -74,6 +75,7 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
   await expect(compare).toContainText('회랑 파수창');
   await expect(compare).toContainText('근접 위력');
   await expect(page.locator('.survey')).toContainText('입구 동쪽 · 직선 약');
+  await expect(page.locator('.survey')).toContainText('동쪽으로 복귀 · 경비가 막으면 회랑 남쪽 줄로');
   await page.keyboard.press('p');
   await page.keyboard.down('w');
   await advance(300);

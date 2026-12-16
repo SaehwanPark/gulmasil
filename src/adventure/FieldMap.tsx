@@ -31,10 +31,10 @@ export function EntryMark({ x, y }: { x: number; y: number }) {
 
 /** 실제로 넘은 회랑의 남쪽 줄을 세 칸 이상 본 경우에만 귀환 선택을 알린다. */
 export function returnLane({ view, trail }: Pick<MapProps, 'view' | 'trail'>) {
-  const gate = view.court ? 12 : view.hall === 'doors' && view.relicCollected ? -9 : 0;
-  if (!gate || view.rules < 36) return;
+  if (view.rules < 36 || (!view.court && !(view.hall === 'doors' && view.relicCollected))) return;
   const entry = trail?.find(p => p.depth === view.currentFloor);
   if (!entry || Math.abs(view.player.pos.y - entry.y) > 7) return;
+  const gate = view.court ? (view.player.pos.x < entry.x ? -12 : 12) : -9;
   const x = entry.x + gate;
   if ((view.player.pos.x - x) * gate <= 0) return;
   const crossing = trail?.find(p => p.depth === view.currentFloor && p.x === x && Math.abs(p.y - entry.y) <= 5);
