@@ -1,8 +1,9 @@
+import { full, practiceStage } from '../src/content/stroll.ts';
 import { expect, it } from 'vitest';
 import { challenge } from '../tools/stroll/duel.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
-import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, observeExperimentalClock, playerCenter, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { withAdventureProbe } from '../src/content/probe.ts';
 import { createNewRun } from '../src/engine/step.ts';
@@ -22,10 +23,10 @@ function play(state: ExperimentalClockState, inputs: Parameters<typeof replayClo
 /** 공개된 좌표를 60ms마다 확인하고 목적 칸 안쪽까지 전진한다. */
 function walk(state: ExperimentalClockState, local: Coord, attack = false) {
   const entry = state.game.floors[state.game.currentFloor - 1]?.map.startPos;
-  const depth = state.game.currentFloor;
-  const startY = depth === 2 ? 24 : depth === 1 || depth === 4 ? 20 : 19;
-  const goal = entry && state.game.scenarioId === 'hell_stroll'
-    ? { x: local.x + entry.x - (depth === 2 ? 12 : 9), y: local.y + entry.y - startY } : local;
+  const stage = state.game.scenarioId === 'hell_stroll' ? full[state.game.currentFloor - 1] : practiceStage(state.game.scenarioId);
+  const startY = stage?.course === 'court' ? 24 : stage?.course === 'bridge' || stage?.course === 'market' ? 20 : 19;
+  const goal = entry && stage
+    ? { x: local.x + entry.x - (stage.course === 'court' ? 12 : 9), y: local.y + entry.y - startY } : local;
   const view = observeExperimentalClock(state, pack).observation;
   const yaw = Math.atan2(goal.x - view.position.x, view.position.y - goal.y);
   const at = state.timeMs;
@@ -35,7 +36,7 @@ function walk(state: ExperimentalClockState, local: Coord, attack = false) {
     { command: 'primary', down: attack, at },
   ]);
   for (let i = 0; i < 130; i++) {
-    const { position } = observeExperimentalClock(next, pack).observation;
+    const position = playerCenter(next);
     if (Math.abs(position.x - goal.x) <= .12 && Math.abs(position.y - goal.y) <= .12) {
       return play(next, [{ command: 'steer', yaw: null, at: next.timeMs }, { command: 'primary', down: false, at: next.timeMs }]);
     }
@@ -214,6 +215,30 @@ function useDevice(state: ExperimentalClockState, choiceId: string) {
   ]);
 }
 
+/** 기본 공격을 유지하며 지정한 지점까지 통과한 뒤 장치를 사용할 수 있게 회복한다. */
+function clearPath(state: ExperimentalClockState, ...points: [number, number][]) {
+  return points.reduce((start, [x, y]) => {
+    const next = walk(start, { x, y }, true);
+    return play(next, [{ command: 'advance', at: Math.max(next.timeMs, next.playerReadyAt) }]);
+  }, state);
+}
+
+it.each(['field-1', 'field-2'])('%s의 감옥에서 세 빗장 중 어느 두 곳을 골라도 두 번째 이후에만 북문을 건넌다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_03', 'orc'), pack);
+  const { x, y } = start.game.player.pos;
+  for (const first of [4, 9, 14]) {
+    const one = useDevice(clearPath(walk(start, { x: first, y: 19 }), [first, 12]), 'cell_bolt');
+    expect(one.game.relicCollected).toBe(false);
+    expect(one.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('wall');
+    for (const second of [4, 9, 14].filter(n => n !== first)) {
+      const two = useDevice(clearPath(one, [first, 16], [second, 16], [second, 12]), 'cell_bolt');
+      expect(two.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('floor');
+      const exit = clearPath(two, [second, 6], [9, 6], [9, 2]);
+      expect(interact(exit, 'use_exit').game.status).toBe('victory');
+    }
+  }
+});
+
 function escapePrison(start: ExperimentalClockState) {
   const center = useDevice(walk(start, { x: 9, y: 12 }), 'cell_bolt');
   const saved = restore(center);
@@ -226,6 +251,20 @@ function escapePrison(start: ExperimentalClockState) {
   return restore(interact(door, 'descend'));
 }
 
+it.each(['field-1', 'field-2'])('%s 광산의 손잡이는 북문만, 결정은 걸어서 왕복할 지름길도 연다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_05', 'orc'), pack);
+  const { x, y } = start.game.player.pos;
+  for (const blast of [false, true]) {
+    const lane = blast ? 9 : 4;
+    const ready = clearPath(walk(start, { x: lane, y: 19 }), [lane, 12]);
+    const open = restore(useDevice(ready, blast ? 'mine_crystal' : 'mine_winch'));
+    expect(open.game.floors[0]?.map.tiles[y - 11]?.[x - 3]).toBe(blast ? 'floor' : 'wall');
+    const road = blast ? clearPath(open, [9, 8], [4, 8], [9, 8]) : open;
+    const exit = clearPath(road, [lane, 5], [9, 5], [9, 2]);
+    expect(interact(exit, 'use_exit').game.status).toBe('victory');
+  }
+});
+
 function crossMine(start: ExperimentalClockState, crystal: boolean) {
   const x = crystal ? 9 : 4;
   const lever = walk(walk(start, { x, y: 19 }), { x, y: 12 });
@@ -235,6 +274,22 @@ function crossMine(start: ExperimentalClockState, crystal: boolean) {
   const exit = walk(middle, { x: 9, y: 2 });
   return restore(interact(exit, 'descend'));
 }
+
+it.each(['field-1', 'field-2'])('%s의 일곱 문은 중앙 봉인을 먼저 풀고 곁방 왕복 후 북문으로 탈출한다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_06', 'orc'), pack);
+  const { x, y } = start.game.player.pos;
+  const center = walk(start, { x: 9, y: 11 });
+  expect(center.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('wall');
+  const open = restore(interact(center, 'pickup'));
+  expect(open.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('floor');
+  for (const side of [-3, 3]) {
+    expect(center.game.floors[0]?.map.tiles[y]?.[x + side]).toBe('wall');
+    expect(open.game.floors[0]?.map.tiles[y]?.[x + side]).toBe('floor');
+  }
+  const door = clearPath(open, [9, 15], [4, 15], [9, 15], [9, 2]);
+  expect(door.publicEvents.some(event => event.type === 'item_picked_up' && event.itemId === 'doors-supply')).toBe(true);
+  expect(interact(door, 'use_exit').game.status).toBe('victory');
+});
 
 function throughMarket(hero: string, scenario: string) {
   const start = startAdventure(createNewRun('route-1', pack, undefined, scenario, hero), pack);

@@ -1,3 +1,4 @@
+import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
 import { FieldMap } from './FieldMap.tsx';
 import { QuickBar } from './QuickBar.tsx';
@@ -33,6 +34,7 @@ function objective(view: Hud['view'], formations: boolean) {
   }
   if (view.hall === 'shrine' || view.hall === 'gallery') return view.gateSealed
     ? view.hall === 'shrine' ? '성소 수호자 처치' : '급강하를 피하고 망령 처치' : '열린 북쪽 길로 이동';
+  if (view.hall === 'doors' && view.relicCollected && expanded(view.hall, view.rules)) return '북문 개방 · 남쪽 입구 양옆의 지름길도 열림';
   if (view.hall && view.relicCollected) return '중앙문 열림 · 북쪽으로 이동';
   if (view.hall === 'prison') return '세 감방 중 두 곳의 빗장 풀기 · ' + view.switches + '/2';
   if (view.hall === 'mine') return '서쪽 손잡이 또는 중앙 결정으로 운반로 열기';
@@ -213,7 +215,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{hud.note}</p>
         {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {prompt}</p>}
         {view.grip && <p>재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.</p>}
-        {(view.rules >= 30 && view.court || view.rules >= 32 && view.street) && <FieldMap {...hud}/>}
+        {expanded(view.court ? 'court' : view.street ?? view.hall, view.rules) && <FieldMap {...hud}/>}
         <dl className="shortcuts">
           {[
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],

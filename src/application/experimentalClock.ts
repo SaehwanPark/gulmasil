@@ -278,7 +278,8 @@ export function canBufferAttack(state: ExperimentalClockState) {
   return !state.queued && !state.pendingAction && !state.paused && remaining > 0 && remaining <= bufferMs;
 }
 
-function playerCenter(state: ExperimentalClockState) {
+/** 지도 전체를 투영하지 않고 공개 관찰과 같은 보간 위치만 구한다. */
+export function playerCenter(state: ExperimentalClockState) {
   const from = state.position ?? state.game.player.pos;
   const move = state.pendingAction;
   if (state.rules < 6 || move?.kind !== 'move') return from;
@@ -295,8 +296,8 @@ function enemyProgress(state: ExperimentalClockState, step: EnemySchedule) {
   return 1 + (elapsed - remaining) / stepMs.enemy;
 }
 
-function enemyCenter(state: ExperimentalClockState, actor: GameState['player']) {
-  const step = state.enemies.find(e => e.id === actor.id);
+function enemyCenter(state: ExperimentalClockState, actor: GameState['player'], candidate?: EnemySchedule) {
+  const step = candidate?.id === actor.id ? candidate : state.enemies.find(e => e.id === actor.id);
   const lift = liftOf(state, actor);
   const pos = step?.from ? follow(state.game, step.from, actor.pos, enemyProgress(state, step), lift) : actor.pos;
   return circle(state, actor, pos, lift);
@@ -968,9 +969,12 @@ function applyPlayerTick(state: ExperimentalClockState, content: ContentPack): E
 function syncEnemyTimers(before: ExperimentalClockState, after: ExperimentalClockState): ExperimentalClockState {
   const events = after.game.eventLog.slice(before.game.eventLog.length);
   const oldEnemies = getCurrentFloorState(before.game).enemies;
-  const enemyTimers = getCurrentFloorState(after.game).enemies.filter((enemy) => enemy.hp > 0).map((enemy) => {
-    const old = oldEnemies.find((entry) => entry.id === enemy.id);
-    const timer = before.enemyTimers.find((entry) => entry.id === enemy.id);
+  const enemyTimers = getCurrentFloorState(after.game).enemies.filter((enemy) => enemy.hp > 0).map((enemy, index) => {
+    const previous = oldEnemies[index], schedule = before.enemyTimers[index];
+    // 생성 순서가 그대로인 동안에는 변하지 않은 액터의 시계를 공유한다. 처치·소환 뒤에는 ID를 확인한다.
+    const old = previous?.id === enemy.id ? previous : oldEnemies.find(entry => entry.id === enemy.id);
+    const timer = schedule?.id === enemy.id ? schedule : before.enemyTimers.find(entry => entry.id === enemy.id);
+    if (timer && old === enemy && !events.some(e => e.type === 'status_applied' && e.targetId === enemy.id)) return timer;
     const refreshed = new Set(events.filter((event) => event.type === 'status_applied' && event.targetId === enemy.id)
       .map((event) => event.type === 'status_applied' ? event.statusId : ''));
     return {
@@ -1033,11 +1037,14 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
 
 function syncEnemySchedules(state: ExperimentalClockState): ExperimentalClockState {
   const alive = getCurrentFloorState(state.game).enemies;
-  const schedules = state.enemies.filter((entry) => alive.some((enemy) => enemy.id === entry.id));
+  if (alive.length === state.enemies.length && alive.every((enemy, i) => state.enemies[i]?.id === enemy.id)) {
+    return state.rules >= 24 ? { ...state, enemies: releaseOrders(state, state.enemies) } : state;
+  }
+  const ids = new Set(alive.map(e => e.id));
+  const schedules = state.enemies.filter(entry => ids.has(entry.id));
+  const scheduled = new Set(schedules.map(entry => entry.id));
   for (const enemy of alive) {
-    if (!schedules.some((entry) => entry.id === enemy.id)) {
-      schedules.push({ id: enemy.id, phase: 'ready', at: state.timeMs + ENEMY_READY_MS });
-    }
+    if (!scheduled.has(enemy.id)) schedules.push({ id: enemy.id, phase: 'ready', at: state.timeMs + ENEMY_READY_MS });
   }
   return { ...state, enemies: state.rules >= 24 ? releaseOrders(state, schedules) : schedules };
 }
@@ -1181,7 +1188,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
   const course = activeCourse(content.scenarios.get(state.game.scenarioId), state.game.currentFloor);
-  const hall = hallTransition(result.floor, course, result.events, state.rules >= 26);
+  const hall = hallTransition(result.floor, course, result.events, state.rules);
   const triggered = (result.relicCollected || Boolean(hall)) && !state.game.relicCollected;
   const ring = triggered && state.rules >= 20 && course === 'court';
   const activated = hall ?? (ring ? ringBell(result.floor, content, state.rules >= 25 && fieldCompanies(state.game.scenarioId, state.rules))
@@ -1496,8 +1503,8 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const steering = input && { ...input, at };
   const movement = state.air?.launch !== undefined ? drift(state.air.launch, input?.yaw) : input && { yaw: input.yaw, scale: state.sneakHeld && !state.air ? sneakScale : 1 };
   let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale) : from;
-  if (state.rules >= 6 && floor.enemies.some(enemy => {
-    const body = enemyCenter(state, enemy);
+  if (state.rules >= 6 && floor.enemies.some((enemy, index) => {
+    const body = enemyCenter(state, enemy, state.enemies[index]);
     const distance = Math.hypot(body.x - position.x, body.y - position.y);
     // 머리 위를 스치는 강하 중에는 기존 겹침에서 멀어지는 걸음을 허용한다.
     if (enemy.stature && enemy.flight && (liftOf(state, enemy) > 1.3 ||
@@ -1567,6 +1574,36 @@ export function holdPrimary(state: ExperimentalClockState, down: boolean, conten
   return state.timeMs < state.playerReadyAt ? held : firePrimary(held, content);
 }
 
+/** 10ms 이동마다 전원 일정을 정렬하지 않는다. 동시 사건은 기존의 종류·ID 순서로 비교한다. */
+function nextEvent(state: ExperimentalClockState) {
+  let next = { at: state.resourceTickAt, priority: 0, id: '' };
+  function consider(at: number | undefined, priority: number, id = '') {
+    if (at === undefined || at > next.at) return;
+    if (at < next.at || priority < next.priority || priority === next.priority && id.localeCompare(next.id) < 0) {
+      next = { at, priority, id };
+    }
+  }
+  for (const timer of state.statusTicks) consider(timer.at, 0);
+  for (const timer of state.cooldownTicks) consider(timer.at, 0);
+  consider(state.air?.at ?? state.steering?.at, 2);
+  consider(state.pendingAction?.impactAt, 3);
+  if (state.bolts) for (const bolt of state.bolts) consider(bolt.at, 4);
+  consider(state.pulse?.at, 4);
+  for (const timer of state.enemyTimers) {
+    consider(timer.regenAt, 1, timer.id);
+    consider(timer.queenRegenAt, 1, timer.id);
+    consider(timer.stunImmunityAt, 1, timer.id);
+    for (const tick of timer.statusTicks) consider(tick.at, 1, timer.id);
+    for (const tick of timer.cooldownTicks) consider(tick.at, 1, timer.id);
+    consider(timer.telegraphAt, 4, timer.id);
+  }
+  for (const enemy of state.enemies) consider(enemy.at, enemy.phase === 'impact' ? 5 : 6, enemy.id);
+  consider(state.respawnTickAt, 7);
+  if (state.queued) consider(Math.max(state.timeMs, state.playerReadyAt), 8);
+  if (state.primaryHeld) consider(Math.max(state.timeMs, state.playerReadyAt), 9);
+  return next;
+}
+
 /** 논리 시각을 정수 ms로만 전진한다. 같은 시각은 플레이어 틱, 적 틱, 이동, 플레이어 효과, 예고, 적 효과, 적 준비, 재출현, 예약 입력, 기본 공격 반복 순이며 각 단계는 ID 순이다. */
 export function advanceExperimentalClock(
   initial: ExperimentalClockState,
@@ -1579,25 +1616,8 @@ export function advanceExperimentalClock(
   if (initial.paused || initial.game.pendingBossReward || initial.game.status !== 'playing') return { ok: true, state: initial };
   let state = initial;
   while (!state.paused && state.game.status === 'playing' && !state.game.pendingBossReward) {
-    const candidates = [
-      ...(state.bolts?.length ? [{ at: Math.min(...state.bolts.map(b => b.at)), priority: 4, id: '' }] : []),
-      ...(state.pulse ? [{ at: state.pulse.at, priority: 4, id: '' }] : []),
-      ...(state.primaryHeld ? [{ at: Math.max(state.timeMs, state.playerReadyAt), priority: 9, id: '' }] : []),
-      ...(state.steering && !state.air ? [{ at: state.steering.at, priority: 2, id: '' }] : []),
-      ...(state.air ? [{ at: state.air.at, priority: 2, id: '' }] : []),
-      ...(state.queued ? [{ at: Math.max(state.timeMs, state.playerReadyAt), priority: 8, id: '' }] : []),
-      { at: state.resourceTickAt, priority: 0, id: '' },
-      ...state.statusTicks.map((timer) => ({ at: timer.at, priority: 0, id: '' })),
-      ...state.cooldownTicks.map((timer) => ({ at: timer.at, priority: 0, id: '' })),
-      ...state.enemyTimers.flatMap((timer) => [timer.regenAt, timer.queenRegenAt, timer.stunImmunityAt, ...timer.statusTicks.map((entry) => entry.at), ...timer.cooldownTicks.map((entry) => entry.at)]
-        .filter((at): at is number => at !== undefined).map((at) => ({ at, priority: 1, id: timer.id }))),
-      ...(state.pendingAction ? [{ at: state.pendingAction.impactAt, priority: 3, id: '' }] : []),
-      ...state.enemyTimers.flatMap((timer) => timer.telegraphAt === undefined ? [] : [{ at: timer.telegraphAt, priority: 4, id: timer.id }]),
-      ...state.enemies.map((entry) => ({ at: entry.at, priority: entry.phase === 'impact' ? 5 : 6, id: entry.id })),
-      ...(state.respawnTickAt === undefined ? [] : [{ at: state.respawnTickAt, priority: 7, id: '' }]),
-    ].sort((a, b) => a.at - b.at || a.priority - b.priority || a.id.localeCompare(b.id));
-    const next = candidates[0];
-    if (!next || next.at > targetMs) break;
+    const next = nextEvent(state);
+    if (next.at > targetMs) break;
     const previousGame = state.game;
     const wasAirborne = state.air;
     state = { ...state, timeMs: next.at };

@@ -1,11 +1,12 @@
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { createHash } from 'node:crypto';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { practices } from '../src/content/stroll.ts';
 import { createNewRun, ENGINE_VERSION, getCurrentFloorState } from '../src/engine/step.ts';
-import type { DungeonMap } from '../src/engine/types.ts';
+import type { Coord, DungeonMap } from '../src/engine/types.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { expandField, openedField } from '../src/application/districts.ts';
-import type { District } from '../src/application/fieldShape.ts';
+import { expanded, type District } from '../src/application/fieldShape.ts';
 import { walking } from '../src/application/fieldPlan.ts';
 
 const pack = getNodeContentPack();
@@ -35,13 +36,19 @@ function survey(course: District) {
       const { map, enemies, relicPos, groundItems } = value;
       const opened = openedField(value, pack, course);
       const exit = opened.map.exitPos;
-      if (!relicPos || !exit) throw new Error(course + ' 목표 누락');
+      if (!exit) throw new Error(course + ' 출구 누락');
       const fromStart = walking(map, map.startPos);
-      const fromGoal = walking(map, relicPos);
       const fromExit = walking(opened.map, exit);
-      const direct = fromStart.distance(relicPos) + fromExit.distance(relicPos);
+      const goals = (relicPos ? [relicPos] : value.encounters.map(e => e.pos)).map(pos => ({
+        pos, from: walking(map, pos).distance,
+      }));
+      // 두 빗장은 어느 쪽부터 작동해도 된다. 첫 장치에서 두 번째로 갈 때는 여전히 문이 닫혀 있다.
+      const remaining = (p: Coord) => Math.min(...goals.map(g => g.from(p) + (course === 'prison'
+        ? Math.min(...goals.filter(other => other !== g).map(other => g.from(other.pos) + fromExit.distance(other.pos)))
+        : fromExit.distance(g.pos))));
+      const direct = remaining(map.startPos);
       const via = Math.max(...groundItems.filter(({ pos }) => fromStart.distance(pos) >= 0)
-        .map(({ pos }) => fromStart.distance(pos) + fromGoal.distance(pos))) + fromExit.distance(relicPos);
+        .map(({ pos }) => fromStart.distance(pos) + remaining(pos)));
       const signature = terrain(map);
       paths.add(signature);
       layouts.add(hash([signature, enemies, groundItems]));
@@ -61,4 +68,4 @@ function survey(course: District) {
   if (failed.length) process.exitCode = 1;
 }
 
-for (const course of ['bridge', 'court', 'market'] as const) survey(course);
+for (const { course } of practices) if (expanded(course, currentClockRules)) survey(course);

@@ -1,3 +1,4 @@
+import { expanded } from './fieldShape.ts';
 import { expandField } from './districts.ts';
 import { depths, full, practiceStage, stages } from '../content/stroll.ts';
 import { computeFov } from '../engine/fov.ts';
@@ -47,7 +48,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
     const defended = formations ? garrison(floor, course, pack, game.classId, rules >= 27) : floor;
-    const field = formations && (rules >= 30 && course === 'court' || rules >= 32 && (course === 'bridge' || course === 'market'))
+    const field = formations && expanded(course, rules)
       ? expandField(defended, pack, game.seed, course, rules >= 31 ? game.classId : undefined).value : defended;
     return { ...field, depth: index + 1, zoneName: name,
       explored: index ? field.explored.map(row => row.map(() => false)) : field.explored };
@@ -61,14 +62,16 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
 }
 
 /** 조사 완료 수를 바탕으로 미해결 장치를 닫고 목표 달성을 한 번만 확정한다. */
-export function hallTransition(floor: FloorState, course: ReturnType<typeof activeCourse>, events: readonly GameEvent[], widen: boolean) {
-  if (course === 'doors' && events.some(e => e.type === 'relic_collected')) return openHall(floor, false);
+export function hallTransition(floor: FloorState, course: ReturnType<typeof activeCourse>, events: readonly GameEvent[], rules: number) {
+  if (course === 'doors' && events.some(e => e.type === 'relic_collected')) {
+    return openHall(floor, expanded(course, rules) ? 'seal' : 'gate');
+  }
   if (course === 'fort' && events.some(e => e.type === 'encounter_resolved') &&
-    floor.encounters.every(e => e.resolved)) return raiseFort(floor, widen);
+    floor.encounters.every(e => e.resolved)) return raiseFort(floor, rules >= 26);
   if (course !== 'mine' && course !== 'prison') return;
   const use = events.find(e => e.type === 'encounter_resolved');
   if (!use || course === 'prison' && floor.encounters.filter(e => e.resolved).length < 2) return;
-  return openHall({ ...floor, encounters: floor.encounters.filter(e => e.resolved) }, use.choiceId === 'mine_crystal');
+  return openHall({ ...floor, encounters: floor.encounters.filter(e => e.resolved) }, use.choiceId === 'mine_crystal' ? 'crystal' : 'gate');
 }
 
 /** 초기 강점이 이어지도록 지정한 전환에서 한 레벨씩 성장한다. 선택은 기존 기술 관리로 미룰 수 있다. */

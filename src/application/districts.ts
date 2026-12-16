@@ -1,3 +1,4 @@
+import { openHall } from './depths.ts';
 import { carveVault, stockVaults } from './vaults.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { createBaseItemInstance } from '../engine/loot.ts';
@@ -5,7 +6,7 @@ import { createRng, nextInt } from '../engine/rng.ts';
 import type { Coord, FloorState, Surface, TileKind } from '../engine/types.ts';
 import { ringBell, sentry } from './court.ts';
 import { generateField, validateField } from './fieldPlan.ts';
-import { outskirts, passages, type District, type Pave, type Roll } from './fieldShape.ts';
+import { outskirts, passages, profiles, type District, type Pave, type Roll } from './fieldShape.ts';
 import { lowerBridge } from './streets.ts';
 
 type Station = (column: number, row: number) => Coord;
@@ -13,7 +14,7 @@ type Station = (column: number, row: number) => Coord;
 /** 안쪽 회랑과 바깥 성벽. 사방에 하나씩은 연결하고 나머지 다리와 끊어진 구간을 시드로 정한다. */
 function districts(station: Station, roll: Roll, pave: Pave, course: District) {
   function road(a: Coord, b: Coord) {
-    const width = course === 'market' ? 1 : course === 'bridge' ? roll(2, 3) : roll(1, 2);
+    const width = course === 'market' || course === 'prison' ? 1 : course === 'bridge' ? roll(2, 3) : roll(1, 2);
     for (let x = Math.min(a.x, b.x) - width; x <= Math.max(a.x, b.x) + width; x++) {
       for (let y = Math.min(a.y, b.y) - width; y <= Math.max(a.y, b.y) + width; y++) pave(x, y);
     }
@@ -44,6 +45,8 @@ function districts(station: Station, roll: Roll, pave: Pave, course: District) {
           if (shape === 0 && dx + dy > w + h - 3 || shape === 1 && dx === 3 && dy === 3 ||
             shape === 2 && dx === 3 && dy > 1 && dy < h) continue;
           // 좌판 사이에 사람 하나가 지나갈 골목을 두고 성벽 위에는 넓은 사선을 남긴다.
+          if (course === 'doors' && Math.max(dx, dy) === 3 && Math.min(dx, dy) > 0) continue;
+          if (course === 'prison' && dy === 2 && dx >= 1 && dx < w && dx !== w - 1) continue;
           if (course === 'market' && dx === 2 && dy >= 2 && dy < h) continue;
           pave(p.x + x, p.y + y);
         }
@@ -93,6 +96,7 @@ function watch(field: FloorState, pack: ContentPack, station: Station, roll: Rol
 export function openedField(field: FloorState, pack: ContentPack, course: District) {
   if (course === 'court') return ringBell(field, pack, true);
   if (course === 'bridge') return lowerBridge(field);
+  if (course === 'prison' || course === 'mine' || course === 'doors') return openHall(field, course === 'doors' ? 'seal' : 'gate');
   return field;
 }
 
@@ -122,14 +126,16 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     districts(station, roll, pave, course);
     base.map.tiles.forEach((row, y) => row.forEach((tile, x) =>
       pave(origin.x + x, origin.y + y, tile, base.map.ground?.[y]?.[x])));
-    const vaults = passages(course, center, origin.y, roll, pave, Boolean(hero));
+    const vaults = passages(course, center, origin.y, base.map.startPos.y, roll, pave, Boolean(hero));
     const roofs = vaults.flatMap(vault => carveVault(vault, tiles, ground));
-    const count = court ? hero ? 5 : 6 : course === 'market' ? 4 : 3;
+    const count = hero ? profiles[course].posts : 6;
     const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, count);
     const field = hero ? stockVaults(defended, pack, hero, course, vaults) : defended;
     const opened = openedField(field, pack, course);
-    if (!field.relicPos || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
-    validateField(field, opened, [field.relicPos], course === 'market' ? undefined : opened.map.exitPos, roofs);
+    const goals = field.relicPos ? [field.relicPos] : field.encounters.map(e => e.pos);
+    if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
+    validateField(field, opened, goals, course === 'market' ? undefined : opened.map.exitPos, roofs);
+    if (course === 'mine') validateField(field, openHall(field, 'crystal'), goals, opened.map.exitPos, roofs);
     return field;
   });
 }

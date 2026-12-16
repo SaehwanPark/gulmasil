@@ -1,4 +1,6 @@
-import { practiceStage } from '../src/content/stroll.ts';
+import { expanded } from '../src/application/fieldShape.ts';
+import { currentClockRules } from '../src/application/clockRules.ts';
+import { practices, practiceStage } from '../src/content/stroll.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
@@ -24,13 +26,19 @@ function inspect(id: string, seed: string, classId: string) {
   const first = play([{ command: 'steer', at: 0, yaw: 0 }, { command: 'advance', at: 1800 }]);
   const active = new Set(first.enemies.filter(e => e.sighting || e.support || e.commander).map(e => e.id));
   const groups = new Set(field.enemies.filter(e => active.has(e.id)).map(e => e.company?.band ?? e.id));
+  // 봉인을 풀고 북쪽으로 떠나는 대신 남쪽 입구까지 돌아오면 양쪽 보관소 지름길이 열린다.
+  const returnTrip: Input[] = course === 'doors' ? [
+    { command: 'steer', at: 0, yaw: 0 }, { command: 'steer', at: 2400, yaw: null },
+    { command: 'submit', at: 2400, intent: { kind: 'pickup' } },
+    { command: 'steer', at: 2500, yaw: Math.PI }, { command: 'steer', at: 4900, yaw: null },
+  ] : [];
   const routes = [];
   for (const kind of ['weapon', 'armor'] as const) {
     const prize = field.groundItems.find(e => e.item.kind === kind && e.item.rarity === 'rare');
     if (!prize) throw new Error(course + ' 보관소 누락');
-    const plan = raidInputs(0, startPos, prize.pos);
+    const plan = raidInputs(returnTrip.at(-1)?.at ?? 0, startPos, prize.pos);
     for (const path of ['inputs', 'retreat'] as const) {
-      const state = play(plan[path]);
+      const state = play([...returnTrip, ...plan[path]]);
       const view = observeExperimentalClock(state, pack).observation;
       const distance = Math.hypot(view.position.x - startPos.x, view.position.y - startPos.y);
       routes.push({ kind, path, hp: view.player.hp, time: state.timeMs, equipped: view[kind]?.id === prize.item.id,
@@ -40,7 +48,8 @@ function inspect(id: string, seed: string, classId: string) {
   return { course, seed, classId, rules: start.rules, groups: [...groups], routes };
 }
 
-for (const id of ['practice_01', 'practice_02', 'practice_04']) {
+for (const { id, course } of practices) {
+  if (!expanded(course, currentClockRules)) continue;
   for (const seed of ['field-1', 'field-2']) {
     for (const classId of hero.options) console.log(JSON.stringify(inspect(id, seed, classId)));
   }
