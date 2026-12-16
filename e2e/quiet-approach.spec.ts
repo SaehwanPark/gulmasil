@@ -10,13 +10,13 @@ const pack = getNodeContentPack();
 const saveKey = 'gulmasil:adventure:save:v1';
 test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 저장 전용');
 
-async function enter(page: Page, court = false) {
+async function enter(page: Page, court = false, yaw?: number) {
   const state = court ? startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack)
     : startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
   await page.addInitScript(({ save, key, options }) => {
     localStorage.setItem(key, save);
     localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));
-  }, { save: encodeAdventure(state), key: saveKey + (court ? ':practice' : ''), options: { ...defaults(true), volume: 0 } });
+  }, { save: encodeAdventure(state, yaw), key: saveKey + (court ? ':practice' : ''), options: { ...defaults(true), volume: 0 } });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&resume=' + (court ? 'practice' : '1'));
   await page.getByText('저장된 모험 · 일시 정지').waitFor();
@@ -57,6 +57,24 @@ test('W 이동 도중 양쪽 Shift를 전환한 결과가 같은 시각 공개 �
   expect(actual.position).toEqual(run.state.position);
   expect(actual.enemies).toEqual(run.state.enemies);
   expect(actual.publicEvents).toEqual(run.state.publicEvents);
+});
+
+test('중정에서 잠행으로 물러날 때 보이는 적의 추격과 경계 인원을 구분한다', async ({ page }) => {
+  await enter(page, true, 0.55);
+  await page.keyboard.press('p');
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('w');
+  const marker = page.locator('.awareness');
+  for (let i = 0; i < 18; i++) await page.clock.fastForward(300);
+  await page.clock.fastForward(50);
+  await expect(marker).toContainText('경계 4명');
+  await page.keyboard.up('w');
+  await page.keyboard.down('s');
+  await page.clock.fastForward(300);
+  await page.clock.fastForward(250);
+  await expect(marker).toContainText('추격 1명 · 경계 3명');
+  for (let i = 0; i < 6; i++) await page.clock.fastForward(300);
+  await expect(marker).toHaveText(/척후 졸개 · 추격$/);
 });
 
 test('잠행 키 변경, 공격·착지 후 재진입과 창·포커스 상실 뒤 누름 해제를 구분한다', async ({ page }) => {

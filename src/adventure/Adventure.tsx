@@ -57,16 +57,29 @@ function objective(view: Hud['view'], formations: boolean) {
   return '탈출 계단 찾기';
 }
 
+function Awareness({ view, facing }: Pick<Hud, 'view' | 'facing'>) {
+  const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
+  // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
+  const alerts = view.visibleEnemies.filter(enemy => enemy.reaction).sort((a, b) =>
+    Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
+  const alert = alerts[0];
+  if (!alert) return null;
+  const counts = new Map<string, number>();
+  for (const { reaction } of alerts) {
+    if (reaction) counts.set(reaction, (counts.get(reaction) ?? 0) + 1);
+  }
+  const summary = alerts.length === 1 ? alert.reaction : Array.from(counts, ([label, n]) => label + ' ' + n + '명').join(' · ');
+  return <small className="awareness">
+    {relativeArrow(view.position, alert.pos, facing)} {alert.name} · {summary}
+  </small>;
+}
+
 function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud) {
   const { x, y } = view.player.pos;
   const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
   visited.add(x + ',' + y);
   const known = (p: { x: number; y: number }) => visited.has(Math.round(p.x) + ',' + Math.round(p.y));
   const hint = aiming ? undefined : guide;
-  const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
-  const alerts = view.visibleEnemies.filter(enemy => enemy.reaction).sort((a, b) => distance(a.pos) - distance(b.pos));
-  // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
-  const alert = alerts.find(enemy => enemy.reaction === '추격') ?? alerts[0];
   const angle = hint?.step ? Math.atan2(hint.step.x - x, y - hint.step.y) * 180 / Math.PI : 0;
   return <div className="mini">
     <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={`지도 ${x}, ${y} · ${compass[facing]}쪽`}>
@@ -89,10 +102,7 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud
       <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
     </svg>
     {view.sneakHeld && <small className="sneaking">{view.sneaking ? '잠행 중' : '잠행 중단'}</small>}
-    {alert && <small className="awareness">
-      {relativeArrow(view.position, alert.pos, facing)} {alert.name} · {alert.reaction}
-      {alerts.length > 1 && ' 외 ' + (alerts.length - 1) + '명'}
-    </small>}
+    <Awareness view={view} facing={facing}/>
     {fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
     {hint && <small>{hint.step ? compass[(Math.round(angle / 45) + 8) % 8] : keyName(settings, 'KeyI')} · {hint.label}</small>}
   </div>;
