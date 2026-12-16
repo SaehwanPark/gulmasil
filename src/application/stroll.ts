@@ -39,7 +39,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
   const first = enterStreet(game, pack, false);
   const floors = route(game.scenarioId).map(({ course, name }, index) => {
     const floor = course === 'bridge' ? getCurrentFloorState(first)
-      : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, rules >= 22, fieldCompanies(game.scenarioId, rules)))
+      : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, rules >= 22, fieldCompanies(game.scenarioId, rules) ? rules : 0))
       : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course);

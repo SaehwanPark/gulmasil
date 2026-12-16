@@ -30,9 +30,10 @@ it.each([
 it('구 중정에서 저장한 경로는 두 수비대만 만나고 새 남문에서는 쉬어 갈 수 있다', () => {
   const game = createNewRun('court-2', pack, undefined, 'practice_02', 'orc');
   expect(startAdventure(game, pack, 22).game.floors[0]?.enemies).toHaveLength(2);
+  expect(startAdventure(game, pack, 23).game.floors[0]?.enemies).toHaveLength(7);
   const start = startAdventure(game, pack);
   const waited = replayClock(start, [{ at: 6000, command: 'advance' }], pack);
   if (!waited.ok) throw new Error(waited.reason);
   expect(waited.state.game.player.hp).toBe(start.game.player.hp);
-  expect(waited.state.game.floors[0]?.enemies).toHaveLength(7);
+  expect(waited.state.game.floors[0]?.enemies).toHaveLength(9);
 });

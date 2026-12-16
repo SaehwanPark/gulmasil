@@ -6,6 +6,7 @@ import { createRng, nextInt } from '../engine/rng.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import type { Actor, Coord, DungeonMap, FloorState, GameState, TileKind } from '../engine/types.ts';
 import { clearPath } from './direct.ts';
+import { volley } from './volley.ts';
 import { groundWaypoint } from './ground.ts';
 
 /** 남문에서 출발하는 02 중정의 고정 배치. */
@@ -49,6 +50,8 @@ export function guard(pack: ContentPack, kind: string, pos: Coord): Actor {
 }
 
 const ranks = {
+  captain: ['shield_bearer', '붉은 깃 대장', 51],
+  hex: ['skeleton_mage', '균열 주술사', 15],
   scout: ['goblin', '척후 졸개', 7],
   soldier: ['goblin', '회랑 보병', 16],
   bow: ['goblin_archer', '수비대 사수', 14],
@@ -56,9 +59,13 @@ const ranks = {
 } as const;
 
 /** 공유 적 정의의 재질·공격·시야를 유지한다. 전장 역할의 체력은 장비나 레벨과 무관하다. */
-export function sentry(pack: ContentPack, rank: keyof typeof ranks, pos: Coord, id: string): Actor {
+export function sentry(pack: ContentPack, rank: keyof typeof ranks, pos: Coord, id: string, band?: string): Actor {
   const [kind, name, hp] = ranks[rank];
-  return { ...guard(pack, kind, pos), id, name, hp, maxHp: hp };
+  return { ...guard(pack, kind, pos), id, name, hp, maxHp: hp,
+    ...(band && { company: { band, rank, home: pos } }),
+    ...(rank === 'captain' && { tier: 'elite', attack: 3, defense: 2, fovRadius: 8 }),
+    ...(rank === 'hex' && { rangedDamage: volley.magic }),
+  };
 }
 
 /** 필수 보행로의 절단과 배치 겹침은 시드와 원본 좌표를 남기고 거부한다. */
@@ -78,7 +85,7 @@ function validate(map: DungeonMap, enemies: readonly Actor[], seed: string) {
   }
 }
 
-export function enterCourt(game: GameState, pack: ContentPack, active: boolean, wideStairs: boolean, companies = false): GameState {
+export function enterCourt(game: GameState, pack: ContentPack, active: boolean, wideStairs: boolean, rules = 0): GameState {
   const floor = getCurrentFloorState(game);
   const width = 25, height = 27;
   const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => tile(x, y)));
@@ -93,15 +100,21 @@ export function enterCourt(game: GameState, pack: ContentPack, active: boolean, 
   const roll = nextInt(createRng('court:' + game.seed), 0, 1);
   const east = { x: 19 + roll.value, y: 11 };
   const west = { x: 5, y: 13 + nextInt(roll.next, 0, 1).value };
-  const enemies = companies ? [
-    sentry(pack, 'bow', east, 'court-goblin_archer'),
-    sentry(pack, 'soldier', west, 'court-goblin'),
-    sentry(pack, 'scout', { x: 18, y: 15 }, 'court-18-15'),
-    sentry(pack, 'shield', { x: 18, y: 14 }, 'court-18-14'),
-    sentry(pack, 'scout', { x: 19, y: 15 }, 'court-19-15'),
-    sentry(pack, 'scout', { x: 5, y: 16 }, 'court-5-16'),
-    sentry(pack, 'scout', { x: 3, y: 14 }, 'court-3-14'),
+  const tower = rules >= 24 ? 'tower' : undefined;
+  const cloister = rules >= 24 ? 'cloister' : undefined;
+  const enemies = rules >= 23 ? [
+    sentry(pack, 'bow', east, 'court-goblin_archer', tower),
+    sentry(pack, 'soldier', west, 'court-goblin', cloister),
+    sentry(pack, 'scout', { x: 18, y: 15 }, 'court-18-15', tower),
+    sentry(pack, 'shield', { x: 18, y: 14 }, 'court-18-14', tower),
+    sentry(pack, 'scout', { x: 19, y: 15 }, 'court-19-15', tower),
+    sentry(pack, 'scout', { x: 5, y: 16 }, 'court-5-16', cloister),
+    sentry(pack, 'scout', { x: 3, y: 14 }, 'court-3-14', cloister),
   ] : [guard(pack, 'goblin_archer', east), guard(pack, 'goblin', west)];
+  if (tower && cloister) {
+    enemies.push(sentry(pack, 'captain', { x: 20, y: 13 }, 'court-captain', tower),
+      sentry(pack, 'hex', { x: 5, y: 10 }, 'court-hex', cloister));
+  }
   validate(map, enemies, game.seed);
   const potion = pack.items.get('healing_potion');
   if (!potion) throw new Error('중정 석상 회복 물약 누락');

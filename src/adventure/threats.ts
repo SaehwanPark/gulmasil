@@ -1,3 +1,5 @@
+import { bodyRadius } from '../application/motion.ts';
+import { volley } from '../application/volley.ts';
 import { inBlast } from '../application/direct.ts';
 import type { View } from './crypt.ts';
 import { chebyshevDistance, type Coord } from '../engine/types.ts';
@@ -18,10 +20,10 @@ export function dangerTiles(view: View): Coord[] {
   const result: Coord[] = [];
   const marked = new Set<number>();
   for (const { targetPos, radius } of view.visibleTelegraphs) {
-    for (let y = targetPos.y - radius; y <= targetPos.y + radius; y++) {
+    for (let y = Math.ceil(targetPos.y - radius - bodyRadius); y <= targetPos.y + radius + bodyRadius; y++) {
       const row = view.tiles[y];
       if (!row) continue;
-      for (let x = targetPos.x - radius; x <= targetPos.x + radius; x++) {
+      for (let x = Math.ceil(targetPos.x - radius - bodyRadius); x <= targetPos.x + radius + bodyRadius; x++) {
         const tile = row[x];
         if (view.rules >= 5 && !inBlast(view.tiles, targetPos, radius, { x, y }, view.ground)) continue;
         const index = y * row.length + x;
@@ -54,12 +56,22 @@ export function warning(view: View, now: number, facing: number) {
     if (!attack) return [];
     const ms = Math.max(0, attack.impactAt - now);
     const direction = relativeArrow(view.position, enemy.pos, facing);
-    const label = attack.ranged ? '사격' : '근접';
+    const label = enemy.rank ? attack.ranged ? '사격 · 옆으로' : '내려찍기 · 뒤로' : attack.ranged ? '사격' : '근접';
     const text = `${attack.danger ? '⚠ 위험' : '범위 밖'} ${direction} ${enemy.name} · ${label} ${(Math.ceil(ms / 100) / 10).toFixed(1)}초`;
     return [{ ms, danger: attack.danger, text }];
   });
-  const ordered = [...entries, ...direct].sort((a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);
+  const incoming = (view.bolts ?? []).flatMap(bolt => {
+    const dx = view.position.x - bolt.pos.x, dy = view.position.y - bolt.pos.y;
+    const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
+    if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
+    const ms = Math.max(0, (along - bodyRadius - volley.radius) / volley.speed);
+    return [{ ms, danger: true, text: '⚠ ' + relativeArrow(view.position, bolt.pos, facing) + ' 날아오는 화살 · 옆으로' }];
+  });
+  const ordered = [...entries, ...direct, ...incoming].sort((a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);
   const first = ordered[0];
+  if (first && ordered[1] && (incoming.length || view.visibleEnemies.some(e => e.rank))) {
+    return [first, ordered[1]].map(e => e.text).join('　/　');
+  }
   const count = ordered.filter(entry => entry.danger).length;
   return first && count > 1 ? `${first.text} · 추가 위험 ${count - 1}건` : first?.text;
 }
