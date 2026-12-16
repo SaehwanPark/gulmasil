@@ -34,6 +34,10 @@ it('원래의 입력 기록과 새 연습의 시드를 구분하며 배치 재�
   const upper = ({ map }: FloorState) => map.tiles.flatMap((row, y) =>
     row[map.startPos.x - 12] === 'floor' && y < map.startPos.y && y > map.startPos.y - 23 ? [y - map.startPos.y] : []);
   expect(upper(field)).not.toEqual(upper(other));
+  const posts = ({ map, groundItems }: FloorState) => groundItems
+    .filter(g => g.item.defId === 'healing_potion')
+    .map(({ pos }) => [pos.x - map.startPos.x, pos.y - map.startPos.y]);
+  expect(posts(field)).not.toEqual(posts(other));
   const view = observeExperimentalClock(start, pack).observation;
   expect(view.court?.map(p => p.kind)).toEqual(['bell', 'gate', 'statue']);
   expect(view.loot.some(p => p.pos.y < field.map.startPos.y - 30)).toBe(false);
