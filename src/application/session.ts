@@ -354,9 +354,12 @@ export function projectObservation(
   recentEventLimit = 14,
 ): PlayerObservation {
   const floor = getCurrentFloorState(state);
-  const tiles: ObservedTile[][] = floor.map.tiles.map((row, y) =>
-    row.map((tile, x) => (floor.explored[y]?.[x] ? tile : 'unknown')),
-  );
+  // 미탐색 행이 많은 큰 전장에서는 값과 표면을 읽지 않고 같은 크기의 가림 행만 만든다.
+  const tiles: ObservedTile[][] = floor.map.tiles.map((row, y) => {
+    const explored = floor.explored[y];
+    if (!explored?.includes(true)) return Array<ObservedTile>(row.length).fill('unknown');
+    return row.map((tile, x) => explored[x] ? tile : 'unknown');
+  });
 
   const visibleEnemies = floor.enemies.filter(
     (enemy) =>
@@ -432,8 +435,11 @@ export function projectObservation(
           : null;
 
   const onExit = onStairs === 'exit';
-  const ground = floor.map.ground?.map((row, y) =>
-    row.map((surface, x) => tiles[y]?.[x] === 'unknown' ? null : surface));
+  const ground = floor.map.ground?.map((row, y) => {
+    const explored = floor.explored[y];
+    if (!explored?.includes(true)) return Array<null>(row.length).fill(null);
+    return row.map((surface, x) => explored[x] ? surface : null);
+  });
   const legalActions: LegalActionSummary[] = [];
   const skills: ObservedSkill[] = [];
 

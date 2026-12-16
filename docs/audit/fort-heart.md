@@ -18,3 +18,13 @@
 - `node --import tsx tools/strollReplay.ts hell_stroll orc standard route-1`은 입력 3,362개, 사건 652개를 CLI·MCP와 대조하고 전환 9회에서 저장·복원했다. `.agents/check.sh browser e2e/orders.spec.ts e2e/contact.spec.ts`로 남문 안내, 회수·귀환과 구버전 입력 등 8개를 확인했다.
 
 실행 시간은 경로 제공과 즉시 회전을 사용한 게임 안의 시간이다. 사람의 초행 길 찾기, 관찰만으로 탈출할 확률, 다른 장치에서의 렌더링 지연을 나타내지 않는다.
+
+## 전편 비용과 재생 보존
+
+[전체 전장의 첫 CI](https://github.com/SaehwanPark/gulmasil/actions/runs/49816198927)에서 고블린 궁수와 오크의 전편 탈출, 오크의 무기고 왕복이 각각 5,370 / 5,325 / 5,064ms로 제한 5초를 넘었다. 테스트 시간과 입력을 유지하고 다음 처리 비용을 줄였다.
+
+- 적 한 명이 행동할 때마다 열 층의 적 배열을 복사하던 처리를 없앴다. 주요 보상 대기열의 선행 적을 찾을 때만 해당 ID가 살아 있는지 확인한다.
+- 제자리에 선 지상 적은 현재 칸을 그대로 쓴다. 직전에 움직인 적은 일정을 ID로 찾고 비행체와 함께 원래 궤적으로 판정한다.
+- 빈 시야 행은 배열을 채우거나 복사하고, 미탐색 행은 타일과 표면을 전부 가린다. 격자 크기·공개 범위와 이동·전투 규칙은 그대로다.
+
+macOS arm64 Node 22.24.0에서 `node --cpu-prof --import tsx`로 `tools/stroll/travel.ts`의 `travel`을 순서대로 호출했다. `route-1` 몸통 조준, 즉시 회전, 각 한 번의 프로파일 시간이다. `bonus` 오크 1,302→929ms, 고블린 궁수 969→672ms, 화염 정령 929→630ms, `armory` 오크 1,074→728ms였다. 네 경로에서 `JSON.stringify([inputs, state, summary])`의 SHA-256이 변경 전후 같았다. CPU 시간은 CI의 경과 시간과 다르다.
