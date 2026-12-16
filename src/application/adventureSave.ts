@@ -1,4 +1,4 @@
-import { noticeLimit } from './awareness.ts';
+import { noticeLimit, recoveryMs } from './awareness.ts';
 import { initialLoadout, loadoutSchema, validLoadout } from './loadout.ts';
 import { clockRules } from './clockRules.ts';
 import { boltSchema, pointSchema } from './volley.ts';
@@ -170,7 +170,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
   if (game.floors.some(f => f.enemies.some(e => e.company && (!companies ||
     f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
-  if (clock.revealedUntil !== undefined && (parsed.data.rules < 29 || clock.revealedUntil > time + 600)) return undefined;
+  if (clock.revealedUntil !== undefined && (parsed.data.rules < 29 || clock.revealedUntil > time + recoveryMs.attack)) return undefined;
   if (parsed.data.rules < 29 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.sound || e.notice))) return undefined;
   if (parsed.data.rules < 27 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.support))) return undefined;
   if (clock.bolts?.some(b => {

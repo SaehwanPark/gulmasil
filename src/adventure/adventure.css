@@ -74,6 +74,8 @@
   .crypt .boss { font-size: 13px; }
   .crypt .elites { font-size: 12px; }
 }
+.crypt .mini .sneaking { color: #bff3bf; font-weight: bold; background: #13281fef; }
+.crypt .mini .awareness { color: #ffe6ac; background: #2e2232ef; word-break: keep-all; }
 .crypt .mini .fixture { color: #f2ce84; font-size: .8em; }
 .crypt header.compact { padding: .1rem 1rem; font-size: .85rem; }
 .crypt header.compact br { display: none; }

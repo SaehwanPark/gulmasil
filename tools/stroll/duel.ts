@@ -8,7 +8,7 @@ type Input = Parameters<typeof replayClock>[1][number];
 const clamp = (x: number) => Math.max(-.45, Math.min(.45, x));
 
 /** 150ms 관찰, 120ms 지연, 축당 3rad/s. 공개 방향과 신체를 사용하며 중앙 통로를 미리 아는 진단이다. */
-export function duel(frame: Frame, precise: boolean): Input[] {
+export function duel(frame: Frame, precise: boolean, sneak = false): Input[] {
   const { observation: view, timeMs } = frame;
   const at = timeMs + 120;
   const { position, gaze } = view;
@@ -38,7 +38,7 @@ export function duel(frame: Frame, precise: boolean): Input[] {
   else if (!boss) steer = 0;
   else if (dive && boss.lift) steer = position.y > 15 ? 0 : null;
   else if (!scout && distance > (melee ? reach : 4.8)) steer = angle;
-  const inputs: Input[] = [{ command: 'look', yaw, pitch, at }, { command: 'steer', yaw: steer, at }];
+  const inputs: Input[] = [{ command: 'look', yaw, pitch, at }, { command: 'steer', yaw: steer, at, ...(sneak && { sneak }) }];
   if (enemy && timeMs >= frame.playerReadyAt && Math.cos(yaw - angle) > .94 &&
     (!melee || !enemy.lift && distance < reach + .65)) {
     inputs.push({ at, command: 'primary', down: true }, { at, command: 'primary', down: false });
@@ -47,7 +47,7 @@ export function duel(frame: Frame, precise: boolean): Input[] {
 }
 
 /** 120초 안의 적중·처치는 공개 사건 시각으로, 단계는 첫 관찰 시각으로 집계한다. */
-export function challenge(initial: ExperimentalClockState, pack: ContentPack, precise = false) {
+export function challenge(initial: ExperimentalClockState, pack: ContentPack, precise = false, sneak = false) {
   let state = initial;
   const inputs: Input[] = [];
   const phases: { phase: number; at: number }[] = [];
@@ -63,7 +63,7 @@ export function challenge(initial: ExperimentalClockState, pack: ContentPack, pr
       id = boss.id;
       phases.push({ phase: boss.phase, at: state.timeMs - start });
     }
-    const next = duel(frame, precise);
+    const next = duel(frame, precise, sneak);
     const before = state.publicEvents.length;
     const wait = advanceExperimentalClock(state, state.timeMs + 120, pack);
     if (!wait.ok) throw new Error(wait.reason);

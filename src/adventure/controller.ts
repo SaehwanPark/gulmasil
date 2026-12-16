@@ -101,17 +101,19 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let feedback: { text: string; until: number } | undefined;
   let held = '', note = restored ? '저장된 모험 · 일시 정지' : '시계를 시작하려면 탐험을 선택하세요';
   const movement = new Set<string>();
+  const sneakKeys = new Set<string>();
   let tap: { code: string; at: number } | undefined;
   function stopWalking() {
     movement.clear();
+    sneakKeys.clear();
     tap = undefined;
     held = '';
-    if (state.steering) state = steer(state, null);
+    if (state.steering || state.sneakHeld) state = steer(state, null);
   }
   function redirect() {
     const forward = Number(movement.has('KeyW')) - Number(movement.has('KeyS'));
     const right = Number(movement.has('KeyD')) - Number(movement.has('KeyA'));
-    state = steer(state, forward || right ? yaw + Math.atan2(right, forward) : null);
+    state = steer(state, forward || right ? yaw + Math.atan2(right, forward) : null, sneakKeys.size > 0);
   }
   let last = performance.now();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -278,7 +280,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       flight = settings.reduced || view.currentNodeId ? undefined : { down, start: state.timeMs };
       note = view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
-      sound.step(view.biome, mix);
+      sound.step(view.biome, view.sneaking ? { ...mix, volume: settings.volume * .25 } : mix);
       if (!feedback) note = '';
     }
     const loot = recent.filter(event => event.type === 'item_equipped' || event.type === 'item_picked_up');
@@ -633,6 +635,17 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
       event.target instanceof HTMLSelectElement && code !== 'KeyI' && code !== 'KeyK') return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && (event.code === 'Space' || code === 'Space')) return;
+    const modifier = settings.sneak === 'Shift' ? event.code === 'ShiftLeft' || event.code === 'ShiftRight'
+      : event.code === settings.sneak;
+    if (view.rules >= 29 && modifier && !state.paused && !tactical && !auto && !choosing) {
+      if (!event.repeat) {
+        sneakKeys.add(event.code);
+        tap = undefined;
+        redirect();
+        refresh(false);
+      }
+      return;
+    }
     if (code === 'Tab' && (!selection || event.shiftKey || event.target !== canvas)) return;
     if (code === 'Enter' && (!selection || event.target instanceof HTMLButtonElement)) return;
     const index = combatKeys.findIndex(key => key === code);
@@ -648,7 +661,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       flight = undefined;
       if (state.rules >= 3) {
         auto = undefined;
-        tap = !movement.size && !state.position && document.pointerLockElement !== canvas
+        tap = !sneakKeys.size && !movement.size && !state.position && document.pointerLockElement !== canvas
           ? { code, at: state.timeMs } : undefined;
         movement.add(code);
         redirect();
@@ -659,6 +672,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     command(code);
   }, options);
   window.addEventListener('keyup', (event) => {
+    if (sneakKeys.delete(event.code)) {
+      redirect();
+      refresh(false);
+      return;
+    }
     const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
       : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
     if (view.jumpEnabled && code === 'Space' && state.jumpHeld) state = jumpInput(state, false, pack);

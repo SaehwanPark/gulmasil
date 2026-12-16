@@ -13,6 +13,9 @@ export type Awareness = {
   readonly notice?: { readonly at: number; readonly exposure: number } | undefined;
 };
 
+/** 평지와 경사에서 같은 충돌 판정을 적용하는 수동 보행 속도 비율. */
+export const sneakScale = .45;
+export const recoveryMs = { landing: 300, attack: 600 } as const;
 /** 먼 적 피격 뒤 조사 및 휴식 제한 시간(ms). */
 export const searchMs = 4800;
 /** 노출량은 거리에 따라 가중한 ms. 고정된 적 준비·효과 시점에서만 표본을 취한다. */
@@ -57,7 +60,7 @@ export function makeSound(state: ExperimentalClockState, origin: Coord, kind: So
     if (!actor || !audible(floor.map, origin, center(state, actor), radii[kind])) return entry;
     return { ...entry, sound };
   });
-  const delay = kind === 'landing' ? 300 : kind === 'run' || kind === 'quiet' ? 0 : 600;
+  const delay = kind === 'landing' ? recoveryMs.landing : kind === 'run' || kind === 'quiet' ? 0 : recoveryMs.attack;
   return { ...state, enemies, ...(delay && { revealedUntil: Math.max(state.revealedUntil ?? 0, state.timeMs + delay) }) };
 }
 

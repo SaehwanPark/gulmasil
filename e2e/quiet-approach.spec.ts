@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '@playwright/test';
+import { defaults } from '../src/adventure/options.ts';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { startAdventure } from '../src/application/experimentalClock.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { createNewRun } from '../src/engine/step.ts';
+
+const pack = getNodeContentPack();
+const saveKey = 'gulmasil:adventure:save:v1';
+test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 저장 전용');
+
+async function enter(page: Page, court = false) {
+  const state = court ? startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack)
+    : startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
+  await page.addInitScript(({ save, key, options }) => {
+    localStorage.setItem(key, save);
+    localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));
+  }, { save: encodeAdventure(state), key: saveKey + (court ? ':practice' : ''), options: { ...defaults(true), volume: 0 } });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&resume=' + (court ? 'practice' : '1'));
+  await page.getByText('저장된 모험 · 일시 정지').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  return state;
+}
+
+test('W 이동 도중 양쪽 Shift를 전환한 결과가 같은 시각 공개 입력과 일치한다', async ({ page }) => {
+  const start = await enter(page);
+  await page.keyboard.press('p');
+  await page.keyboard.down('w');
+  await page.clock.fastForward(300);
+  await page.keyboard.down('ShiftLeft');
+  await expect(page.locator('.sneaking')).toHaveText('잠행 중');
+  await page.keyboard.down('ShiftRight');
+  await page.keyboard.up('ShiftLeft');
+  await page.clock.fastForward(300);
+  await expect(page.locator('.sneaking')).toHaveText('잠행 중');
+  await expect(page.locator('.awareness')).toContainText('경계');
+  await page.keyboard.up('ShiftRight');
+  await page.clock.fastForward(200);
+  await expect(page.locator('.sneaking')).toHaveCount(0);
+  await expect(page.locator('.awareness')).toContainText('추격');
+  await page.keyboard.press('p');
+  await page.keyboard.up('w');
+  await page.getByText('모험 저장', { exact: true }).click();
+  await expect(page.getByText('모험 저장 완료')).toBeVisible();
+  const raw = await page.evaluate(key => localStorage.getItem(key), saveKey);
+  const actual = decodeAdventure(raw ?? '', pack)?.state;
+  const run = replayClock(start, [
+    { command: 'steer', at: 0, yaw: 0 },
+    { command: 'steer', at: 300, yaw: 0, sneak: true },
+    { command: 'steer', at: 600, yaw: 0 },
+    { command: 'pause', at: 800 },
+  ], pack);
+  if (!actual || !run.ok) throw new Error('잠행 복원 실패');
+  expect(actual.timeMs).toBe(run.state.timeMs);
+  expect(actual.position).toEqual(run.state.position);
+  expect(actual.enemies).toEqual(run.state.enemies);
+  expect(actual.publicEvents).toEqual(run.state.publicEvents);
+});
+
+test('잠행 키 변경, 공격·착지 후 재진입과 창·포커스 상실 뒤 누름 해제를 구분한다', async ({ page }) => {
+  await enter(page, true);
+  await page.getByText('도움말·설정').click();
+  const key = page.getByLabel('잠행', { exact: true });
+  await expect(key.locator('option[value="KeyW"]')).toBeDisabled();
+  await key.selectOption('KeyB');
+  await expect(page.getByLabel('점프', { exact: true }).locator('option[value="KeyB"]')).toBeDisabled();
+  await page.getByRole('button', { name: '적용' }).click();
+  await page.keyboard.press('p');
+  const marker = page.locator('.sneaking');
+  await page.keyboard.down('Shift');
+  await expect(marker).toHaveCount(0);
+  await page.keyboard.up('Shift');
+  await page.keyboard.down('b');
+  await page.keyboard.press('Space');
+  await expect(marker).toHaveText('잠행 중단');
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(300);
+  await expect(marker).toHaveText('잠행 중');
+  await page.keyboard.press('q');
+  await expect(marker).toHaveText('잠행 중단');
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(250);
+  await expect(marker).toHaveText('잠행 중');
+  await page.keyboard.press('k');
+  await page.keyboard.press('i');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('p');
+  await expect(marker).toHaveCount(0);
+  await page.keyboard.up('b');
+  await page.keyboard.down('b');
+  await expect(marker).toHaveText('잠행 중');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.getByText('포커스 이탈')).toBeVisible();
+  await page.keyboard.press('p');
+  await expect(marker).toHaveCount(0);
+  await page.keyboard.up('b');
+});

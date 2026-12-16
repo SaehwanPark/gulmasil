@@ -1,4 +1,4 @@
-import { makeSound, perceive, reaction, searchMs, sneaking, type Awareness, type Sighting } from './awareness.ts';
+import { makeSound, perceive, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
 import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
 import { currentClockRules, type ClockRules } from './clockRules.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
@@ -1492,7 +1492,7 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const foot = state.air?.foot ?? groundHeight(ground, from);
   const at = state.timeMs + motionMs;
   const steering = input && { ...input, at };
-  const movement = state.air?.launch !== undefined ? drift(state.air.launch, input?.yaw) : input && { yaw: input.yaw, scale: state.sneakHeld && !state.air ? 0.45 : 1 };
+  const movement = state.air?.launch !== undefined ? drift(state.air.launch, input?.yaw) : input && { yaw: input.yaw, scale: state.sneakHeld && !state.air ? sneakScale : 1 };
   let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale) : from;
   if (state.rules >= 6 && floor.enemies.some(enemy => {
     const body = enemyCenter(state, enemy);

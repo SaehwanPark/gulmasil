@@ -13,13 +13,15 @@ export const labels: Record<Action, string> = {
   KeyZ: '단축 기술 1', KeyX: '단축 기술 2', KeyC: '단축 기술 3', KeyV: '단축 기술 4', KeyO: '탐색', KeyR: '휴식', KeyP: '정지',
 };
 const schema = z.strictObject({
+  sneak: z.string().regex(/^(Shift|Key[A-Z])$/).default('Shift'),
   jump: z.string().regex(/^(Space|Key[A-Z])$/).default('Space'),
   keys: z.record(z.enum(actions), z.string().regex(/^Key[A-Z]$/))
     .refine(keys => new Set(Object.values(keys)).size === actions.length),
   sensitivity: z.number().min(0.25).max(3), fov: z.number().int().min(55).max(95),
   volume: z.number().min(0).max(1), reduced: z.boolean(), shake: z.boolean(), particles: z.boolean(),
   bob: z.boolean(), flash: z.boolean(),
-}).refine(value => !Object.values(value.keys).includes(value.jump));
+}).refine(value => value.sneak !== value.jump &&
+  !Object.values(value.keys).some(key => key === value.jump || key === value.sneak));
 export type Options = z.infer<typeof schema>;
 
 export function defaults(reduced: boolean): Options {
@@ -33,7 +35,7 @@ export function defaults(reduced: boolean): Options {
 export function parseOptions(value: unknown): Options {
   const old = z.object({ keys: z.record(z.enum(legacy), z.string()), jump: z.string().optional() }).passthrough().safeParse(value);
   if (!old.success) return schema.parse(value);
-  const used = new Set([...Object.values(old.data.keys), old.data.jump]);
+  const used = new Set([...Object.values(old.data.keys), old.data.jump, old.data.sneak]);
   const keys: Record<string, string> = { ...old.data.keys };
   const spare = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', letter => 'Key' + letter)
     .filter(key => !added.some(code => code === key) && !used.has(key));
@@ -69,7 +71,8 @@ export function rebind(options: Options, action: Action, code: string): Options 
   const keys = { ...options.keys };
   if (other) keys[other] = keys[action];
   keys[action] = code;
-  return schema.parse({ ...options, keys, jump: code === options.jump ? 'Space' : options.jump });
+  return schema.parse({ ...options, keys, jump: code === options.jump ? 'Space' : options.jump,
+    sneak: code === options.sneak ? 'Shift' : options.sneak });
 }
 
 export function inputCode(options: Options, physical: string) {

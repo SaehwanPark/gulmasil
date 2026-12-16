@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
-import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { createExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { groundHeight } from '../src/engine/elevation.ts';
 import { createNewRun } from '../src/engine/step.ts';
+import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
 import { corridor } from './fixtures/pass.ts';
 
 const pack = getNodeContentPack();
@@ -34,6 +36,28 @@ it('방향·속도 전환이 10ms 이동 경계를 늦추지 않고 대각선·�
   expect(clockTrace.safeParse([{ ...steer(0, 0), sneak: 1 }]).success).toBe(false);
   expect(replayClock({ ...start, rules: 28 }, [steer(0, 0)], pack)).toMatchObject({ ok: false, reason: 'unavailable' });
 });
+
+it('중정의 같은 경사에서 두 속도 모두 오를 수 있는 단만 통과한다', () => {
+  const start = court();
+  const yaw = Math.atan2(2, 7);
+  const run = view(play(start, steer(0, yaw, false), to(2500)));
+  const walk = view(play(start, steer(0, yaw), to(5560)));
+  expect(walk.player.pos).toEqual({ x: 14, y: 17 });
+  expect(groundHeight(walk.ground, walk.position)).toBeCloseTo(.2);
+  expect(walk.position.x).toBeCloseTo(run.position.x, 1);
+  expect(walk.position.y).toBeCloseTo(run.position.y);
+  expect(walk.position.y).toBeGreaterThanOrEqual(16.5);
+});
+
+it.each([[2, 600], [3, 1800], [4, 2400], [6, 4200]] as const)(
+  '잠행 중 %i칸 앞에서 계속 노출되면 %ims에 추격으로 바뀐다', (distance, at) => {
+    const arena = makeOpenArena(court().game, { x: 2, y: 4 }, [makeEnemy('guard', 2 + distance, 4)]);
+    const start = createExperimentalClock(arena);
+    const before = play(start, steer(0, null), to(at - 1));
+    expect(view(before).visibleEnemies[0]?.reaction).toBe(at === 600 ? undefined : '경계');
+    expect(view(play(before, to(at))).visibleEnemies[0]?.reaction).toBe('추격');
+  },
+);
 
 it('공중·착지 후 300ms와 공격 준비·효과 후 600ms에는 저속 입력만 유지한다', () => {
   const shift = steer(0, null);
