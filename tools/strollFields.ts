@@ -19,7 +19,7 @@ for (let i = 0; i < 128; i++) {
   const game = createNewRun(seed, pack, undefined, 'practice_02', 'orc');
   const base = getCurrentFloorState(startAdventure(game, pack, 29).game);
   try {
-    const { value, reasons } = expandCourt(base, pack, seed);
+    const { value, reasons } = expandCourt(base, pack, seed, game.classId);
     if (reasons.length) rejected.push({ seed, reasons });
     const { map, enemies, relicPos, groundItems } = value;
     const opened = ringBell(value, pack, true);
@@ -29,7 +29,7 @@ for (let i = 0; i < 128; i++) {
     const fromBell = walking(opened.map, relicPos);
     const fromExit = walking(opened.map, exit);
     const direct = fromStart.distance(relicPos) + fromBell.distance(exit);
-    const via = Math.max(...groundItems.map(({ pos }) => fromStart.distance(pos) + fromBell.distance(pos))) + fromBell.distance(exit);
+    const via = Math.max(...groundItems.filter(({ pos }) => fromStart.distance(pos) >= 0).map(({ pos }) => fromStart.distance(pos) + fromBell.distance(pos))) + fromBell.distance(exit);
     const terrain = createHash('sha256').update(JSON.stringify(map.tiles)).digest('hex');
     paths.add(terrain);
     layouts.add(createHash('sha256').update(JSON.stringify([terrain, enemies, groundItems])).digest('hex'));

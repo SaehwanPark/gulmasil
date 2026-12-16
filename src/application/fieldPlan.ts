@@ -34,7 +34,7 @@ function reject(reason: string, pos: Coord): never {
 }
 
 /** 전환 전후의 실제 바닥을 대조한다. 잠긴 문은 높이를 전부 무시해도 우회할 수 없어야 한다. */
-export function validateField(field: FloorState, opened: FloorState, goals: readonly Coord[], lock: Coord) {
+export function validateField(field: FloorState, opened: FloorState, goals: readonly Coord[], lock: Coord, roofs: readonly Coord[] = []) {
   const { map, enemies, encounters, groundItems } = field;
   const exit = opened.map.exitPos;
   if (!exit || opened.map.tiles[exit.y]?.[exit.x] !== 'stairs_exit') throw new LayoutError('출구 누락');
@@ -62,9 +62,28 @@ export function validateField(field: FloorState, opened: FloorState, goals: read
   for (const p of goals) {
     if (before.distance(p) < 0 || after.distance(p) < 0) reject('필수 동선 단절', p);
   }
+  // 3칸 너비의 지붕은 양옆으로 두 걸음 이내에 언제나 낮은 본선으로 내려선다.
+  const raised = new Set<number>();
+  for (const p of roofs) {
+    const top = map.ground?.[p.y]?.[p.x];
+    if (!top || !headroom(top, .65) || map.tiles[p.y]?.[p.x] !== 'floor' ||
+      before.distance(p) >= 0 || after.distance(p) >= 0 ||
+      enemies.some(e => e.pos.x === p.x && e.pos.y === p.y)) reject('지붕 착지 불가', p);
+    const escape = [-1, 1].some(dy => {
+      for (const step of [1, 2]) {
+        const to = { x: p.x, y: p.y + step * dy };
+        const ground = map.ground?.[to.y]?.[to.x];
+        if (!ground || map.tiles[to.y]?.[to.x] !== 'floor' || ground.level > top.level + .25) return false;
+        if (before.distance(to) >= 0 && after.distance(to) >= 0) return true;
+      }
+      return false;
+    });
+    if (!escape) reject('지붕 복귀 단절', p);
+    raised.add(p.y * map.width + p.x);
+  }
   for (const [y, row] of opened.map.tiles.entries()) {
     for (const [x, tile] of row.entries()) {
-      if (tile === 'wall') continue;
+      if (tile === 'wall' || raised.has(y * map.width + x)) continue;
       const p = { x, y };
       if (after.distance(p) < 0) reject('전환 후 고립', p);
       // 걸어 들어갈 수 없는 낮은 발판에 떨어지거나 높은 단에서 뛰어내린 뒤 고립되는 것을 막는다.

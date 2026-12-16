@@ -1,3 +1,4 @@
+import { brassRim } from './guidance.ts';
 import type { SceneryCell } from '../application/scenery.ts';
 import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
@@ -211,6 +212,14 @@ export function createCrypt(canvas: HTMLCanvasElement) {
           0, 0, 1, z, 0, 0, 0, 1);
         blocks.setMatrixAt(blocks.count, matrix);
         blocks.setColorAt(blocks.count++, color.setHex(tint));
+        // 현재 보이는 높은 모서리에만 황동 턱을 두른다. 착지 가능 여부는 점유와 공중 입력에 달려 있다.
+        if (view.rules >= 31 && view.jumpEnabled && view.visible[z]?.[x]) {
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            if (!brassRim(view, x, z, dx, dz)) continue;
+            worldBox(x + dx * .5, surface.level - .055, z + dz * .5,
+              dx ? .04 : .94, .11, dz ? .04 : .94, 0xd9a953, true);
+          }
+        }
         if (surface.ceiling !== null) worldBox(x, surface.ceiling + .06, z, 1, .12, 1, 0x483e50);
       }
       const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
@@ -286,7 +295,14 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const stacked = pile.length > 1;
       const offset = stacked ? (index % 2 ? .19 : -.19) : 0;
       const z = y + (pile.length > 2 ? (index < 2 ? -.18 : .18) : 0);
-      actor.position.set(x + offset, .026, z);
+      const level = groundHeight(ground, item.pos);
+      actor.position.set(x + offset, level + .026, z);
+      if (item.rarity === 'rare') {
+        // 이미 시야에 들어온 장비만 기둥과 양쪽 빛으로 구분한다.
+        const light = item.kind === 'weapon' ? 0xffba47 : 0x83e4ff;
+        for (const side of [-1, 1]) box(x + offset + side * .24, .58, z, .035, 1.16, .035, light, true);
+        box(x + offset, 1.25, z, .14, .14, .14, light, true);
+      }
       actor.scale.setScalar(stacked ? .62 : .84);
       const side = weaponShape(item) === 'bow' ? Math.PI / 2 : 0;
       actor.rotation.set(0, Math.atan2(p.x - x, p.y - y) + side - .28, 0);

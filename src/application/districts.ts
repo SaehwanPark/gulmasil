@@ -1,3 +1,4 @@
+import { carveVault, stockVaults, type Vault } from './vaults.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { createBaseItemInstance } from '../engine/loot.ts';
 import { createRng, nextInt } from '../engine/rng.ts';
@@ -67,11 +68,11 @@ function moveField(base: FloorState, origin: Coord, tiles: TileKind[][], ground:
 const posts = [[0, 2], [2, 1], [-2, 0], [2, -1], [-1, -2], [1, -2]] as const;
 
 /** 외곽 경계는 각 초소에서 독립적이다. 다음 교전까지 열린 회랑이나 빈 마당을 하나 이상 둔다. */
-function watch(field: FloorState, pack: ContentPack, station: Station, roll: Roll) {
+function watch(field: FloorState, pack: ContentPack, station: Station, roll: Roll, course: string, countPosts: number) {
   const enemies = [...field.enemies], groundItems = [...field.groundItems];
   const potion = pack.items.get('healing_potion');
   if (!potion) throw new Error('외곽 회복약 누락');
-  for (const [i, [x, y]] of posts.entries()) {
+  for (const [i, [x, y]] of posts.slice(0, countPosts).entries()) {
     const center = station(x, y);
     const band = 'watch-' + i;
     const lineup = ['soldier', 'scout', 'bow', 'shield', 'scout', 'hex'] as const;
@@ -80,13 +81,13 @@ function watch(field: FloorState, pack: ContentPack, station: Station, roll: Rol
       const pos = { x: center.x + (index % 3 - 1) * 2, y: center.y + (index < 3 ? 1 : -1) };
       enemies.push({ ...sentry(pack, rank, pos, band + '-' + index, band), fovRadius: 5 });
     }
-    groundItems.push({ pos: center, item: createBaseItemInstance(potion, 'court-' + band) });
+    groundItems.push({ pos: center, item: createBaseItemInstance(potion, course + '-' + band) });
   }
   return { ...field, enemies, groundItems };
 }
 
 /** 생성 난수는 전투와 분리한다. 전편의 층 번호 대신 연습과 공통인 전장 이름을 쓴다. */
-export function expandCourt(base: FloorState, pack: ContentPack, seed: string) {
+export function expandCourt(base: FloorState, pack: ContentPack, seed: string, hero?: string) {
   return generateField(seed, 'court', attempt => {
     let rng = createRng('court:district:' + attempt + ':' + seed);
     const roll: Roll = (low, high) => {
@@ -114,17 +115,23 @@ export function expandCourt(base: FloorState, pack: ContentPack, seed: string) {
     districts(station, roll, pave);
     base.map.tiles.forEach((row, y) => row.forEach((tile, x) =>
       pave(origin.x + x, origin.y + y, tile, base.map.ground?.[y]?.[x])));
+    const vaults: Vault[] = [];
     for (const side of [-1, 1]) {
-      for (const entry of [roll(3, 6), roll(19, 21)]) {
+      const high = roll(3, 6), low = roll(19, 21);
+      if (hero) vaults.push({ gear: side < 0 ? 'weapon' : 'armor',
+        at: (out, north) => ({ x: cx + side * (20 + out), y: origin.y + low - north }) });
+      for (const entry of [high, low]) {
         for (let d = 12; d <= 20; d++) {
           for (let dy = 0; dy <= 1; dy++) pave(cx + side * d, origin.y + entry + dy);
         }
       }
     }
-    const field = watch(moveField(base, origin, tiles, ground), pack, station, roll);
+    const roofs = vaults.flatMap(vault => carveVault(vault, tiles, ground));
+    const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, 'court', hero ? 5 : 6);
+    const field = hero ? stockVaults(defended, pack, hero, 'court', vaults) : defended;
     const opened = ringBell(field, pack, true);
     if (!field.relicPos || !opened.map.exitPos) throw new Error('종탑 목표 누락');
-    validateField(field, opened, [field.relicPos], opened.map.exitPos);
+    validateField(field, opened, [field.relicPos], opened.map.exitPos, roofs);
     return field;
   });
 }

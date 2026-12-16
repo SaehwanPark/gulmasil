@@ -27,3 +27,43 @@ test('중정에서 방문한 길을 정지 지도에 남기고 저장 뒤에도 
   await expect(map).toBeVisible();
   expect(await map.getAttribute('aria-label')).toBe(position);
 });
+
+test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀 뒤 내려서서 장착한다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=practice_02&hero=orc&seed=field-1');
+  await page.getByRole('button', { name: '전장 지도 보기' }).waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  const advance = async (ms: number) => {
+    for (let left = ms; left > 0; left -= 300) await page.clock.fastForward(Math.min(300, left));
+  };
+  await page.keyboard.press('p');
+  await expect(page.locator('.prize')).toHaveCount(0);
+  await page.keyboard.down('w');
+  await advance(900);
+  await page.keyboard.up('w');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.down('w');
+  await advance(6300);
+  await expect(page.locator('footer')).toContainText('황동 턱 · Space 점프');
+  await page.keyboard.down('Space');
+  await advance(900);
+  await page.keyboard.up('Space');
+  await page.keyboard.down('Space');
+  await advance(300);
+  await expect(page.locator('header')).toContainText('올라가는 중');
+  await advance(1420);
+  await page.keyboard.up('Space');
+  await page.keyboard.up('w');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.down('w');
+  await advance(300);
+  await expect(page.locator('.prize')).toContainText('희귀 무기');
+  await expect(page.locator('.elites')).toContainText('무기고 정예 대장');
+  await advance(300);
+  await page.keyboard.up('w');
+  await advance(400);
+  await expect(page.locator('.vitals')).toContainText('회랑 파수창');
+  await expect(page.locator('.prize')).toHaveCount(0);
+});

@@ -203,7 +203,7 @@ node --import tsx tools/strollReplay.ts practice_02 orc basic court-1
 
 ### 전편 이동과 복원 비교
 
-[규칙 26의 결과](../audit/stroll-campaign.md)를 재현한다. 전장 순서와 지점을 미리 제공한다. 세 종족과 `standard`(기본), `bonus`(중정 물약·성소 무기·회랑 방어구 왕복), `skip`(첫 강화 보류), `hazard`(마력원 회수 뒤 화염 횡단)를 대조한다. 연습 결투는 경로 대신 `practice_07`, `practice_08`, `practice_10`을 선택한다.
+[규칙 26의 결과](../audit/stroll-campaign.md)를 재현한다. 전장 순서와 지점을 미리 제공한다. 규칙 31에서는 중정의 무기고를 다녀오는 `armory`와 방어구를 챙기는 `vault`도 있다. [전투와 탈취 비교](../audit/rooftop-vaults.md)에서 위치를 제공한 경로와 실제 입력을 확인한다. 세 종족과 `standard`(기본), `bonus`(중정 물약·성소 무기·회랑 방어구 왕복), `skip`(첫 강화 보류), `hazard`(마력원 회수 뒤 화염 횡단)를 대조한다. 연습 결투는 경로 대신 `practice_07`, `practice_08`, `practice_10`을 선택한다.
 
 ```sh
 node --import tsx tools/strollRoute.ts goblin_archer standard summary

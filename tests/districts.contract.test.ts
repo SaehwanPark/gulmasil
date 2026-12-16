@@ -40,7 +40,7 @@ it('원래의 입력 기록과 새 연습의 시드를 구분하며 배치 재�
 });
 
 it('충돌·고립·선행 목표 단절·북문 우회를 거부하고 같은 실패를 네 번까지만 보고한다', () => {
-  const field = getCurrentFloorState(court('field-1').game);
+  const field = getCurrentFloorState(startAdventure(createNewRun('field-1', pack, undefined, scenarioId, 'orc'), pack, 30).game);
   const opened = ringBell(field, pack);
   const gate = opened.map.exitPos, bell = field.relicPos;
   if (!gate || !bell) throw new Error('중정 목표 누락');
