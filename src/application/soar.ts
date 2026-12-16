@@ -58,7 +58,9 @@ export function landingSite(state: ExperimentalClockState, actor: Actor, target:
   const floor = getCurrentFloorState(state.game);
   const player = state.position ?? state.game.player.pos;
   const lift = altitude(state, actor);
-  return [target, ...DIRECTIONS.map(dir => offsetCoord(target, dir))].find(p =>
+  const choices = [target, ...DIRECTIONS.map(dir => offsetCoord(target, dir))];
+  if (occupied) choices.push(actor.pos, ...DIRECTIONS.map(dir => offsetCoord(actor.pos, dir)));
+  return choices.find(p =>
     (!occupied || !sameCoord(p, state.game.player.pos) && Math.hypot(p.x - player.x, p.y - player.y) >= separation(actor.stature) &&
       !floor.enemies.some(e => e.id !== actor.id && e.hp > 0 && sameCoord(p, e.pos))) &&
     flyThrough(state, actor, actor.pos, p, lift, 0));

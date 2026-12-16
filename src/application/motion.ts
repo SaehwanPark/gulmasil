@@ -42,7 +42,9 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
       if (dx * dx + dy * dy < bodyRadius ** 2) return false;
     }
   }
-  return !floor.enemies.some(e => e.hp > 0 && (sameCoord(e.pos, center) ||
+  // 공중 망령은 바닥 칸을 예약하지 않는다. 강하 중 몸체는 applyMotion이, 착지 점유는 landingSite가 검사한다.
+  return !floor.enemies.some(e => e.hp > 0 && !(e.stature && e.flight === 'dive' && !e.cooldowns.telegraph) &&
+    (sameCoord(e.pos, center) ||
     Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < separation(e.stature)));
 }
 

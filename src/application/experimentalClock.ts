@@ -1368,7 +1368,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
     ...result.state, enemies: result.state.enemies.map(e => {
       if (e.id !== id) return e;
       if (intended) return { ...e, pos: landing ?? e.pos,
-        ...(diving && { cooldowns: { ...e.cooldowns, telegraph: 5 } }) };
+        ...(diving && { cooldowns: { ...e.cooldowns, telegraph: landing ? 5 : 0 } }) };
       return e;
     }),
   } : result.state);

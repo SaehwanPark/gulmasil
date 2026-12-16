@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { challenge } from '../tools/stroll/duel.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
@@ -269,32 +270,16 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 세 전장 원정과 
 });
 
 function fightNorth(state: ExperimentalClockState, y: number) {
-  let next = state;
-  for (let tick = 0; tick < 180; tick++) {
-    const view = observeExperimentalClock(next, pack).observation;
-    if (!view.gateSealed) break;
-    const enemy = view.visibleEnemies[0];
-    const dx = (enemy?.pos.x ?? 9) - view.position.x;
-    const dy = view.position.y - (enemy?.pos.y ?? y);
-    const yaw = Math.atan2(dx, dy);
-    const distance = Math.hypot(dx, dy);
-    const pitch = Math.atan2((enemy?.lift ?? 0) - .1, distance);
-    const at = next.timeMs;
-    next = play(next, [
-      { command: 'look', at, yaw, pitch: Math.max(-1.2, Math.min(1.2, pitch)) },
-      { command: 'steer', at, yaw: distance > (view.classId === 'orc' ? 1 : 4) ? yaw : null },
-      ...(!next.primaryHeld ? [{ command: 'primary' as const, at, down: true }] : []),
-      { command: 'advance', at: at + 100 },
-    ]);
-  }
+  const { state: next } = challenge(state, pack);
+  expect(next.game.status).toBe('playing');
+  expect(observeExperimentalClock(next, pack).observation.gateSealed).toBe(false);
   const at = next.timeMs;
   const stopped = play(next, [
     { command: 'primary', at, down: false }, { command: 'steer', at, yaw: null },
     { command: 'advance', at: Math.max(at, next.playerReadyAt) },
   ]);
-  const ready = walk(stopped, { x: 9, y });
-  expect(observeExperimentalClock(ready, pack).observation.gateSealed).toBe(false);
-  return ready;
+  const current = observeExperimentalClock(stopped, pack).observation.position;
+  return walk(walk(stopped, { x: 9, y: current.y }), { x: 9, y });
 }
 
 it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 마지막 출구 통과 전까지 승리가 아니다', hero => {
