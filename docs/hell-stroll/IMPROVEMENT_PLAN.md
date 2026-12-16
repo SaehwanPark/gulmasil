@@ -2,6 +2,10 @@
 
 2026-12-14 · [총괄 이슈 #325](https://github.com/SaehwanPark/gulmasil/issues/325) · [경험 기준](EXPERIENCE.md) · [실험 절차](EXPERIMENTS.md) · [게임·문헌 참조](../reference/COMBAT_EXPERIENCE.md)
 
+## 길 찾기와 교전 규모
+
+[전장 지도](../audit/field-atlas.md)에서 입구와 발자취를 확인하고 발견한 칸을 표시할 수 있다. [미니맵](../audit/enemy-sightings.md)은 지금 보이는 적과 마지막으로 본 좌표를 구분한다. [규칙 37의 시선과 엄폐](../audit/sentry-search.md)는 적이 보는 방향에 맞춰 짧게 노출하거나 모서리로 유인했을 때의 추격 수, 수색 종료와 기본 공격 완주를 비교한다.
+
 ## 열 전장 확장 결과
 
 [총괄 #365](https://github.com/SaehwanPark/gulmasil/issues/365)에서 종탑의 중정, 성문과 시장, 나머지 일곱 전장 순으로 외곽을 넓혔다. [열 전장 대조](../audit/ten-fields.md)에 필수 동선과 탐험 면적, 경비를 돌파하거나 피하는 선택, 마지막 전투까지 남는 장비의 효과를 기록했다. [입구와 귀환 검사](../audit/stroll-landmarks.md)는 전장 구분, 도약과 착지, 장비를 챙긴 뒤의 방향 안내를 다룬다.
