@@ -39,7 +39,10 @@ function survey(course: District) {
       if (!exit) throw new Error(course + ' 출구 누락');
       const fromStart = walking(map, map.startPos);
       const fromExit = walking(opened.map, exit);
-      const goals = (relicPos ? [relicPos] : value.encounters.map(e => e.pos)).map(pos => ({
+      const keeper = enemies.find(e => e.id === value.gateBossId);
+      const targets = relicPos ? [relicPos] : keeper ? [keeper.pos] : value.encounters.map(e => e.pos);
+      if (!targets.length) throw new Error(course + ' 목표 누락');
+      const goals = targets.map(pos => ({
         pos, from: walking(map, pos).distance,
       }));
       // 두 빗장은 어느 쪽부터 작동해도 된다. 첫 장치에서 두 번째로 갈 때는 여전히 문이 닫혀 있다.

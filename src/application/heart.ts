@@ -1,3 +1,4 @@
+import { anchor } from './fieldPlan.ts';
 import { practiceStage } from '../content/stroll.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
@@ -64,6 +65,17 @@ export function raiseFort(floor: FloorState, widen: boolean): FloorState {
   return { ...floor, explored, map: { ...floor.map, tiles, ground } };
 }
 
+/** 저장된 명소에서 수호자 뒤 벽을 연다. 생성 시에는 항상 독립 전장의 출구로 검사한다. */
+export function unsealSanctum(floor: FloorState, final: boolean, descend = false): FloorState {
+  const at = anchor(floor.map, entrance);
+  const barrier = at(9, 6);
+  const tiles = floor.map.tiles.map((row, y) => row.map((t, x): TileKind =>
+    x === barrier.x && y === barrier.y ? 'floor' : descend && t === 'stairs_exit' ? 'stairs_down' : t));
+  const map = { ...floor.map, tiles, ...(descend && { exitPos: undefined, stairsDownPos: at(north.x, north.y) }) };
+  return { ...floor, map, gateBossId: undefined, enemies: floor.enemies.filter(e => !e.isSummoned),
+    relicPos: final ? at(9, 4) : undefined };
+}
+
 /** 직격과 지속 피해 모두 수호자가 사라진 직후에 통로를 열고 시야를 다시 계산한다. */
 export function openSanctum(game: GameState): GameState {
   const practice = practiceStage(game.scenarioId);
@@ -71,13 +83,8 @@ export function openSanctum(game: GameState): GameState {
   const floor = getCurrentFloorState(game);
   if (!floor.gateBossId || floor.enemies.some(e => e.id === floor.gateBossId)) return game;
   const final = practice ? practice.course === 'heart' : game.currentFloor === game.totalFloors;
-  const descend = !practice && !final;
-  const tiles = floor.map.tiles.map((row, y) => row.map((t, x): TileKind =>
-    x === 9 && y === 6 ? 'floor' : descend && t === 'stairs_exit' ? 'stairs_down' : t));
-  const map = { ...floor.map, tiles, ...(descend && { exitPos: undefined, stairsDownPos: north }) };
-  const visible = computeFov(map, game.player.pos, game.player.fovRadius);
-  const opened = { ...floor, map, gateBossId: undefined, explored: mergeExplored(floor.explored, visible),
-    enemies: floor.enemies.filter(e => !e.isSummoned),
-    relicPos: final ? { x: 9, y: 4 } : undefined };
+  const changed = unsealSanctum(floor, final, !practice && !final);
+  const visible = computeFov(changed.map, game.player.pos, game.player.fovRadius);
+  const opened = { ...changed, explored: mergeExplored(floor.explored, visible) };
   return { ...game, visible, relicCollected: Boolean(practice && !final), floors: game.floors.map(f => f === floor ? opened : f) };
 }

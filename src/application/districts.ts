@@ -1,3 +1,4 @@
+import { unsealSanctum } from './heart.ts';
 import { openHall } from './depths.ts';
 import { carveVault, stockVaults } from './vaults.ts';
 import type { ContentPack } from '../content/schema.ts';
@@ -45,6 +46,7 @@ function districts(station: Station, roll: Roll, pave: Pave, course: District) {
           if (shape === 0 && dx + dy > w + h - 3 || shape === 1 && dx === 3 && dy === 3 ||
             shape === 2 && dx === 3 && dy > 1 && dy < h) continue;
           // 좌판 사이에 사람 하나가 지나갈 골목을 두고 성벽 위에는 넓은 사선을 남긴다.
+          if (course === 'gallery' && dx === 2 && dy === 2) continue;
           if (course === 'doors' && Math.max(dx, dy) === 3 && Math.min(dx, dy) > 0) continue;
           if (course === 'prison' && dy === 2 && dx >= 1 && dx < w && dx !== w - 1) continue;
           if (course === 'market' && dx === 2 && dy >= 2 && dy < h) continue;
@@ -96,6 +98,7 @@ function watch(field: FloorState, pack: ContentPack, station: Station, roll: Rol
 export function openedField(field: FloorState, pack: ContentPack, course: District) {
   if (course === 'court') return ringBell(field, pack, true);
   if (course === 'bridge') return lowerBridge(field);
+  if (course === 'shrine' || course === 'gallery') return unsealSanctum(field, false);
   if (course === 'prison' || course === 'mine' || course === 'doors') return openHall(field, course === 'doors' ? 'seal' : 'gate');
   return field;
 }
@@ -132,7 +135,8 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, count);
     const field = hero ? stockVaults(defended, pack, hero, course, vaults) : defended;
     const opened = openedField(field, pack, course);
-    const goals = field.relicPos ? [field.relicPos] : field.encounters.map(e => e.pos);
+    const keeper = field.enemies.find(e => e.id === field.gateBossId);
+    const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(e => e.pos);
     if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
     validateField(field, opened, goals, course === 'market' ? undefined : opened.map.exitPos, roofs);
     if (course === 'mine') validateField(field, openHall(field, 'crystal'), goals, opened.map.exitPos, roofs);

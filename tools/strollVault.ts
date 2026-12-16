@@ -14,7 +14,7 @@ function trial(gear: 'weapon' | 'armor', route: 'front' | 'quiet' | 'roof' | 'fo
   const field = getCurrentFloorState(state.game);
   const prize = field.groundItems.find(e => e.item.kind === gear);
   if (!prize) throw new Error(gear);
-  const plan = raidInputs(0, field.map.startPos, prize.pos);
+  const plan = raidInputs(0, field.map.startPos, prize.pos, 'court');
   const side = gear === 'weapon' ? -Math.PI / 2 : Math.PI / 2;
   const captain = field.enemies.find(e => e.company?.rank === 'captain' && e.company.band === 'court-' + gear);
   if (!captain) throw new Error('대장 누락');

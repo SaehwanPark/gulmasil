@@ -21,7 +21,7 @@ function practice(hero: string, gear: 'weapon' | 'armor') {
   const field = getCurrentFloorState(initial.game);
   const prize = field.groundItems.find(e => e.item.kind === gear);
   if (!prize) throw new Error('보물 누락');
-  const plan = raidInputs(0, field.map.startPos, prize.pos);
+  const plan = raidInputs(0, field.map.startPos, prize.pos, 'court');
   const until = (at: number) => play(initial, ...plan.inputs.filter(i => i.at < at), { command: 'advance', at });
   return { initial, field, plan, until, prize };
 }

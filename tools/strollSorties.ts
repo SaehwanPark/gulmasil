@@ -36,7 +36,7 @@ function inspect(id: string, seed: string, classId: string) {
   for (const kind of ['weapon', 'armor'] as const) {
     const prize = field.groundItems.find(e => e.item.kind === kind && e.item.rarity === 'rare');
     if (!prize) throw new Error(course + ' 보관소 누락');
-    const plan = raidInputs(returnTrip.at(-1)?.at ?? 0, startPos, prize.pos);
+    const plan = raidInputs(returnTrip.at(-1)?.at ?? 0, startPos, prize.pos, course);
     for (const path of ['inputs', 'retreat'] as const) {
       const state = play([...returnTrip, ...plan[path]]);
       const view = observeExperimentalClock(state, pack).observation;

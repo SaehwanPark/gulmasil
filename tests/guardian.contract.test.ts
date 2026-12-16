@@ -30,19 +30,21 @@ const swing = (at: number) => [
 ] as const;
 
 it('강하 중·착지 후 복원해도 예고가 추적하지 않으며 오크가 피한 뒤 지상에서 친다', () => {
-  const high = play(start('08'), steer(0, 0), steer(1400, null));
+  const initial = start('08');
+  const { x, y } = initial.game.player.pos;
+  const high = play(initial, steer(0, 0), steer(1400, null));
   expect(view(high).visibleEnemies.find(e => e.stature === 'gallery')?.lift).toBeGreaterThan(5);
   expect(view(high).meleeTargets).toEqual([]);
-  expect(view(high).visibleTelegraphs[0]).toMatchObject({ targetPos: { x: 9, y: 14 }, earliestImpactAt: 2500 });
+  expect(view(high).visibleTelegraphs[0]).toMatchObject({ targetPos: { x, y: y - 5 }, earliestImpactAt: 2500 });
   const falling = play(high, steer(1650, Math.PI), steer(2080, null), advance(2300));
   const diving = view(falling).visibleEnemies.find(e => e.stature === 'gallery');
-  expect(diving?.pos.y).toBeGreaterThan(12);
-  expect(diving?.pos.y).toBeLessThan(14);
+  expect(diving?.pos.y).toBeGreaterThan(y - 7);
+  expect(diving?.pos.y).toBeLessThan(y - 5);
   expect(diving?.lift).toBeLessThan(3);
   const low = play(falling, advance(2500));
   expect(play(restore(falling), advance(2500))).toEqual(low);
   expect(view(low).player.hp).toBe(high.game.player.hp);
-  expect(view(low).visibleEnemies.find(e => e.stature === 'gallery')).toMatchObject({ pos: { x: 9, y: 14 }, lift: 0 });
+  expect(view(low).visibleEnemies.find(e => e.stature === 'gallery')).toMatchObject({ pos: { x, y: y - 5 }, lift: 0 });
   const counter = (s: State) => play(s, aim(2500), ...swing(2500), advance(3200));
   expect(counter(restore(low))).toEqual(counter(low));
   expect(view(counter(low)).visibleBoss?.hp).toBe(126);
@@ -53,12 +55,13 @@ it('벽을 끼고 도는 몸체는 기둥과 낮은 천장을 뚫지 않는다',
   const floor = getCurrentFloorState(state.game);
   const actor = floor.enemies.find(e => e.stature === 'gallery');
   if (!actor) throw new Error('회랑 수호자 누락');
-  const through = (s: State, x: number) => flyThrough(s, actor, actor.pos, { x, y: 15 }, 5.6, 5.6);
-  expect(through(state, 9)).toBe(true);
-  expect(through(state, 11)).toBe(false);
-  const ground = floor.map.ground?.map((row, y) => row.map(cell => y === 13 ? { ...cell, ceiling: 7 } : cell));
+  const entry = floor.map.startPos;
+  const through = (s: State, dx: number) => flyThrough(s, actor, actor.pos, { x: entry.x + dx, y: entry.y - 4 }, 5.6, 5.6);
+  expect(through(state, 0)).toBe(true);
+  expect(through(state, 2)).toBe(false);
+  const ground = floor.map.ground?.map((row, y) => row.map(cell => y === entry.y - 6 ? { ...cell, ceiling: 7 } : cell));
   const low = { ...floor, map: { ...floor.map, ground } };
-  expect(through({ ...state, game: { ...state.game, floors: [low] } }, 9)).toBe(false);
+  expect(through({ ...state, game: { ...state.game, floors: [low] } }, 0)).toBe(false);
   const roof = floor.map.ground?.map(row => row.map(cell => ({ ...cell, ceiling: 4 })));
   const covered = { ...floor, map: { ...floor.map, ground: roof } };
   expect(liftOf({ ...state, game: { ...state.game, floors: [covered] } }, actor)).toBeLessThan(.62);
