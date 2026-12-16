@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
+import { z } from 'zod';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { practices } from '../src/content/stroll.ts';
@@ -7,6 +9,17 @@ import { run } from '../tools/stroll/run.ts';
 import { travel } from '../tools/stroll/travel.ts';
 
 const pack = getNodeContentPack();
+
+it('성문 감사에서 종족과 규칙을 생략하면 현행 전장 전용 세 종족을 실행한다', () => {
+  const output = execFileSync(process.execPath, [
+    '--import', 'tsx', 'tools/clock-audit.ts', '--seed', 'audit-0', '--scenario', 'practice_01',
+    '--policy', 'aggressive', '--delay', '0',
+  ], { encoding: 'utf8' });
+  const { rules } = startAdventure(createNewRun('audit-0', pack, undefined, 'practice_01', 'orc'), pack);
+  const trial = z.object({ hero: z.string(), rules: z.literal(rules) });
+  const heroes = output.trim().split('\n').map(line => trial.parse(JSON.parse(line)).hero);
+  expect(heroes.sort()).toEqual(['fire_elemental', 'goblin_archer', 'orc']);
+});
 
 it.each(['court-1', 'court-2'])('%s 전편과 연습은 같은 부대·보급을 쓰며 이전 규칙의 배치는 유지된다', seed => {
   const start = createNewRun(seed, pack, undefined, 'hell_stroll', 'orc');

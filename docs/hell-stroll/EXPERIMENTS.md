@@ -34,6 +34,8 @@
 
 `npm run playtest`는 기존 턴제 `GameSession` 중심이다. `npm run audit:clock`의 기본 시나리오 배치는 `adventureCourse`를 제외한다. 둘을 지옥 마실 전편 경험 평가의 완성된 명령으로 소개하지 않는다. 기존 최종 전장 진단은 `node --import tsx tools/strollAudit.ts`로 실행할 수 있다.
 
+`npm run audit:clock -- --seed audit-0 --scenario practice_01 --policy aggressive --delay 0`은 현행 규칙으로 성문의 세 종족을 실행한다. 정식 전편·연습은 규칙 21부터 지원하며 이전 배치는 `--rules 25`처럼 지정한다. 이 일반 모험 정책은 전장별 장치 조작과 고공 조준을 보장하지 않는다. 아래 반응형 비교와 경로 제공 실험은 각각의 전용 명령으로 실행한다.
+
 공개 팩의 시작 상태와 재현은 다음 기존 경로를 사용한다.
 
 ```sh
