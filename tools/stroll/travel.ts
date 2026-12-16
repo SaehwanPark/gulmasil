@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sneakScale } from '../../src/application/awareness.ts';
 import type { ContentPack } from '../../src/content/schema.ts';
 import { createNewRun } from '../../src/engine/step.ts';
-import { advanceExperimentalClock, observeExperimentalClock, startAdventure } from '../../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, observeExperimentalClock, playerCenter, startAdventure } from '../../src/application/experimentalClock.ts';
 import { replayClock } from '../../src/application/clockReplay.ts';
 import { hero } from './policy.ts';
 import { challenge } from './duel.ts';
@@ -64,20 +64,20 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     inputs.push(...batch);
   }
   function advance(ms: number) {
-    const before = observe();
+    const before = state;
     const result = advanceExperimentalClock(state, state.timeMs + ms, pack);
     if (!result.ok) throw new Error(result.reason);
     state = result.state;
-    const after = observe();
+    const after = state;
     inputs.push({ command: 'advance', at: after.timeMs });
     // 관찰 사이의 순감소만 더한다. 레벨 상승 회복과 상쇄된 피해는 포함하지 않는다.
-    damage += Math.max(0, before.observation.player.hp - after.observation.player.hp);
-    if (after.observation.status !== 'playing') return false;
-    if (after.paused || after.decisionPending || after.timeMs !== before.timeMs + ms) throw new Interrupted('unsupported', '장비 또는 보상 선택 필요');
+    damage += Math.max(0, before.game.player.hp - after.game.player.hp);
+    if (after.game.status !== 'playing') return false;
+    if (after.paused || after.game.pendingBossReward || after.lootIds || after.timeMs !== before.timeMs + ms) throw new Interrupted('unsupported', '장비 또는 보상 선택 필요');
     return true;
   }
   function restControls() {
-    const { timeMs: at } = observe();
+    const at = state.timeMs;
     command({ command: 'primary', down: false, at }, { command: 'steer', yaw: null, at, ...pace });
   }
   function walk(x: number, y: number, attack = false) {
@@ -99,8 +99,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     // 속도만으로 제한에 걸리지 않도록 지점마다 같은 최대 보행 거리를 허용한다.
     const limit = sneak ? Math.ceil(130 / sneakScale) : 130;
     for (let i = 0; i < limit; i++) {
-      const view = observe().observation;
-      const { position } = view;
+      const position = playerCenter(state);
       if (arrived(position)) {
         restControls();
         return mode === 'instant' || advance(Math.max(0, observe().playerReadyAt - state.timeMs));
@@ -108,7 +107,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       if (!firing && (mode === 'clear' || sneak) && i > 0) {
         blocked = Math.hypot(position.x - previous.x, position.y - previous.y) < .01 ? blocked + 60 : 0;
         previous = position;
-        if (blocked >= 420 && blocker(view, yaw)) {
+        if (blocked >= 420 && blocker(observe().observation, yaw)) {
           if (!advance(120)) return false;
           command({ command: 'primary', at: state.timeMs, down: true });
           firing = true;
