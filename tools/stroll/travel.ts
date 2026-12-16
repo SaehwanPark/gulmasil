@@ -142,7 +142,12 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   }
   type Step = [number, number, boolean?] | 'pickup' | 'train' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
   function perform(step: Step) {
-    if (typeof step !== 'string') return walk(...step);
+    if (typeof step !== 'string') {
+      if (state.game.currentFloor !== 2) return walk(...step);
+      const entry = initial.game.floors[1]?.map.startPos;
+      if (!entry) throw new Error('중정 입구 누락');
+      return walk(entry.x + step[0] - 12, entry.y + step[1] - 24, step[2]);
+    }
     const { timeMs: at, observation: v } = observe();
     if (step === 'guard' || step === 'heart') return fight(step === 'guard' ? 2 : 4);
     if (step === 'train') {

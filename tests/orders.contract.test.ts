@@ -12,7 +12,7 @@ type Unit = readonly [Company['rank'], number, number, number?];
 
 /** 남문을 등지고 같은 지상 전투를 분리한다. HP를 지정한 경우만 마지막 일격 직전 진단이다. */
 function scene(units: readonly Unit[], cover = false) {
-  const { game } = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'goblin_archer'), pack);
+  const { game } = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'goblin_archer'), pack, 29);
   const floor = game.floors[0];
   if (!floor) throw new Error('중정 누락');
   const enemies = units.map(([rank, x, y, hp]) => ({

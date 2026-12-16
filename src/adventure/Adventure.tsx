@@ -1,3 +1,4 @@
+import { FieldMap } from './FieldMap.tsx';
 import { QuickBar } from './QuickBar.tsx';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
@@ -83,8 +84,10 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud
   const angle = hint?.step ? Math.atan2(hint.step.x - x, y - hint.step.y) * 180 / Math.PI : 0;
   return <div className="mini">
     <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={`지도 ${x}, ${y} · ${compass[facing]}쪽`}>
-      {view.tiles.map((row, j) => row.map((tile, i) => {
-        if (tile === 'unknown' || !known({ x: i, y: j }) || Math.abs(i - x) > 6 || Math.abs(j - y) > 6) return null;
+      {view.tiles.slice(Math.max(0, y - 6), y + 7).map((row, dy) =>
+        row.slice(Math.max(0, x - 6), x + 7).map((tile, dx) => {
+        const i = Math.max(0, x - 6) + dx, j = Math.max(0, y - 6) + dy;
+        if (tile === 'unknown' || !known({ x: i, y: j })) return null;
         const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
         return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
       }))}
@@ -205,6 +208,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{hud.note}</p>
         {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {prompt}</p>}
         {view.grip && <p>재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.</p>}
+        {view.rules >= 30 && view.court && <FieldMap {...hud}/>}
         <dl className="shortcuts">
           {[
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],

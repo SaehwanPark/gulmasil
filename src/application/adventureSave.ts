@@ -141,7 +141,7 @@ function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
 /** 저장 시점에서 정지한다. 이전 규칙과 진단 장면에서는 카메라 각을 직접 전달할 수 있다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다. */
 export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?.yaw ?? 0, pitch = state.gaze?.pitch ?? 0) {
   const { game, rules, gaze: _gaze, ...clock } = state;
-  return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game),
+  return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game, rules >= 30 && fieldCompanies(game.scenarioId, rules)),
     clock: { ...clock, sneakHeld: undefined, primaryHeld: undefined, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
 }
 

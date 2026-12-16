@@ -216,6 +216,47 @@ const FloorShopSchema = z.object({
   stock: z.array(ShopStockEntrySchema),
 });
 
+// 큰 전장의 반복되는 바닥·벽·기억을 1칸 1문자로 보존한다. 표에 없는 문자나 과도한 확장은 허용하지 않는다.
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function grid<T>(schema: z.ZodType<T>) {
+  return z.union([z.array(z.array(schema)), z.strictObject({
+    values: z.array(schema).min(1).max(alphabet.length), rows: z.array(z.string().min(1).max(100)).min(1).max(100),
+  }).transform(({ values, rows }, ctx) => {
+    const result: T[][] = [];
+    for (const row of rows) {
+      const cells: T[] = [];
+      for (const code of row) {
+        const value = values[alphabet.indexOf(code)];
+        if (value === undefined) {
+          ctx.addIssue({ code: 'custom', message: '지도 색인 범위 초과' });
+          return z.NEVER;
+        }
+        cells.push(value);
+      }
+      result.push(cells);
+    }
+    return result;
+  })]);
+}
+
+/** 정적 값만 압축한다. 사전에 없는 표면 종류가 많거나 큰 격자는 원래 배열로 쓴다. */
+function compactGrid<T>(grid: readonly (readonly T[])[]) {
+  if (grid.length > 100 || grid.some(row => row.length > 100)) return grid;
+  const values: T[] = [];
+  const indices = new Map<string, number>();
+  const rows = grid.map(row => row.map(cell => {
+    const key = JSON.stringify(cell);
+    let index = indices.get(key);
+    if (index === undefined) {
+      index = values.length;
+      indices.set(key, index);
+      values.push(cell);
+    }
+    return alphabet[index];
+  }).join(''));
+  return values.length > alphabet.length ? grid : { values, rows };
+}
+
 const FloorStateSchema = z.object({
   depth: z.number().int().min(1),
   equipmentStage: z.number().int().min(1).optional(),
@@ -237,12 +278,12 @@ const FloorStateSchema = z.object({
   map: z.object({
     width: z.number().int().min(1),
     height: z.number().int().min(1),
-    tiles: z.array(z.array(TileKindSchema)),
-    ground: z.array(z.array(z.strictObject({
+    tiles: grid(TileKindSchema),
+    ground: grid(z.strictObject({
       level: z.number().finite(), ceiling: z.number().finite().nullable(),
       crossing: z.literal(true).optional(),
       riseX: z.number().min(-1).max(1), riseY: z.number().min(-1).max(1),
-    }).refine(s => s.ceiling === null || s.ceiling > s.level + (Math.abs(s.riseX) + Math.abs(s.riseY)) / 2))).optional(),
+    }).refine(s => s.ceiling === null || s.ceiling > s.level + (Math.abs(s.riseX) + Math.abs(s.riseY)) / 2)).optional(),
     startPos: CoordSchema,
     stairsUpPos: CoordSchema.optional(),
     stairsDownPos: CoordSchema.optional(),
@@ -259,7 +300,7 @@ const FloorStateSchema = z.object({
   shop: FloorShopSchema.optional(),
   forge: FloorForgeSchema.optional(),
   relicPos: CoordSchema.optional(),
-  explored: z.array(z.array(z.boolean())),
+  explored: grid(z.boolean()),
 });
 
 const SaveStateSchema = z.object({
@@ -299,7 +340,7 @@ const SaveStateSchema = z.object({
   reforgeShards: z.number().int().min(0).default(0),
   floors: z.array(FloorStateSchema).min(1),
   player: ActorSchema,
-  visible: z.array(z.array(z.boolean())),
+  visible: grid(z.boolean()),
   eventLog: z.array(GameEventSchema),
 });
 
@@ -308,8 +349,12 @@ export type LoadSaveResult =
   | { readonly ok: false; readonly message: string };
 
 /** 게임 상태를 JSON 문자열로 직렬화합니다. */
-export function serializeSave(state: GameState): string {
-  return JSON.stringify(state);
+export function serializeSave(state: GameState, compact = false): string {
+  if (!compact) return JSON.stringify(state);
+  const floors = state.floors.map(f => ({ ...f, explored: compactGrid(f.explored),
+    map: { ...f.map, tiles: compactGrid(f.map.tiles), ground: f.map.ground && compactGrid(f.map.ground) },
+  }));
+  return JSON.stringify({ ...state, floors, visible: compactGrid(state.visible) });
 }
 
 function matchesGridDimensions(
