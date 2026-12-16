@@ -8,7 +8,7 @@ type Input = Parameters<typeof replayClock>[1][number];
 const clamp = (x: number) => Math.max(-.45, Math.min(.45, x));
 
 /** 150ms 관찰, 120ms 지연, 축당 3rad/s. 공개 방향과 신체를 사용하며 중앙 통로를 미리 아는 진단이다. */
-export function duel(frame: Frame, precise: boolean, sneak = false): Input[] {
+function duel(frame: Frame, entry: Frame['observation']['position'], precise: boolean, sneak: boolean): Input[] {
   const { observation: view, timeMs } = frame;
   const at = timeMs + 120;
   const { position, gaze } = view;
@@ -16,8 +16,8 @@ export function duel(frame: Frame, precise: boolean, sneak = false): Input[] {
   const boss = view.visibleEnemies.find(e => e.id === view.visibleBoss?.id);
   const scout = view.visibleEnemies.find(e => e.rank && Math.hypot(e.pos.x - position.x, e.pos.y - position.y) < 3);
   const enemy = scout ?? boss;
-  const dx = (enemy?.pos.x ?? 9) - position.x;
-  const dy = position.y - (enemy?.pos.y ?? 11);
+  const dx = (enemy?.pos.x ?? entry.x) - position.x;
+  const dy = position.y - (enemy?.pos.y ?? entry.y - 8);
   const distance = Math.hypot(dx, dy);
   const angle = Math.atan2(dx, dy);
   const current = gaze?.yaw ?? 0, tilt = gaze?.pitch ?? 0;
@@ -32,11 +32,11 @@ export function duel(frame: Frame, precise: boolean, sneak = false): Input[] {
   const danger = mark && Math.hypot(mark.targetPos.x - position.x, mark.targetPos.y - position.y) < mark.radius + .6;
   const reach = boss?.stature === 'heart' ? 2.25 : 1.35;
   let steer: number | null = null;
-  if (danger && mark) steer = dive || mark.targetPos.y < 16 ? Math.PI : 0;
+  if (danger && mark) steer = dive || mark.targetPos.y < entry.y - 3 ? Math.PI : 0;
   else if (boss?.warning?.strike === 'sweep') steer = distance < 3.85 ? Math.PI : null;
   else if (mark) steer = null;
   else if (!boss) steer = 0;
-  else if (dive && boss.lift) steer = position.y > 15 ? 0 : null;
+  else if (dive && boss.lift) steer = position.y > entry.y - 4 ? 0 : null;
   else if (!scout && distance > (melee ? reach : 4.8)) steer = angle;
   const inputs: Input[] = [{ command: 'look', yaw, pitch, at }, { command: 'steer', yaw: steer, at, ...(sneak && { sneak }) }];
   if (enemy && timeMs >= frame.playerReadyAt && Math.cos(yaw - angle) > .94 &&
@@ -49,6 +49,7 @@ export function duel(frame: Frame, precise: boolean, sneak = false): Input[] {
 /** 120초 안의 적중·처치는 공개 사건 시각으로, 단계는 첫 관찰 시각으로 집계한다. */
 export function challenge(initial: ExperimentalClockState, pack: ContentPack, precise = false, sneak = false) {
   let state = initial;
+  const entry = initial.game.player.pos;
   const inputs: Input[] = [];
   const phases: { phase: number; at: number }[] = [];
   const hits: { at: number; damage: number }[] = [];
@@ -63,7 +64,7 @@ export function challenge(initial: ExperimentalClockState, pack: ContentPack, pr
       id = boss.id;
       phases.push({ phase: boss.phase, at: state.timeMs - start });
     }
-    const next = duel(frame, precise, sneak);
+    const next = duel(frame, entry, precise, sneak);
     const before = state.publicEvents.length;
     const wait = advanceExperimentalClock(state, state.timeMs + 120, pack);
     if (!wait.ok) throw new Error(wait.reason);

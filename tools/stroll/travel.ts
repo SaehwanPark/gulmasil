@@ -128,8 +128,10 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     const { timeMs: at, observation: v } = observe();
     if (v.gateSealed) throw new Interrupted('timeout', '수호자 제한 시간 초과');
     restControls();
+    const entry = initial.game.floors[v.currentFloor - 1]?.map.startPos;
+    if (!entry) throw new Error('수호자 전장 누락');
     return advance(Math.max(0, observe().playerReadyAt - at)) &&
-      walk(9, v.position.y) && walk(9, y);
+      walk(entry.x, v.position.y) && walk(entry.x, entry.y + y - 19);
   }
   function checkpoint() {
     const { timeMs, observation: v } = observe();

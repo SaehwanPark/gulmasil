@@ -1,3 +1,4 @@
+import { unsealSanctum } from './heart.ts';
 import { openHall } from './depths.ts';
 import { carveVault, stockVaults } from './vaults.ts';
 import type { ContentPack } from '../content/schema.ts';
@@ -96,6 +97,7 @@ function watch(field: FloorState, pack: ContentPack, station: Station, roll: Rol
 export function openedField(field: FloorState, pack: ContentPack, course: District) {
   if (course === 'court') return ringBell(field, pack, true);
   if (course === 'bridge') return lowerBridge(field);
+  if (course === 'shrine') return unsealSanctum(field, false);
   if (course === 'prison' || course === 'mine' || course === 'doors') return openHall(field, course === 'doors' ? 'seal' : 'gate');
   return field;
 }
@@ -132,7 +134,8 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, count);
     const field = hero ? stockVaults(defended, pack, hero, course, vaults) : defended;
     const opened = openedField(field, pack, course);
-    const goals = field.relicPos ? [field.relicPos] : field.encounters.map(e => e.pos);
+    const keeper = field.enemies.find(e => e.id === field.gateBossId);
+    const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(e => e.pos);
     if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
     validateField(field, opened, goals, course === 'market' ? undefined : opened.map.exitPos, roofs);
     if (course === 'mine') validateField(field, openHall(field, 'crystal'), goals, opened.map.exitPos, roofs);

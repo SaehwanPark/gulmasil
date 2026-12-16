@@ -339,7 +339,7 @@ function fightNorth(state: ExperimentalClockState, y: number) {
     { command: 'advance', at: Math.max(at, next.playerReadyAt) },
   ]);
   const current = observeExperimentalClock(stopped, pack).observation.position;
-  return walk(walk(stopped, { x: 9, y: current.y }), { x: 9, y });
+  return walk(walk(stopped, { x: 9, y: current.y - state.game.player.pos.y + 19 }), { x: 9, y });
 }
 
 it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 마지막 출구 통과 전까지 승리가 아니다', hero => {
