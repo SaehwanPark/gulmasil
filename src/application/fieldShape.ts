@@ -12,6 +12,7 @@ export const profiles = {
   shrine: { since: 34, posts: 4, high: [7, 10] },
   gallery: { since: 34, posts: 5, high: [8, 12] },
   fort: { since: 35, posts: 5, high: [3, 5] },
+  heart: { since: 35, posts: 0, high: [7, 10] },
 } as const;
 export type District = keyof typeof profiles;
 
@@ -22,7 +23,8 @@ export function expanded(course: string | undefined, rules: number): course is D
 export type Roll = (low: number, high: number) => number;
 export type Pave = (x: number, y: number, tile?: TileKind, surface?: Surface) => void;
 
-const flat = (level: number): Surface => ({ level, ceiling: null, riseX: 0, riseY: 0 });
+// JSON으로 저장하면 −0은 0이 된다. 처음부터 같은 값으로 유지한다.
+const flat = (level: number): Surface => ({ level: level === 0 ? 0 : level, ceiling: null, riseX: 0, riseY: 0 });
 
 /** 명소의 지역 좌표에서 외곽의 절대 높이를 계산한다. 지붕으로 뛰기 전까지 모든 계단은 1/4칸이다. */
 export function outskirts(course: District, x: number, y: number): Surface {
@@ -37,6 +39,7 @@ export function outskirts(course: District, x: number, y: number): Surface {
     Math.max(0, Math.min(1.5, (3 - y) / 4, rise)));
   // 요새의 양쪽 성가퀴를 따라 올라가면 북쪽 높은 단에서 동서를 건너갈 수 있다.
   if (course === 'fort') return flat(Math.max(0, Math.min(3, (14 - y) / 4, Math.max(rise, -y / 4))));
+  if (course === 'heart') return flat(-Math.max(0, Math.min(1.5, (16 - y) / 4, rise)));
   if (course === 'bridge') return flat(Math.max(0, Math.min(2, (13 - y) / 4, rise)));
   if (course === 'prison' || course === 'doors') return { ...flat(0), ceiling: 4 };
   if (course === 'mine') {
@@ -84,6 +87,11 @@ export function passages(course: District, center: Coord, top: number, entrance:
       // 화염을 통과해 짧게 건너거나 한 칸 옆 선로로 우회할 수 있다.
       const fire = top + roll(1, 4);
       for (let i = 0; i < 3; i++) pave(axis(span), fire + i, 'fire_trap');
+    }
+    if (course === 'heart') {
+      // 화염 줄기 사이에 한 칸을 비워 뜨거운 바닥을 밟지 않고 외곽을 한 바퀴 돌 수 있게 한다.
+      const gap = roll(-2, 2);
+      for (let i = -4; i <= 4; i++) pave(axis(span + i), top - 4, i === gap ? 'floor' : 'fire_trap');
     }
     if (course === 'market') {
       // 좌판 안쪽의 시야 차폐를 보존해야 첫 교전과 옆 골목의 사수가 분리된다.

@@ -51,7 +51,8 @@ export function validateField(field: FloorState, opened: FloorState, goals: read
   }
   reserve(map.startPos, '입구');
   if (exit.x !== map.startPos.x || exit.y !== map.startPos.y) reserve(exit, '출구', true);
-  if (field.relicPos) reserve(field.relicPos, '목표');
+  const relic = field.relicPos ?? opened.relicPos;
+  if (relic) reserve(relic, '목표');
   for (const e of [...encounters, ...enemies]) reserve(e.pos, e.id);
   for (const e of groundItems) reserve(e.pos, e.item.id);
   // 시장처럼 출발 칸이 출구인 경우 회수 명령이 열쇠가 된다. 지형으로 잠그는 문과 구분한다.
@@ -61,6 +62,7 @@ export function validateField(field: FloorState, opened: FloorState, goals: read
   }
   const before = walking(map, map.startPos);
   const after = walking(opened.map, exit);
+  if (lock && after.distance(lock) < 0) reject('개방한 목표 단절', lock);
   for (const p of goals) {
     if (before.distance(p) < 0 || after.distance(p) < 0) reject('필수 동선 단절', p);
   }

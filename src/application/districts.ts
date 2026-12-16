@@ -100,6 +100,7 @@ export function openedField(field: FloorState, pack: ContentPack, course: Distri
   if (course === 'court') return ringBell(field, pack, true);
   if (course === 'bridge') return lowerBridge(field);
   if (course === 'fort') return raiseFort(field, true);
+  if (course === 'heart') return unsealSanctum(field, true);
   if (course === 'shrine' || course === 'gallery') return unsealSanctum(field, false);
   if (course === 'prison' || course === 'mine' || course === 'doors') return openHall(field, course === 'doors' ? 'seal' : 'gate');
   return field;
@@ -140,7 +141,9 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     const keeper = field.enemies.find(e => e.id === field.gateBossId);
     const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(e => e.pos);
     if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
-    validateField(field, opened, goals, course === 'market' ? undefined : opened.map.exitPos, roofs);
+    const lock = course === 'market' ? undefined : course === 'heart' ? opened.relicPos : opened.map.exitPos;
+    if (course === 'heart' && !lock) throw new Error('심장의 마력원 누락');
+    validateField(field, opened, goals, lock, roofs);
     if (course === 'mine') validateField(field, openHall(field, 'crystal'), goals, opened.map.exitPos, roofs);
     return field;
   });

@@ -43,6 +43,12 @@ const guards: Record<Gear, readonly Post[]> = {
     ['bow', 7, 10], ['hex', 11, 6]],
 };
 
+/** 심장은 중앙의 단계별 증원과 겹치지 않도록 양옆에 소수의 후위만 둔다. */
+const rear: Record<Gear, readonly Post[]> = {
+  weapon: [['captain', 9, 7], ['shield', 5, 7], ['bow', 11, 9]],
+  armor: [['captain', 9, 7], ['shield', 5, 6], ['bow', 7, 10], ['hex', 11, 6]],
+};
+
 /** 바깥쪽을 향해 두 단을 오른다. 옆으로 떨어지면 마당, 끝에서 내려서면 경비의 뒤편이다. */
 export function carveVault(vault: Vault, tiles: TileKind[][], ground: Surface[][]) {
   const roof: Coord[] = [];
@@ -73,7 +79,8 @@ export function stockVaults(field: FloorState, pack: ContentPack, hero: string, 
       if (!potion) throw new Error('다락 보급 누락');
       groundItems.push({ pos: at(5, 0), item: createBaseItemInstance(potion, course + '-loft') });
     }
-    for (const [i, [rank, out, north]] of guards[gear].entries()) {
+    const posts = course === 'heart' ? rear : guards;
+    for (const [i, [rank, out, north]] of posts[gear].entries()) {
       const post = sentry(pack, rank, at(out, north), band + '-' + i, band);
       const boss = rank === 'captain' && gear === 'armor';
       enemies.push({ ...post, fovRadius: rank === 'captain' ? 6 : 4,

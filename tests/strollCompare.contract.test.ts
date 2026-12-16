@@ -4,7 +4,7 @@ import { pair, plan } from '../tools/stroll/compare.ts';
 import { measure } from '../tools/stroll/metrics.ts';
 import { run } from '../tools/stroll/run.ts';
 
-it('고정 배치의 시드 반복과 다른 제어기를 구별하고 최초 입력 분기를 찾는다', () => {
+it('같은 배치의 반복과 다른 시드·제어기를 구별하고 최초 입력 분기를 찾는다', () => {
   const pack = getNodeContentPack();
   const spec = { scenarioId: 'practice_10', classId: 'orc', policy: 'basic' } as const;
   const short = measure(run({ ...spec, seed: 'battle-1' }, pack));
@@ -13,7 +13,9 @@ it('고정 배치의 시드 반복과 다른 제어기를 구별하고 최초 �
   // 기존 30초 쌍 비교와 분리한다. 회수 이후의 지표도 확인할 수 있도록 같은 조건을 60초까지 진행한다.
   const result = measure(run({ ...spec, seed: 'battle-1' }, pack, 60_000));
   const repeat = measure(run({ ...spec, seed: 'battle-2' }, pack, 60_000));
-  expect(result.start.condition).toBe(repeat.start.condition);
+  expect(result.start.condition).toBe(short.start.condition);
+  expect(result.start.condition).not.toBe(repeat.start.condition);
+  expect(result.phases).toEqual(repeat.phases);
   expect(result.phases.keeper).toBeLessThan(result.phases.collectedBy ?? 0);
   expect(result.phases.collectedBy).toBeLessThan(result.phases.escaped ?? 0);
   const report = {

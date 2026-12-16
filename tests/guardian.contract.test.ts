@@ -100,8 +100,9 @@ it('핵은 같은 몸체보다 큰 피해를 주며 처치 시 증원과 예고�
   const open = play(wound(wave, 8, 3), ...swing(1450));
   expect(view(open)).toMatchObject({ status: 'playing', gateSealed: false, relicCollected: false,
     visibleBoss: null, visibleTelegraphs: [] });
-  expect(open.enemies).toEqual([]);
-  expect(open.enemyTimers).toEqual([]);
+  const rear = getCurrentFloorState(approach.game).enemies.filter(e => e.stature !== 'heart').map(e => e.id).sort();
+  expect(open.enemies.map(e => e.id).sort()).toEqual(rear);
+  expect(open.enemyTimers.map(t => t.id).sort()).toEqual(rear);
   expect(view(play(restore(open), advance(6500))).player.hp).toBe(open.game.player.hp);
 });
 
@@ -113,7 +114,7 @@ it('오크는 갑옷 아래에 갇히지 않고 팔이 내려온 회복 구간�
   expect(view(play(warning, ...swing(2700), advance(3350))).visibleBoss?.hp).toBe(102);
   const away = play(restore(warning), steer(2700, Math.PI), steer(3300, null), advance(3400));
   expect(view(away).player.hp).toBe(near.game.player.hp);
-  expect(view(away).position.y).toBeGreaterThan(15);
+  expect(view(away).position.y).toBeGreaterThan(getCurrentFloorState(near.game).map.startPos.y - 4);
 });
 
 it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s가 중정에서 종을 울리고 대장과 사수 앞에서 급강하를 피한 뒤 반격한다', hero => {

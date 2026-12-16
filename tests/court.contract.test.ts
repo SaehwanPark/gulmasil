@@ -380,6 +380,23 @@ it.each(['field-1', 'field-2'])('%s 요새에서 양쪽 잠금장치를 어느 �
   }
 });
 
+it.each(['field-1', 'field-2'])('%s 심장에서 외곽 보급 후 수호자를 처치해도 마력원 없이는 나갈 수 없다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_10', 'goblin_archer'), pack);
+  const field = start.game.floors[0];
+  const prize = field?.groundItems.find(e => e.item.kind === 'weapon' && e.item.rarity === 'rare');
+  if (!field || !prize) throw new Error('심장 보급 누락');
+  const plan = raidInputs(0, field.map.startPos, prize.pos, 'heart');
+  const armed = restore(play(start, plan.inputs));
+  expect(observeExperimentalClock(armed, pack).observation.weapon?.id).toBe(prize.item.id);
+  const source = fightNorth(armed, 4);
+  const home = walk(source, { x: 9, y: 19 });
+  const exit = { command: 'submit', intent: { kind: 'use_exit' } } as const;
+  expect(replayClock(home, [{ ...exit, at: home.timeMs }], pack).ok).toBe(false);
+  const collected = restore(interact(walk(home, { x: 9, y: 4 }), 'pickup'));
+  expect(collected.game.floors[0]?.enemies.some(e => e.tier === 'boss')).toBe(true);
+  expect(interact(walk(collected, { x: 9, y: 19 }), 'use_exit').game.status).toBe('victory');
+});
+
 it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 마지막 출구 통과 전까지 승리가 아니다', hero => {
   const mine = interact(throughMarket(hero, 'hell_stroll'), 'descend');
   const doors = crossMine(mine, false);
