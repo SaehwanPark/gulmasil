@@ -47,6 +47,7 @@ export interface Hud {
   guide: ReturnType<typeof guidance>;
   trail: ReturnType<typeof createExperimentalClock>['trail'];
   fixture: boolean;
+  fieldSigns: boolean;
   packOpen: false | 'KeyI' | 'KeyK';
   choosing: boolean;
   saved: boolean;
@@ -70,7 +71,6 @@ export interface Hud {
 /** 벽시계의 정수 ms만 엔진에 전달한다. RAF는 확정된 좌표 사이의 그림만 보간한다. */
 export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, launch: Launch, restored?: ReturnType<typeof decodeAdventure>) {
   const pack = getBrowserContentPack();
-  const scene = createCrypt(canvas);
   const query = new URLSearchParams(location.search);
   const lab = !restored && query.get('lab') === '1';
   const hero = restored?.state.game.classId ?? launch.classId;
@@ -86,6 +86,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let saved = Boolean(restored);
   let completed = false;
   let state = restored?.state ?? setExperimentalPaused(startAdventure(run, pack), true);
+  const fieldSigns = state.rules >= 36 && (practice || run.scenarioId === 'hell_stroll');
+  const scene = createCrypt(canvas, fieldSigns);
   let snapshot = observeExperimentalClock(state, pack);
   let view = snapshot.observation;
   let pin: string | undefined;
@@ -188,7 +190,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state.timeMs >= strike.impactAt && state.timeMs < strike.impactAt + 100);
     const hurt = !mix.off.includes('flash') && mix.level > 0.35 && !state.paused && view.status === 'playing'
       ? Math.max(0, (damageUntil - state.timeMs - 200) / 350) : 0;
-    publish({ view, pin, guide, trail: state.trail, failedSlot: failed && state.timeMs < failed.until ? failed.slot : undefined, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
+    publish({ view, pin, guide, fieldSigns, trail: state.trail, failedSlot: failed && state.timeMs < failed.until ? failed.slot : undefined, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
   }
   function refresh(redraw = true) {
     const old = view;

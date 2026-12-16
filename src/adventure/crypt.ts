@@ -8,6 +8,7 @@ import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
 import { drawWall } from './wall.ts';
+import { masonry } from './masonry.ts';
 import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
@@ -25,7 +26,7 @@ import type { observeExperimentalClock } from '../application/experimentalClock.
 export type View = ReturnType<typeof observeExperimentalClock>['observation'];
 
 /** 엔진 x/y를 월드 x/z에 대응시키며 북쪽은 -z이다. */
-export function createCrypt(canvas: HTMLCanvasElement) {
+export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
@@ -183,6 +184,8 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     }
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
+    const field = fieldSigns ? view.court ? 'court' : view.street ?? view.hall : undefined;
+    const palette = field && masonry[field];
     const flames: THREE.Vector3[] = [];
     const p = view.player.pos;
     const width = view.tiles[0]?.length ?? 0;
@@ -202,10 +205,10 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const detailed = Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y)) <= 9;
       const seed = (x * 73 + z * 37 + x * z * 17) % 13;
       if (tile === 'wall') {
-        drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, detailed, flames);
+        drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, detailed, flames, field);
         return;
       }
-      const tint = (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967) + seed * 0x030303;
+      const tint = (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + seed * 0x030303;
       if (surface) {
         // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
         matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
@@ -557,7 +560,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       lantern.position.copy(camera.position);
       const weather = view.campaign?.weather;
       ambient.intensity = weather === '밤' ? .58 : weather === '비' ? .82 : weather === '낮' ? 1.35 : 1.07;
-      sky.update(camera, view, time, !mix.off.includes('sparks'));
+      sky.update(camera, view, time, !mix.off.includes('sparks'), fieldSigns && view.hall === 'heart');
       renderer.render(scene, camera);
       if (flight && travel) {
         stairs.draw(renderer, camera, flight.down, travel);
