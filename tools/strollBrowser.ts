@@ -1,9 +1,10 @@
 import { chromium, type Browser, type Page } from '@playwright/test';
+import { build } from 'vite';
 import { z } from 'zod';
 import { decodeAdventure } from '../src/application/adventureSave.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 
-const ports = z.array(z.coerce.number().int().min(1).max(65535)).nonempty().parse(process.argv.slice(2));
+const ports = z.array(z.coerce.number().int().min(1).max(65535)).parse(process.argv.slice(2));
 const pack = getNodeContentPack();
 const viewport = { width: 1280, height: 720 };
 const seed = 'field-1';
@@ -97,8 +98,24 @@ async function measure(browser: Browser, port: number, scenario: 'practice_02' |
     start: frames(starts), restore: frames(restores), forward: frames(forward), backward: frames(backward), trips }));
 }
 
+// 포트를 생략하면 같은 소스의 엔진을 격리한다. 배포 파일이나 게임 내 진단 API를 만들지 않는다.
+async function startup(browser: Browser) {
+  const bundled = await build({ configFile: false, logLevel: 'error', build: { write: false,
+    lib: { entry: 'tools/stroll/startup.ts', formats: ['iife'], name: 'Timing' } } });
+  const output = Array.isArray(bundled) ? bundled[0] : bundled;
+  const script = output && 'output' in output && output.output.find(chunk => chunk.type === 'chunk');
+  if (!script) throw new Error('계측 번들 누락');
+  const page = await browser.newPage({ viewport });
+  await page.addScriptTag({ content: script.code });
+  const result = await page.locator('body').textContent();
+  if (!result) throw new Error('브라우저 측정 실패');
+  console.log(result);
+  await page.close();
+}
+
 const browser = await chromium.launch({ channel: 'chromium' });
 try {
+  if (!ports.length) await startup(browser);
   for (const port of ports) {
     for (const scene of ['practice_02', 'hell_stroll'] as const) await measure(browser, port, scene);
   }
