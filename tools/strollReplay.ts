@@ -3,20 +3,56 @@ import { execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { z } from 'zod';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { trial } from './stroll/policy.ts';
 import { run } from './stroll/run.ts';
+import { itinerary, journey, travel } from './stroll/travel.ts';
 
 const [scenarioId, classId, policy, seed, ...extra] = process.argv.slice(2);
 if (extra.length) throw new Error('전장 종족 정책 시드 순서로 지정하세요.');
-const spec = trial.parse({ scenarioId, classId, policy, seed });
+const campaign = itinerary.pick({ classId: true, seed: true }).extend({
+  scenarioId: z.literal('hell_stroll'), policy: journey,
+});
+const spec = z.union([trial, campaign]).parse({ scenarioId, classId, policy, seed });
 const pack = getNodeContentPack();
-const { state, inputs, summary } = run(spec, pack);
+const { initial, state, inputs, summary } = spec.scenarioId === 'hell_stroll'
+  ? travel({ classId: spec.classId, route: spec.policy, seed: spec.seed, aim: 'body' }, pack) : run(spec, pack);
 const cli: unknown = JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'tools/virtual-clock.ts',
   '--seed', spec.seed, '--scenario', spec.scenarioId, '--class', spec.classId,
   '--trace', '-', '--advance', String(state.timeMs)], { input: JSON.stringify(inputs), encoding: 'utf8' }));
 deepStrictEqual(cli, JSON.parse(JSON.stringify(observeExperimentalClock(state, pack))));
+
+// 장비에 값이 없는 선택 속성은 JSON에서 사라진다. CLI·MCP와 같은 공개 형식으로 비교한다.
+function checkResumes() {
+  let current = initial;
+  let start = 0;
+  const sizes: number[] = [];
+  for (const [index, input] of inputs.entries()) {
+    if (input.command !== 'submit' || input.intent.kind !== 'descend') continue;
+    // 계단 사용 직후 100ms의 전환이 끝난 지점에서 입력 장치가 모두 해제된 채로 저장한다.
+    const end = index + 2;
+    const result = replayClock(current, inputs.slice(start, end), pack);
+    if (!result.ok) throw new Error(result.reason);
+    deepStrictEqual(result.state.game.currentFloor, current.game.currentFloor + 1);
+    const save = encodeAdventure(result.state);
+    const decoded = decodeAdventure(save, pack);
+    if (!decoded) throw new Error('전편 저장 복원 실패 ' + result.state.game.currentFloor);
+    const resumed = replayClock(decoded.state, [{ command: 'resume', at: decoded.state.timeMs }], pack);
+    if (!resumed.ok) throw new Error(resumed.reason);
+    sizes.push(save.length);
+    current = resumed.state;
+    start = end;
+  }
+  const end = replayClock(current, inputs.slice(start), pack);
+  if (!end.ok) throw new Error(end.reason);
+  deepStrictEqual(JSON.parse(JSON.stringify(observeExperimentalClock(end.state, pack))), cli);
+  deepStrictEqual(JSON.parse(JSON.stringify(end.state.publicEvents)), JSON.parse(JSON.stringify(state.publicEvents)));
+  return sizes;
+}
+const saves = spec.scenarioId === 'hell_stroll' ? checkResumes() : undefined;
 
 const client = new Client({ name: 'stroll-replay', version: '1.0' });
 async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -34,7 +70,7 @@ try {
   deepStrictEqual(await call('advance_time', { sessionId, inputs, targetMs: state.timeMs }), cli);
   deepStrictEqual(await call('get_events', { sessionId, cursor: 0 }),
     JSON.parse(JSON.stringify({ events: state.publicEvents, nextCursor: state.publicEvents.length })));
-  console.log(JSON.stringify({ summary, accepted: inputs.length, events: state.publicEvents.length }));
+  console.log(JSON.stringify({ summary, saves, accepted: inputs.length, events: state.publicEvents.length }));
 } finally {
   await client.close();
 }
