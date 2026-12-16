@@ -60,10 +60,11 @@ function objective(view: Hud['view'], formations: boolean) {
   return '탈출 계단 찾기';
 }
 
-function Awareness({ view, facing }: Pick<Hud, 'view' | 'facing'>) {
+function Awareness({ view, facing, fieldSigns, sightings }: Pick<Hud, 'view' | 'facing' | 'fieldSigns' | 'sightings'>) {
   const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
   // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
-  const alerts = view.visibleEnemies.filter(enemy => enemy.reaction).sort((a, b) =>
+  const alerts = view.visibleEnemies.filter(enemy => enemy.reaction &&
+    (!fieldSigns || sightings.some(mark => mark.current && mark.id === enemy.id))).sort((a, b) =>
     Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
   const alert = alerts[0];
   if (!alert) return null;
@@ -77,7 +78,21 @@ function Awareness({ view, facing }: Pick<Hud, 'view' | 'facing'>) {
   </small>;
 }
 
-function MapPanel({ view, facing, trail, guide, aiming, settings, fixture, fieldSigns, destination }: Hud) {
+function EnemyMarks({ sightings }: Pick<Hud, 'sightings'>) {
+  return <>{sightings.map(mark => {
+    const reaction = mark.current ? mark.reaction : undefined;
+    const chase = reaction === '추격';
+    return <circle key={mark.id} cx={mark.pos.x + .5} cy={mark.pos.y + .5} r={chase ? .45 : .36}
+      data-sighting={mark.current ? 'current' : 'memory'} opacity={mark.current ? 1 : mark.opacity}
+      fill={!mark.current ? 'none' : chase ? '#ff403e' : reaction ? '#ffb446' : '#fa806f'}
+      stroke={!mark.current ? '#ffba9c' : chase ? '#fff6ce' : reaction ? '#562400' : '#281524'}
+      strokeWidth={reaction ? .16 : .12} strokeDasharray={reaction && !chase ? '.31 .16' : undefined}>
+      <title>{mark.current ? reaction ?? '목격' : '마지막 목격'}</title>
+    </circle>;
+  })}</>;
+}
+
+function MapPanel({ sightings, view, facing, trail, guide, aiming, settings, fixture, fieldSigns, destination }: Hud) {
   const { x, y } = view.player.pos;
   const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
   visited.add(x + ',' + y);
@@ -107,13 +122,13 @@ function MapPanel({ view, facing, trail, guide, aiming, settings, fixture, field
       {entry && <EntryMark {...entry}/>}
       {destination && <Destination point={destination} origin={{ x, y }}/> }
       {dangerTiles(view).filter(known).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
-      {view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
+      {fieldSigns ? <EnemyMarks sightings={sightings}/> : view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
       {hint?.step && <path transform={`translate(${x + .5} ${y + .5}) rotate(${angle})`}
         d="M-.85 -1.95L0 -2.7 .85 -1.95 .85 -1.45 0 -2.05 -.85 -1.45Z" fill="#7ffff4" stroke="#10282f" strokeWidth=".13"/>}
       <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
     </svg>
     {view.sneakHeld && <small className="sneaking">{view.sneaking ? '잠행 중' : '잠행 중단'}</small>}
-    <Awareness view={view} facing={facing}/>
+    <Awareness view={view} facing={facing} fieldSigns={fieldSigns} sightings={sightings}/>
     {!aiming && rare && <small className="prize" data-kind={rare.kind}>
       {relativeArrow(view.position, rare.pos, facing)} 희귀 {rare.kind === 'weapon' ? '무기' : '방어구'} · 선택
       {rare.prize && <b>{rare.prize.name}</b>}

@@ -74,7 +74,9 @@ test('중정에서 잠행으로 물러날 때 보이는 적의 추격과 경계 
   await page.keyboard.down('s');
   await page.clock.fastForward(300);
   await page.clock.fastForward(250);
-  await expect(marker).toContainText('추격 1명 · 경계 3명');
+  // 앞줄에 완전히 가려진 넷째 경비는 현재 반응 대신 마지막 목격으로만 남는다.
+  await expect(marker).toContainText('추격 1명 · 경계 2명');
+  await expect(page.locator('[data-sighting=memory]')).toHaveCount(1);
   for (let i = 0; i < 4; i++) await page.clock.fastForward(450);
   await expect(marker).toHaveText(/척후 졸개 · 추격$/);
 });
@@ -114,4 +116,41 @@ test('잠행 키 변경, 공격·착지 후 재진입과 창·포커스 상실 �
   await page.keyboard.press('p');
   await expect(marker).toHaveCount(0);
   await page.keyboard.up('b');
+});
+
+test('중정의 밟지 않은 적 칸을 목격하고 뒤돌아 정지해도 마지막 좌표만 남긴다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 540 });
+  await enter(page, true, .55);
+  await page.keyboard.press('p');
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
+  await page.keyboard.up('w');
+  const map = page.locator('.mini svg');
+  const current = map.locator('[data-sighting=current]');
+  const memory = map.locator('[data-sighting=memory]');
+  await expect(current).toHaveCount(3);
+  await expect(map.locator('rect[x="54"][y="53"]')).toHaveCount(0);
+  const turn = async () => {
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  };
+  await turn();
+  await expect(current).toHaveCount(0);
+  await expect(memory).toHaveCount(3);
+  const positions = () => memory.evaluateAll(nodes => nodes.map(n => [n.getAttribute('cx'), n.getAttribute('cy')]));
+  const last = await positions();
+  await page.keyboard.press('p');
+  await page.clock.fastForward(6000);
+  expect(await positions()).toEqual(last);
+  await page.keyboard.press('p');
+  await turn();
+  await expect(memory).toHaveCount(0);
+  await expect(current).toHaveCount(3);
+  await turn();
+  for (let i = 0; i < 5; i++) await page.clock.fastForward(400);
+  expect(await positions()).toEqual(last);
+  await expect(page.locator('.awareness')).toHaveCount(0);
+  expect(Number(await memory.first().getAttribute('opacity'))).toBeLessThan(.9);
+  for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
+  await expect(memory).toHaveCount(0);
 });
