@@ -814,7 +814,7 @@ function applyFreeAction(
   if (!result.ok) return { ok: false, reason: result.reason };
   const reward = state.rules >= 10 && action.type === 'claim_boss_reward'
     ? result.state.player.inventory.find(item => item.id === action.itemId) : undefined;
-  const game = reward ? upgrade(result.state, reward, content) : result.state;
+  const game = reward ? upgrade(result.state, reward, content, state.rules) : result.state;
   return { ok: true, state: syncPlayerTimers(state, {
     ...state, game,
     publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, result.events),
@@ -1139,7 +1139,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
   const course = activeCourse(content.scenarios.get(state.game.scenarioId), state.game.currentFloor);
-  const hall = hallTransition(result.floor, course, result.events);
+  const hall = hallTransition(result.floor, course, result.events, state.rules >= 26);
   const triggered = (result.relicCollected || Boolean(hall)) && !state.game.relicCollected;
   const ring = triggered && state.rules >= 20 && course === 'court';
   const activated = hall ?? (ring ? ringBell(result.floor, content, state.rules >= 25 && fieldCompanies(state.game.scenarioId, state.rules))
@@ -1177,7 +1177,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   if (state.rules >= 10 && pending.kind === 'travel' && pending.action === 'pickup') {
     const picked = events.find(event => event.type === 'item_picked_up');
     const item = picked && game.player.inventory.find(entry => entry.id === picked.itemId);
-    if (item) game = upgrade(game, item, content);
+    if (item) game = upgrade(game, item, content, state.rules);
   }
   if (pending.kind === 'melee' || pending.kind === 'ranged') {
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));

@@ -14,8 +14,10 @@ export function primaryAttack(classId: string) {
 }
 
 /** 직업 주 공격력 또는 방어력이 같으면 수동으로 고른 장비를 유지한다. */
-export function upgrade(game: GameState, item: ItemInstance, content: ContentPack): GameState {
-  if (!isEquipmentItemInstance(item) || !isClassPreferredItem(item, game.classId)) return game;
+export function upgrade(game: GameState, item: ItemInstance, content: ContentPack, rules: ExperimentalClockState['rules']): GameState {
+  const preferred = rules < 26 ? game.classId
+    : game.classId === 'goblin_archer' ? 'ranger' : game.classId === 'fire_elemental' ? 'pyromancer' : game.classId;
+  if (!isEquipmentItemInstance(item) || !isClassPreferredItem(item, preferred)) return game;
   if (item.kind === 'armor' && game.player.equippedArmor?.buoyant) return game;
   const player = equipFromBag(game.player, item);
   const score = item.kind === 'armor' ? effectiveDefense
@@ -25,7 +27,7 @@ export function upgrade(game: GameState, item: ItemInstance, content: ContentPac
     { type: 'item_equipped', itemId: item.id, itemName: item.name, slot: item.kind }] };
 }
 
-function take(game: GameState, item: ItemInstance, content: ContentPack, drop?: ItemInstance) {
+function take(game: GameState, item: ItemInstance, content: ContentPack, rules: ExperimentalClockState['rules'], drop?: ItemInstance) {
   const { player } = game;
   const floor = getCurrentFloorState(game);
   const groundItems = floor.groundItems.filter(entry => entry.item !== item);
@@ -40,7 +42,7 @@ function take(game: GameState, item: ItemInstance, content: ContentPack, drop?: 
   return upgrade({
     ...game, player: { ...player, inventory }, eventLog: [...game.eventLog, ...events],
     floors: game.floors.map(entry => entry === floor ? { ...floor, groundItems } : entry),
-  }, item, content);
+  }, item, content, rules);
 }
 
 function publish(state: ExperimentalClockState, game: GameState): ExperimentalClockState {
@@ -58,7 +60,7 @@ export function collectOnEntry(state: ExperimentalClockState, content: ContentPa
       return { ...publish(state, game), paused: true, steering: undefined, primaryHeld: undefined, jumpHeld: undefined, queued: undefined,
         lootIds: here.slice(index).map(next => next.item.id) };
     }
-    game = take(game, entry.item, content);
+    game = take(game, entry.item, content, state.rules);
   }
   return publish(state, game);
 }
@@ -71,7 +73,7 @@ export function resolveLoot(state: ExperimentalClockState, content: ContentPack,
   if (!item || !lootIds || !state.paused) return undefined;
   const drop = game.player.inventory.find(entry => entry.id === dropId);
   if (dropId !== undefined && !drop) return undefined;
-  const next = drop ? publish(state, take(game, item, content, drop)) : state;
+  const next = drop ? publish(state, take(game, item, content, state.rules, drop)) : state;
   return { ...next, lootIds: lootIds.length > 1 ? lootIds.slice(1) : undefined };
 }
 

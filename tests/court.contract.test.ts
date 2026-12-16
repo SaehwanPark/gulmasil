@@ -292,7 +292,8 @@ it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 �
   const middle = walk(fort, { x: 4, y: 19 });
   const west = useDevice(walk(middle, { x: 4, y: 11 }), 'fort_lock');
   const east = useDevice(walk(west, { x: 14, y: 11 }), 'fort_lock');
-  const door = walk(walk(east, { x: 9, y: 11 }), { x: 9, y: 17 });
+  const escape = walk(east, { x: 14, y: 12 });
+  const door = walk(walk(escape, { x: 9, y: 12 }), { x: 9, y: 17 });
   const heart = restore(interact(door, 'descend'));
   expect(heart.game).toMatchObject({ currentFloor: 10, relicCollected: false });
   expect(observeExperimentalClock(heart, pack).observation.gateSealed).toBe(true);

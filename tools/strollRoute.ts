@@ -107,8 +107,10 @@ function travel() {
     [[9, 12], 'cell_bolt', [9, 16], [4, 16], [4, 12], 'cell_bolt', [4, 6], [9, 6], [9, 2]],
     [[4, 20], [4, 3], [9, 3], 'pickup', [4, 3], [4, 20], [9, 20]],
     [[4, 19], [4, 12], 'mine_winch', [4, 5, true], [9, 5], [9, 2]],
-    [[9, 11], 'pickup', [9, 2]], ['guard'], ['guard'],
-    [[4, 19], [4, 11], 'fort_lock', [14, 11], 'fort_lock', [9, 11], [9, 17]],
+    [[9, 11], 'pickup', [9, 2]],
+    route === 'bonus' ? ['guard', [5, 2, true], [9, 2]] : ['guard'],
+    route === 'bonus' ? ['guard', [13, 2, true], [9, 2]] : ['guard'],
+    [[4, 19], [4, 11], 'fort_lock', [14, 11], 'fort_lock', [14, 12], [9, 12], [9, 17]],
     ['heart', 'pickup', ...returnPath],
   ];
   for (const steps of floors) {

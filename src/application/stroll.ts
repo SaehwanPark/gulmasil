@@ -44,8 +44,8 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, rules >= 22, fieldCompanies(game.scenarioId, rules) ? rules : 0))
       : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true, formations))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
-      : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25);
-    const field = formations ? garrison(floor, course, pack) : floor;
+      : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
+    const field = formations ? garrison(floor, course, pack, game.classId) : floor;
     return { ...field, depth: index + 1, zoneName: name,
       explored: index ? field.explored.map(row => row.map(() => false)) : field.explored };
   });
@@ -58,10 +58,10 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
 }
 
 /** 조사 완료 수를 바탕으로 미해결 장치를 닫고 목표 달성을 한 번만 확정한다. */
-export function hallTransition(floor: FloorState, course: ReturnType<typeof activeCourse>, events: readonly GameEvent[]) {
+export function hallTransition(floor: FloorState, course: ReturnType<typeof activeCourse>, events: readonly GameEvent[], widen: boolean) {
   if (course === 'doors' && events.some(e => e.type === 'relic_collected')) return openHall(floor, false);
   if (course === 'fort' && events.some(e => e.type === 'encounter_resolved') &&
-    floor.encounters.every(e => e.resolved)) return raiseFort(floor);
+    floor.encounters.every(e => e.resolved)) return raiseFort(floor, widen);
   if (course !== 'mine' && course !== 'prison') return;
   const use = events.find(e => e.type === 'encounter_resolved');
   if (!use || course === 'prison' && floor.encounters.filter(e => e.resolved).length < 2) return;

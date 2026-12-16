@@ -31,18 +31,18 @@ const swing = (at: number) => [
 
 it('강하 중·착지 후 복원해도 예고가 추적하지 않으며 오크가 피한 뒤 지상에서 친다', () => {
   const high = play(start('08'), steer(0, 0), steer(1400, null));
-  expect(view(high).visibleEnemies[0]?.lift).toBeGreaterThan(5);
+  expect(view(high).visibleEnemies.find(e => e.stature === 'gallery')?.lift).toBeGreaterThan(5);
   expect(view(high).meleeTargets).toEqual([]);
   expect(view(high).visibleTelegraphs[0]).toMatchObject({ targetPos: { x: 9, y: 14 }, earliestImpactAt: 2500 });
   const falling = play(high, steer(1650, Math.PI), steer(2080, null), advance(2300));
-  const diving = view(falling).visibleEnemies[0];
+  const diving = view(falling).visibleEnemies.find(e => e.stature === 'gallery');
   expect(diving?.pos.y).toBeGreaterThan(12);
   expect(diving?.pos.y).toBeLessThan(14);
   expect(diving?.lift).toBeLessThan(3);
   const low = play(falling, advance(2500));
   expect(play(restore(falling), advance(2500))).toEqual(low);
   expect(view(low).player.hp).toBe(high.game.player.hp);
-  expect(view(low).visibleEnemies[0]).toMatchObject({ pos: { x: 9, y: 14 }, lift: 0 });
+  expect(view(low).visibleEnemies.find(e => e.stature === 'gallery')).toMatchObject({ pos: { x: 9, y: 14 }, lift: 0 });
   const counter = (s: State) => play(s, aim(2500), ...swing(2500), advance(3200));
   expect(counter(restore(low))).toEqual(counter(low));
   expect(view(counter(low)).visibleBoss?.hp).toBe(126);
