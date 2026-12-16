@@ -1,5 +1,5 @@
-import { bearing, directional, guardYaw, investigate, profile, sampleMs, watch } from './sentry.ts';
-import { attackSound, makeSound, perceive, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
+import { bearing, directional, guardYaw, investigate, sampleMs, struck, watch, witnesses } from './sentry.ts';
+import { attackSound, makeSound, perceive, pursuing, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
 import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
 import { currentClockRules, type ClockRules } from './clockRules.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
@@ -558,7 +558,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const windup = schedule?.windup;
         const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup) } : undefined;
         return {
-          ...(directional(state) && { facing: windup?.yaw ?? schedule?.facing ?? guardYaw(floor.map, enemy) }),
+          ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
           ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
             recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike) }),
           ...(state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
@@ -1044,7 +1044,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
   }));
 }
 
-function syncEnemySchedules(state: ExperimentalClockState): ExperimentalClockState {
+function syncEnemySchedules(state: ExperimentalClockState, bell?: Coord): ExperimentalClockState {
   const alive = getCurrentFloorState(state.game).enemies;
   if (alive.length === state.enemies.length && alive.every((enemy, i) => state.enemies[i]?.id === enemy.id)) {
     return state.rules >= 24 ? { ...state, enemies: releaseOrders(state, state.enemies) } : state;
@@ -1053,7 +1053,10 @@ function syncEnemySchedules(state: ExperimentalClockState): ExperimentalClockSta
   const schedules = state.enemies.filter(entry => ids.has(entry.id));
   const scheduled = new Set(schedules.map(entry => entry.id));
   for (const enemy of alive) {
-    if (!scheduled.has(enemy.id)) schedules.push({ id: enemy.id, phase: 'ready', at: state.timeMs + ENEMY_READY_MS });
+    if (scheduled.has(enemy.id)) continue;
+    // 종소리로 합류한 증원은 처음부터 종을 향한다. 플레이어가 이후에 간 곳은 알려 주지 않는다.
+    schedules.push({ id: enemy.id, phase: 'ready', at: state.timeMs + ENEMY_READY_MS,
+      ...(bell && { sound: { at: state.timeMs, pos: bell }, facing: bearing(enemy.pos, bell) }) });
   }
   return { ...state, enemies: state.rules >= 24 ? releaseOrders(state, schedules) : schedules };
 }
@@ -1097,28 +1100,25 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
 function alertWitnesses(state: ExperimentalClockState, events: readonly GameEvent[]) {
   const floor = getCurrentFloorState(state.game);
   const directed = directional(state);
-  const struck = new Set(events.flatMap(e => e.type === 'attacked' && e.attackerId === state.game.player.id ? [e.targetId] : []));
-  const hits = events.flatMap(event => {
-    if (event.type !== 'attacked' || event.attackerId !== state.game.player.id) return [];
-    const target = floor.enemies.find(enemy => enemy.id === event.targetId);
+  const ids = events.flatMap(e => e.type === 'attacked' && e.attackerId === state.game.player.id ? [e.targetId] : []);
+  if (!ids.length) return state;
+  const hits = ids.flatMap(id => {
+    const target = floor.enemies.find(enemy => enemy.id === id);
     return target && !state.game.visible[target.pos.y]?.[target.pos.x] ? [enemyCenter(state, target)] : [];
   });
-  if (!hits.length && !(directed && struck.size)) return state;
-  const sighting: Sighting = { impact: true, at: state.timeMs, pos: cell(playerCenter(state)) };
+  if (!hits.length && !directed) return state;
+  const origin = playerCenter(state);
+  const sighting: Sighting = { impact: true, at: state.timeMs, pos: cell(origin) };
   const enemies = state.enemies.map(entry => {
     const actor = floor.enemies.find(enemy => enemy.id === entry.id);
     if (!actor) return entry;
     const center = enemyCenter(state, actor);
-    if (directed && struck.has(entry.id)) {
-      const origin = playerCenter(state);
-      const facing = entry.windup?.yaw ?? bearing(center, origin);
-      const close = Math.hypot(origin.x - center.x, origin.y - center.y) <= actor.fovRadius * profile(actor).range &&
-        clearPath(floor.map.tiles, center, origin) && exposed(floor.map.ground, center, origin,
-          eyeHeight + liftOf(state, actor), 1.29 + (state.air ? state.air.foot - groundHeight(floor.map.ground, origin) : 0));
-      return { ...entry, facing, sighting: close ? { at: state.timeMs, pos: sighting.pos } : sighting,
-        support: undefined, sound: undefined, notice: undefined };
+    if (directed && ids.includes(entry.id)) {
+      return { ...entry, ...struck(state, actor, entry, center, origin, sighting), support: undefined };
     }
-    const saw = hits.some(hit => Math.hypot(hit.x - center.x, hit.y - center.y) <= 3 &&
+    if (directed && pursuing(entry.sighting)) return entry;
+    const saw = hits.some(hit => directed ? witnesses(state, actor, entry, center, hit)
+      : Math.hypot(hit.x - center.x, hit.y - center.y) <= 3 &&
       clearPath(floor.map.tiles, center, hit) && exposed(floor.map.ground, center, hit));
     return saw ? { ...entry, sighting, sound: undefined, notice: undefined } : entry;
   });
@@ -1267,7 +1267,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
       timeMs: state.timeMs,
     } : state.lastRangedOutcome,
     lastMeleeOutcome: pending.kind === 'melee' || directMelee ? { outcome: 'hit', timeMs: state.timeMs } : state.lastMeleeOutcome,
-  })));
+  })), ring && directional(state) ? result.player.pos : undefined);
 }
 
 /** 100ms마다 노출을 한 번만 적립한다. 동시각 이동과 공격 뒤의 재확인은 누적 시간을 늘리지 않는다. */
@@ -1376,7 +1376,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
 
 function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, actor: GameState['player'] | undefined,
   { sighting, notice, sound, facing }: Awareness, content: ContentPack): EnemySchedule {
-  const sees = sighting && !sighting.impact && sighting.lostAt === undefined && sighting.at === state.timeMs;
+  const sees = sighting?.at === state.timeMs && pursuing(sighting);
   const rank = actor?.company?.rank;
   const support = schedule.support;
   const joining = support && actor && !sighting && support.until > state.timeMs && !sameCoord(support.pos, actor.pos) &&
@@ -1443,13 +1443,14 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const entry = state.enemies.find(entry => entry.id === id);
   const seen = entry?.sighting;
   const search = entry && directional(state) ? investigate(entry, actor, getCurrentFloorState(state.game).map, state.timeMs) : undefined;
+  const identified = seen?.at === state.timeMs && pursuing(seen);
   const goal = entry?.support?.pos ?? entry?.sound?.pos ?? search ?? formationGoal(state, actor, seen?.pos) ??
     (directional(state) && actor.company && !sameCoord(actor.pos, actor.company.home) ? actor.company.home : undefined);
   // 격자 사거리 안에서도 높이나 실거리 때문에 쏠 수 없으면 다음 사선으로 전진한다.
   const reposition = state.rules >= 27 && actor.company?.rank === 'bow' && direct === 'approach' &&
-    seen?.at === state.timeMs && !seen.impact && seen.lostAt === undefined && !prepareEnemy(state, id, content);
+    identified && !prepareEnemy(state, id, content);
   const sight = state.rules >= 7 ? {
-    visible: !reposition && seen?.at === state.timeMs && !seen.impact && seen.lostAt === undefined && goal === seen.pos, target: goal,
+    visible: !reposition && identified && goal === seen.pos, target: goal,
   } : undefined;
   const navigation = state.rules >= 6 ? {
     sight, route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
@@ -1703,7 +1704,7 @@ export function advanceExperimentalClock(
       const { sighting } = replacement;
       state = { ...state, enemies: state.enemies.map((entry) => entry.id === next.id ? replacement : entry) };
       if (state.rules >= 27 && actor && replacement.rallyAt !== undefined && schedule.rallyAt === undefined &&
-        sighting && !sighting.impact && sighting.lostAt === undefined && sighting.at === state.timeMs) {
+        sighting?.at === state.timeMs && pursuing(sighting)) {
         state = rally(state, actor, sighting.pos, (ally, pos) => Boolean(pursuit(state, ally, pos, false)));
       }
       if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);

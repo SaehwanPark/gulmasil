@@ -40,14 +40,22 @@ export function sneaking(state: ExperimentalClockState) {
     state.timeMs >= (state.revealedUntil ?? 0));
 }
 
+export function pursuing(sighting: Sighting | undefined) {
+  return sighting !== undefined && !sighting.impact && sighting.lostAt === undefined;
+}
+
+/** 노출량은 내부 판정에만 쓰고, 접근과 적극 확인의 경계는 표시와 행동이 공유한다. */
+export function alertLevel(notice: Awareness['notice']) {
+  if (!notice) return;
+  if (notice.pos && notice.exposure < noticeLimit * .3) return '의심';
+  if (notice.pos && notice.exposure >= noticeLimit * .7) return '고도 경계';
+  return '경계';
+}
+
 export function reaction(memory: Awareness | undefined, timeMs: number) {
-  if (memory?.sighting) return memory.sighting.impact || memory.sighting.lostAt !== undefined ? '수색' : '추격';
+  if (memory?.sighting) return pursuing(memory.sighting) ? '추격' : '수색';
   if (memory?.sound && timeMs - memory.sound.at < soundMs) return '조사';
-  if (memory?.notice) {
-    if (memory.notice.pos && memory.notice.exposure < noticeLimit * .3) return '의심';
-    if (memory.notice.pos && memory.notice.exposure >= noticeLimit * .7) return '고도 경계';
-    return '경계';
-  }
+  return alertLevel(memory?.notice);
 }
 
 /** 한 모서리까지 양쪽 길이 실제로 열리면 꺾인 거리와 감쇠 1칸을 더한다. 벽을 관통하지 않는다. */

@@ -119,8 +119,13 @@ it('오크는 갑옷 아래에 갇히지 않고 팔이 내려온 회복 구간�
 
 it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s가 중정에서 종을 울리고 대장과 사수 앞에서 급강하를 피한 뒤 반격한다', hero => {
   const entry = startAdventure(createNewRun('route-1', pack, undefined, 'practice_02', hero), pack);
-  const ring = play(entry, steer(0, 0), steer(600, Math.PI / 2), steer(3600, 0), steer(9000, -Math.PI / 2),
-    steer(10200, null), { at: 10200, command: 'submit', intent: { kind: 'pickup' } }, advance(11300));
+  const bell = play(entry, steer(0, 0), steer(600, Math.PI / 2), steer(3600, 0), steer(9000, -Math.PI / 2),
+    steer(10200, null), { at: 10200, command: 'submit', intent: { kind: 'pickup' } }, advance(10300));
+  expect(view(bell).visibleEnemies.find(e => e.flight)?.reaction).toBe('조사');
+  const chase = bell.enemies.find(e => e.id === 'court-chase');
+  expect(chase?.sound?.pos).toEqual(bell.game.player.pos);
+  expect(chase?.sighting).toBeUndefined();
+  const ring = play(bell, advance(11300));
   const foes = view(ring).visibleEnemies;
   expect(foes.map(e => e.rank)).toEqual(expect.arrayContaining(['captain', 'bow']));
   expect(foes.find(e => e.flight)?.lift).toBeGreaterThan(2.8);

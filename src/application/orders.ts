@@ -1,6 +1,7 @@
 import { getCurrentFloorState } from '../engine/step.ts';
 import { exposed } from '../engine/elevation.ts';
 import { DIRECTIONS, offsetCoord, sameCoord, type Actor, type Coord } from '../engine/types.ts';
+import { pursuing } from './awareness.ts';
 import { groundWaypoint } from './ground.ts';
 import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
@@ -36,7 +37,7 @@ function splitGoal(state: ExperimentalClockState, actor: Actor, target: Coord, p
   } else {
     if (rank !== 'scout' || d <= 2 || d > 4) return target;
     const lead = enemies.find(e => e.company?.band === actor.company?.band && e.company?.rank === 'scout' &&
-      state.enemies.some(s => s.id === e.id && s.sighting && !s.sighting.impact && s.sighting.lostAt === undefined));
+      state.enemies.some(s => s.id === e.id && pursuing(s.sighting)));
     if (!lead || lead.id === actor.id) return target;
   }
   const dx = actor.pos.x - target.x, dy = actor.pos.y - target.y;

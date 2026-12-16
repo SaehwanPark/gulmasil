@@ -1,10 +1,11 @@
 import { exposed, groundHeight, eyeHeight } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import { sameCoord, type Actor, type Coord, type DungeonMap } from '../engine/types.ts';
-import { noticeLimit, searchMs, sneaking, soundMs, type Awareness } from './awareness.ts';
+import { alertLevel, noticeLimit, pursuing, searchMs, sneaking, soundMs, type Awareness, type Sighting } from './awareness.ts';
 import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 import { bodyRadius, cell } from './motion.ts';
+import { enemyScale } from './projectile.ts';
 import { liftOf } from './soar.ts';
 import { fieldCompanies } from './stroll.ts';
 
@@ -25,7 +26,7 @@ const profiles = {
   boss: { range: 1, angle: 110, rate: 2.5, search: 5400 },
 };
 
-export function profile(actor: Actor) {
+function profile(actor: Actor) {
   if (actor.stature && actor.stature !== 'specter') return profiles.boss;
   if (actor.flight) return profiles.spirit;
   const rank = actor.company?.rank;
@@ -37,28 +38,55 @@ export function bearing(from: Coord, to: Coord) {
   return Math.atan2(to.x - from.x, from.y - to.y);
 }
 
+type Schedule = ExperimentalClockState['enemies'][number];
+
 /** 최초 시선은 배치와 입구만으로 정한다. 은폐한 플레이어를 따라 회전하지 않는다. */
-export function guardYaw(map: DungeonMap, actor: Actor) {
-  return bearing(actor.company?.home ?? actor.pos, map.startPos);
+export function guardYaw(map: DungeonMap, actor: Actor, memory: Schedule | undefined) {
+  return memory?.windup?.yaw ?? memory?.facing ?? bearing(actor.company?.home ?? actor.pos, map.startPos);
 }
 
 /** 가로 세 지점에서 발·몸통·머리 표본까지 열린 비율. 벽과 지면, 천장을 모두 지난다. */
-function exposure(map: DungeonMap, center: Coord, eye: number, player: Coord, lift: number) {
+function exposure(state: ExperimentalClockState, actor: Actor, center: Coord, player: Coord) {
+  const map = getCurrentFloorState(state.game).map;
+  const eye = eyeHeight * enemyScale(actor) + liftOf(state, actor);
+  const foot = state.air?.foot ?? groundHeight(map.ground, player);
   const dx = player.x - center.x, dy = player.y - center.y;
   const edge = bodyRadius / Math.max(.01, Math.hypot(dx, dy));
   let open = 0;
   for (const offset of [0, -edge, edge]) {
     const p = { x: player.x + dy * offset, y: player.y - dx * offset };
     if (!clearPath(map.tiles, center, p)) continue;
-    const base = groundHeight(map.ground, player) + lift - groundHeight(map.ground, p);
+    const base = foot - groundHeight(map.ground, p);
     for (const height of [.15, .75, 1.29]) {
       if (exposed(map.ground, center, p, eye, height + base)) open++;
     }
   }
   return open / 9;
 }
+function inside(yaw: number, direction: number, halfAngle: number) {
+  return Math.cos(direction - yaw) >= Math.cos(halfAngle * Math.PI / 180);
+}
 
-type Schedule = ExperimentalClockState['enemies'][number];
+/** 원거리 타격의 목격자도 자신의 시야를 쓴다. 일반 이동 소리와 별개로 피격 지점이 보여야 한다. */
+export function witnesses(state: ExperimentalClockState, actor: Actor, memory: Schedule, center: Coord, hit: Coord) {
+  const map = getCurrentFloorState(state.game).map;
+  const role = profile(actor);
+  return Math.hypot(hit.x - center.x, hit.y - center.y) <= Math.min(3, actor.fovRadius * role.range) &&
+    inside(guardYaw(map, actor, memory), bearing(center, hit), role.angle) &&
+    clearPath(map.tiles, center, hit) && exposed(map.ground, center, hit, eyeHeight * enemyScale(actor) + liftOf(state, actor));
+}
+
+/** 직접 맞으면 공격을 받은 방향으로 돌아본다. 그 자리에서 식별하지 못한 공격자는 발사 칸만 기억한다. */
+export function struck(state: ExperimentalClockState, actor: Actor, memory: Schedule, center: Coord,
+  origin: Coord, clue: Sighting): Awareness {
+  const direction = bearing(center, origin);
+  const facing = memory.windup?.yaw ?? direction;
+  const role = profile(actor);
+  const close = Math.hypot(origin.x - center.x, origin.y - center.y) <= actor.fovRadius * role.range;
+  const seen = (close || pursuing(memory.sighting)) && inside(facing, direction, role.angle) &&
+    exposure(state, actor, center, origin) > 0;
+  return { facing, sighting: seen ? { at: clue.at, pos: clue.pos } : clue, sound: undefined, notice: undefined };
+}
 
 /** 추격은 거리로 풀지 않는다. 잃어버린 뒤에는 마지막 좌표만 향하고 그 근처에서 좌우를 훑는다. */
 export function watch(state: ExperimentalClockState, actor: Actor, memory: Schedule,
@@ -67,17 +95,14 @@ export function watch(state: ExperimentalClockState, actor: Actor, memory: Sched
   const map = getCurrentFloorState(state.game).map;
   const role = profile(actor);
   const prior = memory.sighting;
-  const tracking = prior && !prior.impact && prior.lostAt === undefined;
+  const tracking = pursuing(prior);
   const distance = Math.hypot(player.x - center.x, player.y - center.y);
   const locked = memory.windup?.yaw;
-  const yaw = locked ?? memory.facing ?? guardYaw(map, actor);
+  const yaw = guardYaw(map, actor, memory);
   const direction = bearing(center, player);
-  const cosine = Math.cos(direction - yaw);
-  const front = cosine >= Math.cos(role.angle * Math.PI / 360);
-  const inCone = cosine >= Math.cos(role.angle * Math.PI / 180);
-  const lift = state.air ? state.air.foot - groundHeight(map.ground, player) : 0;
-  const fraction = inCone && (tracking || distance <= actor.fovRadius * role.range)
-    ? exposure(map, center, eyeHeight + liftOf(state, actor), player, lift) : 0;
+  const front = inside(yaw, direction, role.angle / 2);
+  const fraction = inside(yaw, direction, role.angle) && (tracking || distance <= actor.fovRadius * role.range)
+    ? exposure(state, actor, center, player) : 0;
   const previous = memory.notice;
   if (fraction > 0) {
     const pace = distance <= 2.25 ? 8 : distance <= 3.5 ? 5 : distance <= 5 ? 3.5 : 2.5;
@@ -105,13 +130,17 @@ export function watch(state: ExperimentalClockState, actor: Actor, memory: Sched
   const sound = memory.sound && at - memory.sound.at < soundMs && !sameCoord(memory.sound.pos, actor.pos)
     ? memory.sound : undefined;
   // 잠깐 가려지면 고도 경계는 단서를 더 오래 붙잡고 계속 확인한다.
-  const high = previous && previous.exposure >= noticeLimit * .7;
+  const high = alertLevel(previous) === '고도 경계';
   const score = (previous?.exposure ?? 0) - elapsed * (high ? 1 : 2);
-  const notice = previous && score > 0 ? { ...previous, at, exposure: score } : undefined;
+  const notice = previous && score > 0 ? { ...previous, exposure: score } : undefined;
   const goal = memory.support?.pos ?? sound?.pos ?? notice?.pos;
-  const facing = locked ?? (goal ? bearing(center, goal) : memory.from ? bearing(memory.from, actor.pos)
-    : guardYaw(map, actor));
-  return { facing, notice, sound };
+  const aim = goal ? bearing(center, goal) : memory.from ? bearing(memory.from, actor.pos) : guardYaw(map, actor, undefined);
+  // 고도 경계에서 단서가 끊기면 마지막으로 본 방향의 양옆을 300ms마다 번갈아 살핀다.
+  if (notice && goal === notice.pos && alertLevel(notice) === '고도 경계') {
+    const scan = aim + (Math.floor((at - notice.at) / 300) % 2 ? .35 : -.35);
+    return { facing: locked ?? Math.atan2(Math.sin(scan), Math.cos(scan)), notice };
+  }
+  return { facing: locked ?? aim, notice, sound };
 }
 
 /** 수색 중에는 마지막으로 본 칸 이외의 플레이어 정보를 경로에 넣지 않는다. */
@@ -129,9 +158,10 @@ export function investigate(entry: Awareness, actor: Actor, map: DungeonMap, tim
   }
   if (last?.impact) return last.pos;
   const clue = entry.notice?.pos;
-  if (clue && entry.notice && entry.notice.exposure >= noticeLimit * .3) {
+  const level = alertLevel(entry.notice);
+  if (clue && level !== '의심') {
     // 사수는 이미 가까운 단서를 향해 돌진하는 대신 그 자리에서 사선을 확보한다.
-    if (entry.notice.exposure < noticeLimit * .7 && profile(actor) === profiles.bow &&
+    if (level === '경계' && profile(actor) === profiles.bow &&
       Math.hypot(clue.x - actor.pos.x, clue.y - actor.pos.y) <= 3) return actor.pos;
     return clue;
   }
