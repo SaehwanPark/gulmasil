@@ -85,6 +85,8 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 종탑의 중정에서 졸개를 몰아 관통 사격이나 화염 작렬로 정리하세요. 오크의 철퇴는 한 번에 세 명까지 맞힙니다. 방패병과의 정면 대결을 피하려면 동쪽 바깥길을 이용하세요.
 
+내려찍기는 뒤로, 화살은 옆으로 피하고 균열은 원 밖으로 벗어나세요. 붉은 깃 대장을 쓰러뜨리면 명령을 받던 병사가 잠시 멈춥니다. 이미 발사된 화살은 남습니다.
+
 CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
 
 ## 지향점

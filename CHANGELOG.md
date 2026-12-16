@@ -16,6 +16,10 @@
 
 ## [Unreleased]
 
+## [2.53.0] - 2026-12-16
+
+- 중정 부대의 지휘와 세 공격 · [검증](docs/audit/stroll-orders.md)
+
 ## [2.52.0] - 2026-12-16
 
 - 중정 수비대와 오크 휘두르기 · [검증](docs/audit/stroll-companies.md)

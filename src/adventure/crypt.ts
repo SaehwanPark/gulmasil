@@ -169,7 +169,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         bolt.pos.y + Math.cos(bolt.yaw) * i * .08, .09, .09, .09, i ? 0xff9630 : 0xffffff, true);
     }
     for (const mark of view.visibleTelegraphs) {
-      if (mark.radius <= 0) continue;
+      if (!view.court && !view.hall && !view.street || mark.radius <= 0) continue;
       for (let i = 0; i < 32; i++) {
         const a = i * Math.PI / 16;
         box(mark.targetPos.x + Math.cos(a) * mark.radius, .09, mark.targetPos.y + Math.sin(a) * mark.radius,
@@ -361,7 +361,11 @@ export function createCrypt(canvas: HTMLCanvasElement) {
     let fading = 0;
     for (const mesh of fades) mesh.count = 0;
     for (const enemy of view.visibleEnemies) {
-      const { opacity, thrust } = reactionPose(reactions.get(enemy.id), now);
+      const reaction = reactionPose(reactions.get(enemy.id), now);
+      const thrust = reaction.thrust;
+      const proximity = Math.hypot(enemy.pos.x - view.position.x, enemy.pos.y - view.position.y);
+      // 비좁은 길의 반 칸 접촉에서도 뒤쪽 경고와 바닥이 보이도록 한다.
+      const opacity = enemy.rank ? Math.min(reaction.opacity, Math.max(.32, (proximity - .35) * 2)) : reaction.opacity;
       fade = undefined;
       if (opacity < 1) {
         fade = fades[fading] ?? makeFade();
@@ -383,6 +387,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
           for (let d = .35; d <= (arrow ? 4 : arcs.sword.reach); d += .2) {
             const px = pos.x + Math.sin(angle) * d, py = pos.y - Math.cos(angle) * d;
             if (!view.visible[Math.round(py)]?.[Math.round(px)]) break;
+            if (arrow && Math.hypot(px - view.position.x, py - view.position.y) < .72) break;
             if (arrow) worldBox(px, groundHeight(ground, pos) + eyeHeight + d * (enemy.warning.slope ?? 0),
               py, .09, .06, .09, 0xffdb5e, true);
             else box(px, .08, py, .09, .06, .09, 0xff6734, true);
