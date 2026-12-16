@@ -60,5 +60,7 @@ it.each(['orc', 'goblin_archer', 'fire_elemental'] as const)('%s는 시장 지�
   const result = run({ scenarioId: 'practice_04', seed: 'court-1', classId, policy: 'basic' }, pack);
   expect(result.summary.stop).toBe('victory');
   expect(result.inputs.some(input => input.command === 'jump')).toBe(false);
-  expect(result.samples.some(({ pos }) => pos.y < 9 && Math.abs(pos.x - 9) < 2)).toBe(true);
+  const start = result.samples[0]?.pos;
+  if (!start) throw new Error('시장 진입 누락');
+  expect(result.samples.some(({ pos }) => pos.y < start.y - 11 && Math.abs(pos.x - start.x) < 2)).toBe(true);
 });
