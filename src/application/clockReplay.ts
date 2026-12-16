@@ -1,3 +1,4 @@
+import { assignments } from './loadout.ts';
 import { jumpInput } from './jump.ts';
 import { resolveLoot, setBagLimit } from './clockLoot.ts';
 import { z } from 'zod';
@@ -14,6 +15,7 @@ export const field = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('rest_turn') }),
 ]);
 const management = z.discriminatedUnion('type', [
+  ...assignments.options,
   z.strictObject({ type: z.enum(['buy_item', 'sell_item', 'salvage_item']), itemId: id }),
   z.strictObject({ type: z.literal('claim_boss_reward_shards') }),
   z.strictObject({ type: z.literal('craft_forge_item'), forgeId: id, tier: z.enum(['magic', 'rare', 'unique']), itemId: id }),
@@ -37,6 +39,7 @@ export const ranged = z.discriminatedUnion('kind', [
 ]);
 export const intent = z.discriminatedUnion('kind', [
   ...ranged.options,
+  z.strictObject({ kind: z.literal('potion'), slot: z.int().min(0).max(3) }),
   z.strictObject({ kind: z.literal('field'), action: field }),
   z.strictObject({ kind: travel }),
   z.strictObject({ kind: z.literal('portal'), action: portal }),

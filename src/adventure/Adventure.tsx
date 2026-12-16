@@ -1,3 +1,4 @@
+import { QuickBar } from './QuickBar.tsx';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/index.ts';
@@ -10,7 +11,7 @@ import type { Launch } from '../application/launch.ts';
 import { useEffect, useRef, useState } from 'react';
 import { connect, type Hud } from './controller.ts';
 import { Casting } from './Casting.tsx';
-import { ThreatHud, Warning } from './ThreatHud.tsx';
+import { Boss, ThreatHud, Warning } from './ThreatHud.tsx';
 import { dangerTiles } from './threats.ts';
 import { Encounter, Pack } from './Pack.tsx';
 import { Lab } from './Lab.tsx';
@@ -56,7 +57,7 @@ function objective(view: Hud['view'], formations: boolean) {
   return '탈출 계단 찾기';
 }
 
-function MapPanel({ view, facing, trail, guide, aiming, settings }: Hud) {
+function MapPanel({ view, facing, trail, guide, aiming, settings, fixture }: Hud) {
   const { x, y } = view.player.pos;
   const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
   visited.add(x + ',' + y);
@@ -83,11 +84,12 @@ function MapPanel({ view, facing, trail, guide, aiming, settings }: Hud) {
         d="M-.85 -1.95L0 -2.7 .85 -1.95 .85 -1.45 0 -2.05 -.85 -1.45Z" fill="#7ffff4" stroke="#10282f" strokeWidth=".13"/>}
       <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
     </svg>
+    {fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
     {hint && <small>{hint.step ? compass[(Math.round(angle / 45) + 8) % 8] : keyName(settings, 'KeyI')} · {hint.label}</small>}
   </div>;
 }
 
-const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'KeyO', 'KeyR', 'KeyI', 'KeyE', 'KeyF', 'KeyP'] as const;
+const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'KeyO', 'KeyR', 'KeyI', 'KeyK', 'KeyE', 'KeyF', 'KeyP'] as const;
 
 export default function Adventure({ launch }: { launch: Launch }) {
   const query = new URLSearchParams(location.search);
@@ -132,7 +134,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       {hud.hurt > 0 && <div aria-hidden="true" className="wound" style={{ opacity: hud.hurt }}/>}
       <div className="vitals">
         <aside>
-          <b>{view.className} Lv.{view.level}</b>　HP {player.hp} / {player.maxHp}
+          <b>{view.className} Lv.{view.level}</b>　<span className="health">HP {player.hp} / {player.maxHp}</span>
           <div><div style={{ width: `${100 * player.hp / player.maxHp}%` }}/></div>
           <span>MP {player.mana}</span>　<em>ST {player.stamina}</em>
           <dl className="loadout">
@@ -154,15 +156,17 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {hud.damage && <div className="incoming">{hud.damage}</div>}
         <ThreatHud {...hud}/>
       </div>
-      <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? view.zoneName : biome + '　' + view.currentFloor + '층'}
-        {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
-        <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s
-          {view.pulse && <><br/>{view.pulse.kind === 'wave' ? '지면 충격파 · 점프' : view.pulse.kind === 'flame' ? '높은 불기둥 · 옆으로' : '마력구 · 옆으로'}
-            {view.pulse.arrives > hud.timeMs ? ` · 현재 줄까지 ${((view.pulse.arrives - hud.timeMs) / 1000).toFixed(1)} s` : ' · 통과 중'}</>}
-          {view.grip === 'hanging' ? ' · 턱 잡음' : view.grip === 'pulling' ? ' · 올라가는 중'
-            : view.verticalSpeed !== undefined && (view.verticalSpeed > 0 ? ' · 상승' : ' · 낙하')}</small>
-      </header>
-      {hud.fixture && <small className="fixture">시각 실험 · 저장 제외</small>}
+      <div className="location">
+        <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? view.zoneName : biome + '　' + view.currentFloor + '층'}
+          {view.requiredSeals && ` · 인장 ${view.collectedSeals.length}/${view.requiredSeals}`} · {compass[hud.facing]}<br/>
+          <small>{view.campaign?.weather && view.campaign.weather + ' · '}{(hud.timeMs / 1000).toFixed(1)} s
+            {view.pulse && <><br/>{view.pulse.kind === 'wave' ? '지면 충격파 · 점프' : view.pulse.kind === 'flame' ? '높은 불기둥 · 옆으로' : '마력구 · 옆으로'}
+              {view.pulse.arrives > hud.timeMs ? ` · 현재 줄까지 ${((view.pulse.arrives - hud.timeMs) / 1000).toFixed(1)} s` : ' · 통과 중'}</>}
+            {view.grip === 'hanging' ? ' · 턱 잡음' : view.grip === 'pulling' ? ' · 올라가는 중'
+              : view.verticalSpeed !== undefined && (view.verticalSpeed > 0 ? ' · 상승' : ' · 낙하')}</small>
+        </header>
+        <Boss {...hud}/>
+      </div>
       <MapPanel {...hud}/>
       {!hud.paused && (hud.focus || hud.phase) && <div className={view.visibleBoss && !hud.focus ? "reticle-info under" : "reticle-info"}>
         {hud.phase && hud.focus && <div className="combat-target">{hud.focus}</div>}
@@ -171,7 +175,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </div>}
       <strong aria-hidden="true" className={hud.flash ? "hit" : ""}>＋</strong>
       {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.lootChoice || view.pendingBossReward || hud.packOpen) && driver.current
-        ? <Pack key={view.lootChoice?.id} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && '연습 · '}{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>{practice ? '다시 연습' : '다시 탐험'}</a>　<a href="?">시작 화면</a></section>
+        ? <Pack key={view.lootChoice?.id ?? String(hud.packOpen)} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && '연습 · '}{view.status === 'victory' ? '탈출 성공' : '탐험 종료'}</h2><p>{hud.note}</p><a href={retry}>{practice ? '다시 연습' : '다시 탐험'}</a>　<a href="?">시작 화면</a></section>
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>
       : hud.paused ? <section className="pause" role="dialog" aria-modal="true" aria-label="탐험 정지">
         <b>G U L M A S I L · 3D 모험</b>
@@ -186,7 +190,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
           {[
             [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), '이동'], ['방향키', '시점 조절'],
             [key('KeyF'), '근접 공격'], [key('KeyT'), '활 사격'],
-            ['휠 / 우클릭', '기술 선택 / 사용'], ['숫자', '기술 단축키'], ['Tab', '조준 중 지도'],
+            ['1~4', '물약 사용'], [key('KeyQ') + ' / ' + key('KeyG'), '좌 / 우클릭 기술'],
+            [key('KeyZ') + key('KeyX') + key('KeyC') + key('KeyV'), '단축 기술'], ['Tab', '조준 중 지도'],
             [key('KeyE'), view.reforgeShards === null ? '장치 / 줍기 / 계단' : '장치 / 줍기 / 이동 / 대장간'], [key('KeyO'), '자동 탐색·줍기'],
             [key('KeyR'), '휴식'], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), '정지'],
             ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), '점프']] : []),
@@ -195,9 +200,10 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>화면 클릭으로 마우스 잠금 · Esc로 해제</p>
         <p>{view.scenarioName} · {view.currentNodeId ? '방문 ' + view.visitedNodeIds.length + '곳' : view.currentFloor + '/' + view.totalFloors + '층'} · 시드 {view.seed}<br/>{goal}</p>
         {hud.timeMs > 0 && <div>{view.skills.map((skill, index) => skill.aoe &&
-          <button key={skill.id} onClick={() => driver.current?.command('Digit' + (index + 1))}>{skill.name} 예약</button>)}</div>}
+          <button key={skill.id} onClick={() => driver.current?.command('Skill' + (index + 1))}>{skill.name} 예약</button>)}</div>}
         <div className="pause-actions">
-          <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방·기술{view.currentNodeId && '·관문'}</button>
+          <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} 가방{view.currentNodeId && '·관문'}</button>
+          <button onClick={() => driver.current?.command('KeyK')}>{key('KeyK')} 기술</button>
           {view.rules >= 10 && <label>
             <input type="checkbox" checked={!view.unlimitedInventory} disabled={view.inventory.length > MAX_INVENTORY_SIZE}
               onChange={event => driver.current?.limitBag(event.target.checked)}/>
@@ -213,7 +219,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐</div>}
         {view.isHub && view.ground && <div>서쪽 상점 · 동쪽 대장간{view.forgeSpent && ' (제작 완료)'} · 정복 {view.collectedSeals.length}/7 · 마왕의 성 {view.collectedSeals.length >= (view.requiredSeals ?? 4) ? '개방' : '잠김'} · {key('KeyE')} {prompt} · Esc 닫기</div>}
-        <p>{view.pendingSkillChoices.length > 0 && key('KeyI') + ' 기술 학습 가능 · '}{hud.note || (!prompt && goal)}
+        <p>{view.pendingSkillChoices.length > 0 && key('KeyK') + ' 기술 학습 가능 · '}{hud.note || (!prompt && goal)}
           {!hud.choosing && prompt && !(view.isHub && view.ground) && <>
             {hud.note && ' · '}{key('KeyE')} {prompt}
             {encounter && <small> · {encounter.description}</small>}
@@ -227,17 +233,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
           <button autoFocus onClick={() => driver.current?.confirmTravel(portal.id)}>편도 이동 확정</button>
           <button onClick={() => driver.current?.command('Escape')}>취소 Esc</button>
         </div>}
-        {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} 사격</button>}
-        {view.skills.map((skill, index) => <button className="quick" aria-current={hud.slot === index} key={skill.id} disabled={!skill.usableNow}
-          onClick={() => driver.current?.command('Digit' + (index + 1))}>
-          {hud.slot === index && '▶ '}{index + 1} {skill.name}
-          {skill.manaCost > 0 && ' · MP ' + skill.manaCost}
-          {skill.staminaCost > 0 && ' · ST ' + skill.staminaCost}
-          {!skill.usableNow && (skill.cooldownRemaining ? ' · 대기 ' + skill.cooldownRemaining + '틱' : ' · 자원 부족')}
-        </button>)}
-        {view.skills.length > 0 && <br/>}
-        {controls.map(code => <button key={code} onClick={() => { canvas.current?.focus(); driver.current?.command(code); }}>
-          {code === 'ArrowLeft' ? '↶' : code === 'ArrowRight' ? '↷' : key(code) + ' ' + labels[code]}</button>)}
+        {driver.current && <QuickBar hud={hud} driver={driver.current}/>}
+        <div className="field-controls">
+          {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} 사격</button>}
+          {controls.map(code => <button key={code} onClick={() => { canvas.current?.focus(); driver.current?.command(code); }}>
+            {code === 'ArrowLeft' ? '↶' : code === 'ArrowRight' ? '↷' : key(code) + ' ' + labels[code]}</button>)}
+        </div>
       </footer>}
     </>}
   </main>;

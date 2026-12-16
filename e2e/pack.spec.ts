@@ -10,7 +10,7 @@ test('모험 가방에서 정지하고 물약을 예약해 재개 후 한 번만
   await expect(page.getByText('탐험 시작')).toBeVisible();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('i');
-  const pack = page.getByRole('dialog', { name: '가방과 성장' });
+  const pack = page.getByRole('dialog', { name: '가방' });
   await expect(pack).toContainText('치유 물약');
   await page.keyboard.press('p');
   await page.clock.fastForward(1000);
@@ -20,7 +20,7 @@ test('모험 가방에서 정지하고 물약을 예약해 재개 후 한 번만
   await expect(page.getByText(/한 행동 예약됨/)).toBeVisible();
   await page.keyboard.press('p');
   await page.clock.fastForward(200);
-  await page.getByText('I 가방·기술').click();
+  await page.getByRole('button', { name: 'I 가방', exact: true }).click();
   await expect(pack).toContainText('가방 0/');
   await page.keyboard.press('Escape');
   await expect(page.getByText('탐험 계속')).toBeFocused();
@@ -37,7 +37,7 @@ test('성기사의 철퇴는 기본 근접의 중량 범위와 주기를 표시�
   await page.goto('/?mode=adventure&resume=1');
   await page.getByText('저장된 모험 · 일시 정지').waitFor();
   await page.keyboard.press('i');
-  const pack = page.getByRole('dialog', { name: '가방과 성장' });
+  const pack = page.getByRole('dialog', { name: '가방' });
   await expect(pack).toContainText('중량 · 거리 1.45칸 · 폭 120° · 타격 360ms · 주기 900ms');
   await expect(pack.locator('article .melee-comparison')).toHaveCount(1);
   await expect(pack.locator('article').filter({ hasText: '강철 창' })).toContainText(

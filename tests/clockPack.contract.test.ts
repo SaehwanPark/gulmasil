@@ -54,9 +54,11 @@ it('정지 중 구매·기술 학습과 슬롯 이동에는 시간이 들지 않
   expect(equipped.playerReadyAt).toBe(600);
 });
 
-it('정지로 시야 내 적의 거래·교체 제한을 우회할 수 없다', () => {
+it('정지로 시야 내 적의 거래·학습·교체 제한을 우회할 수 없다', () => {
   const danger = createExperimentalClock({ ...game, floors: [{ ...floor, shop, enemies: [{ ...enemy, pos: player.pos }] }] });
-  for (const input of [buy, { at: 0, command: 'manage', action: { type: 'equip_skill', skillId: 'iron_guard', slotIndex: 0 } }]) {
+  for (const input of [buy,
+    { at: 0, command: 'manage', action: { type: 'learn_skill', skillId: 'whirlwind' } },
+    { at: 0, command: 'manage', action: { type: 'equip_skill', skillId: 'iron_guard', slotIndex: 0 } }]) {
     expect(replayClock(danger, clockTrace.parse([paused, input]), content)).toMatchObject({ ok: false, reason: 'cannot_rest_in_danger' });
   }
 });

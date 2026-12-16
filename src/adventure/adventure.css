@@ -1,15 +1,18 @@
 .crypt { position: fixed; inset: 0; color: #fff3d5; font: 16px/1.55 system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
 .crypt canvas { width: 100%; height: 100%; display: block; outline: none; }
-.crypt :is(aside,header,svg,section,footer,strong) { position: absolute; }
+.crypt :is(aside,svg,section,footer,strong) { position: absolute; }
 .crypt :is(aside,header,svg,section,button) { background: #14121bed; border: 1px solid #a08960; box-shadow: 0 3px 14px #0006; border-radius: 5px; }
 .crypt :is(aside,header,svg,strong) { pointer-events: none; }
 .crypt .vitals { position: absolute; top: 3%; left: 2%; width: 26vw; pointer-events: none; }
 .crypt aside { position: static; width: fit-content; padding: .6rem 1rem; font-variant-numeric: tabular-nums; }
 .crypt aside div { background: #402028; height: 7px; margin: 6px 0; }
 .crypt aside span { color: #8dd4ff; }
+.crypt aside .health { display: inline-block; color: inherit; }
 .crypt aside em { color: #aff496; font-style: normal; }
-.crypt :is(header,section,footer,strong) { left: 50%; transform: translateX(-50%); text-align: center; }
-.crypt header { top: 3%; padding: .45rem 1.5rem; }
+.crypt .location, .crypt :is(section,footer,strong) { left: 50%; transform: translateX(-50%); text-align: center; }
+.crypt .location { position: absolute; top: 3%; width: 43%; pointer-events: none; }
+.crypt .location:has(.boss) { top: 1%; }
+.crypt header { width: fit-content; margin: auto; padding: .45rem 1.5rem; box-sizing: border-box; max-width: 100%; }
 .crypt .mini { position: absolute; top: 3%; right: 2%; width: min(19vw, 170px); pointer-events: none; }
 .crypt .mini svg { position: static; display: block; width: 100%; box-sizing: border-box; padding: 5px; }
 .crypt .mini small { display: block; background: #10121bed; padding: .15em .35em; text-align: center; color: #91fff1; text-wrap: balance; }
@@ -60,9 +63,8 @@
 .crypt .tactical button:is([aria-pressed=true],:hover:enabled) { box-shadow: inset 0 0 0 3px #fffbd8; }
 .crypt .casting { bottom: 1%; }
 .crypt :is(.boss,.warning,.elites) { pointer-events: none; font-weight: 600; }
-.crypt .boss { position: fixed; }
 .crypt :is(.boss,.warning) { text-align: center; padding: .25rem .7rem; }
-.crypt .boss { left: 50%; transform: translateX(-50%); top: max(6%, 34px); background: #251126e8; width: min(54%, 440px); color: #fff2e7; }
+.crypt .boss { margin: .25rem auto 0; background: #251126e8; max-width: 440px; color: #fff2e7; }
 .crypt .boss div { height: 6px; margin: 3px 0; background: #e23957; }
 .crypt .warning { margin: auto; width: fit-content; background: #681522f5; border: 2px dashed #ff9278; color: white; }
 .crypt .elites { margin-top: .5em; width: fit-content; color: #f1d3ff; font-size: .875rem; }
@@ -72,22 +74,21 @@
   .crypt .boss { font-size: 13px; }
   .crypt .elites { font-size: 12px; }
 }
-.crypt .fixture { position: absolute; right: 2%; bottom: 2%; pointer-events: none; }
-.crypt header.compact { top: 1%; padding: .1rem 1rem; font-size: .85rem; }
+.crypt .mini .fixture { color: #f2ce84; font-size: .8em; }
+.crypt header.compact { padding: .1rem 1rem; font-size: .85rem; }
 .crypt header.compact br { display: none; }
 .crypt header.compact small { margin-left: .75rem; }
 @media (max-width: 1050px), (max-height: 700px) {
   .crypt { font-size: 14px; }
   .crypt :is(aside,header,footer button) { padding: .3rem .42rem; }
   .crypt footer p { margin: .25rem auto; }
-  .crypt .boss { width: 41%; }
   .crypt .tactical { top: 42%; }
 }
 @media (min-width: 2500px) and (min-height: 1400px) {
   .crypt { font-size: 24px; }
   .crypt :is(header.compact,.elites) { font-size: 1em; }
   .crypt .mini { width: 260px; }
-  .crypt .boss { width: 660px; }
+  .crypt .boss { max-width: 660px; }
 }
 .crypt .pack { color: inherit; width: min(95vw, 640px); max-height: 85dvh; padding: 0 16px 16px; background: #161924; border: 1px solid #b29661; border-radius: 8px; }
 .pack::backdrop { background: #0708109c; }
@@ -141,7 +142,6 @@
 .pause-actions > a { padding: .55em .2em; }
 .crypt .pack { word-break: keep-all; overflow-wrap: anywhere; text-align: left; }
 
-.crypt footer button.quick[aria-current="true"] { outline: 2px solid #ffce78; outline-offset: 1px; opacity: 1; }
 .pack .melee-comparison { margin: 8px 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .crypt .conditions { display: grid; gap: 3px; padding: 0; margin: 5px 0 0; list-style: none; font-size: 14px; font-weight: 700; }
 .conditions li { border-left: 3px solid; padding: 0 6px; background: #49202e; color: #ffb6a6; }
@@ -152,3 +152,64 @@
 .crypt .march-map summary:focus-visible { outline: 2px solid #ffda93; }
 .crypt .march-map p { line-height: 1.55; margin: .4rem 0; }
 .crypt .field-choices { background: #14121bed; width: fit-content; margin: auto; padding: .5rem; border: 1px solid #a08960; }
+
+/* 물약 · 마우스 · 단축 기술은 색을 빼도 위치, 입력 이름과 상태로 구분한다. */
+.crypt footer { bottom: 1.4%; }
+.quickbar, .quickbar > div, .assign-grid, .belt-grid { display: grid; gap: 4px; }
+.quickbar {
+  width: min(98%, 72em);
+  margin: .45em auto;
+  grid-template-columns: 4fr 2.5fr 4fr;
+  gap: .8em;
+  align-items: end;
+}
+.quickbar > div, .belt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.quickbar > div:nth-child(2) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crypt .quickbar button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  margin: 0;
+  padding: .32em .1em;
+  min-width: 0;
+  min-height: 5em;
+  line-height: 1.35;
+  font-size: clamp(12px, 1.15vw, 1em);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.crypt .quickbar > div:nth-child(2) button { min-height: 5.6em; font-weight: 700; border-width: 2px; }
+.quickbar kbd { font: 700 .86em system-ui; letter-spacing: .03em; }
+.quickbar small { font-size: .88em; font-variant-numeric: tabular-nums; }
+.crypt .quickbar button:is(:hover,:focus-visible) small, .crypt .assign-grid button:is(:hover,:focus-visible) :is(b,small) { color: inherit; }
+.crypt footer .quickbar > div:first-child button.quick:not(:hover,:focus-visible) { background: linear-gradient(#253d42,#101c29); border-color: #7bc0c6; }
+.crypt footer .quickbar > div:last-child button.quick:not(:hover,:focus-visible) { background: linear-gradient(#322940,#171624); border-color: #b29acb; }
+.crypt footer .quickbar button.quick[data-empty=true]:not(:hover,:focus-visible) { color: #c6c4cd; border-style: dashed; border-width: 1px; background: #141520ed; }
+.crypt .quickbar button[data-failed=true] { outline: 2px solid #ff8065; }
+.crypt .field-controls button { font-size: .82em; padding: .28em .6em; margin: 1px; }
+.crypt .pack { box-sizing: border-box; }
+.pack .assign-grid { grid-template-columns: repeat(3, minmax(0,1fr)); margin: .55em 0; }
+.pack .assign-grid button { display: grid; gap: 2px; margin: 0; }
+.pack .choices button[aria-pressed=true] { background: #f2ce84; color: #19131c; }
+.pack .belt-grid label { padding: .4em; background: #1b323e; border-radius: 4px; }
+.pack .belt-grid select { display: block; color: #fff3d5; background: #141520; font: inherit; font-size: .9em; width: 100%; padding: .4em 0; }
+@media (max-width: 850px) {
+  .quickbar { gap: .35em; }
+  .crypt .field-controls button { padding: .25em .4em; }
+}
+@media (max-width: 680px) {
+  .quickbar { grid-template-columns: 4fr 3fr 4fr; align-items: stretch; }
+  .quickbar > div, .belt-grid, .pack .assign-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .quickbar > div:nth-child(2) { grid-template-columns: 1fr; }
+  .crypt .quickbar button { min-height: 0; font-size: 11px; padding: 2px 0; }
+  .crypt .quickbar > div:nth-child(2) button { min-height: 0; }
+  .crypt .field-controls button { padding: .15em .3em; }
+  .crypt .vitals { width: 32vw; }
+  .crypt .location, .crypt .reticle-info { left: 55%; max-width: 40%; }
+  .crypt .location :is(header,.boss), .crypt .reticle-info { padding: .2em; font-size: 12px; line-height: 1.35; word-break: keep-all; }
+  .crypt .reticle-info, .crypt .reticle-info.under { top: auto; bottom: 55%; }
+  .crypt .vitals { font-size: 12px; }
+  .crypt .warning { padding: .25em; font-size: 12px; }
+  .crypt .mini { width: 22vw; }
+  .crypt .loadout { grid-template-columns: auto 1fr; }
+}

@@ -1,3 +1,4 @@
+import { syncLoadout } from './loadout.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { isClassPreferredItem } from '../engine/loot.ts';
 import { getCurrentFloorState, isInventoryFull, MAX_INVENTORY_SIZE } from '../engine/step.ts';
@@ -47,7 +48,7 @@ function take(game: GameState, item: ItemInstance, content: ContentPack, rules: 
 
 function publish(state: ExperimentalClockState, game: GameState): ExperimentalClockState {
   const events = game.eventLog.slice(state.game.eventLog.length);
-  return { ...state, game, publicEvents: [...state.publicEvents, ...events] };
+  return { ...state, game, loadout: syncLoadout(state.loadout, state.game, game), publicEvents: [...state.publicEvents, ...events] };
 }
 
 /** 진입 당시의 물건만 처리한다. 교환으로 내려놓은 물건은 다시 진입할 때까지 제외한다. */

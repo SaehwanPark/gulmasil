@@ -1,3 +1,5 @@
+import { Belt, Bindings } from './QuickBar.tsx';
+import { keyName } from './options.ts';
 import { lockReason } from './guidance.ts';
 import { MarchMap } from './MarchMap.tsx';
 import { useEffect, useRef, useState } from 'react';
@@ -109,6 +111,34 @@ function Routes({ view, driver }: { view: View; driver: ReturnType<typeof connec
   </>;
 }
 
+function SkillWindow({ hud, driver }: { hud: Hud; driver: ReturnType<typeof connect> }) {
+  const { view } = hud;
+  const tier = view.pendingSkillChoices[0];
+  const locked = view.skillLock;
+  return <>
+    <Bindings hud={hud} driver={driver}/>
+    {locked && <p role="status">{locked}</p>}
+    {tier && <>
+      <h2>Lv.{tier.level} 기술 학습</h2>
+      {tier.choices.map(skill => <article key={skill.id}>
+        <button disabled={Boolean(locked)} onClick={() => driver.manage({ type: 'learn_skill', skillId: skill.id })}>{skill.name} 학습</button>
+        {skill.description} · MP {skill.manaCost} · ST {skill.staminaCost} · 재사용 {skill.cooldown}틱
+      </article>)}
+    </>}
+    <h2>습득한 기술 · 장착</h2>
+    <p>재사용 대기 중인 기술은 다른 칸으로 옮기거나 교체할 수 없습니다.</p>
+    {view.learnedSkills.map(skill => <article key={skill.id}>
+      <b>{skill.name}</b> · {skill.description} · MP {skill.manaCost} · ST {skill.staminaCost} · 재사용 {skill.cooldown}틱
+      {skill.cooldownRemaining > 0 && <b> · 대기 {skill.cooldownRemaining}틱</b>}
+      <div>{Array.from({ length: Math.min(4, view.skills.length + 1) }, (_, slotIndex) =>
+        <button key={slotIndex} disabled={Boolean(locked || skill.cooldownRemaining || view.skills[slotIndex]?.cooldownRemaining) || view.skills[slotIndex]?.id === skill.id}
+          onClick={() => driver.manage({ type: 'equip_skill', skillId: skill.id, slotIndex })}>
+          {slotIndex + 1} · {view.skills[slotIndex]?.name ?? '빈 슬롯'}
+        </button>)}</div>
+    </article>)}
+  </>;
+}
+
 /** 보상은 필수 선택이다. 나머지 창은 닫은 뒤에도 사용자가 직접 시계를 재개한다. */
 export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof connect> }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -124,7 +154,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
   const reward = view.pendingBossReward;
   const shop = view.shopHere;
   const encounter = view.encounterHere;
-  const tier = view.pendingSkillChoices[0];
+  const skills = hud.packOpen === 'KeyK';
   const danger = view.visibleEnemies.length > 0;
   if (view.lootChoice) return <dialog ref={dialog} className="pack" aria-label="가방이 가득 찼습니다"
     onCancel={event => { event.preventDefault(); driver.loot(); }}>
@@ -141,15 +171,18 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
     </article>)}
   </dialog>;
   const full = !view.unlimitedInventory && view.inventory.length >= MAX_INVENTORY_SIZE;
-  return <dialog ref={dialog} className="pack" aria-label={reward ? '보상 선택' : '가방과 성장'}
+  return <dialog ref={dialog} className="pack" aria-label={reward ? '보상 선택' : skills ? '기술' : '가방'}
     onCancel={event => { event.preventDefault(); if (!reward) driver.command('Escape'); }}>
     <div className="pack-top">
       {reward && !hud.fixture && <button onClick={() => driver.save()}>모험 저장</button>}
+      {!reward && <button onClick={() => driver.command(skills ? 'KeyI' : 'KeyK')}>
+        {skills ? keyName(hud.settings, 'KeyI') + ' 가방' : keyName(hud.settings, 'KeyK') + ' 기술'}
+      </button>}
       {!reward && <button onClick={() => driver.command('Escape')}>닫기 Esc</button>}
       <b>시간 정지 · {view.gold}G · Lv.{view.level}{view.reforgeShards !== null && ' · 재련 조각 ' + view.reforgeShards}</b>
       <div role="status">{reward ? '보상 선택 · ' + hud.note : hud.note}</div>
     </div>
-    {view.meleeProfiles && <p className="melee-comparison">
+    {!skills && view.meleeProfiles && <p className="melee-comparison">
       기본 근접 · {meleeSummary(view.meleeProfiles.current)}<br/>
       <small>거리는 몸체 반경을 제외한 값입니다. 주기는 다음 공격을 시작할 때까지의 시간입니다.</small>
     </p>}
@@ -169,7 +202,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
         owned && itemPerformanceSignature(owned) === itemPerformanceSignature(item)) &&
         <small>이미 보유한 장비와 같은 효과·옵션입니다.</small>}
       <Comparison view={view} item={item}/>
-    </article>) : <>
+    </article>) : skills ? <SkillWindow hud={hud} driver={driver}/> : <>
       {forge && <>
         <h2>대장간 · 남은 제작 {forge.remainingUses}회</h2>
         {forge.remainingUses > 0 && forge.offers.map(({ tier, cost, choices }) => <div key={tier}>
@@ -202,13 +235,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
       </button>)}
       {view.currentNodeId && <Routes view={view} driver={driver}/>}
       {encounter && <Encounter view={view} reserve onChoice={choiceId => driver.field({ type: 'interact', choiceId })}/>}
-      {tier && <>
-        <h2>Lv.{tier.level} 기술 학습</h2>
-        {tier.choices.map(skill => <article key={skill.id}>
-          <button onClick={() => driver.manage({ type: 'learn_skill', skillId: skill.id })}>{skill.name} 학습</button>
-          {skill.description}
-        </article>)}
-      </>}
+      <Belt hud={hud} driver={driver}/>
       <h2>가방 {view.inventory.length}/{view.unlimitedInventory ? '무제한' : MAX_INVENTORY_SIZE}</h2>
       <p>장착 중 · {view.weapon?.name ?? '맨손'} / {view.armor?.name ?? '갑옷 없음'}</p>
       {view.itemsHere.length > 0 && <button onClick={driver.pickup}>줍기 예약 · {view.itemsHere.map(i => i.name).join(', ')}</button>}
@@ -226,16 +253,6 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
         {shop && <button disabled={danger} onClick={() => driver.manage({ type: 'sell_item', itemId: item.id })}>
           판매 +{getItemSellPrice(item)}G</button>}
         <Comparison view={view} item={item}/>
-      </article>)}
-      <h2>기술 배치</h2>
-      {!view.canSwapSkills && <p>적이 보이거나 기술이 회복 중이면 교체할 수 없습니다.</p>}
-      {view.learnedSkills.map(skill => <article key={skill.id}>
-        <b>{skill.name}</b> · {skill.description}
-        <div>{Array.from({ length: Math.min(4, view.skills.length + 1) }, (_, slotIndex) =>
-          <button key={slotIndex} disabled={!view.canSwapSkills || view.skills[slotIndex]?.id === skill.id}
-            onClick={() => driver.manage({ type: 'equip_skill', skillId: skill.id, slotIndex })}>
-            {slotIndex + 1} · {view.skills[slotIndex]?.name ?? '빈 슬롯'}
-          </button>)}</div>
       </article>)}
     </>}
   </dialog>;

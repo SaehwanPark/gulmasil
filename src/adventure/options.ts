@@ -2,11 +2,15 @@ import { z } from 'zod';
 import type { Mix } from './feel.ts';
 
 const storageKey = 'gulmasil:adventure:options:v1';
-export const actions = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyT', 'KeyE', 'KeyI', 'KeyO', 'KeyR', 'KeyP'] as const;
+const legacy = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyT', 'KeyE', 'KeyI', 'KeyO', 'KeyR', 'KeyP'] as const;
+export const combatKeys = ['KeyQ', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV'] as const;
+const added = ['KeyK', ...combatKeys] as const;
+export const actions = [...legacy, ...added] as const;
 export type Action = typeof actions[number];
 export const labels: Record<Action, string> = {
   KeyW: '전진', KeyA: '좌', KeyS: '후진', KeyD: '우', KeyF: '근접', KeyT: '사격', KeyE: '조사',
-  KeyI: '가방·기술', KeyO: '탐색', KeyR: '휴식', KeyP: '정지',
+  KeyI: '가방', KeyK: '기술', KeyQ: '좌클릭 기술', KeyG: '우클릭 기술',
+  KeyZ: '단축 기술 1', KeyX: '단축 기술 2', KeyC: '단축 기술 3', KeyV: '단축 기술 4', KeyO: '탐색', KeyR: '휴식', KeyP: '정지',
 };
 const schema = z.strictObject({
   jump: z.string().regex(/^(Space|Key[A-Z])$/).default('Space'),
@@ -25,10 +29,25 @@ export function defaults(reduced: boolean): Options {
   });
 }
 
+/** 이전 설정의 물리 키와 점프를 먼저 확보한 뒤, 남은 글자만 새 입력에 사용한다. */
+export function parseOptions(value: unknown): Options {
+  const old = z.object({ keys: z.record(z.enum(legacy), z.string()), jump: z.string().optional() }).passthrough().safeParse(value);
+  if (!old.success) return schema.parse(value);
+  const used = new Set([...Object.values(old.data.keys), old.data.jump]);
+  const keys: Record<string, string> = { ...old.data.keys };
+  const spare = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', letter => 'Key' + letter)
+    .filter(key => !added.some(code => code === key) && !used.has(key));
+  for (const code of added) {
+    const key = used.has(code) ? spare.shift() : code;
+    if (key) keys[code] = key;
+  }
+  return schema.parse({ ...old.data, keys });
+}
+
 export function loadOptions(reduced: boolean): Options {
   try {
     const raw = localStorage.getItem(storageKey);
-    if (raw) return schema.parse(JSON.parse(raw));
+    if (raw) return parseOptions(JSON.parse(raw));
   } catch { /* 손상된 값이나 저장소 차단은 게임 진입을 막지 않는다. */ }
   return defaults(reduced);
 }

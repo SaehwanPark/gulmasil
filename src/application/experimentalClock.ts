@@ -1,3 +1,4 @@
+import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
 import { currentClockRules, type ClockRules } from './clockRules.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
@@ -98,11 +99,13 @@ export type RangedIntent =
 export type FieldAction =
   | Extract<GameAction, { type: 'use_item' | 'equip_item' | 'drop_item' | 'rest_turn' }>
   | { readonly type: 'interact'; readonly choiceId: string };
-export type Management = Extract<GameAction, { type:
+type FreeAction = Extract<GameAction, { type:
   | 'buy_item' | 'sell_item' | 'learn_skill' | 'equip_skill'
   | 'salvage_item' | 'craft_forge_item' | 'claim_boss_reward_shards'
 }>;
+export type Management = FreeAction | Assignment;
 export type ClockIntent =
+  | { readonly kind: 'potion'; readonly slot: number }
   | { readonly kind: 'field'; readonly action: FieldAction }
   | Direct
   | RangedIntent
@@ -125,6 +128,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
+  readonly loadout: Loadout;
   readonly rules: ClockRules;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
   readonly gaze?: { readonly yaw: number; readonly pitch: number } | undefined;
@@ -182,6 +186,7 @@ function entryGaze(game: GameState, first: boolean) {
 
 export function createExperimentalClock(game: GameState, rules: ClockRules = currentClockRules): ExperimentalClockState {
   const initial: ExperimentalClockState = {
+    loadout: initialLoadout(game),
     game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
     rules,
     ...(rules >= 15 && { gaze: entryGaze(game, true) }),
@@ -469,6 +474,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       classId: observation.classId,
       className: observation.className,
       inventory: observation.player.inventory,
+      belt: beltView(state.loadout.belt, state.game.player.inventory, content),
+      bindings: state.loadout.bindings,
+      basicSpell: basicSpell(state.game.classId),
       combat: { attackKind, power: powers[attackKind], defense: observation.effectiveDefense },
       weapon: observation.player.equippedWeapon,
       armor: observation.player.equippedArmor,
@@ -487,8 +495,11 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       })),
       itemsHere: observation.itemsHere,
       relicHere: observation.relicHere,
-      learnedSkills: observation.learnedSkills,
-      pendingSkillChoices: observation.pendingSkillChoices,
+      skillLock: state.pendingAction || state.queued ? '행동 또는 예약을 먼저 마치세요'
+        : searchDeadline(state) ? '원거리 교전 중' : !observation.canSwapSkills ? '적이 보이는 동안 학습·장착 불가' : undefined,
+      learnedSkills: observation.learnedSkills.map(skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })),
+      pendingSkillChoices: observation.pendingSkillChoices.map(tier => ({ ...tier,
+        choices: tier.choices.map(skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })) })),
       canSwapSkills: observation.canSwapSkills,
       wielded: weapon === 'bow' ? 'bow' as const : weapon === 'staff' ? 'spell' as const : style,
       meleeArc: arcs[style],
@@ -721,6 +732,11 @@ export function submitClockIntent(
   state: ExperimentalClockState, intent: ClockIntent, content: ContentPack,
 ): ReturnType<typeof submitExperimentalMove> {
   if (state.air?.grip || state.air && intent.kind !== 'aim' && !(state.rules >= 18 && intent.kind === 'cast')) return { ok: false, reason: 'unavailable' };
+  if (intent.kind === 'potion') {
+    const itemId = state.loadout.belt[intent.slot]?.itemId;
+    return itemId ? submitClockIntent(state, { kind: 'field', action: { type: 'use_item', itemId } }, content)
+      : { ok: false, reason: 'item_not_found' };
+  }
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
   // 높이가 있는 지도에서는 대상 ID 명령도 준비 시점에 방향을 확정한다.
   if ('targetId' in intent && getCurrentFloorState(state.game).map.ground) {
@@ -785,6 +801,12 @@ export function submitClockIntent(
 export function queueClockIntent(
   state: ExperimentalClockState, intent: ClockIntent, content: ContentPack,
 ): ReturnType<typeof submitClockIntent> {
+  // 대기 중 추가 획득이나 앞선 소비로 다른 병이 대신 쓰이지 않도록 ID를 고정한다.
+  if (intent.kind === 'potion') {
+    const itemId = state.loadout.belt[intent.slot]?.itemId;
+    return itemId ? queueClockIntent(state, { kind: 'field', action: { type: 'use_item', itemId } }, content)
+      : { ok: false, reason: 'item_not_found' };
+  }
   if (state.lootIds || state.pendingAction?.kind === 'move' || state.queued || (!state.paused && (state.playerReadyAt <= state.timeMs ||
     state.playerReadyAt - state.timeMs > bufferMs))) return { ok: false, reason: 'busy' };
   const preview = submitClockIntent({ ...state, paused: false, playerReadyAt: state.timeMs,
@@ -809,7 +831,7 @@ function startQueuedIntent(state: ExperimentalClockState, content: ContentPack):
 }
 
 function applyFreeAction(
-  state: ExperimentalClockState, action: Management | Extract<GameAction, { type: 'claim_boss_reward' }>, content: ContentPack,
+  state: ExperimentalClockState, action: FreeAction | Extract<GameAction, { type: 'claim_boss_reward' }>, content: ContentPack,
 ): ReturnType<typeof submitClockIntent> {
   const result = applyPlayerAction(state.game, action, content);
   if (!('ok' in result)) return { ok: false, reason: 'unsupported' };
@@ -818,7 +840,7 @@ function applyFreeAction(
     ? result.state.player.inventory.find(item => item.id === action.itemId) : undefined;
   const game = reward ? upgrade(result.state, reward, content, state.rules) : result.state;
   return { ok: true, state: syncPlayerTimers(state, {
-    ...state, game,
+    ...state, game, loadout: syncLoadout(state.loadout, state.game, game),
     publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, result.events),
       ...game.eventLog.slice(result.state.eventLog.length)],
   }) };
@@ -834,6 +856,13 @@ export function manageClock(
   if (state.lootIds || !state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.pendingAction || state.queued) return { ok: false, reason: 'busy' };
   if (searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
+  if (action.type === 'bind_skill' || action.type === 'assign_belt' || action.type === 'reset_bindings') {
+    const loadout = assign(state.loadout, state.game, action);
+    return loadout ? { ok: true, state: { ...state, loadout } } : { ok: false, reason: 'unavailable' };
+  }
+  if (state.rules >= 28 && action.type === 'learn_skill' && !projectObservation(state.game, content).canSwapSkills) {
+    return { ok: false, reason: 'cannot_rest_in_danger' };
+  }
   return applyFreeAction(state, action, content);
 }
 
@@ -1188,6 +1217,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' ? alertWitnesses(cleared, result.events) : cleared),
     ...(ring && state.trail && { trail: state.trail.filter(p => p.depth !== game.currentFloor || floor.explored[p.y]?.[p.x]) }),
+    loadout: syncLoadout(state.loadout, state.game, game),
     position: pending.kind === 'move' ? undefined : state.position,
     game,
     publicEvents: [...state.publicEvents, ...publicExperimentalEvents(
@@ -1506,7 +1536,7 @@ function firePrimary(state: ExperimentalClockState, content: ContentPack): Exper
   const { yaw, pitch } = state.gaze;
   const kind = primaryAttack(state.game.classId).kind;
   const intent: Direct = kind === 'ranged' ? { kind: 'aim', attack: 'shoot', yaw, pitch }
-    : kind === 'spell' ? { kind: 'aim', attack: 'skill', skillId: state.game.classId === 'fire_elemental' ? 'ember' : 'firebolt', yaw, pitch }
+    : kind === 'spell' ? { kind: 'aim', attack: 'skill', skillId: basicSpell(state.game.classId) ?? 'firebolt', yaw, pitch }
       : { kind: 'aim', attack: 'melee', yaw };
   const request = submitClockIntent(state, intent, content);
   if (!request.ok) return released;

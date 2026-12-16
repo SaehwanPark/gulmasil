@@ -6,7 +6,7 @@ test('설정은 정지 중에만 적용하며 물리 키 교환과 저자극 설
   const open = page.getByRole('button', { name: '도움말·설정' });
   await page.getByText('시작 화면').focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'I 가방·기술' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'I 가방' })).toBeFocused();
   await open.click();
   const dialog = page.getByRole('dialog', { name: '도움말·설정' });
   await dialog.getByLabel('전진').selectOption('KeyF');
