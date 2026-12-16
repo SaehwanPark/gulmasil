@@ -1,3 +1,4 @@
+import { raidInputs } from '../tools/stroll/raid.ts';
 import { full, practiceStage } from '../src/content/stroll.ts';
 import { expect, it } from 'vitest';
 import { challenge } from '../tools/stroll/duel.ts';
@@ -341,6 +342,26 @@ function fightNorth(state: ExperimentalClockState, y: number) {
   const current = observeExperimentalClock(stopped, pack).observation.position;
   return walk(walk(stopped, { x: 9, y: current.y - state.game.player.pos.y + 19 }), { x: 9, y });
 }
+
+it.each([
+  ['practice_07', 'shrine', 'armor'], ['practice_08', 'gallery', 'weapon'],
+] as const)('%s에서 수호자 처치 후 외곽에 다녀와도 중간보스는 북문을 막지 않는다', (id, course, gear) => {
+  const start = startAdventure(createNewRun('field-1', pack, undefined, id, 'orc'), pack);
+  const field = start.game.floors[0];
+  const prize = field?.groundItems.find(e => e.item.kind === gear && e.item.rarity === 'rare');
+  if (!field || !prize) throw new Error('선택 장비 누락');
+  const cleared = fightNorth(start, 2);
+  const back = walk(cleared, { x: 9, y: 19 });
+  const plan = raidInputs(back.timeMs, field.map.startPos, prize.pos, course);
+  const equipped = restore(play(back, plan.inputs));
+  const view = observeExperimentalClock(equipped, pack).observation;
+  expect(view[gear]?.id).toBe(prize.item.id);
+  expect(view.gateSealed).toBe(false);
+  const guards = equipped.game.floors[0]?.enemies;
+  expect(guards?.some(e => e.id === field.gateBossId)).toBe(false);
+  expect(guards?.some(e => e.company?.band === course + '-armor' && e.tier === 'boss')).toBe(true);
+  expect(interact(walk(equipped, { x: 9, y: 2 }), 'use_exit').game.status).toBe('victory');
+});
 
 it.each(['goblin_archer', 'orc', 'fire_elemental'])('%s의 마력원 회수는 마지막 출구 통과 전까지 승리가 아니다', hero => {
   const mine = interact(throughMarket(hero, 'hell_stroll'), 'descend');
