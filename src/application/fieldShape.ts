@@ -8,6 +8,7 @@ export const profiles = {
   prison: { since: 33, posts: 4, high: [5, 7] },
   market: { since: 32, posts: 4, high: [3, 8] },
   mine: { since: 33, posts: 3, high: [5, 8] },
+  doors: { since: 33, posts: 5, high: [5, 7] },
 } as const;
 export type District = keyof typeof profiles;
 
@@ -26,7 +27,7 @@ export function outskirts(course: District, x: number, y: number): Surface {
     Math.max(0, Math.min(1.5, (y - 22) / 4, (40 - y) / 4)));
   const rise = Math.max(0, Math.abs(x - 9) - 9) / 4;
   if (course === 'bridge') return flat(Math.max(0, Math.min(2, (13 - y) / 4, rise)));
-  if (course === 'prison') return { ...flat(0), ceiling: 4 };
+  if (course === 'prison' || course === 'doors') return { ...flat(0), ceiling: 4 };
   if (course === 'mine') {
     const depth = Math.max(0, Math.min(1.25, (15 - y) / 4, rise));
     return { ...flat(-depth), ceiling: 4 };
@@ -56,6 +57,12 @@ export function passages(course: District, center: Coord, top: number, entrance:
       for (let d = radius; d <= span; d++) {
         for (let dy = 0; dy <= 1; dy++) pave(axis(d), top + entry + dy);
       }
+    }
+    if (course === 'doors') {
+      // 중앙문 너머 양옆의 작은 방은 북쪽 출구 홀에만 연결한다.
+      pave(axis(3), top + roll(1, 3));
+      const south = roll(14, 16);
+      for (let d = radius; d <= span; d++) pave(axis(d), top + south);
     }
     if (course === 'prison') {
       // 세 격실의 뒤쪽 통로와 바깥 감시로를 따로 잇는다.

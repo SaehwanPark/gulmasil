@@ -275,6 +275,18 @@ function crossMine(start: ExperimentalClockState, crystal: boolean) {
   return restore(interact(exit, 'descend'));
 }
 
+it.each(['field-1', 'field-2'])('%s의 일곱 문은 중앙 봉인을 먼저 풀고 곁방 왕복 후 북문으로 탈출한다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_06', 'orc'), pack);
+  const { x, y } = start.game.player.pos;
+  const center = walk(start, { x: 9, y: 11 });
+  expect(center.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('wall');
+  const open = restore(interact(center, 'pickup'));
+  expect(open.game.floors[0]?.map.tiles[y - 15]?.[x]).toBe('floor');
+  const door = clearPath(open, [9, 15], [4, 15], [9, 15], [9, 2]);
+  expect(door.publicEvents.some(event => event.type === 'item_picked_up' && event.itemId === 'doors-supply')).toBe(true);
+  expect(interact(door, 'use_exit').game.status).toBe('victory');
+});
+
 function throughMarket(hero: string, scenario: string) {
   const start = startAdventure(createNewRun('route-1', pack, undefined, scenario, hero), pack);
   const west = walk(walk(start, { x: 5, y: 20 }), { x: 5, y: 13 });
