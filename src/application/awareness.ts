@@ -1,3 +1,4 @@
+import type { SkillDefinition } from '../content/schema.ts';
 import { exposed } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import { sameCoord, type Actor, type Coord, type DungeonMap } from '../engine/types.ts';
@@ -21,8 +22,15 @@ export const searchMs = 4800;
 /** 노출량은 거리에 따라 가중한 ms. 고정된 적 준비·효과 시점에서만 표본을 취한다. */
 export const noticeLimit = 3600;
 const soundMs = 1800;
-const radii = { run: 3, quiet: 0.75, landing: 4, melee: 3.5, shot: 6, area: 6 };
+const radii = { run: 3, quiet: .75, landing: 4, melee: 3, sweep: 4, shot: 6, area: 6 };
 type Sound = keyof typeof radii;
+
+/** 공격력 계열과 소리가 퍼지는 범위를 분리한다. 방패 투척도 발사음이 나고 자기 강화는 조용하다. */
+export function attackSound(kind: 'melee' | 'shoot' | 'skill', skill?: SkillDefinition): Sound | undefined {
+  if (skill?.aoe) return skill.aoe.shape === 'cleave' || skill.aoe.shape === 'around_self' ? 'sweep' : 'area';
+  if (skill?.target === 'self') return;
+  return kind === 'melee' || skill?.target === 'adjacent_enemy' ? 'melee' : 'shot';
+}
 
 /** Shift를 계속 눌러도 공격 준비·착지 직후와 공중에서는 은폐가 풀린다. */
 export function sneaking(state: ExperimentalClockState) {

@@ -200,12 +200,7 @@
   .crypt .field-controls button { padding: .25em .4em; }
 }
 @media (max-width: 680px) {
-  .quickbar { grid-template-columns: 4fr 3fr 4fr; align-items: stretch; }
-  .quickbar > div, .belt-grid, .pack .assign-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .quickbar > div:nth-child(2) { grid-template-columns: 1fr; }
-  .crypt .quickbar button { min-height: 0; font-size: 11px; padding: 2px 0; }
-  .crypt .quickbar > div:nth-child(2) button { min-height: 0; }
-  .crypt .field-controls button { padding: .15em .3em; }
+  .belt-grid, .pack .assign-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .crypt .vitals { width: 32vw; }
   .crypt .location, .crypt .reticle-info { left: 55%; max-width: 40%; }
   .crypt .location :is(header,.boss), .crypt .reticle-info { padding: .2em; font-size: 12px; line-height: 1.35; word-break: keep-all; }
@@ -214,4 +209,23 @@
   .crypt .warning { padding: .25em; font-size: 12px; }
   .crypt .mini { width: 22vw; }
   .crypt .loadout { grid-template-columns: auto 1fr; }
+}
+@media (max-width: 680px), (max-height: 480px) {
+  .crypt .quickbar button { min-height: 0; font-size: 11px; padding: 2px 0; }
+  .crypt .quickbar > div:nth-child(2) button { min-height: 0; }
+  .crypt .field-controls button { padding: .15em .3em; }
+}
+@media (max-width: 539px), (max-width: 680px) and (min-height: 481px) {
+  .quickbar { grid-template-columns: 4fr 3fr 4fr; align-items: stretch; }
+  .quickbar > div { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .quickbar > div:nth-child(2) { grid-template-columns: 1fr; }
+}
+/* 낮은 가로 화면에서는 전투 칸을 한 줄로 두고, 지도를 줄여 경계 반응과 예고 사이를 비운다. */
+@media (max-height: 480px) and (min-width: 540px) {
+  .crypt .mini svg { width: min(100%, 25dvh); margin-left: auto; }
+  .crypt .mini small { line-height: 1.25; font-size: 11px; }
+  .crypt .vitals { line-height: 1.3; }
+  .crypt footer p, .crypt .warning { font-size: 12px; padding: .2em .4em; margin: .15em auto; line-height: 1.35; }
+  .quickbar, .quickbar > div { gap: 2px; }
+  .quickbar { margin: .25em auto; }
 }

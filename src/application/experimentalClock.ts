@@ -1,4 +1,4 @@
-import { makeSound, perceive, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
+import { attackSound, makeSound, perceive, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
 import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
 import { currentClockRules, type ClockRules } from './clockRules.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
@@ -602,8 +602,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
 
 /** 북쪽 0, 시계 방향 라디안. 방향·속도 전환은 다음 이동 기한을 늦추지 않는다. yaw가 null이면 제자리다. */
 export function steer(state: ExperimentalClockState, yaw: number | null, sneak = false): ExperimentalClockState {
+  // 줍기·층 이동 준비 중에도 제자리 잠행 키는 누르거나 놓을 수 있다.
+  const fixed = state.rules >= 6 && state.pendingAction?.kind === 'travel';
   if (state.rules < 3 || sneak && state.rules < 29 || state.paused || state.game.status !== 'playing' || state.game.pendingBossReward ||
-    state.pendingAction?.kind === 'move' || state.rules >= 6 && state.pendingAction?.kind === 'travel' || yaw !== null && !Number.isFinite(yaw)) return state;
+    state.pendingAction?.kind === 'move' || fixed && (state.rules < 29 || yaw !== null) || yaw !== null && !Number.isFinite(yaw)) return state;
   return { ...state, sneakHeld: sneak ? true : undefined, steering: yaw === null ? undefined : { yaw, at: state.steering?.at ?? state.timeMs + motionMs } };
 }
 
@@ -1106,9 +1108,8 @@ function recordStep(before: ExperimentalClockState, after: ExperimentalClockStat
   const result = kind === 'melee' ? after.lastMeleeOutcome : after.lastRangedOutcome;
   const outcome = result?.timeMs === after.timeMs ? result.outcome : 'interrupted';
   const skill = intent && 'skillId' in intent ? content.skills.get(intent.skillId) : undefined;
-  const noise = kind === 'melee' || skill?.delivery === 'melee' && !skill.aoe ? 'melee' : skill?.aoe ? 'area' : 'shot';
-  const resolved = outcome === 'interrupted' || skill?.target === 'self' && !skill.aoe ? after
-    : makeSound(after, playerCenter(before), noise, enemyCenter);
+  const noise = outcome === 'interrupted' ? undefined : attackSound(kind, skill);
+  const resolved = noise ? makeSound(after, playerCenter(before), noise, enemyCenter) : after;
   return recordCombat(before, resolved, {
     start, kind, outcome, ...(intent && 'skillId' in intent && { skillId: intent.skillId }),
   });

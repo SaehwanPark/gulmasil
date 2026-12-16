@@ -113,7 +113,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function redirect() {
     const forward = Number(movement.has('KeyW')) - Number(movement.has('KeyS'));
     const right = Number(movement.has('KeyD')) - Number(movement.has('KeyA'));
-    state = steer(state, forward || right ? yaw + Math.atan2(right, forward) : null, sneakKeys.size > 0);
+    const fixed = state.rules >= 29 && state.pendingAction?.kind === 'travel';
+    state = steer(state, !fixed && (forward || right) ? yaw + Math.atan2(right, forward) : null, sneakKeys.size > 0);
   }
   let last = performance.now();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');

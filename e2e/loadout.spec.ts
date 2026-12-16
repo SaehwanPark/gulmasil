@@ -66,11 +66,14 @@ for (const practice of [false, true]) {
     const belt = page.getByRole('group', { name: '물약' }).getByRole('button');
     await expect(belt.first()).toContainText('소진');
     await expect(belt.last()).toContainText('1병');
+    await page.keyboard.down('Shift');
     await page.keyboard.down('w');
-    await page.clock.fastForward(250);
+    await page.clock.fastForward(400);
     await page.keyboard.up('w');
+    await expect(page.locator('.sneaking')).toHaveText('잠행 중');
     await expect(belt.first()).toContainText('1병');
     await page.keyboard.press('p');
+    await page.keyboard.up('Shift');
     await page.getByText(practice ? '연습 저장' : '모험 저장', { exact: true }).click();
     await expect(page.getByText(/저장 완료/)).toBeVisible();
     const save = await page.evaluate(key => localStorage.getItem(key), key);
@@ -85,6 +88,7 @@ for (const practice of [false, true]) {
     await page.getByText('저장된 모험 · 일시 정지').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:02:00Z'));
     await page.keyboard.press('p');
+    await expect(page.locator('.sneaking')).toHaveCount(0);
     await expect(belt.first()).toContainText('1병');
     await expect(belt.last()).toContainText('1병');
     await expect(page.locator('.quickbar button').last()).toContainText(skill);
@@ -119,7 +123,10 @@ test('무음의 좁은 창에서도 전투 칸과 경고가 조준선을 가리�
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
   for (let i = 0; i < 12; i++) await page.clock.fastForward(400);
-  for (const [width, height] of [[320, 568], [390, 640], [700, 390], [800, 540], [1280, 720]] as const) {
+  await page.keyboard.down('Shift');
+  await expect(page.locator('.sneaking')).toHaveText('잠행 중');
+  await expect(page.locator('.awareness')).toContainText('추격');
+  for (const [width, height] of [[320, 568], [390, 640], [568, 320], [667, 375], [700, 390], [800, 540], [1280, 720]] as const) {
     await page.setViewportSize({ width, height });
     await page.clock.fastForward(20);
     await expect(page.locator('.quickbar button')).toHaveCount(10);
@@ -133,6 +140,8 @@ test('무음의 좁은 창에서도 전투 칸과 경고가 조준선을 가리�
     if (!alarm || !bar || !hp || !boss || !mini || !header || !target || !goal) throw new Error('표시 누락');
     expect(hp.right).toBeLessThanOrEqual(boss.left);
     expect(boss.right).toBeLessThanOrEqual(mini.left);
+    expect(mini.left).toBeGreaterThan(width / 2 + 10);
+    expect(mini.bottom).toBeLessThan(alarm.top);
     expect(header.bottom).toBeLessThanOrEqual(boss.top);
     expect(boss.bottom).toBeLessThanOrEqual(target.top);
     expect(target.bottom).toBeLessThan(height / 2 - 10);

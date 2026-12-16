@@ -37,6 +37,21 @@ it('방향·속도 전환이 10ms 이동 경계를 늦추지 않고 대각선·�
   expect(replayClock({ ...start, rules: 28 }, [steer(0, 0)], pack)).toMatchObject({ ok: false, reason: 'unavailable' });
 });
 
+it('줍기 준비 중에는 발을 고정하고 잠행 키 해제만 반영한다', () => {
+  const start = corridor();
+  const { game } = start;
+  const potion = game.player.inventory[0];
+  if (!potion) throw new Error('시작 물약 누락');
+  const found = { pos: game.player.pos, item: { ...potion, id: 'found' } };
+  const floors = game.floors.map((floor, i) => i ? floor : { ...floor, groundItems: [found] });
+  const busy = play({ ...start, game: { ...game, floors } }, steer(0, 0),
+    { command: 'submit', at: 0, intent: { kind: 'pickup' } });
+  expect(replayClock(busy, [steer(60, 0, false)], pack)).toMatchObject({ ok: false, reason: 'unavailable' });
+  const end = play(busy, steer(60, null, false), to(150));
+  expect(view(end)).toMatchObject({ position: game.player.pos, sneakHeld: false });
+  expect(end.game.player.inventory.some(item => item.id === 'found')).toBe(true);
+});
+
 it('중정의 같은 경사에서 두 속도 모두 오를 수 있는 단만 통과한다', () => {
   const start = court();
   const yaw = Math.atan2(2, 7);
