@@ -46,6 +46,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - Open any two cell bolts in the prison. The mine crystal also opens a western shortcut. After breaking the central seal at the Seven Doors, return to the entrance to find new side paths to the vaults.
 - Jump toward a brass rim on the outer path. Press and hold **Space** again to climb the next ledge. Look down from the roof for a weapon in the west or armor in the east. You can leave the guards alive.
 - When you spot a star above rare gear, press **P** and open **전장 지도 보기** to compare it with your equipment. Prison weapons heal on kills. Armor from the market or fort protects against fire.
+- In Hell Stroll, press **M** to pause and see the explored floor. Zoom with the wheel and drag to pan. Click a discovered tile or focus the map and use arrows and Enter to place a pink flag. Select it again to clear it. A pink chevron points to an off-map flag. Changing floors or reloading clears it.
 - The **white arch** at the edge of the minimap points toward the entrance. If a wall or a guard blocks the way, check your turquoise trail and the straight-line distance on the stage map. [Landmarks and return routes (Korean)](docs/audit/stroll-landmarks.md)
 - In Hell Stroll, the flag arrow points toward a visible captain. A nearby ally can join the fight. Sidestep arrows or take the captain down to interrupt orders.
 - In new Adventure runs, enemies walk continuously while chasing you. Reduced motion suppresses the walking animation while keeping positions and hit detection unchanged.

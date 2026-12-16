@@ -23,3 +23,11 @@ it('기존 K·Z 재지정과 점프를 보존하고 새 입력은 빈 글자로 
   expect(actions.map(key => inputCode(options, options.keys[key]))).toEqual(actions);
   expect(parseOptions(options)).toEqual(options);
 });
+
+it('기존 M 지정과 잠행 키를 유지하며 큰 지도에 빈 키를 배정한다', () => {
+  const { KeyM, ...keys } = defaults(false).keys;
+  const restored = parseOptions({ ...defaults(false), keys: { ...keys, KeyW: KeyM }, sneak: 'KeyB' });
+  expect(inputCode(restored, 'KeyM')).toBe('KeyW');
+  expect(restored.sneak).toBe('KeyB');
+  expect(inputCode(restored, restored.keys.KeyM)).toBe('KeyM');
+});

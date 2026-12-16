@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ channel: 'chromium' });
+
+test('중정에서 큰 지도는 정지와 포커스를 보존하고 걷기·공격을 놓은 채 잠금을 복구한다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=practice_02&hero=orc&seed=field-1');
+  const toggle = page.getByRole('button', { name: '전장 지도 보기' });
+  await toggle.focus();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('m');
+  const atlas = page.getByRole('dialog', { name: '큰 전장 지도' });
+  await expect(atlas).toBeVisible();
+  await atlas.getByRole('img').focus();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(atlas.getByRole('status')).toContainText('약 1칸');
+  await page.keyboard.press('m');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('p');
+  const canvas = page.locator('canvas');
+  await canvas.click();
+  const lock = () => page.evaluate(() => document.pointerLockElement?.tagName);
+  await expect.poll(lock).toBe('CANVAS');
+  await page.keyboard.down('w');
+  await page.mouse.down();
+  await page.clock.fastForward(200);
+  await page.keyboard.press('m');
+  await expect.poll(lock).toBeUndefined();
+  await page.keyboard.up('w');
+  await page.mouse.up();
+  await page.keyboard.press('f');
+  await page.clock.fastForward(6000);
+  await expect(page.locator('header')).toContainText('0.2 s');
+  await page.keyboard.press('m');
+  await expect.poll(lock).toBe('CANVAS');
+  await expect(canvas).toBeFocused();
+  const map = page.locator('.mini svg');
+  const label = await map.getAttribute('aria-label');
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(300);
+  await expect(page.locator('header')).toContainText('1.4 s');
+  expect(await map.getAttribute('aria-label')).toEqual(label);
+  await expect(page.locator('.combat-target')).toHaveCount(0);
+});
+
+test('감옥에서 발견한 칸만 핀으로 고르고 작은 창에서도 확대·이동·전체 보기·해제를 쓴다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 540 });
+  await page.goto('/?mode=adventure&scenario=practice_03&hero=orc&seed=field-102');
+  await page.getByRole('button', { name: 'M 큰 지도' }).click();
+  const atlas = page.getByRole('dialog', { name: '큰 전장 지도' });
+  const svg = atlas.getByRole('img');
+  const fit = await svg.getAttribute('viewBox');
+  await svg.click({ position: { x: 3, y: 3 } });
+  await expect(atlas.getByText('핀 해제')).toBeDisabled();
+  const player = await svg.evaluate(element => {
+    const match = element.getAttribute('aria-label')?.match(/현재 (\d+), (\d+)/);
+    if (!match || !(element instanceof SVGSVGElement)) throw new Error('현 위치 없음');
+    const point = new DOMPoint(Number(match[1]) + .5, Number(match[2]) + .5).matrixTransform(element.getScreenCTM() ?? undefined);
+    return { x: point.x, y: point.y };
+  });
+  await page.mouse.click(player.x, player.y);
+  await expect(atlas.getByRole('status')).toContainText('약 0칸');
+  await page.mouse.wheel(0, -120);
+  await expect(atlas.getByText(/전체 보기/)).toContainText('125%');
+  const zoom = await svg.getAttribute('viewBox');
+  await page.mouse.down();
+  await page.mouse.move(player.x + 60, player.y - 10, { steps: 3 });
+  await page.mouse.up();
+  expect(await svg.getAttribute('viewBox')).not.toBe(zoom);
+  await atlas.getByText(/전체 보기/).click();
+  expect(await svg.getAttribute('viewBox')).toBe(fit);
+  await atlas.getByText('핀 해제').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mini svg')).not.toHaveAccessibleName(/목적지/);
+});

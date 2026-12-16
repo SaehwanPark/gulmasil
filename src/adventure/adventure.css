@@ -262,3 +262,28 @@
   .crypt .survey-prize .item-presentation-badges { justify-content: flex-start; }
   .crypt .survey-prize .melee-comparison { margin-top: .4em; }
 }
+
+.crypt .atlas {
+  width: 96vw; max-width: none; height: 95dvh; max-height: none; padding: .7em;
+  box-sizing: border-box; color: #f8edd5; background: #161623; border: 1px solid #ad9363;
+  border-radius: .55em; text-align: center; font-size: clamp(12px, 1.5vw, 16px);
+}
+.atlas::backdrop { background: #090914d9; }
+.crypt .atlas[open] { display: flex; flex-direction: column; }
+.crypt .atlas button { color: #ffe3aa; background: #282432; padding: .3em .7em; }
+.crypt .atlas button:is(:hover,:focus-visible) { background: #544130; }
+.atlas button:disabled { opacity: .52; cursor: default; }
+.atlas-bar { display: flex; align-items: center; justify-content: center; gap: .2em .6em; flex-wrap: wrap; }
+.atlas-bar span { color: #ffabe7; }
+.atlas .survey-detail { flex: 1; min-height: 14em; }
+.atlas figure { display: flex; flex-direction: column; height: 100%; }
+.crypt .atlas svg {
+  position: static; width: 100%; flex: 1; min-height: 8em; box-sizing: border-box;
+  pointer-events: auto; cursor: crosshair; touch-action: none; background: #0d0e16;
+}
+.atlas svg:active { cursor: grabbing; }
+.atlas figcaption { margin-top: .4em; }
+.atlas .survey-detail > div { max-height: 100%; overflow: auto; }
+@media (min-width: 750px) {
+  .atlas .survey-detail:has(.survey-prize) { grid-template-columns: 1fr min(30vw, 22em); align-items: stretch; }
+}

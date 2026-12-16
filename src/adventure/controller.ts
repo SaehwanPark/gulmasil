@@ -48,6 +48,8 @@ export interface Hud {
   trail: ReturnType<typeof createExperimentalClock>['trail'];
   fixture: boolean;
   fieldSigns: boolean;
+  atlasOpen: boolean;
+  destination: Coord | undefined;
   packOpen: false | 'KeyI' | 'KeyK';
   choosing: boolean;
   saved: boolean;
@@ -90,6 +92,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const scene = createCrypt(canvas, fieldSigns);
   let snapshot = observeExperimentalClock(state, pack);
   let view = snapshot.observation;
+  let atlas: { resume: boolean; locked: boolean } | undefined;
+  let destination: Coord | undefined;
   let pin: string | undefined;
   const directions = () => guidance(view, pin);
   let guide = directions();
@@ -190,7 +194,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state.timeMs >= strike.impactAt && state.timeMs < strike.impactAt + 100);
     const hurt = !mix.off.includes('flash') && mix.level > 0.35 && !state.paused && view.status === 'playing'
       ? Math.max(0, (damageUntil - state.timeMs - 200) / 350) : 0;
-    publish({ view, pin, guide, fieldSigns, trail: state.trail, failedSlot: failed && state.timeMs < failed.until ? failed.slot : undefined, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
+    publish({ view, atlasOpen: Boolean(atlas), destination, pin, guide, fieldSigns, trail: state.trail, failedSlot: failed && state.timeMs < failed.until ? failed.slot : undefined, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
   }
   function refresh(redraw = true) {
     const old = view;
@@ -204,7 +208,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       choosing = false;
       if (!state.paused) canvas.focus();
     }
-    if (old.currentFloor !== view.currentFloor) pin = undefined;
+    if (old.currentFloor !== view.currentFloor) {
+      pin = undefined;
+      destination = undefined;
+    }
     if (guidanceChanged(old, view)) guide = directions();
     strike = strikeAt(before, snapshot, strike, walks);
     walks = settings.reduced || state.rules >= 3 ? new Map() : trackWalks(old, view, walks, state.timeMs);
@@ -333,6 +340,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }
   function pause(message = '일시 정지') {
     if (completed) return;
+    if (atlas) atlas.resume = false;
     auto = undefined;
     stopWalking();
     state = setExperimentalPaused(state, true);
@@ -488,6 +496,20 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       }
       return;
     }
+    if (code === 'KeyM' && fieldSigns && !selection && !lab) {
+      if (!atlas) {
+        const previous = { resume: !state.paused, locked: document.pointerLockElement === canvas };
+        if (!state.paused) pause();
+        atlas = previous;
+        return show();
+      }
+      const { resume, locked } = atlas;
+      atlas = undefined;
+      if (!resume || document.hidden) return show();
+      command('KeyP');
+      if (locked) canvas.requestPointerLock?.()?.catch(() => pause('화면을 클릭해 마우스를 다시 잠그세요'));
+      return;
+    }
     if (choosing) {
       choosing = false;
       canvas.focus();
@@ -631,6 +653,14 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const options = { signal: abort.signal };
   window.addEventListener('keydown', (event) => {
     if (view.lootChoice || event.target instanceof Element && event.target.closest('.options')) return;
+    if (event.code === settings.keys.KeyM && (!fieldSigns || selection || lab)) return;
+    if (atlas) {
+      if (!event.altKey && !event.ctrlKey && !event.metaKey && (event.code === settings.keys.KeyM || event.code === 'Escape')) {
+        event.preventDefault();
+        if (!event.repeat) command('KeyM');
+      }
+      return;
+    }
     if (event.code === 'Tab' && state.paused && !selection && !packOpen && !view.pendingBossReward) return trapDialogTab(event);
     const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
       : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
@@ -657,7 +687,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (!event.repeat) activate(index, event.code);
       return;
     }
-    if (!moves.has(code) && !/^Digit[1-4]$/.test(code) && !['Tab', 'Enter', 'KeyI', 'KeyK', 'KeyO', 'KeyR', 'KeyT', 'KeyF', 'KeyE', 'KeyP', 'Escape', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) return;
+    if (!moves.has(code) && !/^Digit[1-4]$/.test(code) && !['KeyM', 'Tab', 'Enter', 'KeyI', 'KeyK', 'KeyO', 'KeyR', 'KeyT', 'KeyF', 'KeyE', 'KeyP', 'Escape', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) return;
     event.preventDefault();
     if (event.repeat) return;
     if (!tactical && !state.paused && moves.has(code)) {
@@ -841,6 +871,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     refresh();
   }
   return { command, activate, save, configure, manage, limitBag, loot, field(action: FieldAction) { reserve({ kind: 'field', action }); },
+    markDestination(point?: Coord) {
+      if (!atlas) return;
+      const tile = point && view.tiles[point.y]?.[point.x];
+      if (point && (!tile || tile === 'unknown')) return;
+      destination = point && destination?.x === point.x && destination.y === point.y ? undefined : point;
+      show();
+    },
     markPortal(id: string) {
       pin = pin === id ? undefined : id;
       guide = directions();

@@ -25,7 +25,7 @@ export function Settings({ initial, apply, jump, sneak, fieldSigns }: { fieldSig
         미니맵의 노란 표시는 시선, 청록색 꺾쇠는 다음 이동 방향입니다. 탐색은 아직 살피지 않은 곳 근처로 안내합니다.
         가방의 지역 연결도에서 현재 지역의 관문을 선택하거나 다시 눌러 해제하세요. 지역을 옮기면 선택이 풀립니다.</p>
       {fieldSigns && <p>미니맵 가장자리의 흰 문은 이 전장에 들어온 방향을 가리킵니다. 벽이나 적이 가로막을 수 있습니다.
-        정지 화면에서 전장 지도를 열면 입구와 청록색 발자취를 볼 수 있습니다. 희귀 장비가 보일 때 열면 착용 효과도 비교합니다.</p>}
+        큰 전장 지도에서 발견한 칸을 누르면 분홍 깃발로 표시합니다. 화면 밖의 목적지는 분홍 꺾쇠로 표시합니다. 정지 화면에서 전장 지도를 열면 입구와 청록색 발자취를 볼 수 있습니다. 희귀 장비가 보일 때 열면 착용 효과도 비교합니다.</p>}
       <p>새 모험에서는 물건 위를 지나가면 자동으로 줍습니다. 직업에 맞는 무기와 방어구는 주 공격력이나 방어력이 오르면 자동 장착합니다.
         정지 화면에서 가방을 12칸으로 제한하면 가방이 찼을 때 교환할 물건을 고르거나 Esc로 획득을 포기할 수 있습니다.</p>
       <p>장기 캠페인에서는 가방에서 여분 장비를 분해하고 모루에서 조각으로 장비를 제작합니다.
@@ -47,7 +47,7 @@ export function Settings({ initial, apply, jump, sneak, fieldSigns }: { fieldSig
       </div>
       <h2>조작 키</h2>
       <p>같은 키를 고르면 두 동작의 키를 맞바꿉니다. 점프나 잠행 키를 가져오면 해당 동작은 기본 키로 돌아갑니다. 휴식 키는 조준 중 적 선택에 사용합니다.</p>
-      <div className="option-grid">{actions.map(action => <label key={action}>{labels[action]}
+      <div className="option-grid">{actions.filter(action => fieldSigns || action !== 'KeyM').map(action => <label key={action}>{labels[action]}
         <select aria-label={labels[action]} value={settings.keys[action]} onChange={event => change(rebind(settings, action, event.target.value))}>
           {letters.map(letter => <option key={letter} value={'Key' + letter}>{letter}</option>)}
         </select>
