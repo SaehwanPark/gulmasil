@@ -16,6 +16,10 @@
 
 ## [Unreleased]
 
+## [2.54.0] - 2026-12-16
+
+- 고공 급강하와 거대 수호자 · [검증](docs/audit/stroll-guardians.md)
+
 ## [2.53.0] - 2026-12-16
 
 - 중정 부대의 지휘와 세 공격 · [검증](docs/audit/stroll-orders.md)
