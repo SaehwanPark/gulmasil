@@ -6,6 +6,7 @@ import { sentry } from '../src/application/court.ts';
 import { createExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
+import { travel } from '../tools/stroll/travel.ts';
 
 test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 연습 저장');
 const pack = getNodeContentPack();
@@ -21,6 +22,34 @@ async function resume(page: Page, state: ExperimentalClockState, pitch = 0) {
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
 }
+
+for (const [scenario, goal] of [['practice_04', '북쪽 인장 찾기'], ['practice_10', '심연의 수호자 처치']] as const) {
+  test(`${scenario}의 남문에서 출발할 때는 잠긴 계단보다 전장 목표를 먼저 안내한다`, async ({ page }) => {
+    await resume(page, startAdventure(createNewRun('route-1', pack, undefined, scenario, 'orc'), pack));
+    await expect(page.locator('footer p')).toContainText(goal);
+  });
+}
+
+test('심장에서 마력원을 회수한 뒤 남문까지 돌아와야 탈출한다', async ({ page }) => {
+  const { initial, inputs } = travel({ route: 'practice_10', classId: 'goblin_archer', seed: 'route-1', aim: 'body' }, pack);
+  const pickup = inputs.findIndex(input => input.command === 'submit' && input.intent.kind === 'pickup');
+  if (pickup < 0) throw new Error('마력원 미도달');
+  const source = replayClock(initial, inputs.slice(0, pickup), pack);
+  if (!source.ok) throw new Error(source.reason);
+  await resume(page, source.state);
+  const prompt = page.locator('footer p');
+  await expect(prompt).toContainText('E 마력원 회수');
+  await page.keyboard.press('e');
+  await page.clock.fastForward(100);
+  await expect(prompt).toContainText('마력원을 들고 남쪽 입구로 탈출');
+  await page.keyboard.down('s');
+  for (let i = 0; i < 15; i++) await page.clock.fastForward(300);
+  await page.keyboard.up('s');
+  await expect(prompt).toContainText('E 남문으로 탈출');
+  await page.keyboard.press('e');
+  await page.clock.fastForward(100);
+  await expect(page.getByRole('heading', { name: '연습 · 탈출 성공' })).toBeVisible();
+});
 
 test('무음·동작 감소에서도 사선과 지면 위험을 구분하고 전진해 마법진을 벗어난다', async ({ page }) => {
   const { game } = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'goblin_archer'), pack);

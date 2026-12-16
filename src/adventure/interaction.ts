@@ -8,10 +8,18 @@ type Interaction = { label: string } & (
   | { kind: 'choices' | 'pack' | 'locked' }
 );
 
+function objectiveAction(view: View) {
+  if (view.court) return '종 울리기';
+  if (view.street === 'bridge') return '도개교 내리기';
+  if (view.hall === 'doors') return '중앙 봉인 해제';
+  if (view.street === 'market' || view.hall === 'heart') return view.relicName + ' 회수';
+  return '유물 회수';
+}
+
 /** HUD와 조사 입력이 같은 대상을 가리킨다. 편도 이동은 경고를 읽고 별도로 확정한다. */
 export function interaction(view: View): Interaction {
   if (view.relicHere) return {
-    kind: 'direct', label: view.court ? '종 울리기' : view.street === 'bridge' ? '도개교 내리기' : '유물 회수',
+    kind: 'direct', label: objectiveAction(view),
     intent: { kind: 'pickup' },
   };
   if (view.encounterHere) {
@@ -46,6 +54,10 @@ export function interaction(view: View): Interaction {
   }
   if (view.onStairs) {
     const kind = view.onStairs === 'up' ? 'ascend' : view.onStairs === 'down' ? 'descend' : 'use_exit';
+    // 남문이 출발점인 두 전장에서는 회수 전까지 목표를 가리지 않는다. 조사 시 거부 판정은 엔진에 맡긴다.
+    if (kind === 'use_exit' && (view.street === 'market' || view.hall === 'heart')) {
+      return { kind: 'direct', label: view.relicCollected ? '남문으로 탈출' : '', intent: { kind } };
+    }
     return { kind: 'direct', label: '계단 이용', intent: { kind } };
   }
   const item = view.itemsHere[0];
