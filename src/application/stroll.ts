@@ -45,7 +45,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true, formations))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
-    const field = formations ? garrison(floor, course, pack, game.classId) : floor;
+    const field = formations ? garrison(floor, course, pack, game.classId, rules >= 27) : floor;
     return { ...field, depth: index + 1, zoneName: name,
       explored: index ? field.explored.map(row => row.map(() => false)) : field.explored };
   });

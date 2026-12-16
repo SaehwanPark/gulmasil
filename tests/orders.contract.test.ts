@@ -138,3 +138,11 @@ it('지휘 범위 밖·다른 부대·벽 뒤에는 집결 명령이 닿지 않�
   expect(after.enemies.find(e => e.id === 'captain')?.rallyAt).toBe(600);
   expect(after.enemies.some(e => e.support)).toBe(false);
 });
+
+it('집결 중 플레이어가 이탈하면 새 위치를 공유하지 않고 수색을 마친다', () => {
+  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+  const after = play(start, { at: 0, command: 'steer', yaw: 0 }, { at: 2500, command: 'steer', yaw: Math.PI },
+    { at: 5000, command: 'steer', yaw: null }, advance(9000));
+  expect(after.enemies.some(e => e.support || e.windup || e.sighting || e.commander)).toBe(false);
+  expect(after.game.player.hp).toBe(32);
+});

@@ -27,7 +27,7 @@ export function officer(state: ExperimentalClockState, actor: Actor) {
 }
 
 /** 선두는 계속 추격한다. 둘째부터는 즉시 걸어갈 수 있고 시야가 열리는 옆 칸만 쓴다. */
-function splitGoal(state: ExperimentalClockState, actor: Actor, target: Coord, phase: string) {
+function splitGoal(state: ExperimentalClockState, actor: Actor, target: Coord, phase: ReturnType<typeof orderPhase>) {
   const { enemies, map } = getCurrentFloorState(state.game);
   const rank = actor.company?.rank;
   const d = distance(actor.pos, target);
@@ -47,7 +47,7 @@ function splitGoal(state: ExperimentalClockState, actor: Actor, target: Coord, p
     const next = distance(pos, target);
     return rank === 'bow' ? next > d && next <= (actor.rangedRange ?? 0) : next < d && next >= 1.5;
   });
-  // 1칸 폭에서는 추격한다. 같은 거리라면 정면에서 더 멀어지는 쪽을 쓴다.
+  // 1칸 폭에서는 추격한다. 후보 중 정면에서 더 멀어지는 쪽을 쓴다.
   if (options.length < 2) return target;
   const side = (p: Coord) => Math.abs((p.x - target.x) * dy - (p.y - target.y) * dx);
   return options.sort((a, b) => side(b) - side(a))[0] ?? target;

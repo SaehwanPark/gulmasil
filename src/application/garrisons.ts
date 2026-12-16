@@ -79,8 +79,8 @@ function supplies(floor: FloorState, course: Course, pack: ContentPack, hero: st
   })];
 }
 
-/** 시드별 기존 경비 위치를 보존하고, 목표·보급·출구를 점유한 배치나 중복 ID를 거부한다. */
-export function garrison(floor: FloorState, course: Course, pack: ContentPack, hero: string): FloorState {
+/** 시드별 경비의 가로 위치를 보존하고, 목표·보급·출구를 점유한 배치나 중복 ID를 거부한다. */
+export function garrison(floor: FloorState, course: Course, pack: ContentPack, hero: string, forward = false): FloorState {
   const bands = patrols[course];
   const home = bands?.[0];
   if (!home) return floor;
@@ -90,7 +90,8 @@ export function garrison(floor: FloorState, course: Course, pack: ContentPack, h
     if (e.stature) return e;
     const archer = e.kind === 'goblin_archer';
     const band = course === 'market' && !archer ? 'caravan' : home[0];
-    return { ...sentry(pack, archer ? 'bow' : 'soldier', e.pos, e.id, band), fovRadius: 5 };
+    const pos = forward && course === 'bridge' && archer ? { ...e.pos, y: 11 } : e.pos;
+    return { ...sentry(pack, archer ? 'bow' : 'soldier', pos, e.id, band), fovRadius: 5 };
   });
   for (const [band, sight, ...posts] of bands) {
     for (const [rank, x, y] of posts) {
