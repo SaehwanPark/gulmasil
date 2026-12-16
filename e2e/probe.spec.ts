@@ -263,8 +263,8 @@ test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한�
 });
 
 test('전장 연습에서 사망해도 전편 저장으로 돌아온다', async ({ page }) => {
-  // 승리 경로와 같은 크기로 여러 WebGL 화면을 열고, 자동 정지 직전까지 묶어 그린다.
-  await page.setViewportSize({ width: 960, height: 540 });
+  // 전편과 연습을 오갈 때 좁은 화면에서도 저장을 구별하고 복귀할 수 있어야 한다.
+  await page.setViewportSize({ width: 800, height: 540 });
   const prefix = process.env.VITE_GULMASIL_PROBE === '1' ? 'gulmasil:probe' : 'gulmasil';
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-2');
