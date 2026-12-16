@@ -48,6 +48,19 @@ export function guard(pack: ContentPack, kind: string, pos: Coord): Actor {
   };
 }
 
+const ranks = {
+  scout: ['goblin', '척후 졸개', 7],
+  soldier: ['goblin', '회랑 보병', 16],
+  bow: ['goblin_archer', '수비대 사수', 14],
+  shield: ['shield_bearer', '중장 방패병', 25],
+} as const;
+
+/** 공유 적 정의의 재질·공격·시야를 유지한다. 전장 역할의 체력은 장비나 레벨과 무관하다. */
+export function sentry(pack: ContentPack, rank: keyof typeof ranks, pos: Coord, id: string): Actor {
+  const [kind, name, hp] = ranks[rank];
+  return { ...guard(pack, kind, pos), id, name, hp, maxHp: hp };
+}
+
 /** 필수 보행로의 절단과 배치 겹침은 시드와 원본 좌표를 남기고 거부한다. */
 function validate(map: DungeonMap, enemies: readonly Actor[], seed: string) {
   const occupied = new Set<number>();
@@ -78,16 +91,17 @@ export function enterCourt(game: GameState, pack: ContentPack, active: boolean, 
   })));
   const map = { width, height, tiles, ground, startPos };
   const roll = nextInt(createRng('court:' + game.seed), 0, 1);
-  const enemies = [
-    guard(pack, 'goblin_archer', { x: 19 + roll.value, y: 11 }),
-    guard(pack, 'goblin', { x: 5, y: 13 + nextInt(roll.next, 0, 1).value }),
-  ];
-  if (companies) {
-    // 남문 시야 바깥의 두 무리. 같은 종이라도 저장·행동 순서에 쓰는 ID는 구분한다.
-    for (const [x, y] of [[18, 15], [18, 14], [19, 15], [5, 16], [3, 14]] as const) {
-      enemies.push({ ...guard(pack, 'goblin', { x, y }), id: 'court-' + x + '-' + y });
-    }
-  }
+  const east = { x: 19 + roll.value, y: 11 };
+  const west = { x: 5, y: 13 + nextInt(roll.next, 0, 1).value };
+  const enemies = companies ? [
+    sentry(pack, 'bow', east, 'court-goblin_archer'),
+    sentry(pack, 'soldier', west, 'court-goblin'),
+    sentry(pack, 'scout', { x: 18, y: 15 }, 'court-18-15'),
+    sentry(pack, 'shield', { x: 18, y: 14 }, 'court-18-14'),
+    sentry(pack, 'scout', { x: 19, y: 15 }, 'court-19-15'),
+    sentry(pack, 'scout', { x: 5, y: 16 }, 'court-5-16'),
+    sentry(pack, 'scout', { x: 3, y: 14 }, 'court-3-14'),
+  ] : [guard(pack, 'goblin_archer', east), guard(pack, 'goblin', west)];
   validate(map, enemies, game.seed);
   const potion = pack.items.get('healing_potion');
   if (!potion) throw new Error('중정 석상 회복 물약 누락');

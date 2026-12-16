@@ -357,7 +357,9 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         fade.material.opacity = opacity;
       }
       const dx = enemy.pos.x - p.x, dy = enemy.pos.y - p.y;
-      const recoil = strike?.hits.some(hit => hit.id === enemy.id) ? flinch : 0;
+      // 방패는 충격을 받아 내고 가벼운 보병은 크게 젖힌다.
+      const braced = view.rules >= 23 && view.court && enemy.silhouette === 'shield';
+      const recoil = strike?.hits.some(hit => hit.id === enemy.id) ? flinch * (braced ? .4 : 1) : 0;
       highlight = mix.off.includes('flash') || mix.level <= 0.35 ? 0 : Math.min(0.85, recoil * 4);
       const lean = recoil / Math.hypot(dx, dy);
       const walk = walks.get(enemy.id);
