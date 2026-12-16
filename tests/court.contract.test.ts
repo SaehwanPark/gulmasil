@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { challenge } from '../tools/stroll/duel.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
-import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, observeExperimentalClock, playerCenter, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { withAdventureProbe } from '../src/content/probe.ts';
 import { createNewRun } from '../src/engine/step.ts';
@@ -36,7 +36,7 @@ function walk(state: ExperimentalClockState, local: Coord, attack = false) {
     { command: 'primary', down: attack, at },
   ]);
   for (let i = 0; i < 130; i++) {
-    const { position } = observeExperimentalClock(next, pack).observation;
+    const position = playerCenter(next);
     if (Math.abs(position.x - goal.x) <= .12 && Math.abs(position.y - goal.y) <= .12) {
       return play(next, [{ command: 'steer', yaw: null, at: next.timeMs }, { command: 'primary', down: false, at: next.timeMs }]);
     }
