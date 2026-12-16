@@ -62,14 +62,16 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
 }
 
 /** 조사 완료 수를 바탕으로 미해결 장치를 닫고 목표 달성을 한 번만 확정한다. */
-export function hallTransition(floor: FloorState, course: ReturnType<typeof activeCourse>, events: readonly GameEvent[], widen: boolean) {
-  if (course === 'doors' && events.some(e => e.type === 'relic_collected')) return openHall(floor, false);
+export function hallTransition(floor: FloorState, course: ReturnType<typeof activeCourse>, events: readonly GameEvent[], rules: number) {
+  if (course === 'doors' && events.some(e => e.type === 'relic_collected')) {
+    return openHall(floor, expanded(course, rules) ? 'seal' : 'gate');
+  }
   if (course === 'fort' && events.some(e => e.type === 'encounter_resolved') &&
-    floor.encounters.every(e => e.resolved)) return raiseFort(floor, widen);
+    floor.encounters.every(e => e.resolved)) return raiseFort(floor, rules >= 26);
   if (course !== 'mine' && course !== 'prison') return;
   const use = events.find(e => e.type === 'encounter_resolved');
   if (!use || course === 'prison' && floor.encounters.filter(e => e.resolved).length < 2) return;
-  return openHall({ ...floor, encounters: floor.encounters.filter(e => e.resolved) }, use.choiceId === 'mine_crystal');
+  return openHall({ ...floor, encounters: floor.encounters.filter(e => e.resolved) }, use.choiceId === 'mine_crystal' ? 'crystal' : 'gate');
 }
 
 /** 초기 강점이 이어지도록 지정한 전환에서 한 레벨씩 성장한다. 선택은 기존 기술 관리로 미룰 수 있다. */

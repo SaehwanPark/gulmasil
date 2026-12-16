@@ -34,6 +34,7 @@ function objective(view: Hud['view'], formations: boolean) {
   }
   if (view.hall === 'shrine' || view.hall === 'gallery') return view.gateSealed
     ? view.hall === 'shrine' ? '성소 수호자 처치' : '급강하를 피하고 망령 처치' : '열린 북쪽 길로 이동';
+  if (view.hall === 'doors' && view.relicCollected && expanded(view.hall, view.rules)) return '북문 개방 · 남쪽 입구 양옆의 지름길도 열림';
   if (view.hall && view.relicCollected) return '중앙문 열림 · 북쪽으로 이동';
   if (view.hall === 'prison') return '세 감방 중 두 곳의 빗장 풀기 · ' + view.switches + '/2';
   if (view.hall === 'mine') return '서쪽 손잡이 또는 중앙 결정으로 운반로 열기';

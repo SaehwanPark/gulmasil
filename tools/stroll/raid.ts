@@ -9,6 +9,7 @@ export function raidInputs(start: number, entry: Coord, prize: Coord) {
   const distance = Math.abs(prize.x - entry.x);
   // 중정은 석상 남쪽을 지나고 그 외 거리에서는 입구 높이로 빠져나간다.
   const corner = distance === 29 ? entry.y - 2 : entry.y;
+  const turn = distance === 29 ? 9 : 14;
   const approach = prize.y + 2;
   const inputs: Input[] = [];
   let at = start;
@@ -21,9 +22,9 @@ export function raidInputs(start: number, entry: Coord, prize: Coord) {
     if (jump) inputs.push({ command: 'jump', at, down: false });
   }
   walk(0, (entry.y - corner) * 300);
-  walk(out, 2700);
+  walk(out, turn * 300);
   walk(0, (corner - approach) * 300);
-  walk(out, (distance - 17) * 300);
+  walk(out, (distance - turn - 8) * 300);
   const launch = at;
   walk(out, 900, true);
   const second = at;
@@ -43,9 +44,9 @@ export function raidInputs(start: number, entry: Coord, prize: Coord) {
   walk(-out, 3000);
   walk(0, 600);
   const exit = at;
-  walk(-out, (distance - 17) * 300);
+  walk(-out, (distance - turn - 8) * 300);
   walk(Math.PI, (corner - approach) * 300);
-  walk(-out, 2700);
+  walk(-out, turn * 300);
   walk(Math.PI, (entry.y - corner) * 300);
   // 낭떠러지에 등을 돌린 채 뒤로 걸으면 가장자리에서 멈추므로 출발점 쪽을 본다.
   const shift = release + 600 + 1030 - exit;

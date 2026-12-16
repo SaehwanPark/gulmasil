@@ -1181,7 +1181,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   const stairs = content.scenarios.get(state.game.scenarioId)?.graph?.nodes.find(n => n.id === result.floor.nodeId)?.stairsChoice;
   const course = activeCourse(content.scenarios.get(state.game.scenarioId), state.game.currentFloor);
-  const hall = hallTransition(result.floor, course, result.events, state.rules >= 26);
+  const hall = hallTransition(result.floor, course, result.events, state.rules);
   const triggered = (result.relicCollected || Boolean(hall)) && !state.game.relicCollected;
   const ring = triggered && state.rules >= 20 && course === 'court';
   const activated = hall ?? (ring ? ringBell(result.floor, content, state.rules >= 25 && fieldCompanies(state.game.scenarioId, state.rules))

@@ -96,7 +96,7 @@ function watch(field: FloorState, pack: ContentPack, station: Station, roll: Rol
 export function openedField(field: FloorState, pack: ContentPack, course: District) {
   if (course === 'court') return ringBell(field, pack, true);
   if (course === 'bridge') return lowerBridge(field);
-  if (course === 'prison' || course === 'mine' || course === 'doors') return openHall(field, false);
+  if (course === 'prison' || course === 'mine' || course === 'doors') return openHall(field, course === 'doors' ? 'seal' : 'gate');
   return field;
 }
 
@@ -135,7 +135,7 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     const goals = field.relicPos ? [field.relicPos] : field.encounters.map(e => e.pos);
     if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
     validateField(field, opened, goals, course === 'market' ? undefined : opened.map.exitPos, roofs);
-    if (course === 'mine') validateField(field, openHall(field, true), goals, opened.map.exitPos, roofs);
+    if (course === 'mine') validateField(field, openHall(field, 'crystal'), goals, opened.map.exitPos, roofs);
     return field;
   });
 }

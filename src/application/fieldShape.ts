@@ -43,8 +43,7 @@ export function passages(course: District, center: Coord, top: number, entrance:
   const radius = court ? 12 : 9, span = court ? 20 : 15;
   if (course === 'mine') {
     // 폭파 전에는 바위가 남아 있다. 폭파 후 서쪽 평지에서 -0.75 운반로까지 양방향으로 걷는다.
-    pave(center.x - 3, top + 8, 'wall', { ...flat(-.25), ceiling: 4 });
-    pave(center.x - 2, top + 8, 'floor', { ...flat(-.5), ceiling: 4 });
+    pave(center.x - 3, top + 8, 'wall', { ...flat(-.375), riseX: -.75, ceiling: 4 });
   }
   for (const side of [-1, 1]) {
     const [min, max] = profiles[course].high;
