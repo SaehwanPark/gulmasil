@@ -41,12 +41,12 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - In new Adventure runs, basic shots, firebolts, ember lances, darts and straight arrow skills follow the crosshair toward visible targets. Aim at the exposed part of a body around a corner. Walls block shots, and aiming too high or low can miss. Piercing Shot fires immediately and can hit up to four enemies.
 - Aim area skills at the floor or a cell center on the tactical map. In new runs, strafe when the enemy shot warning appears to dodge. Direct attacks commit to a direction at windup. Position and walls at impact determine hits and misses.
 - In Hell Stroll, take the drawbridge or flank the guards along the broken western wall. In the Ash Market, collect the northern seal and return through the alleys or across the roof.
-- In Hell Stroll the outer paths in the bell courtyard vary by seed. Reach the bell by the east stairs or the west arcade, then leave by the north gate. Press **P** and select **전장 지도 보기** to see your trail and entry point.
+- The outer paths in all ten Hell Stroll stages vary by seed. In the [bell courtyard](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=practice_02&hero=orc&seed=field-1), take the east stairs or the west arcade, ring the bell and leave by the north gate.
 - In the shrine and gallery, defeat the central guardian and check both sides of the north gate for gear. The eastern vault boss is optional.
 - Open any two cell bolts in the prison. The mine crystal also opens a western shortcut. After breaking the central seal at the Seven Doors, return to the entrance to find new side paths to the vaults.
 - Jump toward a brass rim on the outer path. Press and hold **Space** again to climb the next ledge. Look down from the roof for a weapon in the west or armor in the east. You can leave the guards alive.
-- When you spot a star above rare gear, press **P** and open **전장 지도 보기** to compare it with your equipment. Prison weapons heal on kills. Armor from the market or fort protects against fire. Follow the turquoise trail back to the entrance.
-
+- When you spot a star above rare gear, press **P** and open **전장 지도 보기** to compare it with your equipment. Prison weapons heal on kills. Armor from the market or fort protects against fire.
+- The **white arch** at the edge of the minimap points toward the entrance. If a wall or a guard blocks the way, check your turquoise trail and the straight-line distance on the stage map. [Landmarks and return routes (Korean)](docs/audit/stroll-landmarks.md)
 - In Hell Stroll, the flag arrow points toward a visible captain. A nearby ally can join the fight. Sidestep arrows or take the captain down to interrupt orders.
 - In new Adventure runs, enemies walk continuously while chasing you. Reduced motion suppresses the walking animation while keeping positions and hit detection unchanged.
 - You can rest when only distant silhouettes are visible. A distant hit interrupts rest, exploration, trading and skill changes for 4.8 seconds. Nearby witnesses can search your firing position.

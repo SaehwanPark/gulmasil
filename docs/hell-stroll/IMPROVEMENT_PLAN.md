@@ -2,6 +2,10 @@
 
 2026-12-14 · [총괄 이슈 #325](https://github.com/SaehwanPark/gulmasil/issues/325) · [경험 기준](EXPERIENCE.md) · [실험 절차](EXPERIMENTS.md) · [게임·문헌 참조](../reference/COMBAT_EXPERIENCE.md)
 
+## 열 전장 확장 결과
+
+[총괄 #365](https://github.com/SaehwanPark/gulmasil/issues/365)에서 종탑의 중정, 성문과 시장, 나머지 일곱 전장 순으로 외곽을 넓혔다. [열 전장 대조](../audit/ten-fields.md)에 필수 동선과 탐험 면적, 경비를 돌파하거나 피하는 선택, 마지막 전투까지 남는 장비의 효과를 기록했다. [입구와 귀환 검사](../audit/stroll-landmarks.md)는 전장 구분, 도약과 착지, 장비를 챙긴 뒤의 방향 안내를 다룬다.
+
 ## 두 번째 주기 결과
 
 [총괄 #338](https://github.com/SaehwanPark/gulmasil/issues/338)에서 [중정 배치와 내구도](../audit/stroll-companies.md), [혼합 공격과 지휘](../audit/stroll-orders.md), [고공전과 수호자](../audit/stroll-guardians.md)를 차례로 비교했다. [전편 검증](../audit/stroll-campaign.md)에 성문·시장 전후 차이, 세 종족의 보상과 귀환, 같은 정책의 사망·정체·거부, 실제 화면과 미확인 체감을 남겼다.
