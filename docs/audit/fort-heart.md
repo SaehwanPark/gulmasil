@@ -28,3 +28,5 @@
 - 빈 시야 행은 배열을 채우거나 복사하고, 미탐색 행은 타일과 표면을 전부 가린다. 격자 크기·공개 범위와 이동·전투 규칙은 그대로다.
 
 macOS arm64 Node 22.24.0에서 `node --cpu-prof --import tsx`로 `tools/stroll/travel.ts`의 `travel`을 순서대로 호출했다. `route-1` 몸통 조준, 즉시 회전, 각 한 번의 프로파일 시간이다. `bonus` 오크 1,302→929ms, 고블린 궁수 969→672ms, 화염 정령 929→630ms, `armory` 오크 1,074→728ms였다. 네 경로에서 `JSON.stringify([inputs, state, summary])`의 SHA-256이 변경 전후 같았다. CPU 시간은 CI의 경과 시간과 다르다.
+
+[다음 CI](https://github.com/SaehwanPark/gulmasil/actions/runs/49817864492)는 계약 검사를 통과했으나 중정 장비와 잠행 두 브라우저 검사가 30초를 넘었고 사망 후 복귀는 재시도에서 통과했다. Playwright 추적에서 300ms의 시계 진행 한 번에 최장 3,238ms가 걸렸다. 세 경우를 800×540에서 검사하고 연속 이동만 자동 정지 임계인 500ms 미만으로 묶었다. 누르고 떼는 시각, 턱과 장비 표시, 5.45·6·7.8초의 경계와 추격 인원, 복귀 저장과 실행 제한은 유지했다. `.agents/check.sh browser e2e/districts.spec.ts:31 e2e/quiet-approach.spec.ts:62 e2e/probe.spec.ts:265 --repeat-each=4 --workers=2`에서 12회 모두 통과했다.

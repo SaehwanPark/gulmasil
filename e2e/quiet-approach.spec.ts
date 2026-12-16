@@ -60,12 +60,14 @@ test('W 이동 도중 양쪽 Shift를 전환한 결과가 같은 시각 공개 �
 });
 
 test('중정에서 잠행으로 물러날 때 보이는 적의 추격과 경계 인원을 구분한다', async ({ page }) => {
+  // 5.45초, 6초, 7.8초의 경계·추격 전환을 유지한다.
+  await page.setViewportSize({ width: 800, height: 540 });
   await enter(page, true, 0.55);
   await page.keyboard.press('p');
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('w');
   const marker = page.locator('.awareness');
-  for (let i = 0; i < 18; i++) await page.clock.fastForward(300);
+  for (let i = 0; i < 12; i++) await page.clock.fastForward(450);
   await page.clock.fastForward(50);
   await expect(marker).toContainText('경계 4명');
   await page.keyboard.up('w');
@@ -73,7 +75,7 @@ test('중정에서 잠행으로 물러날 때 보이는 적의 추격과 경계 
   await page.clock.fastForward(300);
   await page.clock.fastForward(250);
   await expect(marker).toContainText('추격 1명 · 경계 3명');
-  for (let i = 0; i < 6; i++) await page.clock.fastForward(300);
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(450);
   await expect(marker).toHaveText(/척후 졸개 · 추격$/);
 });
 
