@@ -1,6 +1,7 @@
 import { getCurrentFloorState } from '../engine/step.ts';
 import { exposed } from '../engine/elevation.ts';
 import { DIRECTIONS, offsetCoord, sameCoord, type Actor, type Coord } from '../engine/types.ts';
+import { pursuing } from './awareness.ts';
 import { groundWaypoint } from './ground.ts';
 import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
@@ -10,7 +11,7 @@ const distance = (a: Coord, b: Coord) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** 대장이 직접 본 첫 시각을 기준으로 집결, 명령 준비, 측면 압박을 반복한다. */
 export function orderPhase(entry: Schedule | undefined, now: number) {
-  if (entry?.rallyAt === undefined) return undefined;
+  if (entry?.rallyAt === undefined || entry.sighting?.lostAt !== undefined) return undefined;
   const elapsed = (now - entry.rallyAt) % 5400;
   return elapsed < 650 ? '집결' : elapsed < 1550 ? '측면 준비' : elapsed < 3950 ? '포위' : '재정비';
 }
@@ -36,7 +37,7 @@ function splitGoal(state: ExperimentalClockState, actor: Actor, target: Coord, p
   } else {
     if (rank !== 'scout' || d <= 2 || d > 4) return target;
     const lead = enemies.find(e => e.company?.band === actor.company?.band && e.company?.rank === 'scout' &&
-      state.enemies.some(s => s.id === e.id && s.sighting && !s.sighting.impact));
+      state.enemies.some(s => s.id === e.id && pursuing(s.sighting)));
     if (!lead || lead.id === actor.id) return target;
   }
   const dx = actor.pos.x - target.x, dy = actor.pos.y - target.y;

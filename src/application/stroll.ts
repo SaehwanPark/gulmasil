@@ -1,3 +1,4 @@
+import type { ClockRules } from './clockRules.ts';
 import { expanded } from './fieldShape.ts';
 import { expandField } from './districts.ts';
 import { depths, full, practiceStage, stages } from '../content/stroll.ts';
@@ -38,7 +39,7 @@ export function onward(floor: FloorState): FloorState {
   return { ...floor, map: { ...floor.map, tiles, exitPos: undefined, stairsDownPos: pos } };
 }
 
-export function startRoute(game: GameState, pack: ContentPack, rules: number): GameState {
+export function startRoute(game: GameState, pack: ContentPack, rules: ClockRules): GameState {
   const formations = rules >= 26 && fieldCompanies(game.scenarioId, rules);
   const first = enterStreet(game, pack, false);
   const floors = route(game.scenarioId).map(({ course, name }, index) => {
@@ -47,7 +48,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true, formations))
       : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
       : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
-    const defended = formations ? garrison(floor, course, pack, game.classId, rules >= 27) : floor;
+    const defended = formations ? garrison(floor, course, pack, game.classId, rules) : floor;
     const field = formations && expanded(course, rules)
       ? expandField(defended, pack, game.seed, course, game.classId, rules).value : defended;
     return { ...field, depth: index + 1, zoneName: name,

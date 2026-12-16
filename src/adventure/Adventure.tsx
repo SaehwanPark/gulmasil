@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { connect, type Hud } from './controller.ts';
 import { Casting } from './Casting.tsx';
 import { Boss, ThreatHud, Warning } from './ThreatHud.tsx';
+import { markedEnemies } from './sightings.ts';
 import { dangerTiles, relativeArrow } from './threats.ts';
 import { Encounter, Pack } from './Pack.tsx';
 import { Lab } from './Lab.tsx';
@@ -63,8 +64,7 @@ function objective(view: Hud['view'], formations: boolean) {
 function Awareness({ view, facing, fieldSigns, sightings }: Pick<Hud, 'view' | 'facing' | 'fieldSigns' | 'sightings'>) {
   const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
   // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
-  const alerts = view.visibleEnemies.filter(enemy => enemy.reaction &&
-    (!fieldSigns || sightings.some(mark => mark.current && mark.id === enemy.id))).sort((a, b) =>
+  const alerts = markedEnemies(view, fieldSigns ? sightings : undefined).filter(enemy => enemy.reaction).sort((a, b) =>
     Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
   const alert = alerts[0];
   if (!alert) return null;
@@ -82,11 +82,13 @@ function EnemyMarks({ sightings }: Pick<Hud, 'sightings'>) {
   return <>{sightings.map(mark => {
     const reaction = mark.current ? mark.reaction : undefined;
     const chase = reaction === '추격';
-    return <circle key={mark.id} cx={mark.pos.x + .5} cy={mark.pos.y + .5} r={chase ? .45 : .36}
+    const high = reaction === '고도 경계';
+    const alert = reaction === '의심' ? '#ffdf79' : high ? '#ff7231' : '#ffb446';
+    return <circle key={mark.id} cx={mark.pos.x + .5} cy={mark.pos.y + .5} r={chase || high ? .45 : .36}
       data-sighting={mark.current ? 'current' : 'memory'} opacity={mark.current ? 1 : mark.opacity}
-      fill={!mark.current ? 'none' : chase ? '#ff403e' : reaction ? '#ffb446' : '#fa806f'}
-      stroke={!mark.current ? '#ffba9c' : chase ? '#fff6ce' : reaction ? '#562400' : '#281524'}
-      strokeWidth={reaction ? .16 : .12} strokeDasharray={reaction && !chase ? '.31 .16' : undefined}>
+      fill={!mark.current ? 'none' : chase ? '#ff403e' : reaction ? alert : '#fa806f'}
+      stroke={!mark.current ? '#ffba9c' : chase ? '#fff6ce' : high ? '#ffe576' : reaction ? '#562400' : '#281524'}
+      strokeWidth={reaction ? .16 : .12} strokeDasharray={reaction && !chase ? high ? '.6 .1' : '.31 .16' : undefined}>
       <title>{mark.current ? reaction ?? '목격' : '마지막 목격'}</title>
     </circle>;
   })}</>;
@@ -264,7 +266,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
               onChange={event => driver.current?.limitBag(event.target.checked)}/>
             가방 {MAX_INVENTORY_SIZE}칸 제한{view.inventory.length > MAX_INVENTORY_SIZE && ' · 물건을 먼저 줄이세요'}
           </label>}
-          <Settings fieldSigns={hud.fieldSigns} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
+          <Settings fieldSigns={hud.fieldSigns} directional={hud.fieldSigns && view.rules >= 37} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={() => driver.current?.save()}>{practice ? '연습 저장' : '모험 저장'}</button>}
           <button autoFocus onClick={() => driver.current?.command('KeyP')}>탐험 {hud.timeMs ? '계속' : '시작'}</button>
           {(hud.timeMs === 0 || hud.saved) && <a href="?">시작 화면</a>}

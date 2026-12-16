@@ -33,8 +33,9 @@ const schedule = {
     support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
     lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
     sound: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
-    notice: z.strictObject({ at, exposure: at.lt(noticeLimit) }).optional(),
-    sighting: z.strictObject({ impact: z.literal(true).optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
+    facing: z.number().finite().min(-Math.PI).max(Math.PI).optional(),
+    notice: z.strictObject({ at, exposure: at.lt(noticeLimit), pos: z.strictObject({ x: at, y: at }).optional() }).optional(),
+    sighting: z.strictObject({ impact: z.literal(true).optional(), lostAt: at.optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
     windup: z.strictObject({ strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
       slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
@@ -105,7 +106,9 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
       entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
     if (entry.notice && entry.notice.at > time || entry.sound && entry.sighting) return false;
-    for (const clue of [entry.sighting, entry.sound]) {
+    if (entry.sighting?.lostAt !== undefined && (entry.sighting.impact || entry.sighting.lostAt < entry.sighting.at ||
+      entry.sighting.lostAt > time)) return false;
+    for (const clue of [entry.sighting, entry.sound, entry.notice?.pos && { at: entry.notice.at, pos: entry.notice.pos }]) {
       if (!clue) continue;
       const { pos, at } = clue;
       const tile = floor.map.tiles[pos.y]?.[pos.x];
@@ -171,6 +174,10 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if (game.floors.some(f => f.enemies.some(e => e.company && (!companies ||
     f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
   if (clock.revealedUntil !== undefined && (parsed.data.rules < 29 || clock.revealedUntil > time + recoveryMs.attack)) return undefined;
+  const watches = parsed.data.rules >= 37 && companies;
+  if ([clock, ...clock.frozen].some(f => f.enemies.some(e => watches
+    ? Boolean(e.notice && (!e.notice.pos || !e.notice.exposure || e.sighting))
+    : e.facing !== undefined || e.notice?.pos || e.sighting?.lostAt !== undefined))) return undefined;
   if (parsed.data.rules < 29 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.sound || e.notice))) return undefined;
   if (parsed.data.rules < 27 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.support))) return undefined;
   if (clock.bolts?.some(b => {

@@ -447,9 +447,11 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       actor.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5).multiplyScalar(scale);
       const floating = enemy.silhouette === 'spirit' || enemy.silhouette === 'flame';
       actor.position.set(x, groundHeight(ground, pos) + (enemy.lift ?? 0) + (floating ? 0.13 : 0.045) * bounce * scale, y);
-      if (enemy.stature) actor.rotation.set(0, Math.atan2(-dx, -dy), 0);
+      // 모형은 로컬 +Z가 정면이며 논리 yaw는 북쪽(-Z)에서 시계 방향이다.
+      const heading = enemy.facing === undefined ? Math.atan2(-dx, -dy) : Math.PI - enemy.facing;
+      if (enemy.stature) actor.rotation.set(0, heading, 0);
       else actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
-        Math.atan2(-dx, -dy) + thrust * 0.24, recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
+        heading + (enemy.facing === undefined ? thrust * .24 : 0), recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
       if (enemy.stature === 'heart' || enemy.stature === 'shrine') {
         armor(box, enemy, time, mix.level <= .35);

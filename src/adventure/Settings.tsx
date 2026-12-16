@@ -6,7 +6,7 @@ const ranges = [
   ['sensitivity', '마우스 감도', 0.25, 3, 0.25], ['fov', '수직 시야각', 55, 95, 1], ['volume', '음량', 0, 1, 0.05],
 ] as const;
 
-export function Settings({ initial, apply, jump, sneak, fieldSigns }: { fieldSigns: boolean; jump: boolean; sneak: boolean; initial: Options; apply: (value: Options) => void }) {
+export function Settings({ initial, apply, jump, sneak, fieldSigns, directional }: { directional: boolean; fieldSigns: boolean; jump: boolean; sneak: boolean; initial: Options; apply: (value: Options) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [settings, change] = useState(initial);
   useEffect(() => { change(initial); }, [initial]);
@@ -26,6 +26,8 @@ export function Settings({ initial, apply, jump, sneak, fieldSigns }: { fieldSig
         가방의 지역 연결도에서 현재 지역의 관문을 선택하거나 다시 눌러 해제하세요. 지역을 옮기면 선택이 풀립니다.</p>
       {fieldSigns && <p>미니맵 가장자리의 흰 문은 이 전장에 들어온 방향을 가리킵니다. 벽이나 적이 가로막을 수 있습니다.
         큰 전장 지도에서 발견한 칸을 누르면 분홍 깃발로 표시합니다. 화면 밖의 목적지는 분홍 꺾쇠로 표시합니다. 채운 점은 직접 본 적, 붉은 점에 흰 테두리는 추격, 빈 원은 마지막 목격 위치입니다. 정지 화면에서 전장 지도를 열면 입구와 청록색 발자취를 볼 수 있습니다. 희귀 장비가 보일 때 열면 착용 효과도 비교합니다.</p>}
+      {directional && <p>적의 눈과 몸이 향한 쪽에서 오래 보이면 의심 → 경계 → 고도 경계 → 추격으로 바뀝니다.
+        정면 가까이에서는 곧바로 들킵니다. 엄폐하고 소리를 줄여 마지막으로 본 곳을 수색하는 적을 따돌리세요.</p>}
       <p>새 모험에서는 물건 위를 지나가면 자동으로 줍습니다. 직업에 맞는 무기와 방어구는 주 공격력이나 방어력이 오르면 자동 장착합니다.
         정지 화면에서 가방을 12칸으로 제한하면 가방이 찼을 때 교환할 물건을 고르거나 Esc로 획득을 포기할 수 있습니다.</p>
       <p>장기 캠페인에서는 가방에서 여분 장비를 분해하고 모루에서 조각으로 장비를 제작합니다.

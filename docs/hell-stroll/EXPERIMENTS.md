@@ -17,6 +17,8 @@
 
 ## 현재 도구로 말할 수 있는 범위
 
+[적의 시선과 수색 대조](../audit/sentry-search.md)는 `node --import tsx tools/strollWatch.ts`로 실행한다. 중정·감옥의 여섯 고정 보행을 먼저 실행하고, 이어서 열 전장의 오크 `clear` 입력을 100ms마다 사후 재생한다. 내부 추격과 수색은 조작 결정에 쓰지 않는다. 마지막 표본까지 한 번도 발견되지 않았거나 추격이 계속되면 종료 시각은 `null`이다. 첫 발견과 최고 동시 추격 수를 함께 읽는다.
+
 현재는 [공격 시각](#공격-계측-재현-장면), [지각 제약 정책](#제약-정책의-비교-기준), [대표 전장 쌍 비교](#대표-전장-쌍-비교)를 지원한다. [첫 주기](../audit/stroll-cycle.md)와 [두 번째 주기](../audit/stroll-campaign.md)의 전편은 [경로 제공 진단](#전편-이동과-복원-비교)이다. 전편 재현은 `node --import tsx tools/strollRoute.ts fire_elemental skip summary`로 시작한다. 시청각은 [실제 캡처](../audit/stroll-cycle.md#캡처-재현)가 필요하다.
 
 아래 표의 과거 기준은 [v2.51.2의 main](https://github.com/SaehwanPark/gulmasil/commit/847bf57dee445f51b310b358a571c663a3be5747)이다. 소스와 기존 감사 기록을 근거로 정리했다. 이 문서를 추가하면서 새 사람 플레이나 새 밸런스 실험을 수행한 것은 아니다. 이후 구현 이슈에서 바뀐 항목과 실제 실행 방법을 함께 갱신한다.

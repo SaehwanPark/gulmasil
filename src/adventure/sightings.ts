@@ -15,7 +15,12 @@ export type Sighting = Mark & (
 );
 interface Camera { yaw: number; pitch: number; fov: number; aspect: number }
 
-/** 공개된 상세 몸체의 중앙선이 화면 안에 들어왔는지 검사한다. 원경 윤곽에는 식별자를 붙이지 않는다. */
+/** 직접 목격을 쓰는 전장에서는 명단과 반응 요약도 현재 채운 점과 같은 적만 표시한다. */
+export function markedEnemies(view: Pick<View, 'visibleEnemies'>, marks: readonly Sighting[] | undefined) {
+  return marks ? view.visibleEnemies.filter(e => marks.some(mark => mark.current && mark.id === e.id)) : view.visibleEnemies;
+}
+
+/** 공개된 몸체 중앙과 양쪽 어깨에서 지형·앞줄에 가려지지 않은 표본을 찾는다. 원경 윤곽은 제외한다. */
 export function identified(view: Pick<View, 'visibleEnemies' | 'position' | 'tiles' | 'ground' | 'foot'>,
   { yaw, pitch, fov, aspect }: Camera): Observation[] {
   const origin = view.position;
@@ -25,29 +30,41 @@ export function identified(view: Pick<View, 'visibleEnemies' | 'position' | 'til
   const tilt = Math.sin(pitch), level = Math.cos(pitch);
   return view.visibleEnemies.filter(enemy => {
     const { pos } = enemy;
-    const dx = pos.x - origin.x, dy = pos.y - origin.y;
-    const front = dx * sin - dy * cos;
-    const across = dx * cos + dy * sin;
-    if (front <= 0 || !clearPath(view.tiles, origin, pos)) return false;
-    const length = Math.hypot(dx, dy);
-    // 노출 표본까지의 선분이 더 가까운 공개 몸체의 원기둥 안을 지나는 경우만 가린다.
-    const blockers = view.visibleEnemies.flatMap(other => {
-      if (other.id === enemy.id) return [];
-      const x = other.pos.x - origin.x, y = other.pos.y - origin.y;
-      const t = (x * dx + y * dy) / (length * length);
-      const scale = enemyScale(other);
-      if (t <= 0 || t >= 1 || Math.abs(x * dy - y * dx) >= bodyRadius * scale * length) return [];
-      return [{ t, base: groundHeight(view.ground, other.pos) + (other.lift ?? 0), height: 1.29 * scale }];
-    });
+    const scale = enemyScale(enemy);
     const foot = groundHeight(view.ground, pos) + (enemy.lift ?? 0);
-    return [.65, 1.29, .15].some(height => {
-      const end = foot + height * enemyScale(enemy);
-      const rise = end - eye;
-      const depth = front * level + rise * tilt;
-      return depth > .025 && Math.abs(across) <= depth * limit * aspect &&
-        Math.abs(rise * level - front * tilt) <= depth * limit &&
-        !blockers.some(({ t, base, height }) => eye + rise * t >= base && eye + rise * t <= base + height) &&
-        (!view.ground || !surfaceHit(view.ground, origin, pos, eye, end));
+    const x = pos.x - origin.x, y = pos.y - origin.y;
+    const length = Math.hypot(x, y);
+    if (x * sin - y * cos <= 0) return false;
+    const shoulder = .75 * bodyRadius * scale / length;
+    // 앞줄과 겹친 몸체는 중앙선으로 식별한다. 벽이 중앙을 가릴 때는 모서리로 드러난 양쪽도 확인한다.
+    const offsets = clearPath(view.tiles, origin, pos) ? [0] : [shoulder, -shoulder];
+    return offsets.some(offset => {
+      const p = { x: pos.x - y * offset, y: pos.y + x * offset };
+      if (offset !== 0 && !clearPath(view.tiles, origin, p)) return false;
+      const dx = p.x - origin.x, dy = p.y - origin.y;
+      const front = dx * sin - dy * cos;
+      const across = dx * cos + dy * sin;
+      const distance = Math.hypot(dx, dy);
+      // 가리는 몸체도 공개 정보만 쓴다. 목표의 일부가 위로 드러날 수 있어 표본 높이마다 검사한다.
+      const blockers = view.visibleEnemies.flatMap(other => {
+        if (other.id === enemy.id) return [];
+        const ox = other.pos.x - origin.x, oy = other.pos.y - origin.y;
+        const t = (ox * dx + oy * dy) / (distance * distance);
+        const size = enemyScale(other);
+        if (t <= 0 || t >= 1 || Math.abs(ox * dy - oy * dx) >= bodyRadius * size * distance) return [];
+        return [{ t, base: groundHeight(view.ground, other.pos) + (other.lift ?? 0), height: 1.29 * size }];
+      });
+      return [.65, 1.29, .15].some(height => {
+        const end = foot + height * scale;
+        const rise = end - eye;
+        const depth = front * level + rise * tilt;
+        return depth > .025 && Math.abs(across) <= depth * limit * aspect &&
+          Math.abs(rise * level - front * tilt) <= depth * limit &&
+          !blockers.some(blocker => {
+            const h = eye + rise * blocker.t;
+            return h >= blocker.base && h <= blocker.base + blocker.height;
+          }) && (!view.ground || !surfaceHit(view.ground, origin, p, eye, end));
+      });
     });
   });
 }
