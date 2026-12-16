@@ -51,7 +51,7 @@ export function outskirts(course: District, x: number, y: number): Surface {
 }
 
 /** 성문 바깥 가로벽은 도개교 남쪽에만 구멍을 낸다. 시장의 북쪽 골목은 인장 부근과 외곽 지붕을 잇는다. */
-export function passages(course: District, center: Coord, top: number, entrance: number, roll: Roll, pave: Pave, loot: boolean) {
+export function passages(course: District, center: Coord, top: number, entrance: number, roll: Roll, pave: Pave, rules: number) {
   const vaults: Vault[] = [];
   const court = course === 'court';
   const radius = court ? 12 : 9, span = court ? 20 : 15;
@@ -64,10 +64,13 @@ export function passages(course: District, center: Coord, top: number, entrance:
     const high = roll(min, max);
     const low = court ? roll(19, 21) : roll(entrance - 1, entrance);
     const axis = (distance: number) => center.x + side * distance;
-    if (loot) vaults.push({ gear: side < 0 ? 'weapon' : 'armor',
-      at: (out, north) => ({ x: axis(span + out), y: top + low - north }) });
+    // 서쪽 망루의 순찰 반경과 보물방을 겹치지 않는다. 중정은 종탑과 회랑 사이의 간격을 지킨다.
+    const start = rules < 36 || court ? span : side < 0 ? roll(13, 15) : roll(16, 20);
+    if (rules >= 31) vaults.push({ gear: side < 0 ? 'weapon' : 'armor',
+      at: (out, north) => ({ x: axis(start + out), y: top + low - north }) });
     for (const entry of [high, low]) {
-      for (let d = radius; d <= span; d++) {
+      const end = entry === low ? Math.max(span, start) : span;
+      for (let d = radius; d <= end; d++) {
         for (let dy = 0; dy <= 1; dy++) pave(axis(d), top + entry + dy);
       }
     }
@@ -95,6 +98,11 @@ export function passages(course: District, center: Coord, top: number, entrance:
     }
     if (course === 'market') {
       // 좌판 안쪽의 시야 차폐를 보존해야 첫 교전과 옆 골목의 사수가 분리된다.
+      if (rules >= 36 && side > 0) {
+        // 인장 옆 동쪽 통로를 꺾어 안쪽에서 보물방으로 곧장 사선이 열리지 않게 한다.
+        for (let d = 10; d <= 12; d++) pave(axis(d), top + high - 1);
+        for (let dy = 0; dy < 2; dy++) pave(axis(11), top + high + dy, 'wall');
+      }
       const stall = roll(10, 13);
       for (let d = radius; d < span; d++) pave(axis(d), top + stall);
     }

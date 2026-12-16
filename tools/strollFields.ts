@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { createHash } from 'node:crypto';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -9,6 +10,7 @@ import { expandField, openedField } from '../src/application/districts.ts';
 import { expanded, type District } from '../src/application/fieldShape.ts';
 import { walking } from '../src/application/fieldPlan.ts';
 
+const [count = 128] = z.tuple([z.coerce.number().int().min(1).max(4096).optional()]).parse(process.argv.slice(2));
 const pack = getNodeContentPack();
 type Measure = 'area' | 'walk' | 'opened' | 'direct' | 'via' | 'enemies';
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -26,7 +28,7 @@ function survey(course: District) {
   const layouts = new Set<string>(), paths = new Set<string>();
   const rejected = [], failed = [];
   const rows: Array<Record<Measure, number> & { seed: string; terrain: string }> = [];
-  for (let i = 0; i < 128; i++) {
+  for (let i = 0; i < count; i++) {
     const seed = 'field-' + i;
     const game = createNewRun(seed, pack, undefined, scene.id, 'orc');
     const base = getCurrentFloorState(startAdventure(game, pack, 29).game);

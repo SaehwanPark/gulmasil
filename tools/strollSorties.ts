@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { expanded } from '../src/application/fieldShape.ts';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { practices, practiceStage } from '../src/content/stroll.ts';
@@ -9,6 +10,7 @@ import { hero } from './stroll/policy.ts';
 import { raidInputs } from './stroll/raid.ts';
 
 const pack = getNodeContentPack();
+const seeds = z.array(z.string().trim().min(1).max(256)).parse(process.argv.slice(2));
 type Input = Parameters<typeof replayClock>[1][number];
 
 /** 진입 지점과 장비 위치를 제공한다. 숨은 경계·지원 상태는 입력이 모두 끝난 뒤에만 집계한다. */
@@ -50,7 +52,7 @@ function inspect(id: string, seed: string, classId: string) {
 
 for (const { id, course } of practices) {
   if (!expanded(course, currentClockRules)) continue;
-  for (const seed of ['field-1', 'field-2']) {
+  for (const seed of seeds.length ? seeds : ['field-1', 'field-2']) {
     for (const classId of hero.options) console.log(JSON.stringify(inspect(id, seed, classId)));
   }
 }

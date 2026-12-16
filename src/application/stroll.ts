@@ -49,7 +49,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: number): G
       : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
     const defended = formations ? garrison(floor, course, pack, game.classId, rules >= 27) : floor;
     const field = formations && expanded(course, rules)
-      ? expandField(defended, pack, game.seed, course, rules >= 31 ? game.classId : undefined).value : defended;
+      ? expandField(defended, pack, game.seed, course, game.classId, rules).value : defended;
     return { ...field, depth: index + 1, zoneName: name,
       explored: index ? field.explored.map(row => row.map(() => false)) : field.explored };
   });

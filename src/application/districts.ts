@@ -1,3 +1,4 @@
+import { currentClockRules } from './clockRules.ts';
 import { raiseFort, unsealSanctum } from './heart.ts';
 import { openHall } from './depths.ts';
 import { carveVault, stockVaults } from './vaults.ts';
@@ -107,7 +108,7 @@ export function openedField(field: FloorState, pack: ContentPack, course: Distri
 }
 
 /** 생성 난수는 전투와 분리한다. 전편의 층 번호 대신 연습과 공통인 전장 이름을 쓴다. */
-export function expandField(base: FloorState, pack: ContentPack, seed: string, course: District, hero?: string) {
+export function expandField(base: FloorState, pack: ContentPack, seed: string, course: District, hero: string, rules: number = currentClockRules) {
   return generateField(seed, course, attempt => {
     let rng = createRng(course + ':district:' + attempt + ':' + seed);
     const roll: Roll = (low, high) => {
@@ -132,11 +133,11 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
     districts(station, roll, pave, course);
     base.map.tiles.forEach((row, y) => row.forEach((tile, x) =>
       pave(origin.x + x, origin.y + y, tile, base.map.ground?.[y]?.[x])));
-    const vaults = passages(course, center, origin.y, base.map.startPos.y, roll, pave, Boolean(hero));
+    const vaults = passages(course, center, origin.y, base.map.startPos.y, roll, pave, rules);
     const roofs = vaults.flatMap(vault => carveVault(vault, tiles, ground));
-    const count = hero ? profiles[course].posts : 6;
+    const count = rules >= 31 ? profiles[course].posts : 6;
     const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, count);
-    const field = hero ? stockVaults(defended, pack, hero, course, vaults) : defended;
+    const field = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults) : defended;
     const opened = openedField(field, pack, course);
     const keeper = field.enemies.find(e => e.id === field.gateBossId);
     const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(e => e.pos);

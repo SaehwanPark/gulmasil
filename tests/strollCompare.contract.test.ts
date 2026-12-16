@@ -27,3 +27,8 @@ it('같은 배치의 반복과 다른 시드·제어기를 구별하고 최초 �
   const changed = { ...result, actions: result.actions.slice(1) };
   expect(pair(report, { ...report, results: [changed] }).changes[0]?.firstAction?.index).toBe(0);
 });
+
+it.each(['orc', 'goblin_archer'] as const)('시장에서 %s는 인장 획득 뒤 동쪽 경비를 따라가지 않고 출발문으로 돌아온다', classId => {
+  const { summary } = run({ classId, scenarioId: 'practice_04', seed: 'unseen-859', policy: 'basic' }, getNodeContentPack());
+  expect(summary.stop).toBe('victory');
+});
