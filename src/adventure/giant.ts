@@ -4,7 +4,7 @@ import type { View } from './crypt.ts';
 type Box = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit?: boolean, local?: boolean) => void;
 
 /** 흉갑·팔·얼굴은 논리 몸체의 로컬 좌표다. 굽힌 팔은 회복 중에만 내려온다. */
-export function armor(box: Box, enemy: View['visibleEnemies'][number], now: number, reduced: boolean) {
+export function armor(box: Box, enemy: Pick<View['visibleEnemies'][number], 'phase' | 'impactAt' | 'strike' | 'recovering'>, now: number, reduced: boolean) {
   const dark = 0x252138, brass = 0xd69b52, plate = 0x51516c;
   const fire = enemy.phase === 3 ? 0x65fff4 : 0xff8434;
   function part(x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit = false) {
@@ -50,5 +50,16 @@ export function armor(box: Box, enemy: View['visibleEnemies'][number], now: numb
   if (enemy.phase === 3) {
     part(0, core.height, core.forward, core.radius * 1.7, core.radius * 1.7, .09, 0x1da8c1, true);
     part(0, core.height, core.forward + .05, .13, .13, .04, 0xfff8cc, true);
+  }
+}
+
+/** 먼 윤곽과 가까운 비행 몸체는 같은 날개를 쓴다. */
+export function wings(box: Box, time: number, reduced: boolean) {
+  const wing = reduced ? 0 : Math.sin(time / 110) * .13;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      box(side * (.31 + i * .12), .88 + i * (.06 + wing), -.1, .15, .37 - i * .08, .09, 0x3a3467, false, true);
+      box(side * (.31 + i * .12), 1.06 + i * (.02 + wing), -.1, .15, .06, .09, 0x7ce9fa, true, true);
+    }
   }
 }

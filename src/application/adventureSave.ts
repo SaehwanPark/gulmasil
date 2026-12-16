@@ -157,7 +157,8 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const time = clock.timeMs;
   const companies = parsed.data.rules >= 24 && fieldCompanies(game.scenarioId, parsed.data.rules);
   if (game.floors.some(f => f.enemies.some(e => e.stature && (parsed.data.rules < 25 || !companies ||
-    Boolean(e.flight) !== (e.stature === 'specter' || e.stature === 'gallery'))))) return undefined;
+    (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
+    (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
   if (game.floors.some(f => f.enemies.some(e => e.company && (!companies ||
     f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
   if (clock.bolts?.some(b => {

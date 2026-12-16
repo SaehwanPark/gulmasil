@@ -71,18 +71,22 @@ function wound(state: State, hp: number, phase = 1): State {
   return { ...state, game: { ...state.game, floors } };
 }
 
-it.each([[233, 1, 0], [232, 2, 3], [121, 2, 3], [120, 3, 3]] as const)(
-  '첫 단계에서 HP %i에 8피해를 주면 %i단계로 넘어가고 증원은 %i명이다', (hp, phase, count) => {
+it.each([[225, 1, 0], [224, 2, 3], [113, 2, 3], [112, 3, 3], [0, undefined, 0]] as const)(
+  '한 번의 큰 타격으로 HP %i가 남으면 단계 %s, 증원 %i명이다', (hp, phase, count) => {
     const s = play(start('10', 'goblin_archer'), steer(0, 0), steer(650, null), aim(650));
-    const wave = play(wound(s, hp), ...swing(650));
+    // 최대 HP에서 한 화살이 두 경계를 넘거나 즉사시킬 수 있도록 첫 공격력만 올린다.
+    const player = { ...s.game.player, attack: s.game.player.attack + (320 - hp - 8) };
+    const hit = play({ ...s, game: { ...s.game, player } }, ...swing(650));
+    const wave = { ...hit, game: { ...hit.game, player: { ...hit.game.player, attack: s.game.player.attack } } };
     const adds = (state: State) => getCurrentFloorState(state.game).enemies.filter(e => e.isSummoned);
+    expect(view(wave).visibleBoss?.hp ?? 0).toBe(hp);
     expect(view(wave).visibleBoss?.phase).toBe(phase);
     expect(adds(wave)).toHaveLength(count);
     expect(adds(wave).every(e => e.xpValue === 0)).toBe(true);
     const next = (state: State) => play(state, ...swing(1450), advance(2600));
     const later = next(wave);
     expect(next(restore(wave))).toEqual(later);
-    expect(adds(later)).toHaveLength(3);
+    expect(adds(later)).toHaveLength(hp ? 3 : 0);
   });
 
 it('핵은 같은 몸체보다 큰 피해를 주며 처치 시 증원과 예고가 사라져도 회수와 탈출은 남는다', () => {

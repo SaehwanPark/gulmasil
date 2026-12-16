@@ -38,6 +38,7 @@
   .crypt :is(aside,header,button) { padding: .3rem; }
 }
 .crypt .reticle-info { position: absolute; top: 25%; left: 50%; transform: translateX(-50%); text-align: center; padding: .2rem .8rem; color: #ffe39c; background: #181421ed; pointer-events: none; border-inline: 2px solid #b59662; }
+.crypt .reticle-info.under { top: 56%; }
 .crypt .combat-target { color: #fff4e0; }
 .crypt .reticle-info progress { display: block; width: 100%; min-width: 5rem; height: 5px; accent-color: #ffc466; }
 .crypt footer button.quick:enabled:not(:hover,:focus-visible) { background: linear-gradient(#423343f5,#191421fa); border-bottom: 3px solid #e7b65c; color: #fff2ce; }

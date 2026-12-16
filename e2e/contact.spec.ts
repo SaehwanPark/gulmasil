@@ -49,19 +49,16 @@ test('무음 회랑에서 수평 사격 후 위로 조준하고 지면으로 돌
   await page.mouse.up();
   await expect(page.locator('footer p')).toContainText('빗나감');
   await expect(page.locator('.elites')).toContainText('↑ 급강하 망령 · 공중 ↑');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowUp');
   for (let i = 0; i < 3; i++) await page.clock.fastForward(300);
   await page.mouse.down();
   await page.mouse.up();
   await expect(page.locator('.boss')).toContainText('128/136');
   await expect(page.locator('footer p')).toContainText('8 피해');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
-  await page.keyboard.down('w');
-  await page.clock.fastForward(350);
-  await page.clock.fastForward(350);
-  await page.keyboard.up('w');
-  await page.clock.fastForward(250);
-  await page.clock.fastForward(250);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
+  // 제자리에 있어도 망령이 기둥 사이로 접근한다.
+  await page.clock.fastForward(300);
+  await page.clock.fastForward(300);
   await expect(page.locator('.warning')).toHaveText(/위험.*급강하.*반격.*0\.9초/);
   await page.keyboard.down('s');
   await page.clock.fastForward(300);

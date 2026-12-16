@@ -2,6 +2,7 @@ import type { SceneryCell } from '../application/scenery.ts';
 import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
+import { size } from '../engine/stature.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
@@ -10,7 +11,7 @@ import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
-import { armor } from './giant.ts';
+import { armor, wings } from './giant.ts';
 import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
 import { enemyScale, eyeHeight } from '../application/projectile.ts';
@@ -357,6 +358,18 @@ export function createCrypt(canvas: HTMLCanvasElement) {
       const { x, y: z } = outline.pos;
       const h = outline.foot - groundHeight(ground, outline.pos);
       const s = outline.scale;
+      if (s >= size.gallery) {
+        // 공개된 윤곽 크기만으로 멀리 있는 어깨와 투구를 그린다. HP·단계·공격 예고는 없다.
+        actor.position.set(x, outline.foot, z);
+        actor.scale.setScalar(s);
+        actor.rotation.set(0, Math.atan2(view.position.x - x, view.position.y - z), 0);
+        actor.updateMatrix();
+        if (s === size.gallery) {
+          wings(box, time, mix.level <= .35);
+          creature(box, 'spirit');
+        } else armor(box, { phase: 1 }, time, true);
+        continue;
+      }
       box(x, h + 1.12 * s, z, .34 * s, .34 * s, .34 * s, 0x91a361);
       box(x, h + .67 * s, z, .47 * s, .6 * s, .38 * s, 0x754343);
       for (const side of [-1, 1]) box(x + side * .12 * s, h + .2 * s, z, .16 * s, .4 * s, .21 * s, 0x473438);
@@ -426,15 +439,7 @@ export function createCrypt(canvas: HTMLCanvasElement) {
         armor(box, enemy, time, mix.level <= .35);
         continue;
       }
-      if (enemy.stature && enemy.lift) {
-        const wing = mix.level <= .35 ? 0 : Math.sin(time / 110) * .13;
-        for (const side of [-1, 1]) {
-          for (let i = 0; i < 3; i++) {
-            box(side * (.31 + i * .12), .88 + i * (.06 + wing), -.1, .15, .37 - i * .08, .09, 0x3a3467, false, true);
-            box(side * (.31 + i * .12), 1.06 + i * (.02 + wing), -.1, .15, .06, .09, 0x7ce9fa, true, true);
-          }
-        }
-      }
+      if (enemy.stature && enemy.lift) wings(box, time, mix.level <= .35);
       ornaments(box, enemy, mix.level <= 0.35 ? 0 : time, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
       if (area?.targets.includes(enemy.id)) box(x, Math.min(1.73, 1.42 * scale), y, 0.18, 0.1, 0.18, 0xffcd4f, true);
       if (creature(box, enemy.silhouette, thrust, swing)) continue;

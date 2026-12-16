@@ -171,7 +171,11 @@ function entryGaze(game: GameState, first: boolean) {
   const floor = getCurrentFloorState(game);
   const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
   const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
-  return { yaw, pitch: floor.map.ground && floor.isHub ? .09 : -.11 };
+  // 첫 시선에는 수호자의 윤곽만 담는다. 이름과 단계는 실제로 관찰할 때 공개한다.
+  const keeper = floor.gateBossId && floor.enemies.find(e => e.id === floor.gateBossId)?.stature;
+  const pitch = keeper === 'heart' ? .28 : keeper === 'shrine' ? .11 : keeper === 'gallery' ? .41
+    : floor.map.ground && floor.isHub ? .09 : -.11;
+  return { yaw, pitch };
 }
 
 export function createExperimentalClock(game: GameState, rules: ExperimentalClockState['rules'] = 25): ExperimentalClockState {
@@ -350,8 +354,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const keep = visibleKeep(state);
   const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(observation.ground, origin) : 0);
   const seen = observation.visibleEnemies.filter(enemy => {
-    const tile = cell(enemyCenter(state, enemy));
-    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, enemyCenter(state, enemy), eye, 1.29 * (enemy.stature ? enemyScale(enemy) : 1) + liftOf(state, enemy));
+    const pos = enemyCenter(state, enemy);
+    const tile = cell(pos);
+    const height = 1.29 * (enemy.stature ? enemyScale(enemy) : 1) + liftOf(state, enemy);
+    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, pos, eye, height);
   });
   const known = new Set(seen.map(e => e.id));
   const guardian = seen.find(e => e.stature && e.stature !== 'specter');
@@ -1268,7 +1274,8 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
   const path = findPath(actor.pos, goal, floor.map.width, floor.map.height, point => {
     const tile = floor.map.tiles[point.y]?.[point.x];
     return Boolean(tile && tile !== 'wall' && !occupied.some(other => sameCoord(other.pos, point)));
-  }, floor.map.ground ? (from, to) => Boolean(waypoint(state.game, from, to, lift)) : undefined);
+  }, floor.map.ground ? (from, to) => Boolean(waypoint(state.game, from, to, lift)) &&
+    flyThrough(state, actor, from, to, lift, lift) : undefined);
   const player = playerCenter(state);
   const bodies = [player, ...occupied.map(other => enemyCenter(state, other))];
   const clear = (to: GameState['player']['pos']) => {
@@ -1280,7 +1287,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
   const to = path?.[0];
   if (to && clear(to)) return to;
   // 같은 인접 칸이라도 중심이 벽 쪽에 치우치면 거리가 길다. 실제로 가까워지는 옆 칸을 찾는다.
-  if (!visible || !to || !sameCoord(to, state.game.player.pos)) return undefined;
+  if (!visible || (to ? !sameCoord(to, state.game.player.pos) : !actor.stature || !actor.flight)) return undefined;
   const distance = (point: GameState['player']['pos']) => Math.hypot(player.x - point.x, player.y - point.y);
   if (distance(actor.pos) <= arcs.sword.reach + bodyRadius) return undefined;
   return DIRECTIONS.map(dir => offsetCoord(actor.pos, dir))
