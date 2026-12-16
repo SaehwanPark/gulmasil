@@ -101,7 +101,7 @@ Back away from slams, sidestep arrows and leave the marked circle before it erup
 
 Track a flying wraith above the direction arrow, or leave the marked circle and strike after it lands. Back away from the Abyss Guardian’s sweep and sidestep its slam and fissures. In the last phase, hit the glowing core or counter with the orc’s mace while the arms are lowered for double damage.
 
-At the gate, line up the scouts or take the western detour. Walk up or down the central market ramp. Beyond the guardians, look west of the north exit on floor 7 for a weapon and east on floor 8 for armor. Each opposite wing has a healing potion. You can skip the gear and still level up and recover on entry to floors 2, 5, 7 and 10. Both fortress switches widen the return paths.
+At the gate, line up the scouts or take the western detour. Walk up or down the central market ramp. Beyond the guardians, look west of the north exit on floor 7 for a weapon and east on floor 8 for armor. Each opposite wing has a healing potion. You can skip the gear and still level up and recover on entry to floors 2, 5, 7 and 10. Activate both fortress switches to open the side passages and raise the central stairs. Approach the stairs from the north and climb toward the entrance.
 
 Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 
