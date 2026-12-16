@@ -251,6 +251,20 @@ function escapePrison(start: ExperimentalClockState) {
   return restore(interact(door, 'descend'));
 }
 
+it.each(['field-1', 'field-2'])('%s 광산의 손잡이는 북문만, 결정은 걸어서 왕복할 지름길도 연다', seed => {
+  const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_05', 'orc'), pack);
+  const { x, y } = start.game.player.pos;
+  for (const blast of [false, true]) {
+    const lane = blast ? 9 : 4;
+    const ready = clearPath(walk(start, { x: lane, y: 19 }), [lane, 12]);
+    const open = restore(useDevice(ready, blast ? 'mine_crystal' : 'mine_winch'));
+    expect(open.game.floors[0]?.map.tiles[y - 11]?.[x - 3]).toBe(blast ? 'floor' : 'wall');
+    const road = blast ? clearPath(open, [9, 8], [4, 8], [9, 8]) : open;
+    const exit = clearPath(road, [lane, 5], [9, 5], [9, 2]);
+    expect(interact(exit, 'use_exit').game.status).toBe('victory');
+  }
+});
+
 function crossMine(start: ExperimentalClockState, crystal: boolean) {
   const x = crystal ? 9 : 4;
   const lever = walk(walk(start, { x, y: 19 }), { x, y: 12 });

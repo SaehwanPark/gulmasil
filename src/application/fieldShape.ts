@@ -7,6 +7,7 @@ export const profiles = {
   court: { since: 30, posts: 5, high: [3, 6] },
   prison: { since: 33, posts: 4, high: [5, 7] },
   market: { since: 32, posts: 4, high: [3, 8] },
+  mine: { since: 33, posts: 3, high: [5, 8] },
 } as const;
 export type District = keyof typeof profiles;
 
@@ -26,6 +27,10 @@ export function outskirts(course: District, x: number, y: number): Surface {
   const rise = Math.max(0, Math.abs(x - 9) - 9) / 4;
   if (course === 'bridge') return flat(Math.max(0, Math.min(2, (13 - y) / 4, rise)));
   if (course === 'prison') return { ...flat(0), ceiling: 4 };
+  if (course === 'mine') {
+    const depth = Math.max(0, Math.min(1.25, (15 - y) / 4, rise));
+    return { ...flat(-depth), ceiling: 4 };
+  }
   // 지붕과 노점 사이로 낮은 골목이 흐른다. 두 끝에서는 다시 평지로 합류한다.
   return flat(-Math.max(0, Math.min(.75, (15 - y) / 4, (y + 4) / 4, rise)));
 }
@@ -35,6 +40,11 @@ export function passages(course: District, center: Coord, top: number, entrance:
   const vaults: Vault[] = [];
   const court = course === 'court';
   const radius = court ? 12 : 9, span = court ? 20 : 15;
+  if (course === 'mine') {
+    // 폭파 전에는 바위가 남아 있다. 폭파 후 서쪽 평지에서 -0.75 운반로까지 양방향으로 걷는다.
+    pave(center.x - 3, top + 8, 'wall', { ...flat(-.25), ceiling: 4 });
+    pave(center.x - 2, top + 8, 'floor', { ...flat(-.5), ceiling: 4 });
+  }
   for (const side of [-1, 1]) {
     const [min, max] = profiles[course].high;
     const high = roll(min, max);
@@ -52,6 +62,11 @@ export function passages(course: District, center: Coord, top: number, entrance:
       pave(axis(3), top + roll(14, 15));
       const passage = roll(11, 13);
       for (let d = radius; d <= span; d++) pave(axis(d), top + passage);
+    }
+    if (course === 'mine') {
+      // 화염을 통과해 짧게 건너거나 한 칸 옆 선로로 우회할 수 있다.
+      const fire = top + roll(1, 4);
+      for (let i = 0; i < 3; i++) pave(axis(span), fire + i, 'fire_trap');
     }
     if (course === 'market') {
       // 좌판 안쪽의 시야 차폐를 보존해야 첫 교전과 옆 골목의 사수가 분리된다.
