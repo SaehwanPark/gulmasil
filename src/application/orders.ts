@@ -23,7 +23,7 @@ export function officer(state: ExperimentalClockState, actor: Actor) {
   if (!leader || distance(leader.pos, actor.pos) > 6 || !clearPath(map.tiles, actor.pos, leader.pos) ||
     state.rules >= 27 && !exposed(map.ground, actor.pos, leader.pos)) return;
   const phase = orderPhase(state.enemies.find(e => e.id === leader.id), state.timeMs);
-  if (phase && phase !== '재정비') return { id: leader.id, phase };
+  if (phase && phase !== '재정비') return { id: leader.id, phase } as const;
 }
 
 /** 선두는 계속 추격한다. 둘째부터는 즉시 걸어갈 수 있고 시야가 열리는 옆 칸만 쓴다. */
