@@ -1,0 +1,46 @@
+# 실행 도구와 재현 진입점
+
+[상위 안내](../README.md) · [프로젝트](../README.md)
+
+저장소 루트에서 실행한다. 게임 명령은 [애플리케이션 세션](../src/application/README.md)에 보낸다. 플레이어 관찰을 쓰는 정책, 경로를 제공한 진단, 실행 뒤 내부 상태 집계를 구분한다. [시나리오 감사](../docs/audit/scenario-coverage.md)와 [지옥 마실 실험 절차](../docs/hell-stroll/EXPERIMENTS.md)에 재현 조건이 있다.
+
+- [stroll](stroll/README.md) — 전장별 정책·경로·계측을 구현한다.
+- `node --import tsx tools/scenarioAudit.ts`는 모험 18종의 복원과 완주를 검사한다.
+- `node --import tsx tools/strollReplay.ts hell_stroll orc bonus route-1 clear`는 보상 경유 전편을 재생한다.
+
+## 명령과 정책
+
+- [cli.ts](cli.ts) — npm run cli로 받은 클래식 행동을 파싱하고 세션의 결과를 출력한다.
+- [virtual-clock.ts](virtual-clock.ts) — npm run experiment:clock에서 모험 입력과 시각·저장을 읽고 공개 관찰을 출력한다.
+- [mcp-server.ts](mcp-server.ts) — npm run mcp로 두 모드의 세션·명령·저장·사건 조회를 stdio에 제공한다.
+- [player-ascii-map.ts](player-ascii-map.ts) — 플레이어에게 알려진 지도만 문자 격자로 표현한다.
+- [playtest.ts](playtest.ts) — npm run playtest에서 클래식 정책의 행동을 고르고 진행·보상 결과를 집계한다.
+- [clock-audit.ts](clock-audit.ts) — npm run audit:clock에서 모험 정책·시드·지연·규칙별 입력과 결과를 기록한다.
+- [clockPolicy.ts](clockPolicy.ts) — 공개 관찰에서 고른 행동을 조준·이동·관리 명령으로 바꿔 모험을 실행한다.
+
+## 계약과 캠페인 비교
+
+- [check-agents.ts](check-agents.ts) — 저장소 스킬 등록과 지침의 로컬 참조·npm 실행 예시를 검사한다.
+- [check-quality.ts](check-quality.ts) — TypeScript 프로그램에서 품질 규범 위반 후보를 찾아 기준표와 대조한다.
+- [classic-enemy-trace.ts](classic-enemy-trace.ts) — 클래식 정책의 결정별 상태·관찰을 기록해 버전 간 차이를 추적한다.
+- [scenarioAudit.ts](scenarioAudit.ts) — 정식 모험별 입력·브라우저 저장과 공개 세션 재생의 종료 결과를 대조한다.
+- [loot-qa.ts](loot-qa.ts) — 보상 가중치와 기준 콘텐츠를 바꿔 캠페인별 장비 결과를 집계한다.
+- [expeditionAudit.ts](expeditionAudit.ts) — 폭풍 성채의 능선과 골짜기를 통과하며 교전·퇴각과 입력을 기록한다.
+- [marchAudit.ts](marchAudit.ts) — 영지 경로의 결과를 계측하고 MCP 재생과 저장 복원을 대조한다.
+- [marchRoute.ts](marchRoute.ts) — 첫 봉인과 북부 경로를 지정해 영지의 이동·교전·탈출 입력을 만든다.
+- [surveyRoute.ts](surveyRoute.ts) — 미리 아는 경로에서 측량도·주민 정보와 관문 방문 순서를 비교한다.
+
+## 지옥 마실 실행기
+
+- [strollAudit.ts](strollAudit.ts) — 마지막 전장의 이동·회피 정책별 노출과 사격·생존을 비교한다.
+- [strollBalance.ts](strollBalance.ts) — 전편·연습의 종족과 경로별 시간·장비·피해·처치를 요약한다.
+- [strollBrowser.ts](strollBrowser.ts) — 지정한 서버의 Chromium 초기 진입과 이동 중 렌더링 시간을 측정한다.
+- [strollCompare.ts](strollCompare.ts) — 실행 계획과 기준 결과를 읽어 같은 조건의 쌍과 최초 분기를 비교한다.
+- [strollFields.ts](strollFields.ts) — 여러 시드의 전장 배치와 보급·지형·보행 경로의 차이를 집계한다.
+- [strollHistory.ts](strollHistory.ts) — 구 버전의 전편 저장·입력을 내보내거나 현행 엔진과 재생 결과를 대조한다.
+- [strollPlayer.ts](strollPlayer.ts) — 검증한 전장·종족·정책·시드로 단일 제약 정책을 실행한다.
+- [strollReplay.ts](strollReplay.ts) — 입력을 CLI와 MCP로 재생해 공개 관찰·사건과 전편 전환별 복원을 확인한다.
+- [strollRoute.ts](strollRoute.ts) — 경로별 전편·연습 실행의 요약·입력 또는 사후 전투 분석을 출력한다.
+- [strollSorties.ts](strollSorties.ts) — 보관소 진입과 복귀로를 바꿔 경비 접촉과 이동 결과를 비교한다.
+- [strollVault.ts](strollVault.ts) — 중정의 다락에 접근하는 여러 경로에서 장비 회수와 귀환을 확인한다.
+- [strollWatch.ts](strollWatch.ts) — 고정 입력을 다시 실행해 발견·추격·수색과 실제 이탈 시간을 구분한다.
