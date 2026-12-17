@@ -310,6 +310,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <b>{tr('G U L M A S I L · 3D 모험')}</b>
         <h1>{localText(view.zoneName ?? biome)}</h1>
         {!hud.fixture && <StoryPanel scenario={scenario} view={view} reading={reading}>
+          {scenario === 'hell_stroll' && view.jumpEnabled && <small>
+            {message(lang, '{0} 점프 · 높은 턱은 {1}로 전진하며 점프 키를 길게 누르세요.',
+              hud.settings.jump.replace(/^Key/, ''), key('KeyW'))}
+            {hud.fieldSigns && <><br/>{message(lang, '{0} 큰 지도 · {1} 장치와 출구 · {2} 정지',
+              key('KeyM'), key('KeyE'), key('KeyP'))}</>}
+          </small>}
           {intro && <small>
             {message(lang, '{0} 이동 · {1} 공격 · {2} 줍기와 계단',
               key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), key(primary ?? 'KeyF'), key('KeyE'))}<br/>

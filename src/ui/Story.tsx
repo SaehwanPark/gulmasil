@@ -9,7 +9,7 @@ import { sceneLine } from '../i18n/scenes.ts';
 import { readBook } from '../platform/chronicle.ts';
 
 const lang = inEnglish ? 'en' : 'ko';
-const headings = { opening: '의뢰', area: '여정', finding: '발견', return: '귀환', ending: '결말' } as const;
+const headings = { opening: '의뢰', area: '여정', bell: '진격의 종', finding: '발견', return: '귀환', ending: '결말' } as const;
 
 /** 새로 발견한 장면만 자동으로 펼친다. 직접 정한 펼침·생략은 이번 원정에만 적용한다. */
 export function useReading(mode: Mode) {

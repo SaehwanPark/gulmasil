@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { itinerary, parseChronicle, recordVisit, type Chronicle } from '../src/application/chronicle.ts';
+import { itinerary, parseChronicle, recordVisit, sceneAt, type Chronicle } from '../src/application/chronicle.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { sceneLine } from '../src/i18n/scenes.ts';
 
@@ -30,6 +30,7 @@ it('잘못된 연대기 직업·화·장소와 모드 밖 기록은 거부한다
   for (const data of [
     null, { ...blank, lastClass: 'unknown' }, { ...blank, victories: [['deep_campaign', 'orc']] },
     { ...blank, victories: [['hell_stroll', 'warrior']] }, { ...blank, victories: [['practice_01', 'warrior']] },
+    { ...blank, discoveries: [['deep_campaign', 'bell', '']] },
     { ...blank, discoveries: [['deep_campaign', 'area', '13']] },
     { ...blank, discoveries: [['forgotten_kingdom', 'area', 'sc_hub']] },
   ]) expect(parseChronicle(data, pack, 'classic')).toBeUndefined();
@@ -149,4 +150,37 @@ it('일곱 군주의 사연은 선택한 성채에서만 열리고 네 인장 �
         expectTranslated(book);
       }
     }
+  });
+
+it('열 전장 중 종탑에서만 진격의 종이 울리고 회수 뒤 사망해도 실제 탈출 전에는 결말이 없다',
+  /** 전장마다 같은 상호작용 표시를 쓰는 장치와 마력원을 구분한다. */
+  () => {
+    const id = 'hell_stroll';
+    const total = pack.scenarios.get(id)?.totalFloors;
+    if (!total) throw new Error('지옥 마실 누락');
+    const view = { ...win, classId: 'warrior', status: 'playing', relicCollected: false } as const;
+    let book = blank;
+    for (let currentFloor = 1; currentFloor <= total; currentFloor++) {
+      const arrival = { ...view, currentFloor, gateSealed: currentFloor === total };
+      book = recordVisit(book, pack, 'adventure', id, arrival);
+      expect(book.discoveries).toContainEqual([id, 'area', String(currentFloor)]);
+      if (currentFloor >= total) break;
+      const used = { ...arrival, relicCollected: true };
+      expect(sceneAt(pack, id, used)[1]).toBe(currentFloor === 2 ? 'bell' : 'area');
+      book = recordVisit(book, pack, 'adventure', id, used);
+    }
+    expect(book.discoveries).not.toContainEqual([id, 'finding', '']);
+    book = recordVisit(book, pack, 'adventure', id, view);
+    expect(book.discoveries).toContainEqual([id, 'finding', '']);
+    expect(book.discoveries).not.toContainEqual([id, 'return', '']);
+    const carried = { ...view, relicCollected: true };
+    book = recordVisit(book, pack, 'adventure', id, carried);
+    const fallen = recordVisit(book, pack, 'adventure', id, { ...carried, status: 'defeat' });
+    expect(fallen.discoveries).toContainEqual([id, 'return', '']);
+    expect(fallen.discoveries).not.toContainEqual([id, 'ending', '']);
+    expect(fallen.victories).toEqual([]);
+    const escaped = recordVisit(fallen, pack, 'adventure', id, { ...carried, status: 'victory' });
+    expect(escaped.discoveries).toContainEqual([id, 'ending', '']);
+    expect(parseChronicle(escaped, pack, 'adventure')).toEqual(escaped);
+    expectTranslated(escaped);
   });
