@@ -9,7 +9,7 @@ export interface Sample {
 }
 
 /** 같은 WebGL 문맥에 관찰을 바꿔 넣는다. 픽셀 읽기는 시간 표본에서 제외한다. */
-export async function measure(closed: Sample, open: Sample, storm: Sample) {
+export async function measure(closed: Sample, open: Sample, storm: Sample, battle: readonly Sample[]) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'width:100vw;height:100vh;display:block';
   document.body.replaceChildren(canvas);
@@ -94,6 +94,24 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
         intervals.sort(/** 중앙값과 상위 지연을 읽기 위해 프레임 간격을 오름차순으로 정렬한다. */ (a, b) => a - b);
         timings.push({ fov, action, median: intervals[9], p95: intervals[18], max: intervals[19] });
       }
+    }
+    // 배치와 관점은 같고 광장에 적과 예고가 있는지만 다르다. 시간 표본에는 화면 읽기를 끼우지 않는다.
+    scene.setFov(72);
+    const empty = battle.map(({ view, floor }) => {
+      const { fire: _fire, ...rest } = view;
+      return { floor, view: { ...rest, visibleEnemies: rest.visibleEnemies.filter(e => !e.wyvern) } };
+    });
+    for (const [action, frames] of [['empty', empty], ['wyvern', battle]] as const) {
+      const intervals = [];
+      let last = await frame();
+      for (const [i, sample] of frames.entries()) {
+        draw(sample, last);
+        const now = await frame();
+        if (i >= 4) intervals.push(now - last);
+        last = now;
+      }
+      intervals.sort((a, b) => a - b);
+      timings.push({ fov: 72, action, median: intervals[19], p95: intervals[37], max: intervals[39] });
     }
     return { changed, restored, lamps, timings };
   } finally {

@@ -1,3 +1,5 @@
+import { approach, firstRise } from '../tools/stroll/wyvern.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'vite';
 import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
@@ -60,11 +62,19 @@ test('원경의 문 전환과 폭풍 고개 후퇴·회전을 같은 렌더러�
     expect(closed.view.tiles).toEqual(open.view.tiles);
     const start = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack);
     const storm = sample(visit(start, 'sc_storm_1'));
+    const entry = replayClock(start, approach, pack);
+    if (!entry.ok) throw new Error(entry.reason);
+    const battle = Array.from({ length: 44 }, (_, i) => {
+      const frame = replayClock(entry.state, [{ command: 'advance', at: firstRise + i * 75 }], pack);
+      if (!frame.ok) throw new Error(frame.reason);
+      return sample(frame.state);
+    });
+    expect(battle.some(frame => frame.view.fire?.live)).toBe(true);
     await installRenderer(page);
     const report = await page.evaluate(
       /** 같은 페이지 문맥에서 두 복도와 폭풍 고개의 측정값을 수집한다. */
-      ({ closed, open, storm }) => distanceProbe.measure(closed, open, storm),
-      { closed, open, storm });
+      ({ closed, open, storm, battle }) => distanceProbe.measure(closed, open, storm, battle),
+      { closed, open, storm, battle });
     console.log('원경 프레임 ms', process.platform, browser.version(), JSON.stringify(report.timings));
     expect(report.lamps).toEqual(Array.from({ length: 2 },
       /** 두 바이옴 각각 네 조건에서 등불이 보여야 한다. */

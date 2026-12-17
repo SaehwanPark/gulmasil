@@ -14,6 +14,7 @@ import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
+import { breath, jet, wyvern } from './wyvern.ts';
 import { armor, wings, wingBody } from './giant.ts';
 import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
@@ -183,6 +184,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       for (let i = 0; i < 6; i++) worldBox(bolt.pos.x - Math.sin(bolt.yaw) * i * .08, bolt.height,
         bolt.pos.y + Math.cos(bolt.yaw) * i * .08, .09, .09, .09, i ? 0xff9630 : 0xffffff, true);
     }
+    if (view.fire) breath(box, view.fire, now, mix.level <= .35);
     for (const web of view.webs ?? []) {
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4;
@@ -403,6 +405,14 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const { x, y: z } = outline.pos;
       const h = outline.foot - groundHeight(ground, outline.pos);
       const s = outline.scale;
+      if (outline.form === 'wyvern') {
+        actor.position.set(x, outline.foot, z);
+        actor.scale.setScalar(1);
+        actor.rotation.set(0, Math.PI - (outline.facing ?? Math.PI), 0);
+        actor.updateMatrix();
+        wyvern(box, undefined, h, now, mix.level <= .35);
+        continue;
+      }
       if (outline.form === 'hound') {
         box(x, h + .38, z, .48, .34, .65, 0x78432e);
         box(x, h + .53, z, .31, .25, .39, 0x4f3032);
@@ -433,7 +443,9 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const proximity = Math.hypot(enemy.pos.x - view.position.x, enemy.pos.y - view.position.y);
       // 비좁은 길의 반 칸 접촉에서도 뒤쪽 경고와 바닥이 보이도록 한다.
       const edge = proximity - .25 * enemyScale(enemy);
-      const opacity = enemy.rank || enemy.stature ? Math.min(reaction.opacity, Math.max(.32, (edge - .1) * 2)) : reaction.opacity;
+      // 비룡이 회전하며 목으로 가린 양옆과 잔불도 볼 수 있게 흉곽에 근접할수록 옅어진다.
+      const opacity = enemy.wyvern ? Math.min(reaction.opacity, Math.max(.3, (proximity - .96) * .75))
+        : enemy.rank || enemy.stature ? Math.min(reaction.opacity, Math.max(.32, (edge - .1) * 2)) : reaction.opacity;
       fade = undefined;
       if (opacity < 1) {
         fade = fades[fading] ?? makeFade();
@@ -501,6 +513,12 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         actor.rotation.z = .18;
       } else if (enemy.poise === 'braced') actor.rotation.x = .11;
       actor.updateMatrix();
+      if (enemy.wyvern) {
+        box(x, .009, y, 1.57, .009, 1.27, 0x342337);
+        wyvern(box, enemy.wyvern, enemy.lift ?? 0, now, mix.level <= .35);
+        if (view.fire?.live && enemy.wyvern.phase === 'land' && enemy.wyvern.progress < .48) jet(box, view.fire, enemy);
+        continue;
+      }
       if (enemy.form && enemy.flight) {
         wingBody(box, enemy, time, mix.level <= .35, view.visibleTelegraphs.some(t =>
           t.actorId === enemy.id && t.earliestImpactAt !== null && t.earliestImpactAt - now <= 800));

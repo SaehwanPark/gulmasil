@@ -48,7 +48,7 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
   // 공중 망령은 바닥 칸을 예약하지 않는다. 강하 중 몸체는 applyMotion이, 착지 점유는 landingSite가 검사한다.
   return !floor.enemies.some(
     /** 사망자와 공중 급강하 대기 개체를 빼고 몸체 간격을 검사한다. */
-    e => e.hp > 0 && !(e.stature && e.flight === 'dive' && !e.cooldowns.telegraph) &&
+    e => e.hp > 0 && e.form !== 'wyvern' && !(e.stature && e.flight === 'dive' && !e.cooldowns.telegraph) &&
     (sameCoord(e.pos, center) ||
     Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < separation(e.stature, e.form)));
 }

@@ -1,3 +1,4 @@
+import { addRoost } from './roost.ts';
 import { placePatrol, patrolAt } from './mixedFields.ts';
 import { journal } from './journal.ts';
 import { placeRooms } from './rooms.ts';
@@ -144,7 +145,8 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
       const flight = e === first ? 'dive' as const : 'hover' as const;
       return { ...e, flight, name: (e === first ? '급강하 ' : '부유 ') + e.name };
     }) } : field;
-  const next = rules >= 44 ? placePatrol(guarded, content, node.adventurePatrol) : guarded;
+  const mixed = rules >= 44 ? placePatrol(guarded, content, node.adventurePatrol) : guarded;
+  const next = rules >= 45 && node.adventureRoost ? addRoost(mixed, content, node.adventureRoost) : mixed;
   const player = { ...game.player, pos: next.map.startPos };
   const visible = computeFov(next.map, player.pos, player.fovRadius);
   return { ...game, player, visible, floors: game.floors.map(

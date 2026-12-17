@@ -52,7 +52,13 @@ export function ThreatHud({ view, facing, fieldSigns, sightings, phase, paused }
         e.lift ? e.lift > 1.3 ? tr('공중 ↑ 위를 보세요') : tr('공중') : e.form ? tr('지상') : tr('착지 회복')}
       {view.meleeTargets.includes(e.id) ? ' · ' + tr('근접 가능') : !phase && !paused && ' · ' + tr('근접 불가')}
     </div>)}
-    {view.visibleEnemies.map(e => e.form && !e.flight && e.recovering &&
+    {view.visibleEnemies.map(e => e.wyvern &&
+      <div key={'wyvern-' + e.id}>
+        {relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {e.hp}/{e.maxHp} · {
+          e.recovering ? tr('반격 기회') : e.wyvern.phase === 'rise' ? tr('이륙') : e.wyvern.phase === 'glide' ? tr('활공') :
+          e.wyvern.phase === 'land' ? tr('착지 중') : e.wyvern.phase === 'turn' ? tr('방향 전환') : tr('지상')}
+      </div>)}
+    {view.visibleEnemies.map(e => e.form && !e.flight && !e.wyvern && e.recovering &&
       <div key={'opening-' + e.id}>{relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {tr('· 반격 기회')}</div>)}
     {marked.map(/** 표식이 있는 정예 적의 이름과 특성만 표시한다. */ e => e.eliteTrait &&
       <div key={e.id}>✦ {localText(e.name)} · {localText(traits[e.eliteTrait].label)}</div>)}

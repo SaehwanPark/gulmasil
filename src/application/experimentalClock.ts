@@ -1,3 +1,5 @@
+import { tickFlames, type Flames } from './breath.ts';
+import { advanceWyvern, blocksWyvern, syncGlide, visibleFire, wyvernPose, wyvernView, type Wyvern } from './wyvern.ts';
 import { advanceTo, silk, webbed, type Web } from './web.ts';
 import { patrolAt } from './mixedFields.ts';
 import { introduce } from './encounterForms.ts';
@@ -84,6 +86,7 @@ const PLAYER_TICK_MS = 600;
 
 type Windup = { readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
+  readonly wyvern?: Wyvern | undefined;
   readonly staggerAt?: number | undefined;
   readonly recoveryYaw?: number | undefined;
   readonly lastStrike?: Strike | undefined;
@@ -152,6 +155,7 @@ export interface ExperimentalClockState {
   readonly gripEnabled?: boolean | undefined;
   readonly webs?: readonly Web[] | undefined;
   readonly bolts?: readonly Bolt[] | undefined;
+  readonly flames?: Flames | undefined;
   readonly pulse?: Pulse | undefined;
   readonly primaryHeld?: boolean | undefined;
   /** 마지막 즉발 사격의 공개 궤적. 회복 중 시선과 별개로 연출한다. */
@@ -338,6 +342,7 @@ function enemyProgress(state: ExperimentalClockState, step: EnemySchedule, actor
 
 /** 이동 진행률과 비행 높이에 맞춰 지금 판정할 몸체 중심을 구한다. */
 function enemyCenter(state: ExperimentalClockState, actor: GameState['player'], candidate?: EnemySchedule) {
+  if (actor.form === 'wyvern') return wyvernPose(state, actor).pos;
   const step = candidate?.id === actor.id ? candidate : state.enemies.find(
     /** 넘겨받은 일정이 다른 개체의 것이면 해당 적의 일정을 조회한다. */
     e => e.id === actor.id);
@@ -368,7 +373,8 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
     if (enemy.hp <= 0 || known.has(enemy.id)) return [];
     const pos = enemyCenter(state, enemy);
     const foot = groundHeight(floor.map.ground, pos) + liftOf(state, enemy);
-    const outline = { pos, foot, ...(enemy.form && { form: enemy.form }), scale: enemyScale(enemy) };
+    const outline = { pos, foot, ...(enemy.form && { form: enemy.form }), scale: enemyScale(enemy),
+      ...(enemy.form === 'wyvern' && { facing: wyvernPose(state, enemy).yaw }) };
     const samples = visibleSamples(floor.map, origin, gaze, outline, state.air?.foot);
     return samples.length ? [{ id: enemy.id, outline, samples }] : [];
   });
@@ -428,12 +434,16 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const origin = playerCenter(state);
   const bolts = visibleBolts(state, origin);
   const keep = visibleKeep(state);
-  const seen = observation.visibleEnemies.filter(enemy => visibleBody(state, enemy));
+  const floor = getCurrentFloorState(state.game);
+  const fire = visibleFire(state, origin);
+  // 활공 중에는 출발 칸 대신 현재 보이는 몸체로 식별한다.
+  const candidates = node?.adventureRoost ? floor.enemies.filter(enemy => enemy.hp > 0 &&
+    (enemy.form === 'wyvern' || observation.visibleEnemies.some(e => e.id === enemy.id))) : observation.visibleEnemies;
+  const seen = candidates.filter(enemy => visibleBody(state, enemy));
   const known = new Set(seen.map(/** 이미 식별한 적이 익명 윤곽으로도 보이지 않게 한다. */ e => e.id));
   const guardian = seen.find(/** 관찰한 특수 체형 중 망령을 제외한 수호자를 찾는다. */ e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
   const outlines = distant.map(/** 원경은 내부 ID를 빼고 윤곽만 남긴다. */ entry => entry.outline);
-  const floor = getCurrentFloorState(state.game);
   const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot,
     state.rules >= 18 ? distant.flatMap(/** 실제로 보이는 몸체 표본을 사선 계산에 제공한다. */ entry => entry.samples) : []) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
@@ -442,7 +452,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       if (!observation.ground) return directionBetween(state.game.player.pos, enemy.pos) !== null;
       const pos = enemyCenter(state, enemy);
       const yaw = Math.atan2(pos.x - origin.x, origin.y - pos.y);
-      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, form: enemy.form, stature: enemy.stature, lift: liftOf(state, enemy) }], observation.ground, state.air?.foot).length;
+      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, form: enemy.form,
+        ...(enemy.form === 'wyvern' && { facing: wyvernPose(state, enemy).yaw }), stature: enemy.stature, lift: liftOf(state, enemy) }], observation.ground, state.air?.foot).length;
     }).map(/** 공개하고 조준 가능한 적만 근접 선택지에 넣는다. */ enemy => enemy.id)
     : [];
   const pending = state.pendingAction;
@@ -496,6 +507,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         ? { street: course } : {}),
       ...(state.webs && { webbed: webbed(state, origin), webs: state.webs.filter(w =>
         observation.visible[Math.round(w.pos.y)]?.[Math.round(w.pos.x)]) }),
+      ...(fire && { fire }),
       ...(bolts?.length && { bolts }),
       ...(state.pulse && { pulse: pulseView(state.pulse, origin) }),
       ...(scenario?.adventureCourse && { jumpEnabled: true }),
@@ -658,6 +670,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ...(state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
+          ...(enemy.form === 'wyvern' && wyvernView(state, enemy, schedule, origin)),
           ...(wingOf(enemy) && { lift: liftOf(state, enemy),
             flight: wingOf(enemy)?.attack === 'dive' ? 'dive' as const : 'hover' as const }),
           ...(enemy.flight && { flight: enemy.flight, lift: liftOf(state, enemy) }),
@@ -746,11 +759,12 @@ export function setExperimentalPaused(state: ExperimentalClockState, paused: boo
 }
 
 /** 이동 방향의 다음 칸에 생존 적이 있는지 본다. 거절에 사용할 때는 시야를 먼저 확인한다. */
-function occupied(state: GameState, dir: Direction): boolean {
-  const target = offsetCoord(state.player.pos, dir);
-  return getCurrentFloorState(state).enemies.some(
+function occupied(state: ExperimentalClockState, dir: Direction): boolean {
+  const target = offsetCoord(state.game.player.pos, dir);
+  return getCurrentFloorState(state.game).enemies.some(
     /** 사망한 적은 이동을 차단하지 않는다. */
-    (enemy) => enemy.hp > 0 && sameCoord(enemy.pos, target));
+    enemy => enemy.hp > 0 && (enemy.form === 'wyvern'
+      ? blocksWyvern(state, enemy, state.position ?? state.game.player.pos, target) : sameCoord(enemy.pos, target)));
 }
 
 /** 한 칸 이동의 적용 시각과 다음 준비 시각만 예약한다. 가시 적·장애물 또는 행동 불가 상태면 사유를 반환한다. */
@@ -764,7 +778,7 @@ export function submitExperimentalMove(
   const target = offsetCoord(state.game.player.pos, dir);
   const isVisible = Boolean(state.game.visible[target.y]?.[target.x]);
   if (state.air) return { ok: false, reason: 'unavailable' };
-  if (isVisible && occupied(state.game, dir)) return { ok: false, reason: 'blocked' };
+  if (isVisible && occupied(state, dir)) return { ok: false, reason: 'blocked' };
   if (state.rules >= 6) {
     if (isActorStunned(state.game.player, content)) return { ok: false, reason: 'cannot_rest_in_danger' };
     if (!waypoint(state.game, state.game.player.pos, target)) return { ok: false, reason: 'blocked_by_wall' };
@@ -1322,7 +1336,7 @@ function syncEnemySchedules(state: ExperimentalClockState, bell?: Coord): Experi
   return { ...state, enemies: state.rules >= 24 ? releaseOrders(state, schedules) : schedules };
 }
 
-type FrozenFloor = Pick<ExperimentalClockState, 'enemies' | 'enemyTimers' | 'respawnTickAt'> & {
+type FrozenFloor = Pick<ExperimentalClockState, 'enemies' | 'enemyTimers' | 'respawnTickAt' | 'flames'> & {
   readonly depth: number;
   readonly leftAt: number;
 };
@@ -1335,7 +1349,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   const frozen = [...state.frozen.filter(
     /** 이제 활성화할 층을 동결 목록에서 꺼낸다. */
     (floor) => floor.depth !== game.currentFloor), {
-    depth: state.game.currentFloor, leftAt: state.timeMs, enemies: state.enemies,
+    depth: state.game.currentFloor, leftAt: state.timeMs, enemies: state.enemies, flames: state.flames,
     enemyTimers: state.enemyTimers, respawnTickAt: state.respawnTickAt,
   }];
   const source = saved ?? createExperimentalClock(game, state.rules);
@@ -1351,6 +1365,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   return {
     ...state, game, frozen, webs: undefined, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined,
     ...(state.rules >= 15 && (floor.map.ground || opening) && { gaze: entryGaze(game, opening) }),
+    flames: source.flames && { ...source.flames, at: source.flames.at + elapsed },
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(/** 적 행동과 시야 상실·소리·경계 기억의 시각을 함께 옮긴다. */ entry => ({
       ...entry, at: entry.at + elapsed + grace,
@@ -1431,7 +1446,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   const directMelee = pending.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'melee';
   let dir: Direction | undefined;
   if (pending.kind === 'move') {
-    if (occupied(state.game, pending.dir)) return cleared;
+    if (occupied(state, pending.dir)) return cleared;
     if (state.rules >= 6) {
       const to = offsetCoord(state.game.player.pos, pending.dir);
       if (!waypoint(state.game, state.game.player.pos, to) || isActorStunned(state.game.player, content)) return cleared;
@@ -2021,6 +2036,7 @@ function touchingEnemy(state: ExperimentalClockState, enemies: readonly GameStat
   const walking = state.enemies.filter(/** 이동 시작점이 남아 있는 일정만 보간 대상으로 사용한다. */ e => e.from);
   return enemies.some(/** 살아 있는 적의 실제 위치와 높이를 고려해 이번 걸음이 몸체를 침범하는지 본다. */ enemy => {
     if (enemy.hp <= 0) return false;
+    if (enemy.form === 'wyvern') return blocksWyvern(state, enemy, from, to);
     const step = walking.find(/** 적 배열 순서가 달라도 해당 개체의 보행 시작점을 찾는다. */ e => e.id === enemy.id);
     const body = step || enemy.flight || wingOf(enemy) ? enemyCenter(state, enemy, step) : enemy.pos;
     const limit = separation(enemy.stature, enemy.form);
@@ -2128,6 +2144,7 @@ function nextEvent(state: ExperimentalClockState) {
   consider(state.pendingAction?.impactAt, 3);
   if (state.bolts) for (const bolt of state.bolts) consider(bolt.at, 4);
   consider(state.pulse?.at, 4);
+  consider(state.flames?.at, 4);
   for (const timer of state.enemyTimers) {
     consider(timer.regenAt, 1, timer.id);
     consider(timer.queenRegenAt, 1, timer.id);
@@ -2164,7 +2181,7 @@ export function advanceExperimentalClock(
     if (next.at > targetMs) break;
     const previousGame = state.game;
     const wasAirborne = state.air;
-    state = advanceTo(state, next.at);
+    state = syncGlide(advanceTo(state, next.at));
     const before = state;
     if (next.priority === -1) {
       state = sampleWatches(state);
@@ -2176,6 +2193,8 @@ export function advanceExperimentalClock(
       state = applyMotion(state, content);
     } else if (next.priority === 3) {
       state = applyPlayerImpact(state, content);
+    } else if (next.priority === 4 && state.flames?.at === next.at) {
+      state = tickFlames(state, state.flames, playerCenter(state), content);
     } else if (next.priority === 4 && !next.id) {
       state = state.bolts ? advanceBolts(state, playerCenter(state), content) : tickPulse(state, playerCenter(state), content);
     } else if (next.priority === 4) {
@@ -2194,20 +2213,24 @@ export function advanceExperimentalClock(
       const actor = getCurrentFloorState(state.game).enemies.find(
         /** 공격 예고가 고정된 개체인지 확인하기 위해 현재 층을 다시 읽는다. */
         enemy => enemy.id === next.id);
-      // 고정된 광역 예고를 소화하는 동안에는 다음 추격 목표를 갱신하지 않는다.
-      const memory = actor && !actor.pendingTelegraph ? observePrey(state, actor, schedule) : schedule;
-      const replacement = nextSchedule(state, schedule, actor, memory, content);
-      const { sighting } = replacement;
-      state = { ...state, enemies: state.enemies.map(
-        /** 이번 사건의 적만 다음 준비나 명중 일정으로 교체한다. */
-        (entry) => entry.id === next.id ? replacement : entry) };
-      if (state.rules >= 27 && actor && replacement.rallyAt !== undefined && schedule.rallyAt === undefined &&
-        sighting?.at === state.timeMs && pursuing(sighting)) {
-        state = rally(state, actor, sighting.pos,
-          /** 지원병이 목적지를 향해 실제 첫 걸음을 뗄 수 있어야 부른다. */
-          (ally, pos) => Boolean(pursuit(state, ally, pos, false)));
+      if (actor?.form === 'wyvern') {
+        state = advanceWyvern(state, actor, schedule, playerCenter(state), content);
+      } else {
+        // 고정된 광역 예고를 소화하는 동안에는 다음 추격 목표를 갱신하지 않는다.
+        const memory = actor && !actor.pendingTelegraph ? observePrey(state, actor, schedule) : schedule;
+        const replacement = nextSchedule(state, schedule, actor, memory, content);
+        const { sighting } = replacement;
+        state = { ...state, enemies: state.enemies.map(
+          /** 이번 사건의 적만 다음 준비나 명중 일정으로 교체한다. */
+          (entry) => entry.id === next.id ? replacement : entry) };
+        if (state.rules >= 27 && actor && replacement.rallyAt !== undefined && schedule.rallyAt === undefined &&
+          sighting?.at === state.timeMs && pursuing(sighting)) {
+          state = rally(state, actor, sighting.pos,
+            /** 지원병이 목적지를 향해 실제 첫 걸음을 뗄 수 있어야 부른다. */
+            (ally, pos) => Boolean(pursuit(state, ally, pos, false)));
+        }
+        if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
       }
-      if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
     }
     // 즉발 사격은 입력 시점에도 가능해 firePrimary에서 직접 기록한다.
     if (next.priority !== 9) state = recordStep(before, state, content);
@@ -2238,5 +2261,5 @@ export function advanceExperimentalClock(
       isActorStunned(state.game.player, content) || state.game.currentFloor !== state.queued.floor ||
       !sameCoord(state.game.player.pos, state.queued.origin))) state = cancelClockIntent(state);
   }
-  return { ok: true, state: !state.paused && state.game.status === 'playing' && !state.game.pendingBossReward ? advanceTo(state, targetMs) : { ...state, steering: undefined, primaryHeld: undefined, sneakHeld: undefined } };
+  return { ok: true, state: !state.paused && state.game.status === 'playing' && !state.game.pendingBossReward ? syncGlide(advanceTo(state, targetMs)) : { ...state, steering: undefined, primaryHeld: undefined, sneakHeld: undefined } };
 }

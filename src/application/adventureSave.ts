@@ -1,3 +1,6 @@
+import { flameSchema } from './breath.ts';
+import { glideAt, span, wyvernSchema } from './wyvern.ts';
+import { roomToFly } from './wyvernBody.ts';
 import { patrolAt } from './mixedFields.ts';
 import { patrols } from '../content/patrol.ts';
 import { staggerMs } from './pressure.ts';
@@ -36,8 +39,10 @@ const timers = z.strictObject({
   t => ({ ...t, regenAt: t.regenAt, telegraphAt: t.telegraphAt, queenRegenAt: t.queenRegenAt, stunImmunityAt: t.stunImmunityAt }));
 const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
+  flames: flameSchema.optional(),
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
     support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
+    wyvern: wyvernSchema.optional(),
     staggerAt: at.optional(),
     recoveryYaw: z.number().min(-Math.PI).max(Math.PI).optional(),
     lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
@@ -97,6 +102,8 @@ const envelope = z.strictObject({
 function validFloor(game: GameState, depth: number, time: number, clock: z.infer<typeof frozen> | z.infer<typeof snapshot>) {
   const floor = game.floors[depth - 1];
   if (!floor) return false;
+  const fire = clock.flames;
+  if (fire && (fire.at < time || fire.at > time + 500 || !roomToFly(floor.map, fire.from, fire.from))) return false;
   const actors = new Set(floor.enemies.filter(
     /** 시간표가 필요한 생존 적만 남긴다. */
     e => e.hp > 0).map(
@@ -112,6 +119,16 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     const member = floor.enemies.find(/** 행동 기록의 병종과 수호자 자격을 개체 정의와 대조한다. */ actor => actor.id === entry.id);
     if (entry.staggerAt !== undefined && (entry.staggerAt > time ||
       time - entry.staggerAt < staggerMs && (entry.phase !== 'ready' || entry.at !== entry.staggerAt + staggerMs))) return false;
+    const w = entry.wyvern;
+    if (member?.form === 'wyvern') {
+      if (entry.phase !== 'ready' || entry.from || entry.recoveryYaw !== undefined || entry.staggerAt !== undefined ||
+        w && entry.at > time + span[w.phase]) return false;
+      if (w && 'to' in w) {
+        const p = w.phase === 'rise' ? w.from : cell(glideAt(w, 1 - (entry.at - time) / span.glide));
+        if (!sameCoord(p, member.pos) || Math.hypot(w.to.x - w.from.x, w.to.y - w.from.y) > 5.7 ||
+          !roomToFly(floor.map, w.from, w.to)) return false;
+      } else if (!roomToFly(floor.map, member.pos, member.pos)) return false;
+    } else if (w) return false;
     const wing = member && wingOf(member);
     if (entry.windup?.second && (wing?.attack !== 'pair' || entry.windup.mark || entry.windup.duration !== 680)) return false;
     if (entry.windup?.rush && (member?.form !== 'beetle' || entry.windup.mark || entry.windup.web ||
@@ -236,14 +253,18 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if (game.floors.some(
     /** 어느 층에든 지원하지 않는 특수 체형이 있는지 검사한다. */
     f => {
+      const roost = parsed.data.rules >= 45 && scenario?.graph?.nodes.find(node => node.id === f.nodeId)?.adventureRoost;
+      const layer = f === game.floors[game.currentFloor - 1] ? clock : clock.frozen.find(entry => game.floors[entry.depth - 1] === f);
+      if (layer?.flames && !roost || f.enemies.filter(e => e.form === 'wyvern').length > 1) return true;
       const post = parsed.data.rules >= 44 && patrolAt(scenario, f, companies ? activeCourse(scenario, f.depth) : undefined);
       return f.enemies.some(
         /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
         e => e.form !== content.enemies.get(e.kind)?.adventureForm ||
           e.form && (Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company) ||
+            (e.form === 'wyvern' ? roost !== e.kind :
             !(post && patrols[post].some(([id]) => id === e.kind)) &&
             (wingOf(e) ? parsed.data.rules < 41 || !companies || content.enemies.get(e.kind)?.wingCourse !== activeCourse(scenario, f.depth) :
-              parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1)) ||
+              parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1))) ||
           e.stature && (parsed.data.rules < 25 || !companies ||
           (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
           (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight))));

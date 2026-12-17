@@ -1,3 +1,4 @@
+import { wyvernPose } from './wyvern.ts';
 import { groundHeight, surfaceHit } from '../engine/elevation.ts';
 import { forms, size, wingOf } from '../engine/stature.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
@@ -30,6 +31,7 @@ function altitude(state: ExperimentalClockState, actor: Actor) {
 
 /** 지면에서 발까지의 칸 수. 재사용 시간은 착지 후 반격 구간이며 마지막 450ms에 이륙한다. */
 export function liftOf(state: ExperimentalClockState, actor: Actor) {
+  if (actor.form === 'wyvern') return wyvernPose(state, actor).lift;
   const wing = wingOf(actor);
   if (wing && actor.form) {
     const step = state.enemies.find(e => e.id === actor.id);

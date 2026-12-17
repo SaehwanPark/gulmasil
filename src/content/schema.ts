@@ -282,6 +282,7 @@ export const ScenarioNodeSchema = z.object({
   sideEntry: z.string().min(1).optional(),
   rooms: z.tuple([room, room]).optional(),
   adventurePatrol: z.enum(['summit', 'valley']).optional(),
+  adventureRoost: z.string().min(1).optional(),
   adventureFlight: z.string().min(1).optional(),
   adventureLayout: z.enum(['sanctuary', 'pass', 'village']).optional(),
   id: z.string().min(1),
@@ -851,7 +852,7 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
     }
     if (sc.adventureIntro) {
       const intro = enemies.get(sc.adventureIntro);
-      if (!sc.adventure || !intro?.adventureForm || intro.isBoss || intro.role !== 'melee' || intro.rangedRange) {
+      if (!sc.adventure || !intro?.adventureForm || intro.adventureForm === 'wyvern' || intro.isBoss || intro.role !== 'melee' || intro.rangedRange) {
         throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].adventureIntro`, '모험 전용 일반 근접 체형이 필요합니다.');
       }
     }
@@ -951,6 +952,14 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             `scenarios[${i}].graph.nodes[${nIdx}].id`,
             `중복된 그래프 노드 ID입니다: "${node.id}"`,
           );
+        }
+        if (node.adventureRoost) {
+          const wyvern = enemies.get(node.adventureRoost);
+          if (!sc.adventure || node.adventureLayout !== 'pass' || node.mapWidth < 41 || node.mapHeight < 28 ||
+            wyvern?.adventureForm !== 'wyvern' || wyvern.role !== 'melee' || wyvern.isBoss || wyvern.rangedRange) {
+            throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureRoost`,
+              '폭 41칸 이상의 고개에 모험 전용 비룡을 지정하세요.');
+          }
         }
         if (node.adventurePatrol && (!sc.adventure || !validPatrol(node.adventurePatrol, enemies) ||
           (node.adventurePatrol === 'summit' ? node.rooms?.[0] !== 'camp' || node.enemyBudget !== 0 : node.adventureLayout !== 'pass'))) {
