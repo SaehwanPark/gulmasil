@@ -1,7 +1,7 @@
 import type { ContentPack } from '../content/schema.ts';
 import { groundHeight, surfaceHit } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
-import { effectiveDefense } from '../engine/tactics.ts';
+import { attenuation, effectiveDefense, rangedDamage } from '../engine/tactics.ts';
 import type { Coord, GameEvent, GameState } from '../engine/types.ts';
 import { bodyRadius, cell, motionMs } from './motion.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
@@ -23,12 +23,13 @@ export function pulseView(pulse: Pulse, player: Coord) {
 }
 
 /** 방어 후 최소 1의 피해를 주고 체력이 0이면 패배·사인을 반영한 상태와 신규 사건을 반환한다. */
-export function rangedImpact(game: GameState, attackerId: string, attackerName: string, power: number, content: ContentPack, isRanged = true) {
+export function rangedImpact(game: GameState, attackerId: string, attackerName: string, power: number, content: ContentPack, isRanged = true, distance?: number) {
   const actor = game.player;
-  const damage = Math.max(1, power - effectiveDefense(actor, content));
+  const defense = effectiveDefense(actor, content);
+  const damage = distance === undefined ? Math.max(1, power - defense) : rangedDamage(power, defense, distance);
   const hp = Math.max(0, actor.hp - damage);
   const events: GameEvent[] = [{ type: 'attacked', attackerId, attackerName,
-    targetId: actor.id, targetName: actor.name, damage, targetHpAfter: hp, isRanged }];
+    targetId: actor.id, targetName: actor.name, damage, targetHpAfter: hp, isRanged, ...attenuation(distance) }];
   if (!hp) events.push({ type: 'actor_died', actorId: actor.id, actorName: actor.name, byActorId: attackerId },
     { type: 'defeat_slain', turn: game.turn });
   const next: GameState = { ...game, player: { ...actor, hp }, eventLog: [...game.eventLog, ...events],

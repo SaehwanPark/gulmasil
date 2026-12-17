@@ -386,6 +386,7 @@ export const english = {
   "거미줄 · 원 밖으로": "Web · Leave the circle",
   "돌진 · 옆으로": "Charge · Sidestep",
   "도약 물기 · 옆으로": "Pounce · sidestep",
+  "· 거리 감쇠": "· Range falloff",
   "반격 기회": "Counter now",
   "· 반격 기회": "· Counter now",
   "· 갑옷 파괴": "· Armor broken",

@@ -256,6 +256,7 @@ for (const hero of ['ranger', 'pyromancer']) {
       await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
       await page.keyboard.press('p');
       await expect(page.locator('.aim')).toContainText('고블린 궁수');
+      await expect(page.locator('.aim')).not.toContainText('거리 감쇠');
       await page.keyboard.press('ArrowDown');
       await expect(page.locator('.aim')).toHaveCount(0);
       await page.keyboard.press('ArrowUp');
@@ -263,6 +264,6 @@ for (const hero of ['ranger', 'pyromancer']) {
       await page.clock.fastForward(150);
       await page.keyboard.press('ArrowRight');
       await page.clock.fastForward(150);
-      await expect(page.locator('footer p')).toContainText('피해');
+      await expect(page.locator('footer p')).toContainText('피해 · 거리 감쇠');
     });
 }

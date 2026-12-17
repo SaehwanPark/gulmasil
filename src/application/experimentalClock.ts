@@ -28,7 +28,7 @@ import { collectOnEntry, primaryAttack, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
 import { visibleSamples, sightLane } from './distantBodies.ts';
-import { enemyScale, projectilePath } from './projectile.ts';
+import { contactDistance, enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
 import { bodyRadius, cell, crossCell, follow, motionMs, separation, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
@@ -820,14 +820,18 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
     ? { ...state, gaze: { yaw: intent.yaw, pitch: intent.pitch ?? 0 } } : state;
   const view = observeExperimentalClock(aimed, content).observation;
   const path = projectilePath(view, intent);
-  const distant = path?.impacts.some(/** 익명 윤곽에 부딪힌 경우만 원거리 적을 다시 계산한다. */ hit => 'index' in hit)
+  const distant = path?.impacts.some(/** 익명 윤곽에 부딪힌 경우만 원거리 적을 다시 계산한다. */ hit => 'index' in hit.enemy)
     ? distantActors(aimed, view.position, new Set(view.visibleEnemies.map(
       /** 이미 가까이서 식별한 개체를 원경 후보에서 제외한다. */
       enemy => enemy.id))) : [];
-  const targets = path ? path.impacts.flatMap(/** 실행 시점에만 윤곽을 적 ID와 내부 위치로 연결한다. */ hit => {
-    if ('id' in hit) return [{ id: hit.id, pos: hit.pos }];
-    const actor = distant[hit.index];
-    return actor ? [{ id: actor.id, pos: actor.outline.pos }] : [];
+  const distances = state.rules >= 42 && path &&
+    (intent.attack === 'shoot' || intent.attack === 'skill' && content.skills.get(intent.skillId)?.target === 'ranged_enemy')
+    ? new Map<string, number>() : undefined;
+  const targets = path ? path.impacts.flatMap(/** 실행 시점에만 윤곽을 적 ID와 내부 위치로 연결한다. */ ({ enemy, distance }) => {
+    const id = 'id' in enemy ? enemy.id : distant[enemy.index]?.id;
+    if (!id) return [];
+    distances?.set(id, distance);
+    return [{ id, pos: enemy.pos }];
   }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground, view.foot);
   const first = targets[0];
   if (!first) return undefined;
@@ -849,7 +853,24 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
     targets.slice(0, count).map(
       /** 공격별 명중 한도 안에서 충돌 순서를 유지한 ID를 넘긴다. */
-      target => target.id), cell(first.pos), arm ? arm.id : path?.coreId, guarded);
+      target => target.id), cell(first.pos), { weakPointId: arm ? arm.id : path?.coreId, guarded, distances });
+}
+
+/** 폭발은 표적 수와 무관하게 중심까지 한 번, 다중 사격은 각 몸체까지 잰다. */
+function areaDistances(view: ReturnType<typeof observeExperimentalClock>['observation'], area: ReturnType<typeof previewSkill>) {
+  const shape = area.skill.aoe?.shape;
+  if (view.rules < 42 || !area.center || !shape || shape === 'cleave' || shape === 'around_self') return;
+  const distances = new Map<string, number>();
+  const center = Math.hypot(area.center.x - view.position.x, area.center.y - view.position.y);
+  for (const id of area.targets) {
+    const enemy = view.visibleEnemies.find(e => e.id === id);
+    if (!enemy) continue;
+    const target = shape === 'line_pierce' ? area.center : enemy.pos;
+    const yaw = Math.atan2(target.x - view.position.x, view.position.y - target.y);
+    const radius = enemy.form ? forms[enemy.form].radius : bodyRadius * enemyScale(enemy);
+    distances.set(id, shape === 'burst' ? center : contactDistance(view.position, enemy.pos, yaw, radius));
+  }
+  return distances;
 }
 
 /** 시전 시점의 공개 범위로 명중과 비용을 처리하며 구 규칙은 격자 표적 계약을 유지한다. */
@@ -865,7 +886,9 @@ function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastI
         const area = previewSkill(view, skill, intent.kind === 'cast' ? intent.target : undefined);
         if (area.error || !area.center) return undefined;
         // 공통 사건의 칸 좌표와 시전 중인 소수 조준점을 분리한다.
-        return applyAttackEffects(state.game, content, intent, area.targets, cell(area.center));
+        return applyAttackEffects(state.game, content, intent, area.targets, cell(area.center), {
+          distances: areaDistances(view, area),
+        });
       }
     } else if (intent.kind === 'cast' && (!Number.isInteger(intent.target.x) || !Number.isInteger(intent.target.y))) {
       return undefined;
@@ -885,8 +908,11 @@ export function submitClockIntent(
       : { ok: false, reason: 'item_not_found' };
   }
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
-  // 높이가 있는 지도에서는 대상 ID 명령도 준비 시점에 방향을 확정한다.
-  if ('targetId' in intent && (getCurrentFloorState(state.game).map.ground ||
+  // 원거리 ID 명령도 같은 발사 광선으로 관통과 각 접촉 거리를 계산한다.
+  const rangedId = state.rules >= 42 && (intent.kind === 'shoot' ||
+    intent.kind === 'skill' && content.skills.get(intent.skillId)?.target === 'ranged_enemy');
+  if (rangedId && (state.queued || state.pendingAction || state.timeMs < state.playerReadyAt)) return { ok: false, reason: 'busy' };
+  if ('targetId' in intent && (rangedId || getCurrentFloorState(state.game).map.ground ||
     getCurrentFloorState(state.game).enemies.some(e => e.id === intent.targetId && e.form))) {
     const view = observeExperimentalClock(state, content).observation;
     const target = view.visibleEnemies.find(
@@ -1751,6 +1777,16 @@ function lunge(state: ExperimentalClockState, actor: GameState['player'], yaw: n
   return to;
 }
 
+/** 즉발 사격은 고정 광선과 현재 몸체의 첫 수평 접점을 쓴다. 돌진·강하는 접촉 공격이다. */
+function incomingDistance(state: ExperimentalClockState, actor: GameState['player'], pack: ContentPack, windup?: Windup | null) {
+  const mark = actor.pendingTelegraph?.targetPos;
+  if (mark && actor.flight !== 'dive' && pack.enemies.get(actor.kind)?.role === 'area_control') {
+    return Math.hypot(mark.x - actor.pos.x, mark.y - actor.pos.y);
+  }
+  if (!windup?.ranged) return;
+  return contactDistance(actor.pos, playerCenter(state), windup.yaw, bodyRadius);
+}
+
 /** 한 적의 행동을 공간 판정과 함께 확정하고 착지·회복·공개 사건과 효과 일정을 반영한다. 사라진 적은 건너뛴다. */
 function applyEnemy(state: ExperimentalClockState, id: string, content: ContentPack, windup?: Windup | null): ExperimentalClockState {
   const phase = createEnemyTurnState(state.game);
@@ -1797,13 +1833,15 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
     if (isActorStunned(actor, content)) return state;
     return { ...state, webs: [...(state.webs ?? []), { pos: windup.mark, until: state.timeMs + silk.duration }] };
   }
+  const mark = windup?.mark;
+  const reach = mark ? Math.hypot(mark.x - actor.pos.x, mark.y - actor.pos.y) : undefined;
   if (giant(actor)) {
     return windup?.strike && !isActorStunned(actor, content) && enemyConnects(state, actor, windup)
-      ? applyVolleyHit(state, id, actor.name, strikes[windup.strike].power, content, windup.strike !== 'sweep') : state;
+      ? applyVolleyHit(state, id, actor.name, strikes[windup.strike].power, content, windup.strike !== 'sweep', reach) : state;
   }
   if (windup && actor.company && !isActorStunned(actor, content)) {
     if (windup.mark) return enemyConnects(state, actor, windup)
-      ? applyVolleyHit(state, id, actor.name, volley.magic, content) : state;
+      ? applyVolleyHit(state, id, actor.name, volley.magic, content, true, reach) : state;
     if (windup.ranged) return launchBolt(state, actor, windup.yaw, windup.slope ?? 0);
   }
   const direct = windup === undefined ? undefined : windup === null ? 'approach'
@@ -1825,8 +1863,9 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const sight = state.rules >= 7 ? {
     visible: !reposition && identified && goal === seen.pos, target: goal,
   } : undefined;
+  const distance = state.rules >= 42 ? incomingDistance(state, actor, content, windup) : undefined;
   const navigation = state.rules >= 6 ? {
-    sight,
+    sight, distance,
     /** 현재 시야와 실제 지형을 반영한 추격 한 걸음을 공통 적 행동에 제공한다. */
     route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
   } : undefined;

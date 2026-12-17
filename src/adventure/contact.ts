@@ -44,7 +44,8 @@ export function contact(before: Frame, after: Frame) {
         /** 다른 대표 결과가 없을 때 공개된 화상을 알려 준다. */
         e => e.type === 'status_applied' && e.statusId === 'burning') ? ' ' + tr('· 화상') : '';
     const others = hits.length > 1 ? ' ' + tr('외 {0}명', hits.length - 1) : '';
-    return { text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + label + others, killed: Boolean(kill) };
+    const reduced = hit.attenuated ? ' ' + tr('· 거리 감쇠') : '';
+    return { text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + label + others, killed: Boolean(kill) };
   }
   const { outcome } = row.attack;
   const blocked = row.at === after.shot?.at && stoppedAtWall(after);

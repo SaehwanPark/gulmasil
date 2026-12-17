@@ -29,6 +29,8 @@ import {
   applyEquipmentOnKill,
   applyStatusToActor,
   applyTerrainEffectDetailed,
+  attenuation,
+  rangedDamage,
   computeCombatDamage,
   computeDerivedResourceCaps,
   effectiveDefense,
@@ -69,7 +71,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.83.0';
+export const ENGINE_VERSION = '2.84.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -1333,6 +1335,8 @@ export function runSingleEnemyTurn(
   direct?: 'melee' | 'shoot' | 'miss' | 'approach',
   areaHit?: boolean,
   navigation?: {
+    /** 모험의 원거리 공격만 제공한다. 근접·급강하에는 적용하지 않는다. */
+    distance?: number | undefined;
     route: (goal: Coord) => Coord | undefined;
     sight: { visible: boolean; target: Coord | undefined } | undefined;
   },
@@ -1436,9 +1440,10 @@ export function runSingleEnemyTurn(
     if (tel.turnsRemaining <= 1) {
       const hitPlayer = areaHit ??
         chebyshevDistance(player.pos, tel.targetPos) <= tel.radius;
-      const dmg = hitPlayer
+      const distance = navigation?.distance;
+      const dmg = !hitPlayer ? 0 : distance === undefined
         ? Math.max(1, tel.damage - effectiveDefense(player, content))
-        : 0;
+        : rangedDamage(tel.damage, effectiveDefense(player, content), distance);
       enemies[i] = {
         ...enemy,
         pendingTelegraph: undefined,
@@ -1466,6 +1471,7 @@ export function runSingleEnemyTurn(
           damage: dmg,
           targetHpAfter: nextHp,
           isRanged: true,
+          ...attenuation(distance),
         });
         if (nextHp <= 0) {
           turnEvents.push({
@@ -1630,13 +1636,11 @@ export function runSingleEnemyTurn(
   if (direct === 'approach' && seesPlayer && dist <= Math.max(route ? 0 : 1, rangedRange)) return finish();
   const canRanged = direct === 'shoot' || direct === undefined && seesPlayer && dist > 1 && rangedRange >= dist;
   if (canRanged || direct === 'melee' || direct === undefined && seesPlayer && dist === 1) {
-    const rawDmg = canRanged
-      ? Math.max(
-          1,
-          (enemy.rangedDamage ?? enemy.attack) -
-            effectiveDefense(player, content),
-        )
-      : computeDamage(enemy, player, content);
+    const distance = canRanged ? navigation?.distance : undefined;
+    const power = enemy.rangedDamage ?? enemy.attack;
+    const rawDmg = !canRanged ? computeDamage(enemy, player, content)
+      : distance === undefined ? Math.max(1, power - effectiveDefense(player, content))
+      : rangedDamage(power, effectiveDefense(player, content), distance);
     const nextHp = Math.max(0, player.hp - rawDmg);
     player = { ...player, hp: nextHp };
     turnEvents.push({
@@ -1648,6 +1652,7 @@ export function runSingleEnemyTurn(
       damage: rawDmg,
       targetHpAfter: nextHp,
       isRanged: canRanged,
+      ...attenuation(distance),
     });
 
     if (
@@ -2074,15 +2079,21 @@ export function applyPlayerAction(
   return resolvePlayerAction(state, action, content, repeatWeighting, cooldownClock);
 }
 
+type Impact = {
+  readonly weakPointId?: string | undefined;
+  readonly guarded?: readonly string[];
+  readonly distances?: ReadonlyMap<string, number> | undefined;
+};
+
 /** 모드의 공간 판정이 끝난 뒤 공통 비용, 피해, 처치와 보상을 한 번만 적용한다. */
 export function applyAttackEffects(
   state: GameState, content: ContentPack,
-  attack: 'melee' | 'shoot' | { skillId: string }, ids: readonly string[], point: Coord, weakPointId?: string, guarded: readonly string[] = [],
+  attack: 'melee' | 'shoot' | { skillId: string }, ids: readonly string[], point: Coord, impact?: Impact,
 ): PlayerActionResult {
   const action: GameAction | { type: 'melee_hit' } = attack === 'melee' ? { type: 'melee_hit' }
     : attack === 'shoot' ? { type: 'shoot', target: point }
     : { type: 'use_skill', skillId: attack.skillId, target: point };
-  return resolvePlayerAction(state, action, content, 'normal', 'external', ids, weakPointId, guarded);
+  return resolvePlayerAction(state, action, content, 'normal', 'external', ids, impact);
 }
 
 /** 종료 상태와 명령별 조건을 검사해 행동 결과 또는 거절을 반환한다. 외부에서 확정한 명중 대상은 다시 조준하지 않는다. */
@@ -2093,11 +2104,9 @@ function resolvePlayerAction(
   repeatWeighting: MajorRewardRepeatWeighting = 'normal',
   cooldownClock: 'classic' | 'external' = 'classic',
   hits?: readonly string[],
-  weakPointId?: string,
-  guarded: readonly string[] = [],
+  impact?: Impact,
 ): PlayerActionResult {
-  const impact = (id: string, damage: number) => guarded.includes(id) ? Math.max(1, Math.round(damage * .6))
-    : weakPointId === id ? damage * 2 : damage;
+  const scale = (id: string) => impact?.guarded?.includes(id) ? .6 : impact?.weakPointId === id ? 2 : undefined;
   if (state.status !== 'playing') {
     return reject('game_over', '게임이 이미 종료되었습니다.');
   }
@@ -3165,7 +3174,9 @@ function resolvePlayerAction(
         if (!target || target.hp <= 0) break;
 
         if (effect.type === 'damage') {
-          const dmg = impact(target.id, computeCombatDamage({
+          const distance = impact?.distances?.get(target.id);
+          const dmg = computeCombatDamage({
+            distance, scale: scale(target.id),
             attacker: player,
             defender: target,
             content,
@@ -3175,7 +3186,7 @@ function resolvePlayerAction(
             flatDamage: effect.flatDamage,
             bonusVsStatusId: effect.bonusVsStatusId,
             bonusVsStatusMultiplier: effect.bonusVsStatusMultiplier,
-          }));
+          });
           const nextHp = Math.max(0, target.hp - dmg);
           enemies[currentIdx] = { ...target, hp: nextHp };
           turnEvents.push({
@@ -3187,6 +3198,7 @@ function resolvePlayerAction(
             damage: dmg,
             targetHpAfter: nextHp,
             isRanged: skillDef.target === 'ranged_enemy' || skillDef.aoe?.shape === 'visible_multi',
+            ...attenuation(distance),
           });
         } else if (effect.type === 'apply_status') {
           const roll = nextFloat(rng);
@@ -3294,14 +3306,16 @@ function resolvePlayerAction(
         (e) => e.id === targetId && e.hp > 0);
       if (enemyIdx === -1) continue;
       const target = enemies[enemyIdx]!;
-      const damage = impact(target.id, computeCombatDamage({
+      const distance = impact?.distances?.get(target.id);
+      const damage = computeCombatDamage({
+        distance, scale: scale(target.id),
         attacker: player,
         defender: target,
         content,
         delivery: 'ranged',
         damageType: 'physical',
         powerMultiplier: 1,
-      }));
+      });
       const nextHp = Math.max(0, target.hp - damage);
       enemies[enemyIdx] = { ...target, hp: nextHp };
       turnEvents.push({
@@ -3313,6 +3327,7 @@ function resolvePlayerAction(
         damage,
         targetHpAfter: nextHp,
         isRanged: true,
+        ...attenuation(distance),
       });
       if (nextHp <= 0) {
         const killRes = resolvePlayerEnemyKill({
@@ -3363,7 +3378,7 @@ function resolvePlayerAction(
         e => e.id === id && e.hp > 0);
       const target = enemies[targetIndex];
       if (!target) continue;
-      const damage = impact(target.id, computeDamage(player, target, content));
+      const damage = Math.max(1, Math.round(computeDamage(player, target, content) * (scale(target.id) ?? 1)));
       const nextHp = Math.max(0, target.hp - damage);
       enemies[targetIndex] = { ...target, hp: nextHp };
       turnEvents.push({

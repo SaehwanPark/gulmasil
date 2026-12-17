@@ -25,6 +25,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
     damage: z.number(),
     targetHpAfter: z.number(),
     isRanged: z.boolean().optional(),
+    attenuated: z.literal(true).optional(),
   }),
   z.object({
     type: z.literal('skill_used'),
