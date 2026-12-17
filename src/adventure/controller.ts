@@ -99,6 +99,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let snapshot = observeExperimentalClock(state, pack);
   let view = snapshot.observation;
   let atlas: { resume: boolean; locked: boolean } | undefined;
+  let releasingPointer = false;
+  /** 직접 요청한 해제의 비동기 알림은 지도를 닫고 시계를 재개한 뒤에도 도착할 수 있다. */
+  function releasePointer() {
+    if (document.pointerLockElement !== canvas) return;
+    releasingPointer = true;
+    document.exitPointerLock();
+  }
   let destination: Coord | undefined;
   let pin: string | undefined;
   /** 최신 공개 관찰과 지도에 고정한 목적지에서 길 안내를 다시 구한다. */
@@ -369,7 +376,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (view.lootChoice || view.pendingBossReward || view.status !== 'playing') {
       clearSelection();
       stopWalking();
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      releasePointer();
     }
     if (view.status !== 'playing' && !completed && !fixture && !lab) {
       completed = true;
@@ -417,7 +424,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     auto = undefined;
     stopWalking();
     state = setExperimentalPaused(state, true);
-    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    releasePointer();
     note = message;
     refresh();
   }
@@ -827,16 +834,21 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   document.addEventListener('visibilitychange',
     /** 탭이 감춰진 동안 논리 시간이 흐르지 않도록 멈춘다. */
     () => { if (document.hidden) pause(tr('비활성 탭')); }, options);
-  document.addEventListener('pointerlockchange', /** 캔버스가 잠금을 잃으면 수동으로 재개할 때까지 정지한다. */ () => {
-    if (document.pointerLockElement !== canvas && !state.paused) pause(tr('마우스 잠금 해제'));
-  }, options);
-  document.addEventListener('pointerlockerror',
-    /** 잠금 요청 실패 시 키보드 시점 조작을 안내한다. */
-    () => { note = tr('방향키로 시점을 조절하세요'); show(); }, options);
   /** 진행 중이고 정지·가방·보상 화면이 아닐 때만 마우스 전투 입력을 받는다. */
   function canUseMouse() {
     return !state.paused && !packOpen && !view.pendingBossReward && view.status === 'playing';
   }
+  document.addEventListener('pointerlockchange', /** 정지 요청으로 직접 놓은 잠금과 사용자·브라우저가 해제한 잠금을 구분한다. */ () => {
+    const requested = releasingPointer;
+    releasingPointer = false;
+    if (document.pointerLockElement === canvas) {
+      // 재잠금을 기다리는 동안 창을 떠났거나 다시 정지했다면 마우스를 돌려준다.
+      if (!canUseMouse()) releasePointer();
+    } else if (!requested && !state.paused) pause(tr('마우스 잠금 해제'));
+  }, options);
+  document.addEventListener('pointerlockerror',
+    /** 잠금 요청 실패 시 키보드 시점 조작을 안내한다. */
+    () => { note = tr('방향키로 시점을 조절하세요'); show(); }, options);
   canvas.addEventListener('contextmenu',
     /** 우클릭 배정을 위해 캔버스의 브라우저 메뉴를 막는다. */
     event => event.preventDefault(), options);
@@ -1049,7 +1061,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       abort.abort();
       clearInterval(timer);
       cancelAnimationFrame(frame);
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      releasePointer();
       scene.dispose();
     }
   };
