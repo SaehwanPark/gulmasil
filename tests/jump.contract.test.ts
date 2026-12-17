@@ -69,3 +69,25 @@ it('공개 입력 기록을 정점에서 복원하면 손을 뗀 상태로 착�
   const next = run([{ command: 'resume', at: 300 }, { ...press, at: 600 }], session.state);
   expect(next.air?.speed).toBeGreaterThan(0);
 });
+
+const east = { command: 'steer', yaw: Math.PI / 2, at: 0 } as const;
+
+it.each([[200, 6], [600, 7], [800, 8]])('첫 도약 %ims까지 출발 칸과 통과 칸을 걷기와 같이 기억한다', (at, last) => {
+  const advance = { command: 'advance', at } as const;
+  const jump = run([east, press, advance]);
+  const walk = run([east, advance]);
+  expect(jump.game.player.pos).toEqual({ x: last, y: 8 });
+  expect(jump.trail).toEqual(walk.trail);
+  expect(decodeAdventure(encodeAdventure(jump), pack)?.state.trail).toEqual(walk.trail);
+  expect(run([east, press, { command: 'advance', at: 173 }, advance])).toEqual(jump);
+});
+
+it('연속 도약에서 대각선 옆 칸과 벽 너머를 기록하지 않는다', () => {
+  for (const [yaw, expected] of [
+    [Math.PI / 4, [[5, 8], [6, 7], [7, 6], [8, 5], [9, 4], [10, 3]]],
+    [-Math.PI / 2, [[5, 8], [4, 8], [3, 8], [2, 8], [1, 8]]],
+  ] as const) {
+    const state = run([{ ...east, yaw }, press, { ...release, at: 100 }, { ...press, at: 600 }, { command: 'advance', at: 2100 }]);
+    expect(state.trail?.map(p => [p.x, p.y])).toEqual(expected);
+  }
+});
