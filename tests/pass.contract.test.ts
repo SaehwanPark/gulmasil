@@ -38,12 +38,18 @@ it('외곽 24개 시드에서 두 길로 성소와 퇴로에 닿고 최초 입�
       expect(fast.at(-2)).not.toEqual(slow.at(-2));
       const previous = visit(createExperimentalClock(initial, 11), 'sc_storm_1');
       expect(getCurrentFloorState(previous.game).map.ground).toBeUndefined();
-      expect(floor.enemies.map(
+      const mixed = getCurrentFloorState(visit(createExperimentalClock(initial, 44), 'sc_storm_1').game);
+      expect(mixed.enemies.map(
         /** 새 외곽에 놓인 적의 순서를 기록한다. */
         e => e.id)).toEqual(getCurrentFloorState(previous.game).enemies.map(
         /** 이전 버전에서 생성한 적 ID와 대조한다. */
         e => e.id));
+      expect(floor.enemies.slice(0, -1)).toEqual(mixed.enemies);
+      expect(floor.enemies.at(-1)).toMatchObject({ form: 'wyvern', pos: { x: 31, y: 15 } });
+      expect(mixed.map.tiles.every((row, y) => row.every((tile, x) => tile === 'wall' ||
+        tile === map.tiles[y]?.[x] && map.ground?.[y]?.[x]?.level === mixed.map.ground?.[y]?.[x]?.level))).toBe(true);
       const back = visit(visit(outside, 'sc_hub'), 'sc_storm_1');
+      expect(getCurrentFloorState(back.game).enemies.filter(e => e.form === 'wyvern')).toHaveLength(1);
       expect(back.game.visitedNodeIds).toHaveLength(2);
       expect(getCurrentFloorState(back.game).map).toEqual(map);
     }

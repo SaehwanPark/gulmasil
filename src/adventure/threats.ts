@@ -82,6 +82,20 @@ export function warning(view: View, now: number, facing: number) {
       const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + tr('날아오는 화살 · 옆으로');
       return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
     });
+  const dragon = view.visibleEnemies.find(e => e.wyvern);
+  const bite = dragon?.wyvern?.phase === 'bite' && dragon.wyvern;
+  if (view.fire || bite) {
+    const { fire, position } = view;
+    const danger = fire?.danger ?? (bite && bite.danger);
+    const from = dragon?.pos ?? (fire && { x: position.x - Math.sin(fire.yaw), y: position.y + Math.cos(fire.yaw) });
+    const ms = Math.max(0, (fire?.at ?? (bite ? bite.until : now)) - now);
+    const label = danger
+      ? bite ? tr('물기 · 옆으로') : fire?.live ? tr('잔불 · 불길 밖으로') : tr('브레스 · 기둥 뒤나 옆으로')
+      : bite ? tr('물기') : fire?.live ? tr('잔불') : tr('브레스');
+    const time = tr('{0}초', (Math.ceil(ms / 100) / 10).toFixed(1));
+    const brief = [from && relativeArrow(position, from, facing), label, time].join(' ');
+    direct.push({ ms, danger, text: (danger ? tr('⚠ 위험') : tr('범위 밖')) + ' ' + brief, brief });
+  }
   const ordered = [...entries, ...direct, ...incoming].sort(
     /** 현재 위험한 항목부터 같은 위험도에서는 도착이 빠른 순으로 정렬한다. */
     (a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);

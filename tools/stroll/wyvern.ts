@@ -9,15 +9,22 @@ type Snapshot = ReturnType<typeof observeExperimentalClock>;
 type Enemy = Snapshot['observation']['visibleEnemies'][number];
 const east = Math.PI / 2;
 export const heroes = ['warrior', 'rogue', 'paladin', 'ranger', 'pyromancer'] as const;
+// 첫 갈림길의 탐색을 바꾸지 않는 능선 중간 동쪽 출구로 가서 남쪽 기둥 뒤로 돈다.
+export const firstRise = 10650;
 export const pass: readonly Input[] = [
   { at: 0, command: 'submit', intent: { kind: 'portal', action: {
     type: 'travel_portal', portalId: 'sc_hub-portal-2-sc_storm_1',
   } } },
   { at: 300, command: 'steer', yaw: east },
+  { at: 1200, command: 'steer', yaw: 0 },
+  { at: 3300, command: 'steer', yaw: east },
+  { at: 4800, command: 'steer', yaw: Math.PI },
+  { at: 6900, command: 'steer', yaw: null },
+  { at: 6950, command: 'steer', yaw: east },
 ];
 export const approach: readonly Input[] = [...pass,
-  { at: 5400, command: 'steer', yaw: 0 }, { at: 5400, command: 'look', yaw: 0, pitch: 0 },
-  { at: 6100, command: 'steer', yaw: null }, { at: 6400, command: 'advance' },
+  { at: 9650, command: 'steer', yaw: 0 }, { at: 9650, command: 'look', yaw: 0, pitch: 0 },
+  { at: 10350, command: 'steer', yaw: null }, { at: firstRise, command: 'advance' },
 ];
 
 /** 공략을 아는 진입 뒤에는 보이는 위험에서 비키고 착지점 옆을 찾아간다. */

@@ -17,7 +17,7 @@ export function addRoost(floor: FloorState, pack: ContentPack, kind: string): Fl
     if (!row || !surfaces) throw new Error('광장 남북 길이 부족');
     for (let x = 18; x <= square.right; x++) {
       const open = insideSquare({ x, y });
-      if (!open && (y < 23 || y > 25)) continue;
+      if (!open && (y < 16 || y > 17)) continue;
       const pillar = (x === 27 || x === 35) && (y === 10 || y === 19);
       const tile: TileKind = pillar ? 'wall' : 'floor';
       row[x] = tile;
