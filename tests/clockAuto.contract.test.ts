@@ -1,9 +1,10 @@
+import { guidance } from '../src/adventure/guidance.ts';
 import { expect, it } from 'vitest';
 import { decideAuto } from '../src/application/clockAuto.ts';
-import { projectObservation } from '../src/application/session.ts';
+import { projectObservation, findKnownPath } from '../src/application/session.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
-import { advanceExperimentalClock, createExperimentalClock, submitClockIntent } from '../src/application/experimentalClock.ts';
+import { startAdventure, observeExperimentalClock, advanceExperimentalClock, createExperimentalClock, submitClockIntent } from '../src/application/experimentalClock.ts';
 
 const pack = getNodeContentPack();
 const base = createNewRun('travel-1', pack, undefined, 'deep_gauntlet');
@@ -64,4 +65,30 @@ it('audit-1에서 모퉁이를 돌아 시야에서 사라진 목표까지 가며
       { mode: 'explore', steps: 1, destination: pos, pickupTarget: { x: 14, y: 4 } });
     expect(step).toMatchObject({ plan: { pickupTarget: { x: 14, y: 4 } }, intent: { kind: 'move' } });
     expect(step).not.toMatchObject({ intent: { dir: 'sw' } });
+  });
+
+it('abyss-0 11층에서 벽이 맞닿은 대각선은 클래식만 지나고 모험은 보이는 길로 우회한다',
+  /** 실제 막혔던 좌표로 축소해 이동 거부와 공개 명령·자동 탐색·미니맵의 첫걸음을 대조한다. */
+  () => {
+    const game = createNewRun('abyss-0', pack, undefined, 'deep_campaign', 'warrior');
+    const floor = game.floors[10];
+    if (!floor) throw new Error('11층이 필요합니다');
+    const pos = { x: 28, y: 21 };
+    const goal = { x: 29, y: 22 };
+    const known = floor.map.tiles.map(
+      /** 경계까지 가는 우회로와 주변 벽 이외에는 목적지 너머 한 칸만 가린다. */
+      (row, y) => row.map(/** 다음 탐색 목표는 모서리 너머에 있다. */ (_, x) => x !== 30 || y !== 23));
+    const scene = { ...game, currentFloor: 11, player: { ...game.player, pos }, visible: known,
+      floors: game.floors.map(/** 지형과 계단 위치는 원본 그대로 두고 적과 습득물만 비운다. */
+        f => f === floor ? { ...f, explored: known, enemies: [], groundItems: [] } : f) };
+    const obs = projectObservation(scene, pack);
+    expect(findKnownPath(obs, goal)).toEqual([goal]);
+    const clock = startAdventure(scene, pack);
+    const view = observeExperimentalClock(clock, pack).observation;
+    expect(submitClockIntent(clock, { kind: 'move', dir: 'se' }, pack)).toMatchObject({ ok: false, reason: 'blocked_by_wall' });
+    expect(view.legalActions).not.toContainEqual({ kind: 'move', action: { type: 'move', dir: 'se' } });
+    const step = decideAuto(obs, explore);
+    if (!('intent' in step) || step.intent.kind !== 'move') throw new Error('탐색 우회로 필요');
+    expect(submitClockIntent(clock, step.intent, pack).ok).toBe(true);
+    expect(guidance(view, undefined)?.step).toEqual(step.plan.destination);
   });

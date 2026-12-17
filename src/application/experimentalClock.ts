@@ -29,7 +29,7 @@ import { enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
 import { bodyRadius, cell, crossCell, follow, motionMs, separation, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
-import { projectObservation } from './session.ts';
+import { clockMovement, projectObservation } from './session.ts';
 import { publicExperimentalEvents } from './experimentalObservation.ts';
 import { queenRegeneration } from '../engine/enemyTurn.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
@@ -359,7 +359,7 @@ function searchDeadline(state: ExperimentalClockState) {
 
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
-  const observation = projectObservation(state.game, content);
+  const observation = projectObservation(state.game, content, undefined, clockMovement(state.rules));
   const scenario = content.scenarios.get(state.game.scenarioId);
   const course = activeCourse(scenario, state.game.currentFloor);
   const node = scenario?.graph?.nodes.find(/** 관찰 중인 노드의 설정만 가져온다. */ entry => entry.id === observation.currentNodeId);

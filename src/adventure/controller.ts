@@ -20,7 +20,7 @@ import { encodeAdventure, decodeAdventure } from '../application/adventureSave.t
 import { adventureSlot, finishAdventure, storeAdventure } from '../platform/adventureStorage.ts';
 import { buildRunRecord, formatDeathCause } from '../engine/records.ts';
 import { decideAuto, type AutoPlan } from '../application/clockAuto.ts';
-import { didPlayerTakeDamage, projectObservation } from '../application/session.ts';
+import { clockMovement, didPlayerTakeDamage, projectObservation } from '../application/session.ts';
 import type { Launch } from '../application/launch.ts';
 import {
   advanceExperimentalClock, canBufferAttack, cancelClockIntent, claimExperimentalReward, createExperimentalClock, startAdventure, observeExperimentalClock, turnView,
@@ -446,7 +446,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (view.searchUntil) return pause(tr('원거리 교전 중'));
     const distant = view.rules >= 17 && view.outlines
       ? { outlines: view.outlines, detailRadius: state.game.player.fovRadius + .5 } : undefined;
-    const decision = decideAuto(projectObservation(state.game, pack), auto, distant);
+    const decision = decideAuto(projectObservation(state.game, pack), auto, distant, clockMovement(state.rules));
     if ('stop' in decision) return pause(decision.stop);
     const result = submitClockIntent(state, decision.intent, pack);
     if (!result.ok) return pause(tr('자동 행동 불가'));
