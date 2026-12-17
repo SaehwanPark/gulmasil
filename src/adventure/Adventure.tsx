@@ -1,3 +1,4 @@
+import { JourneyLinks, VisitLog } from '../ui/Chronicle.tsx';
 import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
@@ -224,6 +225,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
     <canvas ref={canvas} tabIndex={hud?.paused ? -1 : 0} aria-label={tr('납골당 시점')}/>
     {error && <section>{tr('WebGL 2를 사용할 수 없습니다.')} <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>}
     {hud && view && player && <>
+      {!lab && !hud.fixture && <VisitLog mode="adventure" scenario={scenario} view={view}/>}
       {hud.hurt > 0 && <div aria-hidden="true" className="wound" style={{ opacity: hud.hurt }}/>}
       <div className="vitals">
         <aside>
@@ -272,7 +274,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </div>}
       <strong aria-hidden="true" className={hud.flash ? "hit" : ""}>＋</strong>
       {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.lootChoice || view.pendingBossReward || hud.packOpen) && driver.current
-        ? <Pack key={view.lootChoice?.id ?? String(hud.packOpen)} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && tr('연습 ·') + ' '}{view.status === 'victory' ? tr('탈출 성공') : tr('탐험 종료')}</h2><p>{localText(hud.note)}</p><a href={retry}>{practice ? tr('다시 연습') : tr('다시 탐험')}</a>　<a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>
+        ? <Pack key={view.lootChoice?.id ?? String(hud.packOpen)} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && tr('연습 ·') + ' '}{view.status === 'victory' ? tr('탈출 성공') : tr('탐험 종료')}</h2><p>{localText(hud.note)}</p><JourneyLinks mode="adventure" scenario={scenario} view={view}/><a href={retry}>{practice ? tr('다시 연습') : tr('다시 탐험')}</a>　<a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>
       : hud.paused ? <section className="pause" role="dialog" aria-modal="true" aria-label={tr('탐험 정지')}>
         <b>{tr('G U L M A S I L · 3D 모험')}</b>

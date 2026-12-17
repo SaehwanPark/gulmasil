@@ -3,6 +3,7 @@ import { supportsMode } from '../application/scenarioAccess.ts';
 import { trapDialogTab } from './dialogFocus.ts';
 import { message } from '../i18n/messages.ts';
 import { saveInfo } from '../platform/saveInfo.ts';
+import { VisitLog } from './Chronicle.tsx';
 import { testMode } from '../platform/testMode.ts';
 import { isTestScenario } from '../application/episodes.ts';
 import type { Launch } from '../application/launch.ts';
@@ -1325,6 +1326,7 @@ export function App({ launch }: { launch: Launch }) {
 
   return (
     <div className="app-shell">
+      <VisitLog mode="classic" scenario={observation.scenarioId} view={observation}/>
       <header className="top-bar">
         <div className="brand">
           <h1>{tr('굴마실 · Gulmasil')}</h1>

@@ -1,3 +1,4 @@
+import { JourneyLinks } from './Chronicle.tsx';
 import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
@@ -113,6 +114,7 @@ export function RunHistoryModal({
           </div>
         </div>
 
+        <JourneyLinks mode="classic" scenario={observation.scenarioId} view={observation}/>
         {historyError && (
           <div className="history-error-banner" role="alert">
             {localText(historyError)}
