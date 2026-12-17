@@ -16,6 +16,16 @@ function compare(pack: ContentPack, expected: ExperimentalClockState, actual: Ex
   deepStrictEqual(actual.game.rng, expected.game.rng);
 }
 
+type Inputs = Parameters<typeof runClockBatch>[1];
+type Checkpoint = { saveIndex: number; saveMs: number; pressPrimary?: boolean };
+
+/** 정지는 누르고 있던 키를 해제한다. 연속 공격을 비교할 때는 재개 직후 같은 시각에 키를 다시 누른다. */
+export function resumeInputs(inputs: Inputs, { saveIndex, saveMs: at, pressPrimary }: Checkpoint): Inputs {
+  const resume: Inputs = [{ command: 'resume', at }];
+  if (pressPrimary) resume.push({ command: 'primary', down: true, at });
+  return [...resume, ...inputs.slice(saveIndex)];
+}
+
 /**
  * 첫 1/3 이후의 다음 조작 직전에 저장한다. 원래 입력과 두 저장의 남은 입력이 같은 결과를 내는지 검사한다.
  * @throws 입력 재생이나 복원에 실패하거나 공개 관찰·사건 또는 난수 상태가 달라진 경우.
@@ -23,7 +33,7 @@ function compare(pack: ContentPack, expected: ExperimentalClockState, actual: Ex
 export function verifyAdventure(
   pack: ContentPack,
   { scenarioId, classId, seed }: { scenarioId: string; classId: string; seed: string },
-  { state, inputs }: { state: ExperimentalClockState; inputs: Parameters<typeof runClockBatch>[1] },
+  { state, inputs }: { state: ExperimentalClockState; inputs: Inputs },
 ) {
   const start = openClockSession({
     schema: 1, mode: 'adventure', version: ENGINE_VERSION, contentVersion: pack.version,
@@ -42,7 +52,8 @@ export function verifyAdventure(
   const restored = openClockSession(before.session.save, pack, true);
   const browser = decodeAdventure(encodeAdventure(before.session.state), pack);
   ok(restored?.state.paused && browser?.state.paused, scenarioId);
-  const resume = [{ at: next.at, command: 'resume' } as const, ...inputs.slice(cut)];
+  const checkpoint = { saveIndex: cut, saveMs: next.at, ...(before.session.state.primaryHeld && { pressPrimary: true }) };
+  const resume = resumeInputs(inputs, checkpoint);
   const after = runClockBatch(restored, resume, state.timeMs, pack);
   if (!after.ok) throw new Error(scenarioId + ' ' + after.reason);
   const replay = replayClock(browser.state, [...resume, { at: state.timeMs, command: 'advance' }], pack);
@@ -52,7 +63,7 @@ export function verifyAdventure(
   const view = observeExperimentalClock(state, pack).observation;
   return {
     version: ENGINE_VERSION, rules: state.rules, content: pack.version, scenarioId, classId, seed,
-    inputs: inputs.length, saveIndex: cut, saveMs: next.at, endMs: state.timeMs, status: view.status, level: view.level,
+    inputs: inputs.length, ...checkpoint, endMs: state.timeMs, status: view.status, level: view.level,
     floor: view.currentFloor, regions: view.visitedNodeIds.length, seals: view.collectedSeals.length,
     attacks: state.publicEvents.filter(/** 양쪽의 공개 공격 사건만 센다. */ event => event.type === 'attacked').length,
   };

@@ -1,5 +1,5 @@
 import { deepStrictEqual, equal } from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { z } from 'zod';
@@ -7,7 +7,7 @@ import { observeExperimentalClock } from '../src/application/experimentalClock.t
 import { GameSession } from '../src/application/session.ts';
 import type { ContentPack } from '../src/content/schema.ts';
 import { ENGINE_VERSION } from '../src/engine/index.ts';
-import type { verifyAdventure } from './verifyAdventure.ts';
+import { resumeInputs, type verifyAdventure } from './verifyAdventure.ts';
 
 type Start = Parameters<typeof verifyAdventure>[1];
 type Trial = Parameters<typeof verifyAdventure>[2];
@@ -40,25 +40,34 @@ async function call(client: Client, name: string, args: Record<string, unknown>)
   return JSON.parse(text);
 }
 
-/** 모드별 CLI와 같은 시작 조건을 사용한다. 모험의 긴 입력은 표준 입력으로 보낸다. */
-function cli({ seed, scenarioId, classId }: Start, script: string, args: string[], input = ''): unknown {
-  return JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', script, '--seed', seed,
-    '--scenario', scenarioId, '--class', classId, ...args], { input, encoding: 'utf8' }));
+/** 긴 입력을 보낸 뒤 명시적으로 EOF를 전달한다. 자식이 표준 입력을 기다리는 동안에도 출력을 비운다. */
+async function cli({ seed, scenarioId, classId }: Start, script: string, args: string[], input = ''): Promise<unknown> {
+  const output = await new Promise<string>((resolve, reject) => {
+    const child = execFile(process.execPath, ['--import', 'tsx', script, '--seed', seed,
+      '--scenario', scenarioId, '--class', classId, ...args], { encoding: 'utf8' }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(stdout);
+    });
+    if (!child.stdin) return reject(new Error('CLI 표준 입력을 열 수 없습니다.'));
+    child.stdin.on('error', reject);
+    child.stdin.end(input);
+  });
+  return JSON.parse(output);
 }
 
 /** CLI 전체 입력과 MCP 중간 저장·복원 후의 관찰 및 사건을 원본과 대조한다. */
 export async function checkClockTransport(
-  client: Client, pack: ContentPack, spec: Start, { state, inputs }: Trial, cut: number, at: number,
+  client: Client, pack: ContentPack, spec: Start, { state, inputs }: Trial, checkpoint: ReturnType<typeof verifyAdventure>,
 ) {
-  const result = cli(spec, 'tools/virtual-clock.ts', ['--trace', '-', '--advance', String(state.timeMs)], JSON.stringify(inputs));
+  const result = await cli(spec, 'tools/virtual-clock.ts', ['--trace', '-', '--advance', String(state.timeMs)], JSON.stringify(inputs));
   deepStrictEqual(result, JSON.parse(JSON.stringify(observeExperimentalClock(state, pack))));
   const start = session.parse(await call(client, 'new_run', { ...spec, mode: 'adventure' }));
-  await call(client, 'advance_time', { ...start, inputs: inputs.slice(0, cut), targetMs: at });
+  await call(client, 'advance_time', { ...start, inputs: inputs.slice(0, checkpoint.saveIndex), targetMs: checkpoint.saveMs });
   const save = JSON.stringify(await call(client, 'export_replay', start));
   await call(client, 'end_run', start);
   const resumed = session.parse(await call(client, 'restore_replay', { save }));
   deepStrictEqual(await call(client, 'advance_time', {
-    ...resumed, inputs: [{ command: 'resume', at }, ...inputs.slice(cut)], targetMs: state.timeMs,
+    ...resumed, inputs: resumeInputs(inputs, checkpoint), targetMs: state.timeMs,
   }), result);
   deepStrictEqual(await call(client, 'get_events', { ...resumed, cursor: 0 }),
     JSON.parse(JSON.stringify({ events: state.publicEvents, nextCursor: state.publicEvents.length })));
@@ -71,7 +80,7 @@ export async function checkClassicTransport(client: Client, pack: ContentPack, s
   opening.act({ type: 'move', dir: 'e' });
   opening.act({ type: 'move', dir: 'e' });
   opening.act({ type: 'wait' });
-  const result = cli(spec, 'tools/cli.ts', ['--commands', 'e,e,wait', '--json']);
+  const result = await cli(spec, 'tools/cli.ts', ['--commands', 'e,e,wait', '--json']);
   deepStrictEqual(z.object({ observation: z.unknown() }).parse(result).observation,
     JSON.parse(JSON.stringify(opening.observe())));
 

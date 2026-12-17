@@ -73,6 +73,25 @@ it('강하 중·착지 후 복원해도 예고가 추적하지 않으며 오크�
     expect(view(counter(low)).visibleBoss?.hp).toBe(126);
   });
 
+it('착지한 망령은 추격할 때도 몸집만큼 비우고, 예전 간격의 원정은 원래 위치에서 이어진다', () => {
+  const game = createNewRun('court-1', pack, undefined, 'practice_08', 'pyromancer');
+  // 강하를 북동쪽으로 피하고 멈추면 다음 추격의 목적지까지 0.89칸이 남는다.
+  const inputs = [steer(0, 0), steer(1450, Math.PI / 4), steer(1750, null), advance(4800)];
+  const old = play(startAdventure(game, pack, 45), ...inputs);
+  const current = play(startAdventure(game, pack), ...inputs);
+  const distance = (s: State) => {
+    const guardian = getCurrentFloorState(s.game).enemies.find(e => e.stature === 'gallery');
+    if (!guardian || !s.position) throw new Error('망령 추격 위치 누락');
+    return Math.hypot(s.position.x - guardian.pos.x, s.position.y - guardian.pos.y);
+  };
+  expect(distance(old)).toBeCloseTo(.89);
+  expect(distance(current)).toBeGreaterThanOrEqual(.9);
+  for (const state of [old, current]) {
+    expect(play(restore(state), advance(5600))).toEqual(play(state, advance(5600)));
+  }
+  expect(decodeAdventure(encodeAdventure({ ...old, rules: current.rules }), pack)).toBeUndefined();
+});
+
 it('벽을 끼고 도는 몸체는 기둥과 낮은 천장을 뚫지 않는다', /** 기둥 옆과 천장 아래의 비행 가능성 및 고도 제한을 검사한다. */ () => {
   const state = start('08');
   const floor = getCurrentFloorState(state.game);

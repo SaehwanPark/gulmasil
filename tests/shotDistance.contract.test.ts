@@ -6,6 +6,7 @@ import { launchBolt } from '../src/application/volley.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
+import { pass } from './fixtures/pass.ts';
 
 const pack = getNodeContentPack();
 const origin = { x: 1, y: 4 };
@@ -23,6 +24,34 @@ function room(hero: string, skill: string) {
   return makeOpenArena({ ...game, player: { ...game.player, skills: [skill] } }, origin,
     [makeEnemy('near', 4, 4, 80), makeEnemy('far', 8, 4, 80)]);
 }
+
+it.each([
+  ['ranger', 0, [9, 8, 7, 7]],
+  ['ranger', 2, [7, 6, 5, 5]],
+  ['ranger', 7, [2, 2, 2, 2]],
+  ['pyromancer', 0, [8, 8, 6, 6]],
+  ['pyromancer', 2, [6, 6, 5, 5]],
+  ['pyromancer', 7, [1, 1, 1, 1]],
+] as const)('%s의 방어 또는 화염 저항 %i를 먼저 적용하고 사거리 감쇠를 한 번 반올림한다', (hero, resist, expected) => {
+  const road = pass(10).game;
+  const game = createNewRun('range-1', pack, undefined, 'deep_gauntlet', hero);
+  const pos = road.player.pos;
+  const damage = [4, 8, 15, 19].map(distance => {
+    // 무관한 쪽의 저항을 크게 주어 물리와 화염이 겹쳐 차감되는 회귀를 구분한다.
+    const enemy = { ...makeEnemy('one', pos.x, pos.y - distance, 100),
+      defense: hero === 'ranger' ? resist : 55, fireResist: hero === 'pyromancer' ? resist : 55 };
+    const floor = { ...getCurrentFloorState(road), enemies: [enemy] };
+    const start = createExperimentalClock({ ...game, player: { ...game.player, pos }, floors: [floor], visible: road.visible });
+    const state = play(start, { command: 'look', yaw: 0, pitch: 0, at: 0 },
+      { command: 'primary', down: true, at: 0 }, { command: 'advance', at: 300 });
+    expect(state.lastRangedOutcome?.outcome).toBe('hit');
+    if (distance >= 8) expect(state.publicEvents.some(e => e.type === 'attacked')).toBe(false);
+    const survivor = getCurrentFloorState(state.game).enemies[0];
+    if (!survivor) throw new Error('한 발에 표적이 사라짐');
+    return enemy.hp - survivor.hp;
+  });
+  expect(damage).toEqual(expected);
+});
 
 it('첫 몸체부터 관통 거리별로 감쇠하고 동일 수평거리의 높은 사선도 같은 피해를 준다', () => {
   const game = room('ranger', 'piercing_shot');

@@ -1,4 +1,5 @@
 import { forms, type Form, size, type Stature } from '../engine/stature.ts';
+import type { ClockRules } from './clockRules.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { groundWaypoint, headroom } from './ground.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
@@ -22,13 +23,18 @@ export function separation(stature?: Stature, form?: Form) {
   return bodyRadius + reachRadius(stature, form) + margin;
 }
 
+/** 규칙 45까지는 착지한 망령이 추격할 때 일반 크기로 접근했다. 당시 저장도 같은 간격까지 유효하다. */
+export function pursuitGap(actor: GameState['player'], rules: ClockRules) {
+  return separation(rules < 46 && actor.flight === 'dive' ? undefined : actor.stature, actor.form);
+}
+
 /** 연속 위치를 가장 가까운 칸 중심의 정수 좌표로 바꾼다. */
 export function cell(point: Coord): Coord {
   return { x: Math.round(point.x), y: Math.round(point.y) };
 }
 
-/** 벽은 중심 ±0.5의 사각형, 액터는 원이다. 적이 차지한 칸은 상호작용용으로도 비워 둔다. */
-export function fits(game: GameState, point: Coord, foot?: number): boolean {
+/** 벽은 중심 ±0.5의 사각형, 액터는 원이다. 저장 복원에서만 과거 추격 간격을 허용한다. */
+export function fits(game: GameState, point: Coord, foot?: number, restoring?: ClockRules): boolean {
   const floor = getCurrentFloorState(game);
   const center = cell(point);
   const { tiles, ground } = floor.map;
@@ -50,7 +56,7 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
     /** 사망자와 공중 급강하 대기 개체를 빼고 몸체 간격을 검사한다. */
     e => e.hp > 0 && e.form !== 'wyvern' && !(e.stature && e.flight === 'dive' && !e.cooldowns.telegraph) &&
     (sameCoord(e.pos, center) ||
-    Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < separation(e.stature, e.form)));
+    Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < (restoring ? pursuitGap(e, restoring) : separation(e.stature, e.form))));
 }
 
 /** 축별로 벽을 따라 미끄러진다. 대각선 속도는 직선과 동일하다. */

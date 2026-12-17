@@ -67,7 +67,6 @@ export function hunt(hero: typeof heroes[number], pack: ContentPack, trial?: Com
   let state = entry.state;
   const inputs = [...approach];
   const hits = [];
-  let spent = 0;
   while (state.timeMs < 35000 && state.game.status === 'playing') {
     const now = observeExperimentalClock(state, pack);
     const enemy = now.observation.visibleEnemies.find(e => e.wyvern);
@@ -82,8 +81,7 @@ export function hunt(hero: typeof heroes[number], pack: ContentPack, trial?: Com
         by: result.state.timeMs, phase: enemy.wyvern?.phase, damage: e.damage, attenuated: Boolean(e.attenuated),
       });
     }
-    spent += Math.max(0, state.game.player.mana - result.state.game.player.mana);
     state = result.state;
   }
-  return { initial, inputs, state, hits, spent };
+  return { initial, inputs, state, hits };
 }

@@ -30,11 +30,11 @@ import { startVillage } from './village.ts';
 import { enterExpedition } from './expedition.ts';
 import { collectOnEntry, primaryAttack, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
-import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
+import { exposed, eyeHeight, groundHeight, type Ground } from '../engine/elevation.ts';
 import { visibleSamples, sightLane } from './distantBodies.ts';
 import { contactDistance, enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
-import { bodyRadius, cell, crossCell, follow, motionMs, separation, stride, waypoint } from './motion.ts';
+import { bodyRadius, cell, crossCell, follow, motionMs, pursuitGap, separation, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { clockMovement, projectObservation } from './session.ts';
 import { publicExperimentalEvents } from './experimentalObservation.ts';
@@ -388,11 +388,10 @@ function searchDeadline(state: ExperimentalClockState) {
 }
 
 /** 칸 시야와 현재 눈높이에서 보간한 몸체까지의 차폐를 함께 검사한다. */
-function visibleBody(state: ExperimentalClockState, enemy: GameState['player']) {
+function visibleBody(state: ExperimentalClockState, enemy: GameState['player'], ground: Ground | undefined) {
   const pos = enemyCenter(state, enemy);
   const tile = cell(pos);
   const origin = playerCenter(state);
-  const ground = getCurrentFloorState(state.game).map.ground;
   const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(ground, origin) : 0);
   const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
   return state.game.visible[tile.y]?.[tile.x] && exposed(ground, origin, pos, eye, height);
@@ -439,7 +438,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   // 활공 중에는 출발 칸 대신 현재 보이는 몸체로 식별한다.
   const candidates = node?.adventureRoost ? floor.enemies.filter(enemy => enemy.hp > 0 &&
     (enemy.form === 'wyvern' || observation.visibleEnemies.some(e => e.id === enemy.id))) : observation.visibleEnemies;
-  const seen = candidates.filter(enemy => visibleBody(state, enemy));
+  // 규칙 43까지는 미탐색 높이가 끼면 멀리 보이는 윤곽만 남겼다. 44부터는 시야 안의 실제 차폐를 판정한다.
+  const terrain = state.rules < 44 ? observation.ground : floor.map.ground;
+  const seen = candidates.filter(enemy => visibleBody(state, enemy, terrain));
   const known = new Set(seen.map(/** 이미 식별한 적이 익명 윤곽으로도 보이지 않게 한다. */ e => e.id));
   const guardian = seen.find(/** 관찰한 특수 체형 중 망령을 제외한 수호자를 찾는다. */ e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
@@ -1195,7 +1196,11 @@ function applyPlayerTick(state: ExperimentalClockState, content: ContentPack): E
 function syncEnemyTimers(before: ExperimentalClockState, after: ExperimentalClockState): ExperimentalClockState {
   const events = after.game.eventLog.slice(before.game.eventLog.length);
   const oldEnemies = getCurrentFloorState(before.game).enemies;
-  const enemyTimers = getCurrentFloorState(after.game).enemies.filter(
+  const current = getCurrentFloorState(after.game).enemies;
+  // 정렬과 재적용까지 변화가 없다면 기존 시계 순서를 그대로 쓸 수 있다.
+  if (!events.length && current.length === before.enemyTimers.length &&
+    current.every((e, i) => e.hp > 0 && oldEnemies[i] === e && before.enemyTimers[i]?.id === e.id)) return after;
+  const enemyTimers = current.filter(
     /** 살아 있는 적에 한해 효과 시계를 유지한다. */
     (enemy) => enemy.hp > 0).map(
     /** 개체가 유지되면 기존 일정을 공유하고 새 효과·재적용만 현재 시각을 기준으로 시작한다. */
@@ -1306,7 +1311,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
     /** 재계산한 일정에서 신규 등장분만 가져온다. */
     t =>
       spawned.some(/** 신규 개체 집합에 속하는 시계인지 대조한다. */ e => e.id === t.id)) : [];
-  return syncEnemySchedules(syncPlayerTimers(state, {
+  return syncEnemySchedules(state, syncPlayerTimers(state, {
     ...state, game, enemyTimers: [...enemyTimers.filter(
       /** 남아 있는 적의 예약만 새 시계와 합친다. */
       t => living.some(
@@ -1317,11 +1322,12 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
 }
 
 /** 층의 적에 맞춰 행동 일정을 동기화한다. 증원에는 종소리 위치만 전달하며 사라진 대장의 명령을 해제한다. */
-function syncEnemySchedules(state: ExperimentalClockState, bell?: Coord): ExperimentalClockState {
+function syncEnemySchedules(before: ExperimentalClockState, state: ExperimentalClockState, bell?: Coord): ExperimentalClockState {
   const alive = getCurrentFloorState(state.game).enemies;
-  if (alive.length === state.enemies.length && alive.every(
-    /** 개체 순서가 그대로이면 기존 시간표를 유지할 수 있다. */
-    (enemy, i) => state.enemies[i]?.id === enemy.id)) {
+  const previous = getCurrentFloorState(before.game).enemies;
+  // 층의 개체는 ID 순으로 정렬되지만 시계는 합류 순서를 유지한다. 같은 목록의 전후를 비교한다.
+  if (alive.length === state.enemies.length && alive.length === previous.length &&
+    alive.every((enemy, i) => previous[i]?.id === enemy.id)) {
     return state.rules >= 24 ? { ...state, enemies: releaseOrders(state, state.enemies) } : state;
   }
   const ids = new Set(alive.map(/** 층에 남은 적 ID로 폐기할 일정을 구분한다. */ e => e.id));
@@ -1560,7 +1566,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
     game = { ...openSanctum(fracture(settled.state, content)), eventLog: [...game.eventLog, ...settled.events] };
   }
-  return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
+  return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' || directional(state) && pending.kind === 'melee' ? alertWitnesses(cleared, result.events) : cleared),
     ...(ring && state.trail && { trail: state.trail.filter(
       /** 종이 울리며 탐색 기록이 무효화된 칸의 흔적을 현재 층에서만 제거한다. */
@@ -1705,6 +1711,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
   const bodies = [player, ...occupied.map(
     /** 점유 칸과 별개로 이동 중인 개체의 실제 중심을 수집한다. */
     other => enemyCenter(state, other))];
+  const gap = pursuitGap(actor, state.rules);
   /** 추격할 첫 보폭의 경유점과 종점에서 플레이어·다른 적과의 간격을 검사한다. */
   const clear = (to: GameState['player']['pos']) => {
     const middle = waypoint(state.game, actor.pos, to, lift);
@@ -1713,8 +1720,8 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
       e => sameCoord(e.pos, to)) &&
       !bodies.some(
         /** 몸체 중심이 경유점이나 도착점에 두 반경보다 가까우면 진입을 막는다. */
-        point => Math.hypot(middle.x - point.x, middle.y - point.y) < separation(undefined, actor.form) ||
-          Math.hypot(to.x - point.x, to.y - point.y) < separation(undefined, actor.form));
+        point => Math.hypot(middle.x - point.x, middle.y - point.y) < gap ||
+          Math.hypot(to.x - point.x, to.y - point.y) < gap);
   };
   // 열린 방에서만 측면 한 걸음. 거리가 줄어드는 후보가 없으면 정면 경로를 쓴다.
   if (actor.form && actor.form !== 'beetle' && visible) {
@@ -1740,14 +1747,14 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
 
 /** 보이는 두 체형의 첫 타격은 최소 450ms 띄운다. 돌진 중인 마지막 보폭도 보호한다. */
 function crossingDelay(state: ExperimentalClockState, actor: GameState['player'], at: number, den: boolean) {
-  const { enemies } = getCurrentFloorState(state.game);
-  if (!state.game.visible[actor.pos.y]?.[actor.pos.x] || !visibleBody(state, actor)) return 0;
+  const { enemies, map } = getCurrentFloorState(state.game);
+  if (!state.game.visible[actor.pos.y]?.[actor.pos.x] || !visibleBody(state, actor, map.ground)) return 0;
   for (const step of state.enemies) {
     if (!step.windup || step.id === actor.id) continue;
     const end = step.at + ((step.windup.rush ?? 1) - 1) * 160;
     if (at <= step.at - 450 || at >= end + 450) continue;
     const other = enemies.find(e => e.id === step.id);
-    if (other && (other.form || den && step.windup.ranged) && state.game.visible[other.pos.y]?.[other.pos.x] && visibleBody(state, other)) return end + 450 - at;
+    if (other && (other.form || den && step.windup.ranged) && state.game.visible[other.pos.y]?.[other.pos.x] && visibleBody(state, other, map.ground)) return end + 450 - at;
   }
   return 0;
 }
@@ -1960,17 +1967,16 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
       return e;
     }),
   } : result.state);
-  const game = {
-    ...openSanctum(fracture(settled.state, content)),
-    eventLog: [...state.game.eventLog, ...result.events, ...settled.events],
-  };
+  const settledGame = openSanctum(fracture(settled.state, content));
+  const events = [...result.events, ...settled.events];
+  const game = events.length ? { ...settledGame, eventLog: [...state.game.eventLog, ...events] } : settledGame;
   const interrupted = game.status !== 'playing' || isActorStunned(game.player, content);
   // 직접 공격 뒤에만 반격할 시간을 준다. 추격과 예고·상태 틱은 기존 일정을 지킨다.
   const recovery = state.rules >= 2 && (direct === 'miss' || result.events.some(
     /** 이 적이 직접 공격했을 때만 별도 반격 시간을 적용한다. */
     e => e.type === 'attacked' && e.attackerId === id))
     ? actor.form ? forms[actor.form].recovery : actor.company ? 880 : content.scenarios.get(game.scenarioId)?.adventureAttackRecoveryMs : undefined;
-  return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
+  return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...state,
     game,
     enemies: walked || leap ? state.enemies.map(
@@ -1980,9 +1986,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
         : state.enemies.map(
           /** 공격 후 회복 간격이 있는 적의 다음 준비 시각만 늦춘다. */
           e => e.id === id ? { ...e, at: state.timeMs + recovery } : e),
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(
-      state.game, game, game.eventLog.slice(state.game.eventLog.length),
-    )],
+    publicEvents: events.length ? [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] : state.publicEvents,
     pendingAction: interrupted ? undefined : state.pendingAction,
     lastRangedOutcome: interrupted && state.pendingAction?.kind === 'ranged'
       ? { outcome: 'interrupted', timeMs: state.timeMs } : state.lastRangedOutcome,
@@ -2005,7 +2009,7 @@ function applyRespawnTick(state: ExperimentalClockState, content: ContentPack): 
       /** 재등장 처리가 끝난 활성 층만 바꾸고 다른 층은 동결한 채 둔다. */
       (floor, index) => index === state.game.currentFloor - 1 ? result.floor : floor),
   };
-  return syncEnemySchedules(syncEnemyTimers(state, {
+  return syncEnemySchedules(state, syncEnemyTimers(state, {
     ...state, game, respawnTickAt: state.timeMs + PLAYER_TICK_MS,
   }));
 }
