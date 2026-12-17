@@ -118,7 +118,7 @@ tests/bossRoleHud.contract.test.ts	non-null-assertion	rewardId	killRes.state.pen
 tests/bossRoleHud.contract.test.ts	non-null-assertion	rewardId	killRes.state.pendingBossReward!.choices[0]!
 tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	beforeEnemyCount	state0.floors[0]!
 tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	enc	state0.floors[0]!
-tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	enc	state0.floors[0]!.encounters.find((e) => e.defId === 'c1_altar_spawn')!
+tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	enc	state0.floors[0]!.encounters.find(/** 위험 예고와 보상 유형을 읽을 소환 제단을 찾는다. */ (e) => e.defId === 'c1_altar_spawn')!
 tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	도전 제단 확정 시 적 출현·퇴로 보존·1회 지급이 보장되며, 미탐색 조우는 관찰에 누출되지 않는다	res.state.floors[0]!
 tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	도전 제단 확정 시 적 출현·퇴로 보존·1회 지급이 보장되며, 미탐색 조우는 관찰에 누출되지 않는다	state0.floors[0]!
 tests/c1RelationalEncounters.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
@@ -130,14 +130,14 @@ tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	chosenId	pending!.
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	dummy1	floor0.enemies[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	dummy2	floor0.enemies[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	enc	sRanger.floors[0]!
-tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	enc	sRanger.floors[0]!.encounters.find((e) => e.defId === 'c2_twin_chest')!
+tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	enc	sRanger.floors[0]!.encounters.find(/** 후보를 제시할 쌍둥이 상자를 찾는다. */ (e) => e.defId === 'c2_twin_chest')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	filler	pack.items.get('healing_potion')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	floor	base.floors[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	floor0	baseState.floors[0]!
-tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	guardian	doc.enemies.find((enemy) => enemy.id === 'crypt_guardian')!
+tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	guardian	doc.enemies.find(/** 고정 보상을 단계별 옵션으로 바꿀 수호자를 고른다. */ (enemy) => enemy.id === 'crypt_guardian')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	pierceBow	pack.items.get('c2_pierce_bow')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	placed	run.floors[0]!
-tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	placed	run.floors[0]!.encounters.find( (entry) => entry.defId === 'c2_major_reward_options', )!
+tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	placed	run.floors[0]!.encounters.find( /** 단계와 등급을 지정한 조우를 찾아 상호작용한다. */ (entry) => entry.defId === 'c2_major_reward_options', )!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	pyroFloorTiles	pyroBase.floors[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	pyroReady	pyroBase.floors[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	pyroReady	pyroBase.floors[0]!
@@ -160,20 +160,20 @@ tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	7중 4인장 그래�
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	7중 4인장 그래프·성채 진입 단계 확정·일방향 확인·재방문 상태 보존 및 저장/복원이 동작한다	sC2.state.floors[2]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	backPortal	sC1.state.floors[1]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	backPortal	sC1.state.floors[1]!.portals!
-tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	backPortal	sC1.state.floors[1]!.portals!.find((p) => p.targetNodeId === 'hub')!
-tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	c1Portal	obs0.visiblePortals.find((p) => p.targetNodeId === 'citadel_1')!
+tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	backPortal	sC1.state.floors[1]!.portals!.find(/** 인장 획득 뒤 돌아갈 거점행 포탈을 고른다. */ (p) => p.targetNodeId === 'hub')!
+tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	c1Portal	obs0.visiblePortals.find(/** 세션에서 실제 이동을 요청할 첫 성채를 고른다. */ (p) => p.targetNodeId === 'citadel_1')!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	citadelFloor	sC1.state.floors[1]!
-tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	demonPortal	obs0.visiblePortals.find((p) => p.targetNodeId === 'demon_throne')!
+tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	demonPortal	obs0.visiblePortals.find(/** 인장 없이 시도할 왕좌행 관문을 고른다. */ (p) => p.targetNodeId === 'demon_throne')!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	droppedItem	legacyDrop.state.floors[1]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	item	pack.items.get(groundItem.item.defId)!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	legacyElite	citadelFloor.enemies[0]!
-tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	oneWayPortal	obs0.visiblePortals.find((p) => p.targetNodeId === 'oneway_vault')!
+tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	oneWayPortal	obs0.visiblePortals.find(/** 확인 생략 시 차단할 금고행 포탈을 찾는다. */ (p) => p.targetNodeId === 'oneway_vault')!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC1	state1.floors[0]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC1	state1.floors[0]!.portals!
-tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC1	state1.floors[0]!.portals!.find((p) => p.targetNodeId === 'citadel_1')!
+tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC1	state1.floors[0]!.portals!.find(/** 단계 확정 전 상태에서 첫 성채행 포탈을 찾는다. */ (p) => p.targetNodeId === 'citadel_1')!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC2	backHub.state.floors[0]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC2	backHub.state.floors[0]!.portals!
-tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC2	backHub.state.floors[0]!.portals!.find((p) => p.targetNodeId === 'citadel_2')!
+tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC2	backHub.state.floors[0]!.portals!.find(/** 두 번째 장비 단계를 확인할 성채로 향한다. */ (p) => p.targetNodeId === 'citadel_2')!
 tests/c3NonlinearGraph.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: unknown[]; }
 tests/c3NonlinearGraph.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: unknown[]; encounters: unknown[]; }
 tests/c3NonlinearGraph.contract.test.ts	unsafe-assertion	parsed	JSON.parse(serializeSave(linear)) as Record<string, unknown>
@@ -253,19 +253,19 @@ tests/forgeEconomy.contract.test.ts	non-null-assertion	세션 경계는 재련 �
 tests/forgeEconomy.contract.test.ts	non-null-assertion	세션 경계는 재련 명령의 입력을 검증하고 미발견 대장간 후보는 관찰에 섞지 않는다	forge.offers[0]!.choices[0]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	backMinePortal	inTemple.state.floors[2]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	backMinePortal	inTemple.state.floors[2]!.portals!
-tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	backMinePortal	inTemple.state.floors[2]!.portals!.find((p) => p.targetNodeId === 'a0_mine')!
+tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	backMinePortal	inTemple.state.floors[2]!.portals!.find(/** 사원에서 기존 광산으로 되돌아갈 길을 찾는다. */ (p) => p.targetNodeId === 'a0_mine')!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toCrypt	sCrypt0.floors[0]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toCrypt	sCrypt0.floors[0]!.portals!
-tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toCrypt	sCrypt0.floors[0]!.portals!.find((p) => p.targetNodeId === 'a0_crypt')!
+tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toCrypt	sCrypt0.floors[0]!.portals!.find(/** 다른 시드에서 묘지의 테마 예고를 읽는다. */ (p) => p.targetNodeId === 'a0_crypt')!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toGate	backMine.state.floors[1]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toGate	backMine.state.floors[1]!.portals!
-tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toGate	backMine.state.floors[1]!.portals!.find((p) => p.targetNodeId === 'a0_gate')!
+tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toGate	backMine.state.floors[1]!.portals!.find(/** 광산 경유 후 합류할 왕도 관문을 고른다. */ (p) => p.targetNodeId === 'a0_gate')!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toMine	runMine.floors[0]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toMine	runMine.floors[0]!.portals!
-tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toMine	runMine.floors[0]!.portals!.find((p) => p.targetNodeId === 'a0_mine')!
+tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toMine	runMine.floors[0]!.portals!.find(/** 첫 갈림길에서 광산을 선택한다. */ (p) => p.targetNodeId === 'a0_mine')!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toTemple	inMine.state.floors[1]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toTemple	inMine.state.floors[1]!.portals!
-tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toTemple	inMine.state.floors[1]!.portals!.find((p) => p.targetNodeId === 'a0_side_temple')!
+tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	toTemple	inMine.state.floors[1]!.portals!.find(/** 선택 경로인 사원으로 가는 길을 찾는다. */ (p) => p.targetNodeId === 'a0_side_temple')!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	입구에서 광산/묘지 양쪽 주 경로로 분기해 왕도의 관문으로 합류·탈출할 수 있다	inCrypt.state.floors[1]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	입구에서 광산/묘지 양쪽 주 경로로 분기해 왕도의 관문으로 합류·탈출할 수 있다	inCrypt.state.floors[1]!
 tests/forgottenKingdomA0.contract.test.ts	non-null-assertion	입구에서 광산/묘지 양쪽 주 경로로 분기해 왕도의 관문으로 합류·탈출할 수 있다	inGate.state.floors[3]!
@@ -283,18 +283,18 @@ tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	def	pack.items.get(
 tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	exitPos	loaded.state.floors[loaded.state.currentFloor - 1]!
 tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	exitPos	loaded.state.floors[loaded.state.currentFloor - 1]!.map.exitPos!
 tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	portal	curFloor.portals!
-tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	portal	curFloor.portals!.find((p) => p.targetNodeId === targetNodeId)!
+tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	portal	curFloor.portals!.find(/** 현재 층에서 요청한 목적지로 이어지는 포탈을 찾는다. */ (p) => p.targetNodeId === targetNodeId)!
 tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	입구→광산→호수(침수 사원 왕복)→관문→대성당→왕의 성채 경로와 저장/복원이 동작한다	state.floors[0]!
 tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	입구→광산→호수(침수 사원 왕복)→관문→대성당→왕의 성채 경로와 저장/복원이 동작한다	state.floors[state.currentFloor - 1]!
 tests/forgottenKingdomA1.contract.test.ts	non-null-assertion	입구→광산→호수(침수 사원 왕복)→관문→대성당→왕의 성채 경로와 저장/복원이 동작한다	state.floors[state.currentFloor - 1]!
 tests/goldenAbyssB0.contract.test.ts	non-null-assertion	f1	initialState.floors[0]!
 tests/goldenAbyssB0.contract.test.ts	non-null-assertion	f3	claimed.state.floors[2]!
-tests/goldenAbyssB0.contract.test.ts	non-null-assertion	greed	f3.encounters.find((e) => e.defId === 'b0_greed_cache')!
-tests/goldenAbyssB0.contract.test.ts	non-null-assertion	vault	f1.encounters.find((e) => e.defId === 'b0_lucky_vault')!
+tests/goldenAbyssB0.contract.test.ts	non-null-assertion	greed	f3.encounters.find(/** 거절할 탐욕의 궤짝 위치를 구한다. */ (e) => e.defId === 'b0_greed_cache')!
+tests/goldenAbyssB0.contract.test.ts	non-null-assertion	vault	f1.encounters.find(/** 무료 보상을 받을 금고를 찾는다. */ (e) => e.defId === 'b0_lucky_vault')!
 tests/goldenAbyssB1.contract.test.ts	non-null-assertion	atExit	state.floors[19]!
 tests/goldenAbyssB1.contract.test.ts	non-null-assertion	atExit	state.floors[19]!.map.exitPos!
 tests/goldenAbyssB1.contract.test.ts	non-null-assertion	boss	state.floors[19]!
-tests/goldenAbyssB1.contract.test.ts	non-null-assertion	boss	state.floors[19]!.enemies.find((e) => e.isBoss)!
+tests/goldenAbyssB1.contract.test.ts	non-null-assertion	boss	state.floors[19]!.enemies.find(/** 처치 목록에 추가할 20층 보스를 찾는다. */ (e) => e.isBoss)!
 tests/goldenAbyssB1.contract.test.ts	non-null-assertion	def	pack.items.get(itemId)!
 tests/inputMode.contract.test.ts	non-null-assertion	candidates	skill!
 tests/inputMode.contract.test.ts	non-null-assertion	init	skill!
@@ -394,14 +394,14 @@ tests/runHistory.contract.test.ts	non-null-assertion	hiddenBoss	floor.enemies[0]
 tests/runHistory.contract.test.ts	non-null-assertion	명시적 포기는 0턴이며 TOP 10 순위에서 제외된다	res.observation.runSummary!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	backFromBone	inBoneA.state.floors[1]!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	backFromBone	inBoneA.state.floors[1]!.portals!
-tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	backFromBone	inBoneA.state.floors[1]!.portals!.find((p) => p.targetNodeId === 'd0_hub')!
+tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	backFromBone	inBoneA.state.floors[1]!.portals!.find(/** 미완 상태로 빠져나갈 귀환로를 찾는다. */ (p) => p.targetNodeId === 'd0_hub')!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pBoneA	runA.floors[0]!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pBoneA	runA.floors[0]!.portals!
-tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pBoneA	runA.floors[0]!.portals!.find((p) => p.targetNodeId === 'd0_bone')!
+tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pBoneA	runA.floors[0]!.portals!.find(/** 첫 경로로 뼈의 성채를 고른다. */ (p) => p.targetNodeId === 'd0_bone')!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pDemon	loaded.state.floors[0]!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pDemon	loaded.state.floors[0]!.portals!
-tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pDemon	loaded.state.floors[0]!.portals!.find((p) => p.targetNodeId === 'd0_demon_castle')!
-tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pSteelB	obsB0.visiblePortals.find((p) => p.targetNodeId === 'd0_steel')!
+tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pDemon	loaded.state.floors[0]!.portals!.find(/** 복원한 거점에서 인장 수를 검사할 마왕성 입구를 찾는다. */ (p) => p.targetNodeId === 'd0_demon_castle')!
+tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	pSteelB	obsB0.visiblePortals.find(/** 다른 세션의 첫 관찰에서 강철의 성채를 고른다. */ (p) => p.targetNodeId === 'd0_steel')!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	성채 공략 순서 변경(뼈→강철 vs 강철→뼈)·미완 성채 재진입 단계 보존·인장 멱등이 동작한다	inBoneA.state.floors[1]!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	성채 공략 순서 변경(뼈→강철 vs 강철→뼈)·미완 성채 재진입 단계 보존·인장 멱등이 동작한다	reenterBone.state.floors[1]!
 tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	성채 공략 순서 변경(뼈→강철 vs 강철→뼈)·미완 성채 재진입 단계 보존·인장 멱등이 동작한다	runA.floors[0]!
@@ -409,18 +409,18 @@ tests/sevenCitadelsD0.contract.test.ts	non-null-assertion	성채 공략 순서 �
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	4인장 정상 승리·7인장 완전 정복·선택 강화 마왕 성취가 구분 기록된다	run.floors[0]!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	4인장 정상 승리·7인장 완전 정복·선택 강화 마왕 성취가 구분 기록된다	run.floors[0]!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	bossAfter	enhanced.state.floors[2]!
-tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	bossAfter	enhanced.state.floors[2]!.enemies.find((e) => e.isBoss)!
+tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	bossAfter	enhanced.state.floors[2]!.enemies.find(/** 강화 후 마왕의 최대 체력을 비교한다. */ (e) => e.isBoss)!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	bossBefore	inThrone.state.floors[2]!
-tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	bossBefore	inThrone.state.floors[2]!.enemies.find((e) => e.isBoss)!
+tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	bossBefore	inThrone.state.floors[2]!.enemies.find(/** 제단 사용 전 마왕의 최대 체력을 읽는다. */ (e) => e.isBoss)!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	def	pack.items.get(itemId)!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	demonPortal	run.floors[0]!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	demonPortal	run.floors[0]!.portals!
-tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	demonPortal	run.floors[0]!.portals!.find((p) => p.targetNodeId === 'sc_demon_gate')!
+tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	demonPortal	run.floors[0]!.portals!.find(/** 거점에서 인장을 요구하는 마왕 관문을 고른다. */ (p) => p.targetNodeId === 'sc_demon_gate')!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	shrine	inThrone.state.floors[2]!
-tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	shrine	inThrone.state.floors[2]!.encounters.find( (e) => e.defId === 'sc_enhanced_demon_shrine', )!
+tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	shrine	inThrone.state.floors[2]!.encounters.find( /** 선택 도전을 활성화하는 강화 제단을 찾는다. */ (e) => e.defId === 'sc_enhanced_demon_shrine', )!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	thronePortal	inGate.state.floors[1]!
 tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	thronePortal	inGate.state.floors[1]!.portals!
-tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	thronePortal	inGate.state.floors[1]!.portals!.find((p) => p.targetNodeId === 'sc_demon_throne')!
+tests/sevenCitadelsD1.contract.test.ts	non-null-assertion	thronePortal	inGate.state.floors[1]!.portals!.find(/** 관문 너머 왕좌로 들어갈 길을 찾는다. */ (p) => p.targetNodeId === 'sc_demon_throne')!
 tests/shopEconomy.contract.test.ts	non-null-assertion	enemy	floor2.enemies[0]!
 tests/shopEconomy.contract.test.ts	non-null-assertion	firstItem	shop.stock[0]!
 tests/shopEconomy.contract.test.ts	non-null-assertion	floor2	base.floors[1]!
@@ -441,7 +441,7 @@ tests/skillProgression.contract.test.ts	non-null-assertion	xpPinata	floor.enemie
 tests/uiStress.contract.test.ts	non-null-assertion	candidates	rangedSkill!
 tests/uiStress.contract.test.ts	non-null-assertion	다수 적(12명)·긴 한글 이름·다수 아이템 환경에서도 시야 요약은 축약되고 타겟 후보는 결정적이다	candidates[i - 1]!
 tests/uiStress.contract.test.ts	non-null-assertion	다수 적(12명)·긴 한글 이름·다수 아이템 환경에서도 시야 요약은 축약되고 타겟 후보는 결정적이다	candidates[i]!
-tests/zoneMapgen.contract.test.ts	non-null-assertion	boss	floor4.enemies.find((e) => e.id === floor4.gateBossId)!
+tests/zoneMapgen.contract.test.ts	non-null-assertion	boss	floor4.enemies.find(/** 관문에 연결된 실제 보스 개체를 찾는다. */ (e) => e.id === floor4.gateBossId)!
 tests/zoneMapgen.contract.test.ts	non-null-assertion	floor4	base.floors[3]!
 tests/zoneMapgen.contract.test.ts	non-null-assertion	scenario	content.scenarios.get('deep_campaign')!
 tests/zoneMapgen.contract.test.ts	non-null-assertion	stairsPos	floor4.map.stairsDownPos!

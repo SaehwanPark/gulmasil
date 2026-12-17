@@ -8,131 +8,183 @@ import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 
 const pack = getNodeContentPack();
 type State = ExperimentalClockState;
+/** 고정 시드의 수호자 연습 전장을 지정한 영웅으로 시작한다. */
 function start(stage: string, hero = 'orc') {
   return startAdventure(createNewRun('battle-1', pack, undefined, 'practice_' + stage, hero), pack);
 }
+/**
+ * 수호자 전투의 일련의 입력을 실행한다.
+ * @throws 거부 시 재생 사유를 알린다.
+ */
 function play(state: State, ...inputs: Parameters<typeof replayClock>[1]) {
   const result = replayClock(state, inputs, pack);
   if (!result.ok) throw new Error(result.reason);
   return result.state;
 }
+/**
+ * 전투 중 저장을 왕복하고 같은 시각에 재개한다.
+ * @throws 복원 또는 재개 불가 시 중단한다.
+ */
 function restore(state: State) {
   const save = decodeAdventure(encodeAdventure(state), pack);
   if (!save) throw new Error('수호자 전투 복원 실패');
   return play(save.state, { at: state.timeMs, command: 'resume' });
 }
+/** 공개된 수호자·예고·영웅 정보를 읽는다. */
 const view = (state: State) => observeExperimentalClock(state, pack).observation;
+/** 비교할 전투 시각을 밀리초로 지정한다. */
 const advance = (at: number) => ({ command: 'advance', at } as const);
+/** 지정한 시각에 진행 방향을 바꾸고 null이면 정지한다. */
 const steer = (at: number, yaw: number | null) => ({ command: 'steer', yaw, at } as const);
+/** 북쪽을 바라보며 라디안 단위로 조준 높이를 정한다. */
 const aim = (at: number, pitch = 0) => ({ command: 'look', yaw: 0, pitch, at } as const);
+/** 같은 시각에 기본 공격을 눌렀다 놓는 입력 쌍을 만든다. */
 const swing = (at: number) => [
   { command: 'primary', down: true, at }, { command: 'primary', down: false, at },
 ] as const;
 
-it('강하 중·착지 후 복원해도 예고가 추적하지 않으며 오크가 피한 뒤 지상에서 친다', () => {
-  const initial = start('08');
-  const { x, y } = initial.game.player.pos;
-  const high = play(initial, steer(0, 0), steer(1400, null));
-  expect(view(high).visibleEnemies.find(e => e.stature === 'gallery')?.lift).toBeGreaterThan(5);
-  expect(view(high).meleeTargets).toEqual([]);
-  expect(view(high).visibleTelegraphs[0]).toMatchObject({ targetPos: { x, y: y - 5 }, earliestImpactAt: 2500 });
-  const falling = play(high, steer(1650, Math.PI), steer(2080, null), advance(2300));
-  const diving = view(falling).visibleEnemies.find(e => e.stature === 'gallery');
-  expect(diving?.pos.y).toBeGreaterThan(y - 7);
-  expect(diving?.pos.y).toBeLessThan(y - 5);
-  expect(diving?.lift).toBeLessThan(3);
-  const low = play(falling, advance(2500));
-  expect(play(restore(falling), advance(2500))).toEqual(low);
-  expect(view(low).player.hp).toBe(high.game.player.hp);
-  expect(view(low).visibleEnemies.find(e => e.stature === 'gallery')).toMatchObject({ pos: { x, y: y - 5 }, lift: 0 });
-  const counter = (s: State) => play(s, aim(2500), ...swing(2500), advance(3200));
-  expect(counter(restore(low))).toEqual(counter(low));
-  expect(view(counter(low)).visibleBoss?.hp).toBe(126);
-});
+it('강하 중·착지 후 복원해도 예고가 추적하지 않으며 오크가 피한 뒤 지상에서 친다',
+  /** 고정된 강하 지점을 벗어나 착지 직후 반격한 결과를 복원 전후로 대조한다. */
+  () => {
+    const initial = start('08');
+    const { x, y } = initial.game.player.pos;
+    const high = play(initial, steer(0, 0), steer(1400, null));
+    expect(view(high).visibleEnemies.find(
+      /** 접근한 시점의 비행 높이를 읽는다. */
+      e => e.stature === 'gallery')?.lift).toBeGreaterThan(5);
+    expect(view(high).meleeTargets).toEqual([]);
+    expect(view(high).visibleTelegraphs[0]).toMatchObject({ targetPos: { x, y: y - 5 }, earliestImpactAt: 2500 });
+    const falling = play(high, steer(1650, Math.PI), steer(2080, null), advance(2300));
+    const diving = view(falling).visibleEnemies.find(
+      /** 강하 중 회랑 수호자의 위치와 고도를 확인한다. */
+      e => e.stature === 'gallery');
+    expect(diving?.pos.y).toBeGreaterThan(y - 7);
+    expect(diving?.pos.y).toBeLessThan(y - 5);
+    expect(diving?.lift).toBeLessThan(3);
+    const low = play(falling, advance(2500));
+    expect(play(restore(falling), advance(2500))).toEqual(low);
+    expect(view(low).player.hp).toBe(high.game.player.hp);
+    expect(view(low).visibleEnemies.find(
+      /** 착지한 몸체와 예고된 지점을 대조한다. */
+      e => e.stature === 'gallery')).toMatchObject({ pos: { x, y: y - 5 }, lift: 0 });
+    /** 2500ms에 북쪽을 겨눠 지상 반격하고 3200ms까지 진행한다. */
+    const counter = (s: State) => play(s, aim(2500), ...swing(2500), advance(3200));
+    expect(counter(restore(low))).toEqual(counter(low));
+    expect(view(counter(low)).visibleBoss?.hp).toBe(126);
+  });
 
-it('벽을 끼고 도는 몸체는 기둥과 낮은 천장을 뚫지 않는다', () => {
+it('벽을 끼고 도는 몸체는 기둥과 낮은 천장을 뚫지 않는다', /** 기둥 옆과 천장 아래의 비행 가능성 및 고도 제한을 검사한다. */ () => {
   const state = start('08');
   const floor = getCurrentFloorState(state.game);
-  const actor = floor.enemies.find(e => e.stature === 'gallery');
+  const actor = floor.enemies.find(/** 비행 판정에 쓸 회랑 수호자의 몸체를 찾는다. */ e => e.stature === 'gallery');
   if (!actor) throw new Error('회랑 수호자 누락');
   const entry = floor.map.startPos;
+  /** 입구 기준 가로 변위만 바꿔 같은 고도의 비행 경로를 검사한다. */
   const through = (s: State, dx: number) => flyThrough(s, actor, actor.pos, { x: entry.x + dx, y: entry.y - 4 }, 5.6, 5.6);
   expect(through(state, 0)).toBe(true);
   expect(through(state, 2)).toBe(false);
-  const ground = floor.map.ground?.map((row, y) => row.map(cell => y === entry.y - 6 ? { ...cell, ceiling: 7 } : cell));
+  const ground = floor.map.ground?.map(
+    /** 비행 경로에 천장을 추가할 행을 복제한다. */
+    (row, y) => row.map(
+      /** 입구에서 북쪽 여섯 칸인 행에만 천장을 둔다. */
+      cell => y === entry.y - 6 ? { ...cell, ceiling: 7 } : cell));
   const low = { ...floor, map: { ...floor.map, ground } };
   expect(through({ ...state, game: { ...state.game, floors: [low] } }, 0)).toBe(false);
-  const roof = floor.map.ground?.map(row => row.map(cell => ({ ...cell, ceiling: 4 })));
+  const roof = floor.map.ground?.map(
+    /** 전역 천장 높이 제한을 적용할 행을 만든다. */
+    row => row.map(
+      /** 모든 지면 칸의 천장을 높이 4로 맞춘다. */
+      cell => ({ ...cell, ceiling: 4 })));
   const covered = { ...floor, map: { ...floor.map, ground: roof } };
   expect(liftOf({ ...state, game: { ...state.game, floors: [covered] } }, actor)).toBeLessThan(.62);
 });
 
 /** 단계 경계 직전의 체력만 고정하고 피해는 실제 입력으로 낸다. */
 function wound(state: State, hp: number, phase = 1): State {
-  const floors = state.game.floors.map(floor => ({ ...floor, enemies: floor.enemies.map(e =>
-    e.stature === 'heart' ? { ...e, hp, bossPhase: phase } : e) }));
+  const floors = state.game.floors.map(
+    /** 전장별 적 목록에 단계 경계 조건을 적용한다. */
+    floor => ({ ...floor, enemies: floor.enemies.map(
+      /** 심장 수호자의 체력과 단계만 지정한다. */
+      e =>
+        e.stature === 'heart' ? { ...e, hp, bossPhase: phase } : e) }));
   return { ...state, game: { ...state.game, floors } };
 }
 
 it.each([[225, 1, 0], [224, 2, 3], [113, 2, 3], [112, 3, 3], [0, undefined, 0]] as const)(
-  '한 번의 큰 타격으로 HP %i가 남으면 단계 %s, 증원 %i명이다', (hp, phase, count) => {
-    const s = play(start('10', 'goblin_archer'), steer(0, 0), steer(650, null), aim(650));
-    // 최대 HP에서 한 화살이 두 경계를 넘거나 즉사시킬 수 있도록 첫 공격력만 올린다.
-    const player = { ...s.game.player, attack: s.game.player.attack + (320 - hp - 8) };
-    const hit = play({ ...s, game: { ...s.game, player } }, ...swing(650));
-    const wave = { ...hit, game: { ...hit.game, player: { ...hit.game.player, attack: s.game.player.attack } } };
-    const adds = (state: State) => getCurrentFloorState(state.game).enemies.filter(e => e.isSummoned);
-    expect(view(wave).visibleBoss?.hp ?? 0).toBe(hp);
-    expect(view(wave).visibleBoss?.phase).toBe(phase);
-    expect(adds(wave)).toHaveLength(count);
-    expect(adds(wave).every(e => e.xpValue === 0)).toBe(true);
-    const next = (state: State) => play(state, ...swing(1450), advance(2600));
-    const later = next(wave);
-    expect(next(restore(wave))).toEqual(later);
-    expect(adds(later)).toHaveLength(hp ? 3 : 0);
+  '한 번의 큰 타격으로 HP %i가 남으면 단계 %s, 증원 %i명이다',
+    /** 첫 화살 피해로 단계 경계를 건너뛴 뒤 증원 수와 사망 시 정리를 대조한다. */
+    (hp, phase, count) => {
+      const s = play(start('10', 'goblin_archer'), steer(0, 0), steer(650, null), aim(650));
+      // 최대 HP에서 한 화살이 두 경계를 넘거나 즉사시킬 수 있도록 첫 공격력만 올린다.
+      const player = { ...s.game.player, attack: s.game.player.attack + (320 - hp - 8) };
+      const hit = play({ ...s, game: { ...s.game, player } }, ...swing(650));
+      const wave = { ...hit, game: { ...hit.game, player: { ...hit.game.player, attack: s.game.player.attack } } };
+      /** 현재 전장에 남은 증원만 읽는다. */
+      const adds = (state: State) => getCurrentFloorState(state.game).enemies.filter(
+        /** 기존 병력과 소환된 적을 구분한다. */
+        e => e.isSummoned);
+      expect(view(wave).visibleBoss?.hp ?? 0).toBe(hp);
+      expect(view(wave).visibleBoss?.phase).toBe(phase);
+      expect(adds(wave)).toHaveLength(count);
+      expect(adds(wave).every(/** 증원마다 추가 경험치가 없는지 본다. */ e => e.xpValue === 0)).toBe(true);
+      /** 1450ms에 다시 공격한 뒤 2600ms의 증원을 비교한다. */
+      const next = (state: State) => play(state, ...swing(1450), advance(2600));
+      const later = next(wave);
+      expect(next(restore(wave))).toEqual(later);
+      expect(adds(later)).toHaveLength(hp ? 3 : 0);
+    });
+
+it('핵은 같은 몸체보다 큰 피해를 주며 처치 시 증원과 예고가 사라져도 회수와 탈출은 남는다',
+  /** 같은 사격의 몸통·핵 피해와 처치 뒤 전장 및 남은 회수 목표를 확인한다. */
+  () => {
+    const approach = play(start('10', 'goblin_archer'), steer(0, 0), steer(650, null), aim(650));
+    const wave = play(wound(approach, 120), ...swing(650));
+    expect(view(play(wave, ...swing(1450))).visibleBoss?.hp).toBe(104);
+    expect(view(play(wave, aim(1450, .58), ...swing(1450))).visibleBoss?.hp).toBe(96);
+    const open = play(wound(wave, 8, 3), ...swing(1450));
+    expect(view(open)).toMatchObject({ status: 'playing', gateSealed: false, relicCollected: false,
+      visibleBoss: null, visibleTelegraphs: [] });
+    const rear = getCurrentFloorState(approach.game).enemies.filter(
+      /** 전투 전 적 중 심장 수호자를 뺀다. */
+      e => e.stature !== 'heart').map(
+      /** 처치 뒤에도 남아야 할 병력을 식별한다. */
+      e => e.id).sort();
+    expect(open.enemies.map(/** 처치 직후 행동 일정의 개체를 비교한다. */ e => e.id).sort()).toEqual(rear);
+    expect(open.enemyTimers.map(/** 적 타이머에도 같은 병력만 남아야 한다. */ t => t.id).sort()).toEqual(rear);
+    expect(view(play(restore(open), advance(6500))).player.hp).toBe(open.game.player.hp);
   });
 
-it('핵은 같은 몸체보다 큰 피해를 주며 처치 시 증원과 예고가 사라져도 회수와 탈출은 남는다', () => {
-  const approach = play(start('10', 'goblin_archer'), steer(0, 0), steer(650, null), aim(650));
-  const wave = play(wound(approach, 120), ...swing(650));
-  expect(view(play(wave, ...swing(1450))).visibleBoss?.hp).toBe(104);
-  expect(view(play(wave, aim(1450, .58), ...swing(1450))).visibleBoss?.hp).toBe(96);
-  const open = play(wound(wave, 8, 3), ...swing(1450));
-  expect(view(open)).toMatchObject({ status: 'playing', gateSealed: false, relicCollected: false,
-    visibleBoss: null, visibleTelegraphs: [] });
-  const rear = getCurrentFloorState(approach.game).enemies.filter(e => e.stature !== 'heart').map(e => e.id).sort();
-  expect(open.enemies.map(e => e.id).sort()).toEqual(rear);
-  expect(open.enemyTimers.map(t => t.id).sort()).toEqual(rear);
-  expect(view(play(restore(open), advance(6500))).player.hp).toBe(open.game.player.hp);
-});
+it('오크는 갑옷 아래에 갇히지 않고 팔이 내려온 회복 구간을 노려 두 배로 친다',
+  /** 오크가 갑옷 아래에서 빠져나와 팔을 내린 수호자에게 가한 피해를 비교한다. */
+  () => {
+    const near = play(wound(start('10'), 112, 3), steer(0, 0), steer(1850, null), aim(1850));
+    expect(view(play(near, ...swing(1900), advance(2550))).visibleBoss?.hp).toBe(92);
+    const warning = play(near, advance(2700));
+    expect(view(warning).visibleEnemies[0]?.warning).toMatchObject({ strike: 'sweep', danger: true });
+    expect(view(play(warning, ...swing(2700), advance(3350))).visibleBoss?.hp).toBe(102);
+    const away = play(restore(warning), steer(2700, Math.PI), steer(3300, null), advance(3400));
+    expect(view(away).player.hp).toBe(near.game.player.hp);
+    expect(view(away).position.y).toBeGreaterThan(getCurrentFloorState(near.game).map.startPos.y - 4);
+  });
 
-it('오크는 갑옷 아래에 갇히지 않고 팔이 내려온 회복 구간을 노려 두 배로 친다', () => {
-  const near = play(wound(start('10'), 112, 3), steer(0, 0), steer(1850, null), aim(1850));
-  expect(view(play(near, ...swing(1900), advance(2550))).visibleBoss?.hp).toBe(92);
-  const warning = play(near, advance(2700));
-  expect(view(warning).visibleEnemies[0]?.warning).toMatchObject({ strike: 'sweep', danger: true });
-  expect(view(play(warning, ...swing(2700), advance(3350))).visibleBoss?.hp).toBe(102);
-  const away = play(restore(warning), steer(2700, Math.PI), steer(3300, null), advance(3400));
-  expect(view(away).player.hp).toBe(near.game.player.hp);
-  expect(view(away).position.y).toBeGreaterThan(getCurrentFloorState(near.game).map.startPos.y - 4);
-});
-
-it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s가 중정에서 종을 울리고 대장과 사수 앞에서 급강하를 피한 뒤 반격한다', hero => {
-  const entry = startAdventure(createNewRun('route-1', pack, undefined, 'practice_02', hero), pack);
-  const bell = play(entry, steer(0, 0), steer(600, Math.PI / 2), steer(3600, 0), steer(9000, -Math.PI / 2),
-    steer(10200, null), { at: 10200, command: 'submit', intent: { kind: 'pickup' } }, advance(10300));
-  expect(view(bell).visibleEnemies.find(e => e.flight)?.reaction).toBe('조사');
-  const chase = bell.enemies.find(e => e.id === 'court-chase');
-  expect(chase?.sound?.pos).toEqual(bell.game.player.pos);
-  expect(chase?.sighting).toBeUndefined();
-  const ring = play(bell, advance(11300));
-  const foes = view(ring).visibleEnemies;
-  expect(foes.map(e => e.rank)).toEqual(expect.arrayContaining(['captain', 'bow']));
-  expect(foes.find(e => e.flight)?.lift).toBeGreaterThan(2.8);
-  const dodge = play(ring, steer(11300, 0), steer(11750, null),
-    { at: 11900, command: 'look', yaw: Math.PI, pitch: 0 }, advance(12200));
-  expect(view(dodge).player.hp).toBe(view(ring).player.hp);
-  expect(view(dodge).visibleEnemies.find(e => e.flight)?.lift).toBe(0);
-  const counter = play(dodge, ...swing(12250), ...swing(13300), advance(14100));
-  expect(counter.publicEvents).toContainEqual(expect.objectContaining({ type: 'actor_died', actorId: 'court-wraith' }));
-});
+it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s가 중정에서 종을 울리고 대장과 사수 앞에서 급강하를 피한 뒤 반격한다',
+  /** 종소리 조사부터 대장·사수 앞에서의 회피와 망령 처치까지 재생한다. */
+  hero => {
+    const entry = startAdventure(createNewRun('route-1', pack, undefined, 'practice_02', hero), pack);
+    const bell = play(entry, steer(0, 0), steer(600, Math.PI / 2), steer(3600, 0), steer(9000, -Math.PI / 2),
+      steer(10200, null), { at: 10200, command: 'submit', intent: { kind: 'pickup' } }, advance(10300));
+    expect(view(bell).visibleEnemies.find(/** 종을 울린 직후 비행 적의 반응을 살핀다. */ e => e.flight)?.reaction).toBe('조사');
+    const chase = bell.enemies.find(/** 소리와 직접 목격을 구분할 추격자의 일정을 찾는다. */ e => e.id === 'court-chase');
+    expect(chase?.sound?.pos).toEqual(bell.game.player.pos);
+    expect(chase?.sighting).toBeUndefined();
+    const ring = play(bell, advance(11300));
+    const foes = view(ring).visibleEnemies;
+    expect(foes.map(/** 급강하 직전 보이는 수비대 계급을 모은다. */ e => e.rank)).toEqual(expect.arrayContaining(['captain', 'bow']));
+    expect(foes.find(/** 회피 전 비행 적의 고도를 확인한다. */ e => e.flight)?.lift).toBeGreaterThan(2.8);
+    const dodge = play(ring, steer(11300, 0), steer(11750, null),
+      { at: 11900, command: 'look', yaw: Math.PI, pitch: 0 }, advance(12200));
+    expect(view(dodge).player.hp).toBe(view(ring).player.hp);
+    expect(view(dodge).visibleEnemies.find(/** 회피 후 망령이 지면에 닿았는지 본다. */ e => e.flight)?.lift).toBe(0);
+    const counter = play(dodge, ...swing(12250), ...swing(13300), advance(14100));
+    expect(counter.publicEvents).toContainEqual(expect.objectContaining({ type: 'actor_died', actorId: 'court-wraith' }));
+  });
