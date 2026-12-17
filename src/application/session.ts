@@ -355,31 +355,34 @@ export function projectObservation(
 ): PlayerObservation {
   const floor = getCurrentFloorState(state);
   // 미탐색 행이 많은 큰 전장에서는 값과 표면을 읽지 않고 같은 크기의 가림 행만 만든다.
-  const tiles: ObservedTile[][] = floor.map.tiles.map((row, y) => {
+  const tiles: ObservedTile[][] = floor.map.tiles.map(/** 탐색 기록이 전혀 없는 행은 지형을 읽어 공개하지 않는다. */ (row, y) => {
     const explored = floor.explored[y];
     if (!explored?.includes(true)) return Array<ObservedTile>(row.length).fill('unknown');
-    return row.map((tile, x) => explored[x] ? tile : 'unknown');
+    return row.map(/** 방문한 칸만 원래 타일을 보이고 나머지는 미확인으로 표시한다. */ (tile, x) => explored[x] ? tile : 'unknown');
   });
 
   const visibleEnemies = floor.enemies.filter(
+    /** 현재 시야의 생존 개체만 적 목록에 넣는다. */
     (enemy) =>
       enemy.hp > 0 && Boolean(state.visible[enemy.pos.y]?.[enemy.pos.x]),
   );
 
-  const visibleGroundItems = floor.groundItems.filter((g) =>
+  const visibleGroundItems = floor.groundItems.filter(/** 한 번 발견한 바닥 물품은 탐색 기억에도 남긴다. */ (g) =>
     Boolean(floor.explored[g.pos.y]?.[g.pos.x]),
   );
 
   const visibleEncounters = floor.encounters.filter(
+    /** 알려진 칸의 미해결 조우만 선택 가능한 관찰에 포함한다. */
     (enc) => !enc.resolved && Boolean(floor.explored[enc.pos.y]?.[enc.pos.x]),
   );
 
   const visiblePortals = (floor.portals ?? []).filter(
+    /** 거점에서는 모든 관문을 안내하고 다른 지역은 탐색한 관문만 공개한다. */
     (p) => Boolean(floor.isHub) || Boolean(floor.explored[p.pos.y]?.[p.pos.x]),
   );
 
   const portalHere =
-    visiblePortals.find((p) => sameCoord(p.pos, state.player.pos)) ?? null;
+    visiblePortals.find(/** 플레이어 발밑에서 통과할 수 있는 관문을 식별한다. */ (p) => sameCoord(p.pos, state.player.pos)) ?? null;
 
   const visibleShop =
     floor.shop && Boolean(floor.explored[floor.shop.pos.y]?.[floor.shop.pos.x])
@@ -414,15 +417,15 @@ export function projectObservation(
   );
 
   const encounterHere =
-    visibleEncounters.find((e) => sameCoord(e.pos, state.player.pos)) ?? null;
+    visibleEncounters.find(/** 현재 위치에서 제공할 조우 선택지를 찾는다. */ (e) => sameCoord(e.pos, state.player.pos)) ?? null;
 
   const encounterChoicesHere = encounterHere
     ? (content.encounters.get(encounterHere.defId)?.choices ?? [])
     : [];
 
   const itemsHere = visibleGroundItems
-    .filter((g) => sameCoord(g.pos, state.player.pos))
-    .map((g) => g.item);
+    .filter(/** 현재 칸에서 바로 주울 수 있는 물품만 추린다. */ (g) => sameCoord(g.pos, state.player.pos))
+    .map(/** 발밑 목록에 중복 위치 정보 없이 개체를 제공한다. */ (g) => g.item);
 
   const currentTile = tiles[state.player.pos.y]?.[state.player.pos.x];
   const onStairs: PlayerObservation['onStairs'] =
@@ -435,10 +438,10 @@ export function projectObservation(
           : null;
 
   const onExit = onStairs === 'exit';
-  const ground = floor.map.ground?.map((row, y) => {
+  const ground = floor.map.ground?.map(/** 전혀 탐색하지 않은 행의 높이 정보를 숨긴다. */ (row, y) => {
     const explored = floor.explored[y];
     if (!explored?.includes(true)) return Array<null>(row.length).fill(null);
-    return row.map((surface, x) => explored[x] ? surface : null);
+    return row.map(/** 알려지지 않은 표면은 null로 두어 경사를 노출하지 않는다. */ (surface, x) => explored[x] ? surface : null);
   });
   const legalActions: LegalActionSummary[] = [];
   const skills: ObservedSkill[] = [];
@@ -459,7 +462,7 @@ export function projectObservation(
         label: `장비 대신 재련 조각 ${state.pendingBossReward.shardAlternative}개`,
       });
     }
-    const forgeSafe = !visibleEnemies.some((enemy) => enemy.hp > 0);
+    const forgeSafe = !visibleEnemies.some(/** 살아 있는 적이 보이면 대장간 제작을 제안하지 않는다. */ (enemy) => enemy.hp > 0);
     const hasRoom = Boolean(state.unlimitedInventory) ||
       state.player.inventory.length < MAX_INVENTORY_SIZE;
     if (forgeHere && forgeHere.remainingUses > 0 && forgeSafe && hasRoom) {
@@ -481,6 +484,7 @@ export function projectObservation(
     }
   }
 
+  /** 기술 정의와 장비 범위·자원·대기 시간을 합치고 알 수 없는 기술은 null로 처리한다. */
   const toObservedSkill = (skillId: string): ObservedSkill | null => {
     const def = content.skills.get(skillId);
     if (!def) return null;
@@ -514,11 +518,12 @@ export function projectObservation(
   }
 
   const pendingSkillChoices = (state.player.pendingSkillChoices ?? []).map(
+    /** 레벨별 습득 후보를 관찰용 기술 설명으로 묶는다. */
     (tier) => ({
       level: tier.level,
       choices: tier.choices
-        .map((id) => toObservedSkill(id))
-        .filter((s): s is ObservedSkill => s !== null),
+        .map(/** 기술 선택지에도 동일한 장비 및 비용 계산을 적용한다. */ (id) => toObservedSkill(id))
+        .filter(/** 정의 없는 기술을 선택지에서 제외한다. */ (s): s is ObservedSkill => s !== null),
     }),
   );
 
@@ -527,10 +532,14 @@ export function projectObservation(
 
   const equipmentCandidates: ItemInstance[] = [
     ...state.player.inventory,
-    ...visibleGroundItems.map((ground) => ground.item),
-    ...(visibleShop?.stock.filter((entry) => !entry.sold).map((entry) => entry.item) ?? []),
+    ...visibleGroundItems.map(/** 관찰 가능한 바닥 아이템도 교체 비교 대상으로 넣는다. */ (ground) => ground.item),
+    ...(visibleShop?.stock.filter(
+      /** 판매가 끝난 물품은 비교 후보에서 뺀다. */
+      (entry) => !entry.sold).map(
+      /** 상점 재고에서 실제 장비 개체를 꺼낸다. */
+      (entry) => entry.item) ?? []),
     ...(state.pendingBossReward?.choices ?? []),
-    ...(forgeHere?.offers.flatMap((offer) => offer.choices) ?? []),
+    ...(forgeHere?.offers.flatMap(/** 현재 대장간의 등급별 후보를 한 목록으로 모은다. */ (offer) => offer.choices) ?? []),
   ];
   const uniqueEquipmentCandidates = new Map<string, EquipmentItemInstance>();
   for (const item of equipmentCandidates) {
@@ -538,8 +547,10 @@ export function projectObservation(
       uniqueEquipmentCandidates.set(item.id, item);
     }
   }
-  const equipmentPreviews = [...uniqueEquipmentCandidates.values()].map((item) =>
-    previewEquipmentChange(state.player, item, content),
+  const equipmentPreviews = [...uniqueEquipmentCandidates.values()].map(
+    /** 고유한 장비마다 착용 후 변화를 현재 능력치와 비교한다. */
+    (item) =>
+      previewEquipmentChange(state.player, item, content),
   );
 
   if (state.status === 'playing') {
@@ -550,7 +561,9 @@ export function projectObservation(
       if (!tile || tile === 'unknown' || tile === 'wall') continue;
 
       if (ground && !groundWaypoint(tiles, ground, state.player.pos, dest, 0, state.player.equippedArmor?.buoyant)) continue;
-      const enemy = visibleEnemies.find((e) => sameCoord(e.pos, dest));
+      const enemy = visibleEnemies.find(
+        /** 이동 방향의 가시 적을 찾아 공격 가능한 행동을 안내한다. */
+        (e) => sameCoord(e.pos, dest));
       if (enemy) {
         legalActions.push({
           action: { type: 'move', dir },
@@ -735,7 +748,9 @@ export function projectObservation(
     }
   }
 
-  const bossActor = visibleEnemies.find((e) => e.isBoss || e.kind === 'abyss_warden');
+  const bossActor = visibleEnemies.find(
+    /** 시야 안에서만 현재 보스 표시 대상을 고른다. */
+    (e) => e.isBoss || e.kind === 'abyss_warden');
   const visibleBoss: ObservedBossHud | null = bossActor
     ? {
         id: bossActor.id,
@@ -744,6 +759,7 @@ export function projectObservation(
         maxHp: bossActor.maxHp,
         phase: bossActor.bossPhase ?? 1,
         statuses: bossActor.statuses.map(
+          /** 상태 이름을 찾지 못하면 식별자로 구분한다. */
           (s) => content.statuses.get(s.statusId)?.name ?? s.statusId,
         ),
         telegraph: bossActor.pendingTelegraph,
@@ -751,8 +767,8 @@ export function projectObservation(
     : null;
 
   const visibleTelegraphs: ObservedTelegraph[] = visibleEnemies
-    .filter((e) => Boolean(e.pendingTelegraph))
-    .map((e) => ({
+    .filter(/** 공격 예고가 있는 적만 위험 표시를 만든다. */ (e) => Boolean(e.pendingTelegraph))
+    .map(/** 관찰 대상의 공격 위치와 예고 정보를 화면용으로 추린다. */ (e) => ({
       actorId: e.id,
       actorName: e.name,
       targetPos: e.pendingTelegraph!.targetPos,
@@ -775,7 +791,7 @@ export function projectObservation(
     zoneName: floor.zoneName,
     gateSealed: Boolean(
       floor.gateBossId &&
-        floor.enemies.some((e) => e.hp > 0 && e.id === floor.gateBossId),
+        floor.enemies.some(/** 관문을 지키는 적의 생존 여부로 잠금 상태를 표시한다. */ (e) => e.hp > 0 && e.id === floor.gateBossId),
     ),
     scenarioId: state.scenarioId,
     scenarioName: state.scenarioName,
@@ -863,6 +879,7 @@ export function findKnownPath(
     goal,
     obs.mapWidth,
     obs.mapHeight,
+    /** 모르는 칸·벽·위험을 피하고 부력 장비가 허용하는 횡단 구간은 통과한다. */
     (c) => {
       const tile = obs.tiles[c.y]?.[c.x];
       if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile) &&
@@ -870,12 +887,13 @@ export function findKnownPath(
         return false;
       }
       if (sameCoord(c, goal)) return true;
-      return !obs.visibleEnemies.some((e) => sameCoord(e.pos, c));
+      return !obs.visibleEnemies.some(/** 목표까지 가는 중간 경로는 가시 적을 통과하지 않는다. */ (e) => sameCoord(e.pos, c));
     },
-    obs.ground ? (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant)) : undefined,
+    obs.ground ? /** 높이 정보가 있으면 양쪽 발판을 실제로 건널 수 있는지 확인한다. */ (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant)) : undefined,
   );
 }
 
+/** 무제한 설정이나 가방의 남은 공간이 있어야 자동 습득을 시도한다. */
 function hasInventoryCapacity(obs: PlayerObservation): boolean {
   return (
     obs.unlimitedInventory ||
@@ -883,10 +901,12 @@ function hasInventoryCapacity(obs: PlayerObservation): boolean {
   );
 }
 
+/** 탐색 기억과 구별하기 위해 현재 시야 격자를 확인한다. */
 function isCurrentlyVisible(obs: PlayerObservation, pos: Coord): boolean {
   return Boolean(obs.visible[pos.y]?.[pos.x]);
 }
 
+/** 가방에 여유가 있으면 눈앞의 물품 중 안전한 경로가 가장 짧은 위치를 반환한다. 없으면 null이다. */
 export function findNearestVisiblePickupTarget(obs: PlayerObservation): Coord | null {
   if (!hasInventoryCapacity(obs)) return null;
 
@@ -899,6 +919,7 @@ export function findNearestVisiblePickupTarget(obs: PlayerObservation): Coord | 
   }
 
   candidates.sort(
+    /** 경로 길이가 같으면 위쪽 행과 왼쪽 열을 우선한다. */
     (a, b) =>
       a.pathLength - b.pathLength ||
       a.pos.y - b.pos.y ||
@@ -907,6 +928,7 @@ export function findNearestVisiblePickupTarget(obs: PlayerObservation): Coord | 
   return candidates[0]?.pos ?? null;
 }
 
+/** 공개 지형에서 미확인 칸과 맞닿은 가장 가까운 다른 칸을 찾는다. 더 갈 곳이 없으면 null이다. */
 export function findNearestExplorationTarget(obs: Navigation): Coord | null {
   const visited = new Set<string>([`${obs.player.pos.x},${obs.player.pos.y}`]);
   const queue: Coord[] = [obs.player.pos];
@@ -946,7 +968,7 @@ export function findNearestExplorationTarget(obs: Navigation): Coord | null {
         !(obs.player.equippedArmor?.buoyant && obs.ground?.[ny]?.[nx]?.crossing)) {
         continue;
       }
-      if (obs.visibleEnemies.some((e) => e.pos.x === nx && e.pos.y === ny)) {
+      if (obs.visibleEnemies.some(/** 적이 보이는 칸을 우회하며 탐색 경계를 찾는다. */ (e) => e.pos.x === nx && e.pos.y === ny)) {
         continue;
       }
       if (obs.ground && !groundWaypoint(obs.tiles, obs.ground, current, { x: nx, y: ny }, 0, obs.player.equippedArmor?.buoyant)) continue;
@@ -958,12 +980,10 @@ export function findNearestExplorationTarget(obs: Navigation): Coord | null {
   return null;
 }
 
-/**
- * 브라우저, CLI, MCP, 저장소가 공유하는 단일 세션 경계입니다.
- */
 /** 해당 턴의 도메인 이벤트에서 플레이어가 실제(>0) 피해를 입었는지 판별합니다. */
 export function didPlayerTakeDamage(events: readonly GameEvent[]): boolean {
   return events.some(
+    /** 플레이어에게 실제 피해가 들어온 사건으로 자동 행동의 중단 여부를 정한다. */
     (event) =>
       (event.type === 'attacked' &&
         event.targetId === 'player' &&
@@ -977,12 +997,17 @@ export function didPlayerTakeDamage(events: readonly GameEvent[]): boolean {
   );
 }
 
+/** 브라우저·CLI·MCP가 공유하는 클래식 세션이다. 원본 진단과 공개 관찰을 구분한다. */
 export class GameSession {
   private state: GameState;
   private readonly content: ContentPack;
   private readonly majorRewardRepeatWeighting: MajorRewardRepeatWeighting;
 
-  /** `majorRewardRepeatWeighting`은 QA 배치 토글이며 제품/MCP 입력은 기본값을 사용합니다. */
+  /**
+   * 시드와 콘텐츠로 새 클래식 실행을 연다.
+   * @param majorRewardRepeatWeighting - 보상 반복 가중치 비교용 설정이며 제품과 MCP는 기본값을 쓴다.
+   * @throws 클래식을 지원하지 않는 시나리오이거나 층 생성에 실패한 경우.
+   */
   constructor(
     seed: string,
     content: ContentPack,
@@ -1009,6 +1034,10 @@ export class GameSession {
     );
   }
 
+  /**
+   * 같은 콘텐츠로 새 클래식 실행을 시작해 세션을 교체하고 첫 관찰을 반환한다.
+   * @throws 클래식을 지원하지 않는 시나리오를 요청한 경우.
+   */
   public reset(
     seed: string,
     totalFloors?: number,
@@ -1032,18 +1061,22 @@ export class GameSession {
     return this.observe();
   }
 
+  /** 현재 탐험을 포기 명령으로 끝내며 일반 명령과 같은 검증을 거친다. */
   public abandonRun(): SessionActionResult {
     return this.act({ type: 'abandon' });
   }
 
+  /** 턴을 진행하지 않고 현재 플레이어가 알 수 있는 정보만 만든다. */
   public observe(): PlayerObservation {
     return projectObservation(this.state, this.content);
   }
 
+  /** 현재 관찰에 제시한 행동과 안내를 제공한다. 실행 시점에 다시 검증한다. */
   public legalActions(): readonly LegalActionSummary[] {
     return this.observe().legalActions;
   }
 
+  /** 진단용 원본 사건을 커서부터 읽는다. 숨은 이동을 걸러야 하는 클라이언트는 getPlayerEvents를 쓴다. */
   public getEvents(cursor = 0): {
     readonly events: readonly GameEvent[];
     readonly nextCursor: number;
@@ -1067,6 +1100,7 @@ export class GameSession {
     };
   }
 
+  /** 외부 명령을 검증한 뒤 성공할 때만 세션을 교체한다. 거절도 현재 관찰을 포함하며 성공 이벤트는 원본이다. */
   public act(rawAction: unknown): SessionActionResult {
     const parsed = GameActionSchema.safeParse(rawAction);
     if (!parsed.success) {
@@ -1099,6 +1133,7 @@ export class GameSession {
     };
   }
 
+  /** 세션을 진행하지 않고 자동 행동 의도와 누적 단계를 초기화한다. */
   public createAutoCursor(intent: AutoActionIntent): AutoActionCursor {
     return { intent, stepsTaken: 0 };
   }
@@ -1111,6 +1146,7 @@ export class GameSession {
     const obs = this.observe();
     const { intent, stepsTaken } = cursor;
 
+    /** 다음 명령을 내리기 전에 멈춘 이유와 현재 관찰을 반환한다. */
     const stopBefore = (
       stoppedReason: MultiStepStopReason,
       observation: PlayerObservation = obs,
@@ -1184,13 +1220,16 @@ export class GameSession {
       action = { type: 'rest_turn' };
     }
 
-    const prevEnemyIds = new Set(obs.visibleEnemies.map((e) => e.id));
+    const prevEnemyIds = new Set(obs.visibleEnemies.map(
+      /** 이번 단계에 처음 보이는 적을 구별하려고 기존 ID를 보존한다. */
+      (e) => e.id));
     const res = this.act(action);
     if (!res.ok) {
       return stopBefore('rejected', res.observation);
     }
 
     const nextStepsTaken = stepsTaken + 1;
+    /** 행동이 끝난 뒤의 관찰·사건을 포함해 중단을 알린다. */
     const stopAfter = (
       stoppedReason: MultiStepStopReason,
     ): AutoStepOutcome => ({
@@ -1209,7 +1248,9 @@ export class GameSession {
     }
 
     if (intent.kind === 'step_towards') {
-      if (res.observation.visibleEnemies.some((e) => !prevEnemyIds.has(e.id))) {
+      if (res.observation.visibleEnemies.some(
+        /** 시야에 새 적이 등장했는지 단계 전후 목록을 대조한다. */
+        (e) => !prevEnemyIds.has(e.id))) {
         return stopAfter('new_threat_spotted');
       }
       if (sameCoord(res.observation.player.pos, intent.target)) {
@@ -1260,6 +1301,7 @@ export class GameSession {
     };
   }
 
+  /** 동일한 한 단계 전이를 중단 조건까지 반복하며 사건을 순서대로 모은다. */
   private runAutoAction(intent: AutoActionIntent): MultiStepResult {
     const collectedEvents: GameEvent[] = [];
     let cursor = this.createAutoCursor(intent);
@@ -1279,22 +1321,27 @@ export class GameSession {
     }
   }
 
+  /** 알려진 경로를 따라 목표로 최대 maxSteps단계 진행하고 중단 이유를 돌려준다. */
   public stepTowards(target: Coord, maxSteps = 40): MultiStepResult {
     return this.runAutoAction({ kind: 'step_towards', target, maxSteps });
   }
 
+  /** 미탐색 경계를 향해 제한된 단계만 진행하며 위험 신호에 멈춘다. */
   public autoExplore(maxSteps = 80): MultiStepResult {
     return this.runAutoAction({ kind: 'auto_explore', maxSteps });
   }
 
+  /** 회복 또는 중단 조건이 충족될 때까지 최대 maxTurns턴을 쉰다. */
   public rest(maxTurns = 40): MultiStepResult {
     return this.runAutoAction({ kind: 'rest', maxSteps: maxTurns });
   }
 
+  /** 숨은 층과 난수 상태까지 포함한 복원용 JSON을 만든다. 공개 관찰로 사용하지 않는다. */
   public exportSave(): string {
     return serializeSave(this.state);
   }
 
+  /** 저장 검증과 클래식 지원 확인이 모두 성공해야 현재 실행을 교체한다. */
   public loadSave(
     raw: string,
   ):
@@ -1311,6 +1358,7 @@ export class GameSession {
     return { ok: true, observation: this.observe() };
   }
 
+  /** 복제 없이 현재 전체 상태를 제공한다. 숨은 정보가 있어 진단과 내부 처리에만 사용한다. */
   public exportState(): GameState {
     return this.state;
   }

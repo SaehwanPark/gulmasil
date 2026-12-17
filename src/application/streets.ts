@@ -33,25 +33,35 @@ function rooftop(x: number, y: number, ramp: boolean) {
   return y < 8 || y > 15 ? .5 : 1;
 }
 
+/**
+ * 시장 또는 도개교를 만들고 전장 전용 시드로 경비 위치를 정한다.
+ * @throws 경비 또는 보급에 필요한 정의가 없는 경우.
+ */
 export function enterStreet(game: GameState, pack: ContentPack, market: boolean, ramp = false): GameState {
   const width = 19, height = 23;
-  const tiles = Array.from({ length: height }, (_, y) =>
-    Array.from({ length: width }, (_, x) => streetTile(market, x, y)));
-  const ground = tiles.map((row, y) => row.map((_, x) => ({
-    level: market ? rooftop(x, y, ramp) : 0, riseX: 0, riseY: 0, ceiling: null,
-  })));
+  const tiles = Array.from({ length: height }, /** 거리 지형을 정해진 높이만큼 생성한다. */ (_, y) =>
+    Array.from({ length: width }, /** 성문과 시장 각각의 좌표별 지형을 선택한다. */ (_, x) => streetTile(market, x, y)));
+  const ground = tiles.map(
+    /** 지붕과 지면을 타일 격자에 맞춘다. */
+    (row, y) => row.map(
+      /** 시장의 지붕·경사 설정은 시장에서만 적용하고 도개교는 평지로 둔다. */
+      (_, x) => ({
+        level: market ? rooftop(x, y, ramp) : 0, riseX: 0, riseY: 0, ceiling: null,
+      })));
   const map = { width, height, tiles, ground, startPos, exitPos: market ? startPos : { x: 9, y: 2 } };
   const visible = computeFov(map, startPos, game.player.fovRadius);
   const shift = nextInt(createRng('streets:' + game.seed), 0, 1).value;
   const enemies = market
     ? [guard(pack, 'goblin', { x: 14, y: 9 + shift }), guard(pack, 'goblin_archer', { x: 10, y: 8 + shift })]
     : [guard(pack, 'goblin_archer', { x: 10 + shift, y: 9 })];
-  const groundItems = ['healing_potion', 'greater_healing_potion'].map((id, i) => {
-    const def = pack.items.get(id);
-    if (!def) throw new Error('거리 보급 누락 ' + id);
-    const pos = i ? { x: 11, y: 10 } : { x: 4, y: 18 };
-    return { pos, item: createBaseItemInstance(def, (market ? 'market-' : 'bridge-') + id) };
-  });
+  const groundItems = ['healing_potion', 'greater_healing_potion'].map(
+    /** 두 회복 물품을 고정 위치에 두며 전장별로 ID를 구분한다. */
+    (id, i) => {
+      const def = pack.items.get(id);
+      if (!def) throw new Error('거리 보급 누락 ' + id);
+      const pos = i ? { x: 11, y: 10 } : { x: 4, y: 18 };
+      return { pos, item: createBaseItemInstance(def, (market ? 'market-' : 'bridge-') + id) };
+    });
   const next = { ...getCurrentFloorState(game), map, enemies, groundItems, explored: visible, encounters: [],
     respawnEnabled: false, relicPos: market ? seal : bridge, shop: undefined, forge: undefined };
   return { ...game, visible, player: { ...game.player, pos: startPos }, floors: [next] };
@@ -60,7 +70,11 @@ export function enterStreet(game: GameState, pack: ContentPack, market: boolean,
 /** 도개교 손잡이를 작동한 뒤에만 가로벽 중앙 세 칸을 건널 수 있다. */
 export function lowerBridge(floor: FloorState): FloorState {
   const gate = anchor(floor.map, startPos)(9, 5);
-  const tiles = floor.map.tiles.map((row, y) => row.map((tile, x): TileKind =>
-    (y === gate.y || y === gate.y + 1) && Math.abs(x - gate.x) <= 1 ? 'floor' : tile));
+  const tiles = floor.map.tiles.map(
+    /** 손잡이 작동 뒤의 다리 구역을 새 지도에 쓴다. */
+    (row, y) => row.map(
+      /** 가로벽 두 줄의 중앙 세 칸을 걸을 수 있게 연다. */
+      (tile, x): TileKind =>
+        (y === gate.y || y === gate.y + 1) && Math.abs(x - gate.x) <= 1 ? 'floor' : tile));
   return { ...floor, map: { ...floor.map, tiles } };
 }

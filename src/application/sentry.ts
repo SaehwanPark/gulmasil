@@ -12,6 +12,7 @@ import { fieldCompanies } from './stroll.ts';
 /** 고정 표본 간격(ms). 이동·준비와 같은 시각이면 직전 구간의 끝에서 먼저 본다. */
 export const sampleMs = 100;
 
+/** 규칙 37부터 부대가 있는 전장에서 방향별 감지를 켠다. */
 export function directional(state: ExperimentalClockState) {
   return state.rules >= 37 && fieldCompanies(state.game.scenarioId, state.rules);
 }
@@ -26,6 +27,7 @@ const profiles = {
   boss: { range: 1, angle: 110, rate: 2.5, search: 5400 },
 };
 
+/** 특수 체형과 비행을 우선하고 나머지는 병종에 따라 시야·수색 수치를 고른다. */
 function profile(actor: Actor) {
   if (actor.stature && actor.stature !== 'specter') return profiles.boss;
   if (actor.flight) return profiles.spirit;
@@ -34,6 +36,7 @@ function profile(actor: Actor) {
   return rank === 'bow' || rank === 'hex' ? profiles.bow : profiles.soldier;
 }
 
+/** 북쪽을 0으로 시계 방향 방위각을 라디안으로 계산한다. */
 export function bearing(from: Coord, to: Coord) {
   return Math.atan2(to.x - from.x, from.y - to.y);
 }
@@ -63,6 +66,7 @@ function exposure(state: ExperimentalClockState, actor: Actor, center: Coord, pl
   }
   return open / 9;
 }
+/** 라디안 방향 차이가 도 단위 시야 반각 안에 있는지 경계까지 포함해 검사한다. */
 function inside(yaw: number, direction: number, halfAngle: number) {
   return Math.cos(direction - yaw) >= Math.cos(halfAngle * Math.PI / 180);
 }

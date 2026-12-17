@@ -10,6 +10,7 @@ import { sameCoord, type Coord, type GameEvent, type GameState } from '../engine
 export const motionMs = 10;
 export const bodyRadius = 0.25;
 
+/** 체형 배율을 반영한 접촉 반경을 칸 단위로 구한다. */
 export function reachRadius(stature?: Stature) {
   return bodyRadius * (stature ? size[stature] : 1);
 }
@@ -20,6 +21,7 @@ export function separation(stature?: Stature) {
   return bodyRadius + reachRadius(stature) + margin;
 }
 
+/** 연속 위치를 가장 가까운 칸 중심의 정수 좌표로 바꾼다. */
 export function cell(point: Coord): Coord {
   return { x: Math.round(point.x), y: Math.round(point.y) };
 }
@@ -43,7 +45,9 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
     }
   }
   // 공중 망령은 바닥 칸을 예약하지 않는다. 강하 중 몸체는 applyMotion이, 착지 점유는 landingSite가 검사한다.
-  return !floor.enemies.some(e => e.hp > 0 && !(e.stature && e.flight === 'dive' && !e.cooldowns.telegraph) &&
+  return !floor.enemies.some(
+    /** 사망자와 공중 급강하 대기 개체를 빼고 몸체 간격을 검사한다. */
+    e => e.hp > 0 && !(e.stature && e.flight === 'dive' && !e.cooldowns.telegraph) &&
     (sameCoord(e.pos, center) ||
     Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < separation(e.stature)));
 }
@@ -57,7 +61,7 @@ export function stride(game: GameState, from: Coord, yaw: number, foot?: number,
   const horizontal = { x: next.x, y: from.y };
   const vertical = { x: from.x, y: next.y };
   const axes = Math.abs(dx) > Math.abs(dy) ? [horizontal, vertical] : [vertical, horizontal];
-  return axes.find(point => fits(game, point, foot)) ?? from;
+  return axes.find(/** 보폭 후보 중 현재 발 높이로 들어갈 수 있는 첫 위치를 택한다. */ point => fits(game, point, foot)) ?? from;
 }
 
 /** 공중 진입은 구름만, 같은 칸에 착지하면 이동 사건 없이 지면 효과만 적용한다. */
@@ -78,7 +82,9 @@ export function crossCell(game: GameState, to: Coord, airborne = false): GameSta
   );
   return {
     ...game, player: actor, turn, visible, eventLog: [...game.eventLog, ...events],
-    floors: game.floors.map(f => f === floor ? { ...f, explored: mergeExplored(f.explored, visible) } : f),
+    floors: game.floors.map(
+      /** 넘어간 칸의 새 시야는 현재 층의 탐색 기억에만 더한다. */
+      f => f === floor ? { ...f, explored: mergeExplored(f.explored, visible) } : f),
     ...(lethalCause ? { status: 'defeat', deathCause: lethalCause } : {}),
   };
 }

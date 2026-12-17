@@ -16,14 +16,18 @@ export const profiles = {
 } as const;
 export type District = keyof typeof profiles;
 
+/** 전장 이름과 도입 규칙으로 확장 지형을 쓸 수 있는지 좁힌다. */
 export function expanded(course: string | undefined, rules: number): course is District {
-  return Object.entries(profiles).some(([name, profile]) => name === course && profile.since <= rules);
+  return Object.entries(profiles).some(
+    /** 같은 이름이어도 해당 규칙 시점에 아직 열리지 않은 외곽은 제외한다. */
+    ([name, profile]) => name === course && profile.since <= rules);
 }
 
 export type Roll = (low: number, high: number) => number;
 export type Pave = (x: number, y: number, tile?: TileKind, surface?: Surface) => void;
 
 // JSON으로 저장하면 −0은 0이 된다. 처음부터 같은 값으로 유지한다.
+/** 천장 없는 평면을 만들고 저장 왕복과 일치하게 음의 0을 정규화한다. */
 const flat = (level: number): Surface => ({ level: level === 0 ? 0 : level, ceiling: null, riseX: 0, riseY: 0 });
 
 /** 명소의 지역 좌표에서 외곽의 절대 높이를 계산한다. 지붕으로 뛰기 전까지 모든 계단은 1/4칸이다. */
@@ -63,10 +67,12 @@ export function passages(course: District, center: Coord, top: number, entrance:
     const [min, max] = profiles[course].high;
     const high = roll(min, max);
     const low = court ? roll(19, 21) : roll(entrance - 1, entrance);
+    /** 좌우 선택에 맞춰 중심에서 바깥으로 잰 거리를 열로 바꾼다. */
     const axis = (distance: number) => center.x + side * distance;
     // 서쪽 망루의 순찰 반경과 보물방을 겹치지 않는다. 중정은 종탑과 회랑 사이의 간격을 지킨다.
     const start = rules < 36 || court ? span : side < 0 ? roll(13, 15) : roll(16, 20);
     if (rules >= 31) vaults.push({ gear: side < 0 ? 'weapon' : 'armor',
+      /** 외곽 방향과 북쪽을 축으로 삼아 통로 내부의 좌표를 지도에 맞춘다. */
       at: (out, north) => ({ x: axis(start + out), y: top + low - north }) });
     for (const entry of [high, low]) {
       const end = entry === low ? Math.max(span, start) : span;

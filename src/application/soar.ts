@@ -6,11 +6,13 @@ import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 import { cell, reachRadius, separation } from './motion.ts';
 
+/** 예고 종료 전 마지막 500ms의 급강하 진행률을 0에서 1 사이로 제한한다. */
 function descent(state: ExperimentalClockState, actor: Actor) {
-  const at = state.enemyTimers.find(t => t.id === actor.id)?.telegraphAt;
+  const at = state.enemyTimers.find(/** 개체별 예고 종료 시각으로 강하 시작을 정한다. */ t => t.id === actor.id)?.telegraphAt;
   return at === undefined ? 0 : Math.max(0, Math.min(1, 1 - (at - state.timeMs) / 500));
 }
 
+/** 체형과 논리 시각에 따른 비행 높이를 발판과 천장 사이로 제한한다. */
 function altitude(state: ExperimentalClockState, actor: Actor) {
   if (!actor.stature) return 0;
   const base = (actor.stature === 'gallery' ? 5.6 : 3.2) + .35 * Math.sin(state.timeMs / 370);
@@ -25,9 +27,9 @@ export function liftOf(state: ExperimentalClockState, actor: Actor) {
   if (actor.flight === 'hover') return .4;
   if (actor.flight !== 'dive') return 0;
   if (!actor.stature) return actor.cooldowns.telegraph ? 0 : 1.5;
-  const timer = state.enemyTimers.find(t => t.id === actor.id);
+  const timer = state.enemyTimers.find(/** 개별 비행 적의 이륙 시각을 결정할 타이머를 찾는다. */ t => t.id === actor.id);
   const remaining = actor.cooldowns.telegraph ?? 0;
-  const next = timer?.cooldownTicks.find(t => t.id === 'telegraph')?.at;
+  const next = timer?.cooldownTicks.find(/** 예고 기술의 다음 대기 틱을 기준으로 상승을 보간한다. */ t => t.id === 'telegraph')?.at;
   const rise = remaining === 0 ? 1 : remaining === 1 && next ? Math.max(0, 1 - (next - state.timeMs) / 450) : 0;
   return altitude(state, actor) * rise * (1 - descent(state, actor));
 }
@@ -58,11 +60,15 @@ export function landingSite(state: ExperimentalClockState, actor: Actor, target:
   const floor = getCurrentFloorState(state.game);
   const player = state.position ?? state.game.player.pos;
   const lift = altitude(state, actor);
-  const choices = [target, ...DIRECTIONS.map(dir => offsetCoord(target, dir))];
-  if (occupied) choices.push(actor.pos, ...DIRECTIONS.map(dir => offsetCoord(actor.pos, dir)));
-  return choices.find(p =>
+  const choices = [target, ...DIRECTIONS.map(/** 목표 주변의 착지 후보를 방향 순서대로 만든다. */ dir => offsetCoord(target, dir))];
+  if (occupied) choices.push(actor.pos, ...DIRECTIONS.map(
+    /** 원래 위치 주위도 대체 착지점으로 고려한다. */
+    dir => offsetCoord(actor.pos, dir)));
+  return choices.find(/** 선호 순서대로 플레이어 간격과 점유 조건을 만족하는 착지 칸을 찾는다. */ p =>
     (!occupied || !sameCoord(p, state.game.player.pos) && Math.hypot(p.x - player.x, p.y - player.y) >= separation(actor.stature) &&
-      !floor.enemies.some(e => e.id !== actor.id && e.hp > 0 && sameCoord(p, e.pos))) &&
+      !floor.enemies.some(
+        /** 착지할 자신 이외의 살아 있는 적이 있는 칸을 피한다. */
+        e => e.id !== actor.id && e.hp > 0 && sameCoord(p, e.pos))) &&
     flyThrough(state, actor, actor.pos, p, lift, 0));
 }
 

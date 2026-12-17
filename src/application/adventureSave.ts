@@ -26,7 +26,9 @@ const ticks = z.array(z.strictObject({ id, at }));
 const timers = z.strictObject({
   id, statusTicks: ticks, cooldownTicks: ticks,
   regenAt: at.optional(), telegraphAt: at.optional(), queenRegenAt: at.optional(), stunImmunityAt: at.optional(),
-}).transform(t => ({ ...t, regenAt: t.regenAt, telegraphAt: t.telegraphAt, queenRegenAt: t.queenRegenAt, stunImmunityAt: t.stunImmunityAt }));
+}).transform(
+  /** 선택적인 적 효과 시각도 키를 유지해 복원한 타이머와 실행 중 표현을 맞춘다. */
+  t => ({ ...t, regenAt: t.regenAt, telegraphAt: t.telegraphAt, queenRegenAt: t.queenRegenAt, stunImmunityAt: t.stunImmunityAt }));
 const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
@@ -42,7 +44,7 @@ const schedule = {
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
 const frozen = z.strictObject({ ...schedule, depth: at, leftAt: at })
-  .transform(f => ({ ...f, respawnTickAt: f.respawnTickAt }));
+  .transform(/** 휴면 층에서 재등장 일정이 없는 경우도 같은 형태로 복원한다. */ f => ({ ...f, respawnTickAt: f.respawnTickAt }));
 const pending = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ranged'), intent: ranged, start: at, impactAt: at }),
   z.strictObject({ kind: z.literal('move'), dir: direction, impactAt: at }),
@@ -83,23 +85,32 @@ const envelope = z.strictObject({
   game: z.string(), clock: snapshot, yaw: z.number().finite(), pitch: z.number().min(-1.25).max(1.25),
 });
 
+/** 활성 층은 현재 시각, 동결 층은 떠난 시각을 기준으로 개체와 예약·목격의 일관성을 검사한다. */
 function validFloor(game: GameState, depth: number, time: number, clock: z.infer<typeof frozen> | z.infer<typeof snapshot>) {
   const floor = game.floors[depth - 1];
   if (!floor) return false;
-  const actors = new Set(floor.enemies.filter(e => e.hp > 0).map(e => e.id));
+  const actors = new Set(floor.enemies.filter(
+    /** 시간표가 필요한 생존 적만 남긴다. */
+    e => e.hp > 0).map(
+    /** 층의 적과 두 종류의 시계를 대조할 개체 ID를 모은다. */
+    e => e.id));
   for (const entries of [clock.enemies, clock.enemyTimers]) {
-    if (entries.length !== actors.size || new Set(entries.map(e => e.id)).size !== actors.size ||
-      entries.some(e => !actors.has(e.id))) return false;
+    if (entries.length !== actors.size || new Set(entries.map(
+      /** 예약 행의 ID가 중복됐는지 집합 크기로 확인한다. */
+      e => e.id)).size !== actors.size ||
+      entries.some(/** 층에 없는 개체의 예약을 거부한다. */ e => !actors.has(e.id))) return false;
   }
   for (const entry of clock.enemies) {
-    const member = floor.enemies.find(actor => actor.id === entry.id);
+    const member = floor.enemies.find(/** 행동 기록의 병종과 수호자 자격을 개체 정의와 대조한다. */ actor => actor.id === entry.id);
     const unit = member?.company;
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
     if ((entry.lastStrike || entry.windup?.strike) && !guardian ||
       entry.windup?.strike && Boolean(entry.windup.mark) !== (entry.windup.strike !== 'sweep')) return false;
     if (entry.rallyAt !== undefined && (entry.rallyAt > time || unit?.rank !== 'captain') ||
-      entry.commander && (!unit || !floor.enemies.some(e => e.id === entry.commander &&
-        e.company?.rank === 'captain' && e.company.band === unit.band)) ||
+      entry.commander && (!unit || !floor.enemies.some(
+        /** 지휘관으로 기록한 개체가 같은 부대의 대장인지 확인한다. */
+        e => e.id === entry.commander &&
+          e.company?.rank === 'captain' && e.company.band === unit.band)) ||
       entry.shaken && (!unit || entry.phase !== 'ready') ||
       entry.windup?.duration && !unit && !guardian || entry.windup?.mark && (!guardian && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
@@ -115,30 +126,53 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
       if (at > time || !tile || tile === 'wall') return false;
     }
     if (!entry.from) continue;
-    const actor = floor.enemies.find(e => e.id === entry.id);
+    const actor = floor.enemies.find(
+      /** 보간 전 위치에서 실제 적까지 한 칸만 이동했는지 검사할 개체를 찾는다. */
+      e => e.id === entry.id);
     const tile = floor.map.tiles[entry.from.y]?.[entry.from.x];
     if (!actor || !tile || tile === 'wall' ||
       Math.max(Math.abs(entry.from.x - actor.pos.x), Math.abs(entry.from.y - actor.pos.y)) !== 1) return false;
   }
   return (clock.respawnTickAt === undefined || clock.respawnTickAt >= time) &&
-    clock.enemies.every(e => e.at >= time) && clock.enemyTimers.every(t =>
-      [t.regenAt, t.telegraphAt, t.queenRegenAt, t.stunImmunityAt].every(n => n === undefined || n >= time) &&
-      [...t.statusTicks, ...t.cooldownTicks].every(tick => tick.at >= time));
+    clock.enemies.every(
+      /** 다음 적 행동이 이미 지난 시점에 예약되면 복원을 막는다. */
+      e => e.at >= time) && clock.enemyTimers.every(
+      /** 적마다 재생·예고·면역과 상태·기술 일정이 유효한지 확인한다. */
+      t =>
+        [t.regenAt, t.telegraphAt, t.queenRegenAt, t.stunImmunityAt].every(
+          /** 예약이 없는 효과는 허용하되 과거의 예약은 거부한다. */
+          n => n === undefined || n >= time) &&
+        [...t.statusTicks, ...t.cooldownTicks].every(
+          /** 상태 피해와 대기 시간의 다음 틱이 기준 시각보다 이르지 않아야 한다. */
+          tick => tick.at >= time));
 }
 
 // 그래프의 시계는 방문 순서로 동결된다. 노드의 설계 깊이는 여러 지역에서 같을 수 있다.
+/** 선형 층 순서 또는 그래프 방문 순서와 봉인 획득 근거를 검증한다. */
 function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
   if (!graph) return game.floors.length === game.totalFloors &&
-    game.floors.every((floor, index) => floor.depth === index + 1 && !floor.nodeId);
+    game.floors.every(
+      /** 선형 던전에는 노드 ID가 없고 층 번호가 1부터 연속이어야 한다. */
+      (floor, index) => floor.depth === index + 1 && !floor.nodeId);
   const seals = game.collectedSeals;
   return seals !== undefined && new Set(seals).size === seals.length &&
-    seals.every(id => game.floors.some(floor => floor.grantsSealId === id && !floor.enemies.some(e => e.isBoss && e.hp > 0))) &&
+    seals.every(
+      /** 저장한 봉인마다 실제 획득할 수 있었던 지점을 요구한다. */
+      id => game.floors.some(
+      /** 해당 봉인을 주며 보스가 남아 있지 않은 층을 찾는다. */
+      floor => floor.grantsSealId === id && !floor.enemies.some(
+      /** 살아 있는 보스가 있으면 그 층은 봉인 획득의 근거가 될 수 없다. */
+      e => e.isBoss && e.hp > 0))) &&
     game.floors[0]?.nodeId === graph.startNodeId &&
     game.floors.length === game.visitedNodeIds?.length &&
     new Set(game.visitedNodeIds).size === game.floors.length &&
-    game.floors.every((floor, index) => floor.nodeId === game.visitedNodeIds?.[index] &&
-      graph.nodes.some(node => node.id === floor.nodeId && node.depthLevel === floor.depth &&
-        node.grantsSealId === floor.grantsSealId && Boolean(node.isHub) === Boolean(floor.isHub)));
+    game.floors.every(
+      /** 저장된 층의 순서를 방문 ID 목록과 대조한다. */
+      (floor, index) => floor.nodeId === game.visitedNodeIds?.[index] &&
+        graph.nodes.some(
+          /** 그래프 정의와 깊이·봉인·거점 여부가 일치하는지 본다. */
+          node => node.id === floor.nodeId && node.depthLevel === floor.depth &&
+            node.grantsSealId === floor.grantsSealId && Boolean(node.isHub) === Boolean(floor.isHub)));
 }
 
 /** 저장 시점에서 정지한다. 이전 규칙과 진단 장면에서는 카메라 각을 직접 전달할 수 있다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다. */
@@ -148,6 +182,7 @@ export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?
     clock: { ...clock, sneakHeld: undefined, primaryHeld: undefined, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
 }
 
+/** 정지한 모험과 시선을 복원한다. 규칙·팩·시계나 전장 상태가 호환되지 않으면 undefined를 반환한다. */
 export function decodeAdventure(raw: string, content: ContentPack) {
   let value: unknown;
   try { value = JSON.parse(raw); } catch { return undefined; }
@@ -160,34 +195,66 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     decoded.state.scenarioId, parsed.data.rules)) return undefined;
   const game = { ...decoded.state, contentVersion: content.version };
   const scenario = content.scenarios.get(game.scenarioId);
-  if (scenario?.graph?.clues && game.floors.some(floor => floor.encounters.some(entry =>
-    entry.resolved ? !content.encounters.get(entry.defId)?.choices.some(choice => choice.id === entry.choiceId)
-      : entry.choiceId !== undefined))) return undefined;
+  if (scenario?.graph?.clues && game.floors.some(
+    /** 방문한 모든 층에서 단서 조우의 선택 이력을 검증한다. */
+    floor => floor.encounters.some(
+      /** 해결 여부와 저장된 선택이 맞지 않는 조우를 찾는다. */
+      entry =>
+        entry.resolved ? !content.encounters.get(entry.defId)?.choices.some(
+          /** 당시 선택 ID가 조우 정의에 실제로 있는지 확인한다. */
+          choice => choice.id === entry.choiceId)
+          : entry.choiceId !== undefined))) return undefined;
   const armor = game.player.equippedArmor;
-  if ([...game.player.inventory, ...(armor ? [armor] : [])].some(item =>
-    Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
+  if ([...game.player.inventory, ...(armor ? [armor] : [])].some(
+    /** 부력 속성을 현재 아이템 정의와 대조해 허위 횡단 능력을 거부한다. */
+    item =>
+      Boolean(item.buoyant) !== Boolean(content.items.get(item.defId)?.buoyant))) return undefined;
   const time = clock.timeMs;
   const companies = parsed.data.rules >= 24 && fieldCompanies(game.scenarioId, parsed.data.rules);
-  if (game.floors.some(f => f.enemies.some(e => e.stature && (parsed.data.rules < 25 || !companies ||
-    (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
-    (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
-  if (game.floors.some(f => f.enemies.some(e => e.company && (!companies ||
-    f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
+  if (game.floors.some(
+    /** 어느 층에든 지원하지 않는 특수 체형이 있는지 검사한다. */
+    f => f.enemies.some(
+      /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
+      e => e.stature && (parsed.data.rules < 25 || !companies ||
+        (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
+        (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
+  if (game.floors.some(
+    /** 주둔 부대가 해당 층 지도에 속하는지 검사한다. */
+    f => f.enemies.some(
+      /** 부대 규칙이 없거나 주둔지가 바닥이 아니면 거부한다. */
+      e => e.company && (!companies ||
+        f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
   if (clock.revealedUntil !== undefined && (parsed.data.rules < 29 || clock.revealedUntil > time + recoveryMs.attack)) return undefined;
   const watches = parsed.data.rules >= 37 && companies;
-  if ([clock, ...clock.frozen].some(f => f.enemies.some(e => watches
-    ? Boolean(e.notice && (!e.notice.pos || !e.notice.exposure || e.sighting))
-    : e.facing !== undefined || e.notice?.pos || e.sighting?.lostAt !== undefined))) return undefined;
-  if (parsed.data.rules < 29 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.sound || e.notice))) return undefined;
-  if (parsed.data.rules < 27 && [clock, ...clock.frozen].some(f => f.enemies.some(e => e.support))) return undefined;
-  if (clock.bolts?.some(b => {
+  if ([clock, ...clock.frozen].some(
+    /** 현재 시계와 동결 시계에 같은 감시 규칙을 적용한다. */
+    f => f.enemies.some(
+      /** 감시 규칙에 맞지 않는 방향·노출·목격 소실 조합을 찾는다. */
+      e => watches
+        ? Boolean(e.notice && (!e.notice.pos || !e.notice.exposure || e.sighting))
+        : e.facing !== undefined || e.notice?.pos || e.sighting?.lostAt !== undefined))) return undefined;
+  if (parsed.data.rules < 29 && [clock, ...clock.frozen].some(
+    /** 구 규칙에서 비활성 층에 남은 잠행 기록까지 검사한다. */
+    f => f.enemies.some(
+    /** 도입 전의 소리·주의 기록은 허용하지 않는다. */
+    e => e.sound || e.notice))) return undefined;
+  if (parsed.data.rules < 27 && [clock, ...clock.frozen].some(
+    /** 지원 명령 도입 이전 저장의 모든 층을 대조한다. */
+    f => f.enemies.some(
+    /** 적에게 당시 불가능했던 지원 일정이 있는지 찾는다. */
+    e => e.support))) return undefined;
+  if (clock.bolts?.some(/** 화살의 현재 위치와 다음 이동 예약이 한 보폭 안에 유효한지 검사한다. */ b => {
     const tile = game.floors[game.currentFloor - 1]?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
   })) return undefined;
-  if (clock.combat?.some((row, i, rows) => row.at > time || row.at < (rows[i - 1]?.at ?? 0) ||
-    row.from < (rows[i - 1]?.to ?? 0) || row.to < row.from || row.to > clock.publicEvents.length ||
-    (row.attack && row.attack.start > row.at) || row.ticks?.some(t => t.event < row.from || t.event >= row.to ||
-      clock.publicEvents[t.event]?.type !== 'status_ticked' || t.start > row.at))) return undefined;
+  if (clock.combat?.some(
+    /** 전투 구간이 시간 순으로 정렬되고 공개 사건 범위 안에서 겹치지 않는지 확인한다. */
+    (row, i, rows) => row.at > time || row.at < (rows[i - 1]?.at ?? 0) ||
+      row.from < (rows[i - 1]?.to ?? 0) || row.to < row.from || row.to > clock.publicEvents.length ||
+      (row.attack && row.attack.start > row.at) || row.ticks?.some(
+        /** 틱이 같은 구간의 상태 피해 사건을 가리키고 구간 시각까지 시작했는지 확인한다. */
+        t => t.event < row.from || t.event >= row.to ||
+        clock.publicEvents[t.event]?.type !== 'status_ticked' || t.start > row.at))) return undefined;
   if (scenario?.adventureCourse === 'pulse' && time < (parsed.data.rules >= 21 ? launch.flame : launch.orb) && !clock.pulse) return undefined;
   if (clock.pulse) {
     if (clock.pulse.kind === 'flame' && (parsed.data.rules < 21 || time < launch.orb)) return undefined;
@@ -198,26 +265,44 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if (clock.shot && (parsed.data.rules < 19 || clock.shot.at > time)) return undefined;
   if (clock.distantHitAt !== undefined && (parsed.data.rules < 17 || clock.distantHitAt > time)) return undefined;
   if (clock.lootIds) {
-    const here = game.floors[game.currentFloor - 1]?.groundItems.filter(entry => sameCoord(entry.pos, game.player.pos));
+    const here = game.floors[game.currentFloor - 1]?.groundItems.filter(
+      /** 가방 교환을 복원할 때 실제 발밑에 있는 물품을 추린다. */
+      entry => sameCoord(entry.pos, game.player.pos));
     if (parsed.data.rules < 10 || game.unlimitedInventory || game.player.inventory.length !== MAX_INVENTORY_SIZE ||
       game.pendingBossReward || clock.queued || new Set(clock.lootIds).size !== clock.lootIds.length ||
-      clock.lootIds.some(id => !here?.some(entry => entry.item.id === id))) return undefined;
+      clock.lootIds.some(
+        /** 저장한 교환 후보 중 사라진 개체가 있으면 거부한다. */
+        id => !here?.some(
+          /** 이름이나 종류 대신 동일한 개체 ID로 교환 후보를 찾는다. */
+          entry => entry.item.id === id))) return undefined;
   }
   if (!scenario || !supportsMode(scenario, 'adventure') || game.status !== 'playing' ||
     game.rng.seed !== game.seed || game.rng.state < 0 || game.rng.state > 0xffffffff ||
-    game.floors.some(floor => floor.enemies.some(enemy => !content.enemies.has(enemy.kind))) ||
+    game.floors.some(
+      /** 방문한 층마다 콘텐츠에 없는 적이 섞였는지 검사한다. */
+      floor => floor.enemies.some(
+        /** 적 종류가 현재 팩에 정의되어 있어야 한다. */
+        enemy => !content.enemies.has(enemy.kind))) ||
     game.maxFloorReached < game.currentFloor || game.maxFloorReached > game.totalFloors ||
     !heroFor(content, game.scenarioId, game.classId) || game.totalFloors !== scenario.totalFloors || !validLayout(game, scenario.graph) ||
     !game.visible[game.player.pos.y]?.[game.player.pos.x] || clock.resourceTickAt < time ||
-    [...clock.statusTicks, ...clock.cooldownTicks].some(t => t.at < time) ||
+    [...clock.statusTicks, ...clock.cooldownTicks].some(
+      /** 플레이어 상태·대기 시간의 과거 틱은 다시 실행하지 않는다. */
+      t => t.at < time) ||
     clock.queued && clock.queued.floor !== game.currentFloor ||
     clock.pendingAction && (clock.pendingAction.impactAt < time || clock.pendingAction.impactAt > clock.playerReadyAt) ||
     !validFloor(game, game.currentFloor, time, clock) ||
-    new Set(clock.frozen.map(f => f.depth)).size !== clock.frozen.length ||
-    clock.frozen.some(f => f.depth === game.currentFloor || f.leftAt > time || !validFloor(game, f.depth, f.leftAt, f))) return undefined;
-  if ([clock, ...clock.frozen].some(layer => layer.enemies.some(entry =>
-    entry.sighting?.impact && parsed.data.rules < 17 || entry.sighting && parsed.data.rules < 7 || entry.from && parsed.data.rules < (entry.phase === 'impact' ? 8 : 6) ||
-    entry.windup !== undefined && (parsed.data.rules < 4 || entry.phase !== 'impact')))) return undefined;
+    new Set(clock.frozen.map(/** 동결한 층 번호가 중복되지 않는지 확인한다. */ f => f.depth)).size !== clock.frozen.length ||
+    clock.frozen.some(
+      /** 현재 층의 중복 동결이나 미래에 떠난 기록을 거부하고 떠난 시점의 상태를 검사한다. */
+      f => f.depth === game.currentFloor || f.leftAt > time || !validFloor(game, f.depth, f.leftAt, f))) return undefined;
+  if ([clock, ...clock.frozen].some(
+    /** 모든 층의 추적·이동 기록이 저장 당시 규칙에서 가능한지 확인한다. */
+    layer => layer.enemies.some(
+      /** 목격·점유 이전 칸·공격 준비 기록의 도입 버전과 행동 단계를 대조한다. */
+      entry =>
+        entry.sighting?.impact && parsed.data.rules < 17 || entry.sighting && parsed.data.rules < 7 || entry.from && parsed.data.rules < (entry.phase === 'impact' ? 8 : 6) ||
+        entry.windup !== undefined && (parsed.data.rules < 4 || entry.phase !== 'impact')))) return undefined;
   if (parsed.data.rules < 3 && (clock.queued?.intent.kind === 'aim' ||
     clock.pendingAction?.kind === 'ranged' && clock.pendingAction.intent.kind === 'aim')) return undefined;
   const ledge = scenario.adventureCourse !== undefined;
@@ -234,7 +319,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     clock.air.bufferUntil !== undefined && clock.air.bufferUntil > time + 100 || clock.lootIds)) return undefined;
   if (clock.position && (parsed.data.rules < 3 || !sameCoord(cell(clock.position), game.player.pos) ||
     !fits(game, clock.position, ledge ? clock.air?.foot ?? level : undefined))) return undefined;
-  if (clock.trail?.some(({ depth, x, y }) => {
+  if (clock.trail?.some(/** 방문한 층의 탐색된 비벽 칸만 이동 흔적으로 복원한다. */ ({ depth, x, y }) => {
     const floor = game.floors[depth - 1];
     return !floor?.explored[y]?.[x] || floor.map.tiles[y]?.[x] === 'wall';
   })) return undefined;

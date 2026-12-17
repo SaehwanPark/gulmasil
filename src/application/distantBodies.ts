@@ -37,7 +37,9 @@ export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outli
   samples: readonly Coord[] = []) {
   // 눈높이보다 높은 표본으로 열린 선분은 바닥 중심이 능선 뒤에 숨더라도 실제 표면을 검사한다.
   const crossed = new Set<number>();
-  for (const point of samples) obstruction(map.tiles, origin, point, undefined, (x, y) => crossed.add(y * map.width + x));
+  for (const point of samples) obstruction(map.tiles, origin, point, undefined,
+    /** 광선이 지난 격자점을 행 우선 번호로 한 번씩 수집한다. */
+    (x, y) => crossed.add(y * map.width + x));
   const cells = new Set<number>();
   for (const { pos } of bodies) {
     const dx = pos.x - origin.x, dy = pos.y - origin.y;
@@ -52,14 +54,16 @@ export function sightLane(map: DungeonMap, origin: Coord, bodies: readonly Outli
     }
   }
   for (const index of crossed) cells.add(index);
-  return [...cells].flatMap<Coord & { surface: Surface | undefined }>(index => {
-    const x = index % map.width, y = Math.floor(index / map.width);
-    const point = { x, y };
-    if (map.tiles[y]?.[x] === 'wall' || !crossed.has(index) && !clearPath(map.tiles, origin, point)) return [];
-    const surface = map.ground?.[y]?.[x];
-    if (!surface || !map.ground) return [{ x, y, surface: undefined }];
-    const { level, riseX, riseY, ceiling } = surface;
-    if (!crossed.has(index) && surfaceHit(map.ground, origin, point, foot + eyeHeight, level + eyeHeight)) return [];
-    return [{ x, y, surface: { level, riseX, riseY, ceiling } }];
-  });
+  return [...cells].flatMap<Coord & { surface: Surface | undefined }>(
+    /** 벽이나 가려진 주변 칸을 빼고 사선에 필요한 표면 수치만 반환한다. */
+    index => {
+      const x = index % map.width, y = Math.floor(index / map.width);
+      const point = { x, y };
+      if (map.tiles[y]?.[x] === 'wall' || !crossed.has(index) && !clearPath(map.tiles, origin, point)) return [];
+      const surface = map.ground?.[y]?.[x];
+      if (!surface || !map.ground) return [{ x, y, surface: undefined }];
+      const { level, riseX, riseY, ceiling } = surface;
+      if (!crossed.has(index) && surfaceHit(map.ground, origin, point, foot + eyeHeight, level + eyeHeight)) return [];
+      return [{ x, y, surface: { level, riseX, riseY, ceiling } }];
+    });
 }

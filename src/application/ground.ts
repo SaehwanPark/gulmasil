@@ -26,6 +26,7 @@ function edge(ground: Ground, from: Coord, to: Coord, lift: number, buoyant: boo
 
 /** 인접 칸 사이의 실제 중간점. 대각선 양쪽 중 한 길만 열리면 그 칸 중심을 경유한다. */
 export function groundWaypoint(tiles: Grid, ground: Ground | undefined, from: Coord, to: Coord, lift = 0, buoyant = false): Coord | undefined {
+  /** 미확인 칸이나 벽을 대각선의 통과 지점으로 쓰지 않는다. */
   const open = ({ x, y }: Coord) => {
     const tile = tiles[y]?.[x];
     return tile && tile !== 'wall' && tile !== 'unknown';
@@ -33,6 +34,7 @@ export function groundWaypoint(tiles: Grid, ground: Ground | undefined, from: Co
   if (!open(to)) return undefined;
   const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
   if (from.x === to.x || from.y === to.y) return !ground || edge(ground, from, to, lift, buoyant) ? middle : undefined;
+  /** 직교하는 두 구간 모두 높이와 부력 조건을 만족해야 우회가 가능하다. */
   const via = (p: Coord) => open(p) && (!ground || edge(ground, from, p, lift, buoyant) && edge(ground, p, to, lift, buoyant));
   const a = { x: from.x, y: to.y }, b = { x: to.x, y: from.y };
   if (!via(a)) return via(b) ? b : undefined;

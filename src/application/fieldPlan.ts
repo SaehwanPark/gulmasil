@@ -4,7 +4,7 @@ import { groundWaypoint, headroom } from './ground.ts';
 /** 저장된 입구가 지형 조각의 기준이다. 이전 배치는 평행 이동량이 0이다. */
 export function anchor(map: DungeonMap, entrance: Coord) {
   const dx = map.startPos.x - entrance.x, dy = map.startPos.y - entrance.y;
-  return (x: number, y: number) => ({ x: x + dx, y: y + dy });
+  return /** 원본 명소의 좌표를 저장된 전장 입구에 맞춰 평행 이동한다. */ (x: number, y: number) => ({ x: x + dx, y: y + dy });
 }
 
 const axes = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -13,7 +13,9 @@ const axes = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 export function walking(map: DungeonMap, origin: Coord, wallsOnly = false) {
   const dist = new Int32Array(map.width * map.height).fill(-1);
   const queue = [origin];
+  /** 격자 좌표를 거리 배열의 행 우선 인덱스로 바꾼다. */
   const key = (p: Coord) => p.x + p.y * map.width;
+  /** 출발지에서의 직교 걸음 수를 읽고 미도달이면 음수를 반환한다. */
   const distance = (p: Coord) => dist[key(p)] ?? -1;
   dist[key(origin)] = 0;
   for (const p of queue) {
@@ -29,6 +31,7 @@ export function walking(map: DungeonMap, origin: Coord, wallsOnly = false) {
 
 export class LayoutError extends Error {}
 
+/** 실패 좌표를 담은 LayoutError를 던져 이 배치 후보의 검증을 중단한다. */
 function reject(reason: string, pos: Coord): never {
   throw new LayoutError(reason + ' (' + pos.x + ',' + pos.y + ')');
 }
@@ -40,6 +43,10 @@ export function validateField(field: FloorState, opened: FloorState, goals: read
   if (!exit || opened.map.tiles[exit.y]?.[exit.x] !== 'stairs_exit') throw new LayoutError('출구 누락');
   const occupied = new Set<number>();
   const ids = new Set<string>();
+  /**
+   * 필수 배치의 좌표와 ID를 한 번씩만 등록한다.
+   * @throws 필요한 공간이 부족하거나 배치가 중복된 경우.
+   */
   function reserve(p: Coord, id: string, wall = false) {
     const tile = map.tiles[p.y]?.[p.x];
     const surface = map.ground?.[p.y]?.[p.x];
@@ -72,8 +79,10 @@ export function validateField(field: FloorState, opened: FloorState, goals: read
     const top = map.ground?.[p.y]?.[p.x];
     if (!top || !headroom(top, .65) || map.tiles[p.y]?.[p.x] !== 'floor' ||
       before.distance(p) >= 0 || after.distance(p) >= 0 ||
-      enemies.some(e => e.pos.x === p.x && e.pos.y === p.y)) reject('지붕 착지 불가', p);
-    const escape = [-1, 1].some(dy => {
+      enemies.some(
+        /** 지붕 착지점에 적을 겹쳐 놓지 못하게 한다. */
+        e => e.pos.x === p.x && e.pos.y === p.y)) reject('지붕 착지 불가', p);
+    const escape = [-1, 1].some(/** 지붕에서 남북 두 칸 안에 개방 전후 모두 지나는 보행로가 있는지 확인한다. */ dy => {
       for (const step of [1, 2]) {
         const to = { x: p.x, y: p.y + step * dy };
         const ground = map.ground?.[to.y]?.[to.x];

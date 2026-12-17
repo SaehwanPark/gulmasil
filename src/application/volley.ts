@@ -26,17 +26,19 @@ export function launchBolt(state: ExperimentalClockState, actor: Actor, yaw: num
   return { ...state, bolts: [...(state.bolts ?? []), bolt] };
 }
 
+/** 현재 눈높이에서 보이는 화살의 위치·높이·방향만 공개한다. */
 export function visibleBolts(state: ExperimentalClockState, origin: Coord) {
   const { game } = state;
   const { tiles, ground } = getCurrentFloorState(game).map;
   const eye = (state.air?.foot ?? groundHeight(ground, origin)) + eyeHeight;
-  return state.bolts?.flatMap(({ pos, height, yaw }) => {
+  return state.bolts?.flatMap(/** 시야 격자에 들어와도 벽이나 지면이 막으면 화살을 숨긴다. */ ({ pos, height, yaw }) => {
     const tile = cell(pos);
     return game.visible[tile.y]?.[tile.x] && clearPath(tiles, origin, pos) &&
       (!ground || !surfaceHit(ground, origin, pos, eye, height)) ? [{ pos, height, yaw }] : [];
   });
 }
 
+/** 피해를 확정한 뒤 관찰 필터를 통과한 사건만 모험 기록에 더한다. */
 export function applyVolleyHit(state: ExperimentalClockState, owner: string, name: string, power: number,
   pack: ContentPack, ranged = true): ExperimentalClockState {
   const { game, events } = rangedImpact(state.game, owner, name, power, pack, ranged);

@@ -33,6 +33,7 @@ function elevation(x: number, y: number, wideStairs: boolean, rules: number) {
   return 0;
 }
 
+/** 중정의 외벽과 기둥·입구를 좌표에 따라 고정 배치한다. */
 function tile(x: number, y: number): TileKind {
   if (!x || !y || x === 24 || y === 26 || y >= 23 && Math.abs(x - 12) > 1) return 'wall';
   if (y > 5 && y < 19 && (x === 2 || x === 7 || (x === 4 || x === 6) && y % 3 === 0)) return 'wall';
@@ -40,6 +41,10 @@ function tile(x: number, y: number): TileKind {
   return 'floor';
 }
 
+/**
+ * 지정 위치에 경험치를 주지 않는 중정 수비병을 만든다.
+ * @throws 해당 적의 정의가 누락된 경우.
+ */
 export function guard(pack: ContentPack, kind: string, pos: Coord): Actor {
   const def = pack.enemies.get(kind);
   if (!def) throw new Error('중정 수비대 정의 누락 ' + kind);
@@ -74,7 +79,9 @@ export function sentry(pack: ContentPack, rank: keyof typeof ranks, pos: Coord, 
 /** 필수 보행로의 절단과 배치 겹침은 시드와 원본 좌표를 남기고 거부한다. */
 function validate(map: DungeonMap, enemies: readonly Actor[], seed: string) {
   const occupied = new Set<number>();
-  for (const pos of [startPos, bell, northGate, statue, supply, ...enemies.map(enemy => enemy.pos)]) {
+  for (const pos of [startPos, bell, northGate, statue, supply, ...enemies.map(
+    /** 시작점과 주요 시설의 충돌 검사에 모든 적의 위치를 포함한다. */
+    enemy => enemy.pos)]) {
     const key = pos.y * map.width + pos.x;
     if (occupied.has(key) || tile(pos.x, pos.y) === 'wall') throw new Error(`중정 ${seed} 배치 충돌 (${pos.x},${pos.y})`);
     occupied.add(key);
@@ -88,17 +95,29 @@ function validate(map: DungeonMap, enemies: readonly Actor[], seed: string) {
   }
 }
 
+/**
+ * 실행 시드에서 중정 전용 난수로 수비대를 배치하고 입구 시야를 초기화한다.
+ * @throws 필수 정의가 없거나 배치와 보행 검증에 실패한 경우.
+ */
 export function enterCourt(game: GameState, pack: ContentPack, active: boolean, wideStairs: boolean, rules = 0): GameState {
   const floor = getCurrentFloorState(game);
   const width = 25, height = 27;
-  const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => tile(x, y)));
+  const tiles = Array.from({ length: height },
+    /** 중정의 행마다 독립된 지형을 만든다. */
+    (_, y) => Array.from({ length: width },
+      /** 중정 좌표로 외벽과 바닥을 구분한다. */
+      (_, x) => tile(x, y)));
   if (active) {
     const gate = tiles[northGate.y];
     if (gate) gate[northGate.x] = 'wall';
   }
-  const ground = tiles.map((row, y) => row.map((_, x) => ({
-    level: elevation(x, y, wideStairs, rules), riseX: 0, riseY: 0, ceiling: null,
-  })));
+  const ground = tiles.map(
+    /** 타일과 같은 행에 높이 정보를 정렬한다. */
+    (row, y) => row.map(
+      /** 계단 폭과 규칙 버전에 맞춘 단차를 각 칸에 기록한다. */
+      (_, x) => ({
+        level: elevation(x, y, wideStairs, rules), riseX: 0, riseY: 0, ceiling: null,
+      })));
   const map = { width, height, tiles, ground, startPos };
   const roll = nextInt(createRng('court:' + game.seed), 0, 1);
   const east = { x: 19 + roll.value, y: 11 };
@@ -136,26 +155,41 @@ export function ringBell(floor: FloorState, pack: ContentPack, high = false): Fl
   const at = anchor(floor.map, startPos);
   const gate = at(northGate.x, northGate.y), passage = at(11, 18);
   const stair = at(12, 19);
-  const tiles = floor.map.tiles.map((row, y) => row.map((tile, x): TileKind => {
-    if (x === gate.x && y === gate.y) return 'stairs_exit';
-    return x === passage.x && y === passage.y ? 'floor' : tile;
-  }));
-  const ground = floor.map.ground?.map((row, y) => row.map((cell, x) =>
-    x === stair.x && y > stair.y - 14 && y < stair.y ? { ...cell, level: (stair.y - y) / 4 } : cell));
+  const tiles = floor.map.tiles.map(
+    /** 종을 친 뒤의 벽과 통로를 새 지도에 반영한다. */
+    (row, y) => row.map(
+      /** 북문은 출구로, 막힌 통로는 일반 바닥으로 연다. */
+      (tile, x): TileKind => {
+        if (x === gate.x && y === gate.y) return 'stairs_exit';
+        return x === passage.x && y === passage.y ? 'floor' : tile;
+      }));
+  const ground = floor.map.ground?.map(
+    /** 기존 높이 격자를 보존하면서 계단 구간을 교체한다. */
+    (row, y) => row.map(
+      /** 계단 중심선을 따라 한 칸마다 1/4칸씩 올린다. */
+      (cell, x) =>
+        x === stair.x && y > stair.y - 14 && y < stair.y ? { ...cell, level: (stair.y - y) / 4 } : cell));
   const enemies = [...floor.enemies];
-  const occupied = ({ x, y }: Coord) => enemies.some(e => e.pos.x === x && e.pos.y === y);
-  const dive = [15, 16, 14].find(x => !occupied(at(x, 3)));
+  /** 추가 수비병이 기존 배치를 덮지 않도록 점유 여부를 본다. */
+  const occupied = ({ x, y }: Coord) => enemies.some(
+    /** 새 수비병을 포함해 두 좌표가 같은 적을 찾는다. */
+    e => e.pos.x === x && e.pos.y === y);
+  const dive = [15, 16, 14].find(/** 급강하 망령을 둘 첫 빈 열을 고른다. */ x => !occupied(at(x, 3)));
   if (dive !== undefined) enemies.push({ ...guard(pack, 'wraith', at(dive, 3)),
     flight: 'dive', ...(high && { stature: 'specter', attack: 4 }), name: '급강하 망령' });
-  const chase = [6, 7, 8].find(y => !occupied(at(12, y)));
+  const chase = [6, 7, 8].find(/** 추격병을 계단 축의 첫 빈 행에 배치한다. */ y => !occupied(at(12, y)));
   if (chase !== undefined) enemies.push({ ...guard(pack, 'goblin', at(12, chase)), id: 'court-chase' });
   const potion = pack.items.get('greater_healing_potion');
   if (!potion) throw new Error('중정 성벽 보상 누락');
   const bonus = { pos: at(3, 3), item: createBaseItemInstance(potion, 'court-bonus') };
   // 변한 칸과 새 보상은 다시 보일 때까지 지도에서 보류한다.
-  const explored = floor.explored.map((row, y) => row.map((known, x) => known &&
-    tiles[y]?.[x] === floor.map.tiles[y]?.[x] && ground?.[y]?.[x] === floor.map.ground?.[y]?.[x] &&
-    (x !== bonus.pos.x || y !== bonus.pos.y)));
+  const explored = floor.explored.map(
+    /** 종을 친 뒤에도 유효한 탐색 기억을 행별로 추린다. */
+    (row, y) => row.map(
+      /** 지형이 바뀌거나 보상이 생긴 칸은 다시 보일 때까지 숨긴다. */
+      (known, x) => known &&
+        tiles[y]?.[x] === floor.map.tiles[y]?.[x] && ground?.[y]?.[x] === floor.map.ground?.[y]?.[x] &&
+        (x !== bonus.pos.x || y !== bonus.pos.y)));
   return { ...floor, explored, enemies, groundItems: [...floor.groundItems, bonus],
     map: { ...floor.map, tiles, ground, exitPos: gate } };
 }
@@ -173,6 +207,8 @@ export function courtLandmarks(map: DungeonMap, from: Coord, foot = groundHeight
     { ...at(bell.x, bell.y), kind: 'bell' as const, height: 4.5 },
     { ...gate, kind: 'gate' as const, height: 4 },
     { ...at(statue.x, statue.y), kind: 'statue' as const, height: .6 },
-  ].flatMap(point => clearPath(map.tiles, from, point.kind === 'gate' ? face : point) && exposed(map.ground, from, point, eye, point.height)
+  ].flatMap(
+    /** 북문은 문 앞을 기준으로 시선을 검사하고 가려진 명소는 제외한다. */
+    point => clearPath(map.tiles, from, point.kind === 'gate' ? face : point) && exposed(map.ground, from, point, eye, point.height)
     ? [{ ...point, level: groundHeight(map.ground, point) }] : []);
 }
