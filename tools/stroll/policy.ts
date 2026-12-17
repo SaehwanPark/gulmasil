@@ -1,3 +1,4 @@
+import { primaryAttack } from '../../src/application/clockLoot.ts';
 import { z } from 'zod';
 import type { replayClock } from '../../src/application/clockReplay.ts';
 import type { observeExperimentalClock } from '../../src/application/experimentalClock.ts';
@@ -6,7 +7,7 @@ import { eyeHeight, groundHeight } from '../../src/engine/elevation.ts';
 import { DIRECTIONS, offsetCoord, type Coord } from '../../src/engine/types.ts';
 
 export const scenario = z.enum(['practice_02', 'practice_01', 'practice_04', 'practice_10']);
-export const hero = z.enum(['goblin_archer', 'orc', 'fire_elemental']);
+export const hero = z.enum(['warrior', 'ranger', 'pyromancer', 'rogue', 'paladin', 'goblin_archer', 'orc', 'fire_elemental']);
 export const policy = z.enum(['basic', 'tactical', 'instant', 'stand', 'wait']);
 export const trial = z.strictObject({
   scenarioId: scenario, classId: hero, seed: z.string().trim().min(1).max(256), policy,
@@ -25,7 +26,7 @@ export function settings(mode: Trial['policy']) {
     horizontalDegrees: instant ? 360 : 96, verticalDegrees: instant ? 180 : 74,
     radiansPerSecond: instant ? null : 3, aimAmplitude: .025, phaseStep: 1.3,
     timeoutMs: 30000, stallMs: 4500,
-    knowledge: 'entry + observed objective + public terrain', skills: mode === 'tactical' ? ['shield_bash', 'piercing_shot', 'flame_nova'] : [],
+    knowledge: 'entry + observed objective + public terrain', skills: mode === 'tactical' ? ['shield_bash', 'piercing_shot', 'flame_nova', 'acid_flask', 'holy_smite'] : [],
   };
 }
 
@@ -112,7 +113,7 @@ export function decide(frame: Frame, memory: Memory, config: Settings) {
   const limit = config.radiansPerSecond === null ? Math.PI : config.radiansPerSecond * config.sampleMs / 1000;
   const yaw = gaze.yaw + clamp(angle(desired - gaze.yaw), limit);
   const pitch = clamp(gaze.pitch + clamp((enemy?.pitch ?? 0) - gaze.pitch, limit), 1.25);
-  const melee = v.classId === 'orc';
+  const melee = primaryAttack(v.classId).kind === 'melee';
   const stop = enemy && enemy.d <= (melee ? 1.15 : 3.5);
   const tactical = config.mode === 'tactical';
   const move = action || stop || config.mode === 'stand' ? null : bearing(p, tactical ? detour(v, goal) : goal);
@@ -123,8 +124,8 @@ export function decide(frame: Frame, memory: Memory, config: Settings) {
       else if (!action && enemy && Math.abs(angle(yaw - enemy.yaw)) < .15 && (!melee || enemy.d < 2.6)) {
         const skill = v.skills.find(
           /** 정책이 허용한 기술 중 즉시 사용 가능하며 목표가 사거리 안인 첫 기술을 고른다. */
-          s => config.skills.includes(s.id) && s.usableNow && enemy.d <= s.range);
-        if (skill?.id === 'flame_nova') {
+          s => config.skills.includes(s.id) && s.usableNow && enemy.d <= s.range + (s.id === 'holy_smite' ? .35 : 0));
+        if (skill?.id === 'flame_nova' || skill?.id === 'acid_flask') {
           const target = { x: p.x + Math.sin(yaw) * enemy.d, y: p.y - Math.cos(yaw) * enemy.d };
           inputs.push({ command: 'submit', intent: { kind: 'cast', skillId: skill.id, target }, at });
         } else if (skill) {

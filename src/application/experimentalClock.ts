@@ -1,3 +1,4 @@
+import { usesFieldKit } from '../content/heroes.ts';
 import { bearing, directional, guardYaw, investigate, sampleMs, struck, watch, witnesses } from './sentry.ts';
 import { attackSound, makeSound, perceive, pursuing, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
 import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
@@ -520,7 +521,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       inventory: observation.player.inventory,
       belt: beltView(state.loadout.belt, state.game.player.inventory, content),
       bindings: state.loadout.bindings,
-      basicSpell: basicSpell(state.game.classId),
+      basicSpell: basicSpell(state.game),
       combat: { attackKind, power: powers[attackKind], defense: observation.effectiveDefense },
       weapon: observation.player.equippedWeapon,
       armor: observation.player.equippedArmor,
@@ -801,10 +802,11 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   }) : contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground, view.foot);
   const first = targets[0];
   if (!first) return undefined;
-  const sweep = intent.attack === 'melee' && view.classId === 'orc' && fieldCompanies(state.game.scenarioId, state.rules);
+  const vanguard = view.classId === 'orc' || view.classId === 'warrior' && usesFieldKit(content, state.game.scenarioId);
+  const sweep = intent.attack === 'melee' && vanguard && fieldCompanies(state.game.scenarioId, state.rules);
   const count = path?.impacts.length ?? (intent.attack === 'shoot' ? 1 + (view.weapon?.shootPierceCount ?? 0) : sweep ? 3 : 1);
   const arm = sweep && view.visibleEnemies.find(
-    /** 오크의 첫 근접 대상이 반격 가능한 마지막 단계 수호자인지 확인한다. */
+    /** 전장 전사의 첫 근접 대상이 반격 가능한 마지막 단계 수호자인지 확인한다. */
     e => e.id === first.id &&
       e.stature === 'heart' && e.phase === 3 && e.recovering);
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
@@ -1861,7 +1863,7 @@ function firePrimary(state: ExperimentalClockState, content: ContentPack): Exper
   const { yaw, pitch } = state.gaze;
   const kind = primaryAttack(state.game.classId).kind;
   const intent: Direct = kind === 'ranged' ? { kind: 'aim', attack: 'shoot', yaw, pitch }
-    : kind === 'spell' ? { kind: 'aim', attack: 'skill', skillId: basicSpell(state.game.classId) ?? 'firebolt', yaw, pitch }
+    : kind === 'spell' ? { kind: 'aim', attack: 'skill', skillId: basicSpell(state.game) ?? 'firebolt', yaw, pitch }
       : { kind: 'aim', attack: 'melee', yaw };
   const request = submitClockIntent(state, intent, content);
   if (!request.ok) return released;

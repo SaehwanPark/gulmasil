@@ -12,6 +12,14 @@ export const heroes: ReadonlyMap<string, Entry> = new Map([
   ['fire_elemental', { name: 'Fire Elemental', description: 'Launch embers for free and cast Flame Burst where enemies will gather.' }],
 ]);
 
+export const fieldCopy: ReadonlyMap<string, Entry> = new Map([
+  ['warrior', { name: 'Shield Warrior', description: 'Sweep with your mace, shove with your shield or throw it at distant foes.' }],
+  ['ranger', { name: 'Ranger', description: 'Shoot on the move and pierce a line of pursuers.' }],
+  ['pyromancer', { name: 'Pyromancer', description: 'Fire free embers and burst flames where enemies gather.' }],
+  ['rogue', { name: 'Poisoner', description: 'Poison a crowd with a flask, retreat with darts or ambush a poisoned foe.' }],
+  ['paladin', { name: 'Paladin', description: 'Land holy strikes to heal and throw your shield at distant enemies.' }],
+]);
+
 export const fields: ReadonlyMap<string, readonly [string, string]> = new Map([
   ['practice_01', ['Broken Gate', 'Drawbridge lever']],
   ['practice_02', ['Bell Tower Courtyard', 'Tower bell']],

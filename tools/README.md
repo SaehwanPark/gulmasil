@@ -34,12 +34,12 @@
 ## 지옥 마실 실행기
 
 - [strollAudit.ts](strollAudit.ts) — 마지막 전장의 이동·회피 정책별 노출과 사격·생존을 비교한다.
-- [strollBalance.ts](strollBalance.ts) — 전편·연습의 종족과 경로별 시간·장비·피해·처치를 요약한다.
+- [strollBalance.ts](strollBalance.ts) — 전편·연습의 직업·이전 종족과 경로별 시간·장비·피해·처치를 요약한다.
 - [strollBrowser.ts](strollBrowser.ts) — 지정한 서버의 Chromium 초기 진입과 이동 중 렌더링 시간을 측정한다.
 - [strollCompare.ts](strollCompare.ts) — 실행 계획과 기준 결과를 읽어 같은 조건의 쌍과 최초 분기를 비교한다.
 - [strollFields.ts](strollFields.ts) — 여러 시드의 전장 배치와 보급·지형·보행 경로의 차이를 집계한다.
 - [strollHistory.ts](strollHistory.ts) — 구 버전의 전편 저장·입력을 내보내거나 현행 엔진과 재생 결과를 대조한다.
-- [strollPlayer.ts](strollPlayer.ts) — 검증한 전장·종족·정책·시드로 단일 제약 정책을 실행한다.
+- [strollPlayer.ts](strollPlayer.ts) — 검증한 전장·직업(이전 종족 포함)·정책·시드로 단일 제약 정책을 실행한다.
 - [strollReplay.ts](strollReplay.ts) — 입력을 CLI와 MCP로 재생해 공개 관찰·사건과 전편 전환별 복원을 확인한다.
 - [strollRoute.ts](strollRoute.ts) — 경로별 전편·연습 실행의 요약·입력 또는 사후 전투 분석을 출력한다.
 - [strollSorties.ts](strollSorties.ts) — 보관소 진입과 복귀로를 바꿔 경비 접촉과 이동 결과를 비교한다.

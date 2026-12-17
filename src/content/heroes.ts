@@ -6,14 +6,14 @@ export function hasStrollHeroes(id: string | undefined) {
   return id === 'hell_stroll' || id === 'stroll_depths' || id === 'stroll_route' || id === 'bell_court' || id === 'broken_gate' || id === 'ash_market';
 }
 
-/** 연습과 정식 전편에서는 전장 전용 직업만 허용하고 이전 실험 팩은 호환한다. */
-export function onlyStrollHeroes(pack: ContentPack, id: string | undefined) {
+/** 정식 전편과 연습은 전장 장비를 쓴다. 실험 팩의 기존 직업 구성은 보존한다. */
+export function usesFieldKit(pack: ContentPack, id: string | undefined) {
   return Boolean(practiceStage(id)) || id === 'hell_stroll' && !pack.version.includes('-probe.');
 }
 
 /** 시나리오에서 허용되는 직업 정의만 조회한다. 공용과 전용을 함께 쓰는 경우 공용이 먼저다. */
 export function heroFor(pack: ContentPack, scenarioId: string | undefined, id: string) {
-  if (onlyStrollHeroes(pack, scenarioId)) return pack.courtHeroes?.get(id);
+  if (usesFieldKit(pack, scenarioId)) return pack.courtHeroes?.get(id);
   return pack.classes.get(id) ?? (hasStrollHeroes(scenarioId) ? pack.courtHeroes?.get(id) : undefined);
 }
 
@@ -26,7 +26,7 @@ export function courtHeroes(pack: ContentPack) {
    */
   function add(base: string, id: string, name: string, description: string, skillIds: string[]) {
     const parent = pack.classes.get(base);
-    if (!parent || pack.classes.has(id) || heroes.has(id)) throw new Error('중정 캐릭터 정의 오류 ' + id);
+    if (!parent || base !== id && pack.classes.has(id) || heroes.has(id)) throw new Error('중정 캐릭터 정의 오류 ' + id);
     const startingItemIds = parent.startingItemIds.map(
       /** 원본의 짧은 검만 철퇴로 대체하고 다른 시작 물품은 보존한다. */
       item => item === 'short_sword' ? 'iron_mace' : item);
@@ -40,5 +40,16 @@ export function courtHeroes(pack: ContentPack) {
     ['shield_bash', 'shield_throw', 'iron_guard']);
   add('pyromancer', 'fire_elemental', '화염 정령', '마나 없이 불씨를 쏘고 적이 몰릴 곳에 화염 작렬을 터뜨립니다.',
     ['ember', 'flame_nova']);
+  // 이전 종족 ID는 명시적인 링크·저장·리플레이에서만 조회한다.
+  for (const [base, legacy] of [['warrior', 'orc'], ['ranger', 'goblin_archer'], ['pyromancer', 'fire_elemental']] as const) {
+    const kit = heroes.get(legacy);
+    const parent = pack.classes.get(base);
+    if (!kit || !parent) throw new Error('전장 직업 누락 ' + base);
+    add(base, base, parent.name, kit.description, [...kit.skillIds]);
+  }
+  add('rogue', 'rogue', '독살자', '독병으로 무리를 중독시키고 독침으로 견제하거나 급소 기습으로 마무리합니다.',
+    ['acid_flask', 'poison_dart', 'shadow_ambush']);
+  add('paladin', 'paladin', '성기사', '신성한 일격으로 맞서며 체력을 되찾고 먼 적에게 방패를 던집니다.',
+    ['holy_smite', 'shield_throw', 'iron_guard']);
   return heroes;
 }

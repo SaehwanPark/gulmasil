@@ -1,4 +1,4 @@
-import { onlyStrollHeroes } from '../src/content/heroes.ts';
+import { usesFieldKit } from '../src/content/heroes.ts';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
@@ -54,7 +54,7 @@ it('지원하는 전체 캠페인의 RNG와 직업을 보존하며 32비트 범�
   () => {
     for (const scenario of content.scenarios.values()) {
       if (!scenario.adventure) continue;
-      const heroes = onlyStrollHeroes(content, scenario.id) ? content.courtHeroes : content.classes;
+      const heroes = usesFieldKit(content, scenario.id) ? content.courtHeroes : content.classes;
       if (!heroes?.size) throw new Error('시작 구성 누락');
       for (const hero of heroes.keys()) {
         const game = createNewRun('abyss-0', content, undefined, scenario.id, hero);

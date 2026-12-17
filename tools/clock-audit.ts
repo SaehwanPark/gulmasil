@@ -1,5 +1,4 @@
 import { clockRules, currentClockRules } from '../src/application/clockRules.ts';
-import { onlyStrollHeroes } from '../src/content/heroes.ts';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -22,7 +21,7 @@ if (values.scenario && content.scenarios.get(values.scenario)?.adventureCourse &
   throw new Error('정식 지옥 마실은 규칙 21부터 지원합니다.');
 }
 const seeds = values.seed ? [values.seed] : ['audit-0', 'audit-1', 'audit-2'];
-const roster = onlyStrollHeroes(content, values.scenario) ? content.courtHeroes : content.classes;
+const roster = content.classes;
 if (!roster?.size) throw new Error('시나리오의 캐릭터가 없습니다.');
 const heroes = values.hero ? [values.hero] : Array.from(roster.keys());
 const scenarios = values.scenario ? [values.scenario] : Array.from(content.scenarios.values()).filter(

@@ -7,6 +7,10 @@ import { replayClock } from '../src/application/clockReplay.ts';
 const pack = getNodeContentPack();
 
 it.each([
+  ['warrior', 3700, { kind: 'aim', attack: 'melee', yaw: 0 }],
+  ['ranger', 3900, { kind: 'aim', attack: 'skill', skillId: 'piercing_shot', yaw: 0, pitch: .16 }],
+  ['pyromancer', 3500, { kind: 'cast', skillId: 'flame_nova', target: { x: 17.6, y: 16 } }],
+  ['rogue', 3500, { kind: 'cast', skillId: 'acid_flask', target: { x: 17.6, y: 16 } }],
   ['orc', 3700, { kind: 'aim', attack: 'melee', yaw: 0 }],
   ['goblin_archer', 3900, { kind: 'aim', attack: 'skill', skillId: 'piercing_shot', yaw: 0, pitch: .16 }],
   ['fire_elemental', 3500, { kind: 'cast', skillId: 'flame_nova', target: { x: 17.6, y: 16 } }],
@@ -44,4 +48,34 @@ it('구 중정에서 저장한 경로는 두 수비대만 만나고 새 남문�
     expect(startAdventure(game, pack, 29).game.floors[0]?.enemies).toHaveLength(9);
     expect(waited.state.game.floors[0]?.enemies).toHaveLength(start.enemies.length);
     expect(start.enemies.length).toBeGreaterThanOrEqual(36);
+  });
+
+it('성기사의 일격은 적중할 때만 회복하며 빗나감과 재사용 대기로 회복을 반복할 수 없다',
+  /** 같은 중정에서 부상 후 방향만 달리한 두 일격의 자원과 체력을 비교한다. */
+  () => {
+    const initial = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'paladin'), pack);
+    const approach = replayClock(initial, [
+      { at: 0, command: 'steer', yaw: 0 },
+      { at: 600, command: 'steer', yaw: Math.PI / 2 },
+      { at: 2400, command: 'steer', yaw: 0 },
+      { at: 6000, command: 'steer', yaw: null },
+    ], pack);
+    if (!approach.ok) throw new Error(approach.reason);
+    const wounded = approach.state;
+    const before = wounded.game.player;
+    /** 적을 향하거나 등진 채 일격을 한 번 시도한다. */
+    function strike(yaw: number) {
+      const result = replayClock(wounded, [
+        { at: 6000, command: 'submit', intent: { kind: 'aim', attack: 'skill', skillId: 'holy_smite', yaw } },
+        { at: 6600, command: 'advance' },
+      ], pack);
+      if (!result.ok) throw new Error(result.reason);
+      return result.state;
+    }
+    const hit = strike(0);
+    expect(hit.game.player.hp).toBeGreaterThan(before.hp);
+    expect(hit.game.player.hp).toBeLessThanOrEqual(before.maxHp);
+    expect(hit.game.player.mana).toBeLessThan(before.mana);
+    expect(hit.cooldownTicks.length).toBeGreaterThan(0);
+    expect(strike(Math.PI).game.player.hp).toBeLessThanOrEqual(before.hp);
   });

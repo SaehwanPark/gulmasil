@@ -116,7 +116,7 @@ it('중정에서 얻은 창의 좁고 빠른 공격은 감옥과 마지막 수�
     expect(after.cycleMs).toBeLessThan(before.cycleMs);
   });
 
-it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s의 연속 전장에서 같은 장비를 반복하지 않고 과거 저장은 원래 조합을 쓴다',
+it.each(['orc', 'goblin_archer', 'fire_elemental', 'rogue', 'paladin'])('%s의 연속 전장에서 같은 장비를 반복하지 않고 과거 저장은 원래 조합을 쓴다',
   /** 열 전장의 장비 다양성과 규칙 35의 이전 조합을 함께 검증한다. */
   hero => {
     const game = createNewRun('field-1', pack, undefined, 'hell_stroll', hero);

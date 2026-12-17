@@ -14,19 +14,19 @@ it('두 모드의 주소와 모험 세션이 다섯 직업에 같은 시나리�
   /** 직업과 시나리오 조합별로 주소 해석과 세션 생성에서 같은 지원 여부가 나오는지 본다. */
   () => {
     for (const scenario of content.scenarios.keys()) {
-      const supported = ['mist_march', 'deep_gauntlet', 'deep_campaign', 'crypt_relic', 'golden_abyss', 'forgotten_kingdom', 'seven_citadels'].includes(scenario);
+      const classic = ['deep_gauntlet', 'deep_campaign', 'crypt_relic', 'golden_abyss', 'forgotten_kingdom', 'seven_citadels'].includes(scenario);
       for (const hero of content.classes.keys()) {
         const seed = 'choice';
         const query = new URLSearchParams({ mode: 'classic', scenario, hero, seed });
         const run = { classId: hero, scenarioId: scenario, seed };
-        expect(parseLaunch(query, content)).toEqual(!supported || scenario === 'mist_march' ? undefined : { mode: 'classic', ...run });
+        expect(parseLaunch(query, content)).toEqual(!classic ? undefined : { mode: 'classic', ...run });
         query.set('mode', 'adventure');
-        expect(parseLaunch(query, content)).toEqual(supported ? { mode: 'adventure', ...run } : undefined);
+        expect(parseLaunch(query, content)).toEqual({ mode: 'adventure', ...run });
         const session = openClockSession({
           schema: 1, mode: 'adventure', version: ENGINE_VERSION, contentVersion: content.version,
           inputs: [], timeMs: 0, ...run,
         }, content, false);
-        expect(session?.state.game.scenarioId).toBe(supported ? scenario : undefined);
+        expect(session?.state.game.scenarioId).toBe(scenario);
       }
     }
   });
@@ -98,12 +98,12 @@ it('미지원 입력 버전과 팩을 거부한다', /** 유효한 입력의 버
   expect(openClockSession({ ...record, contentVersion: 'unknown' }, content, false)).toBeUndefined();
 });
 
-it('전편과 연습은 모험의 세 종족으로만 시작하고 검증 팩 기록과 섞지 않는다',
+it('전편과 연습은 모험의 다섯 직업과 이전 종족의 직접 진입을 지원하고 검증 팩 기록과 섞지 않는다',
   /** 정식 전편·연습에서 직업 허용 목록과 검증 전용 팩의 저장 경계를 함께 확인한다. */
   () => {
     const probe = withAdventureProbe(content);
     for (const scenarioId of ['hell_stroll', 'practice_01', 'practice_10']) {
-      for (const classId of ['goblin_archer', 'orc', 'fire_elemental']) {
+      for (const classId of [...content.classes.keys(), 'goblin_archer', 'orc', 'fire_elemental']) {
         const query = new URLSearchParams({ mode: 'classic', scenario: scenarioId, hero: classId });
         expect(parseLaunch(query, content)).toBeUndefined();
         query.set('mode', 'adventure');

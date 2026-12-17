@@ -1,3 +1,4 @@
+import { primaryAttack } from '../../src/application/clockLoot.ts';
 import type { ContentPack } from '../../src/content/schema.ts';
 import { advanceExperimentalClock, observeExperimentalClock, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
 import { replayClock } from '../../src/application/clockReplay.ts';
@@ -13,7 +14,7 @@ function duel(frame: Frame, entry: Frame['observation']['position'], precise: bo
   const { observation: view, timeMs } = frame;
   const at = timeMs + 120;
   const { position, gaze } = view;
-  const melee = view.classId === 'orc';
+  const melee = primaryAttack(view.classId).kind === 'melee';
   const boss = view.visibleEnemies.find(
     /** 공개된 보스와 같은 ID의 몸체에서 조준 좌표를 얻는다. */
     e => e.id === view.visibleBoss?.id);

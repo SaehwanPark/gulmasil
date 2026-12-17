@@ -14,7 +14,7 @@ Choose [English](https://saehwanpark.github.io/gulmasil/?lang=en) or [한국어]
 
 |Mode|Play and available scenarios|
 |---|---|
-|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play the original seven scenarios, including four extended campaigns. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=hell_stroll&hero=orc&seed=route-1) has three dedicated races. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure).|
+|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play the original seven scenarios, including four extended campaigns. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1) supports the same five classes. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure).|
 |Classic (클래식)|Top-down turn-based play. Choose the 12-floor campaign, either short scenario or any of the three extended campaigns. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
 
 ### Adventure controls
@@ -43,7 +43,7 @@ Choose [English](https://saehwanpark.github.io/gulmasil/?lang=en) or [한국어]
 - In new Adventure runs, basic shots, firebolts, ember lances, darts and straight arrow skills follow the crosshair toward visible targets. Aim at the exposed part of a body around a corner. Walls block shots, and aiming too high or low can miss. Piercing Shot fires immediately and can hit up to four enemies.
 - Aim area skills at the floor or a cell center on the tactical map. In new runs, strafe when the enemy shot warning appears to dodge. Direct attacks commit to a direction at windup. Position and walls at impact determine hits and misses.
 - In Hell Stroll, take the drawbridge or flank the guards along the broken western wall. In the Ash Market, collect the northern seal and return through the alleys or across the roof.
-- The outer paths in all ten Hell Stroll stages vary by seed. In the [bell courtyard](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=practice_02&hero=orc&seed=field-1), take the east stairs or the west arcade, ring the bell and leave by the north gate.
+- The outer paths in all ten Hell Stroll stages vary by seed. In the [bell courtyard](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=practice_02&hero=warrior&seed=field-1), take the east stairs or the west arcade, ring the bell and leave by the north gate.
 - In the shrine and gallery, defeat the central guardian and check both sides of the north gate for gear. The eastern vault boss is optional.
 - Open any two cell bolts in the prison. The mine crystal also opens a western shortcut. After breaking the central seal at the Seven Doors, return to the entrance to find new side paths to the vaults.
 - Jump toward a brass rim on the outer path. Press and hold **Space** again to climb the next ledge. Look down from the roof for a weapon in the west or armor in the east. You can leave the guards alive.
@@ -82,7 +82,7 @@ npx playwright install chromium
 npm run build      # Build static bundle (dist/)
 npm run test:e2e   # Run Playwright browser smoke tests
 npm run cli -- --seed abyss-0 --commands "e,e,wait"
-npm run experiment:clock -- --scenario practice_02 --class fire_elemental --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
+npm run experiment:clock -- --scenario practice_02 --class pyromancer --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
 npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # Adventure movement and enemy clock
 npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
@@ -101,19 +101,19 @@ Adventure CLI and MCP expose a [combat timeline](docs/v2/ENGINE.md#v2513-공개-
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.
 
-In [Hell Stroll](docs/hell-stroll/README.md), choose a goblin archer (`goblin_archer`), orc warrior (`orc`) or fire elemental (`fire_elemental`). Play the campaign (`hell_stroll`) or practice a stage (`practice_01` through `practice_10`) with starting gear and separate saves and results. Press E once to operate the drawbridge, bell, cell bolts, mine mechanisms or fortress switches. Defeat the final guardian, collect the power source, return to the entrance and press E to escape.
+In [Hell Stroll](docs/hell-stroll/README.md), choose any of the five classes. Old links, saves and explicit CLI or MCP requests for `goblin_archer`, `orc` and `fire_elemental` retain their original identities. Play the campaign (`hell_stroll`) or practice a stage (`practice_01` through `practice_10`) with starting gear and separate saves and results. Press E once to operate the drawbridge, bell, cell bolts, mine mechanisms or fortress switches. Defeat the final guardian, collect the power source, return to the entrance and press E to escape.
 
-In the bell court, line up scouts for Piercing Shot or draw them together for Flame Nova. An orc can sweep up to three enemies with one swing. Take the outer eastern stairs to bypass the shield bearer.
+In the bell court, line up scouts for Piercing Shot or draw them together for Flame Nova. Poisoners can throw a flask and retreat or ambush a poisoned target. Paladins heal on a holy hit and can throw their shield at distant foes. A Shield Warrior can sweep up to three enemies with one swing. Take the outer eastern stairs to bypass the shield bearer.
 
 Back away from slams, sidestep arrows and leave the marked circle before it erupts. Defeating the red-banner captain interrupts orders. Arrows already in flight keep moving.
 
-Track a flying wraith above the direction arrow, or leave the marked circle and strike after it lands. Back away from the Abyss Guardian’s sweep and sidestep its slam and fissures. In the last phase, hit the glowing core or counter with the orc’s mace while the arms are lowered for double damage.
+Track a flying wraith above the direction arrow, or leave the marked circle and strike after it lands. Back away from the Abyss Guardian’s sweep and sidestep its slam and fissures. In the last phase, hit the glowing core or counter with the Shield Warrior’s mace while the arms are lowered for double damage.
 
 At the gate, line up the scouts or take the western detour. Walk up or down the central market ramp. Beyond the guardians, look west of the north exit on floor 7 for a weapon and east on floor 8 for armor. Each opposite wing has a healing potion. You can skip the gear and still level up and recover on entry to floors 2, 5, 7 and 10. Activate both fortress switches to open the side passages and raise the central stairs. Approach the stairs from the north and climb toward the entrance.
 
-The [ten-stage comparison](docs/audit/ten-fields.md) covers direct routes, equipment detours, browser performance and older saves. Run `node --import tsx tools/strollBalance.ts campaign field-1` to compare all three races on one seed. Use `practice` in place of `campaign` for individual stages.
+The [ten-stage comparison](docs/audit/ten-fields.md) covers direct routes, equipment detours, browser performance and older saves. Run `node --import tsx tools/strollBalance.ts campaign field-1` to compare the five classes and three legacy races on one seed. Use `practice` in place of `campaign` for individual stages.
 
-Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
+Try `npm run experiment:clock -- --scenario practice_02 --class warrior --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 
 Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.
 

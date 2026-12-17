@@ -14,7 +14,7 @@
 
 |방식|플레이와 지원 범위|
 |---|---|
-|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 기본 12층, 단기 2종과 장기 캠페인 4종을 모두 플레이할 수 있습니다. [지옥 마실](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=hell_stroll&hero=orc&seed=route-1)은 전용 세 종족으로 진행합니다. 빠르게 시작하려면 [전사로 짧은 시련 열기](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
+|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 기본 12층, 단기 2종과 장기 캠페인 4종을 모두 플레이할 수 있습니다. [지옥 마실](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1)도 같은 다섯 직업으로 진행합니다. 빠르게 시작하려면 [전사로 짧은 시련 열기](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
 |클래식|탑다운 턴제. 기본 12층, 단기 2종과 황금의 심연·잊힌 왕국·마왕의 일곱 성채를 지원합니다. 방향키로 이동하고 M으로 메뉴와 저장을 열며 ?로 도움말을 봅니다. Shift+H로 규칙별 탐험 기록을 확인합니다.|
 
 ### 모험 조작
@@ -43,7 +43,7 @@
 - 새 모험의 기본 사격, 화염 탄환, 불꽃 창, 독침과 직선 사격 기술은 조준점을 따라 시야에 들어온 적을 향해 날아갑니다. 모서리에서 몸체 일부만 보여도 노출된 부분을 겨냥하면 맞습니다. 관통 사격은 바닥 지정 없이 바로 발사해 최대 네 명을 맞힙니다. 위아래로 빗나가거나 벽에 막힐 수 있습니다.
 - 광역 기술은 바닥 교점이나 지도에서 고른 칸 중심으로 조준합니다. 새 모험에서 적의 사격 경고가 보이면 옆으로 이동해 피할 수 있습니다. 공격을 시작하면 방향이 고정됩니다. 타격 순간의 위치와 벽에 따라 빗나갈 수 있습니다.
 - 부서진 성문에서 도개교로 직행하거나 무너진 서쪽 성벽을 돌아가세요. 잿빛 시장에서는 북쪽 인장을 챙긴 뒤 골목이나 지붕으로 출발문에 돌아오세요.
-- 지옥 마실 열 전장은 시드마다 외곽 길이 달라집니다. [종탑의 중정](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=practice_02&hero=orc&seed=field-1)에서는 동쪽 계단이나 서쪽 회랑을 거쳐 종을 울리고 북문으로 나가세요.
+- 지옥 마실 열 전장은 시드마다 외곽 길이 달라집니다. [종탑의 중정](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=practice_02&hero=warrior&seed=field-1)에서는 동쪽 계단이나 서쪽 회랑을 거쳐 종을 울리고 북문으로 나가세요.
 - 성소와 회랑에서는 중앙 수호자를 쓰러뜨리고 북문 양쪽에서 장비를 고르세요. 동쪽 보관소의 중간보스를 남겨도 나갈 수 있습니다.
 - 감옥에서는 세 빗장 중 두 곳을 고르세요. 광산의 결정은 서쪽 지름길도 엽니다. 일곱 문의 중앙 봉인을 풀면 입구 양옆 통로로 돌아가 장비를 찾을 수 있습니다.
 - 열 전장의 외곽에서 황동 턱을 향해 뛰고, 다음 턱에서 **Space를 다시 길게** 눌러 올라가세요. 서쪽은 무기, 동쪽은 방어구입니다. 깃발 아래의 경비는 남겨 둬도 됩니다.
@@ -82,7 +82,7 @@ npx playwright install chromium
 npm run build      # 프로덕션 정적 빌드 (dist/)
 npm run test:e2e   # Playwright 브라우저 스모크 테스트 실행
 npm run cli -- --seed abyss-0 --commands "e,e,wait"
-npm run experiment:clock -- --scenario practice_02 --class fire_elemental --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
+npm run experiment:clock -- --scenario practice_02 --class pyromancer --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
 npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # 모험 이동·독립 적 시계
 npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
@@ -104,19 +104,19 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 긴 모험 입력은 `--trace -`로 표준 입력에서 읽습니다. 최대 65,536건, 논리 시간 2시간까지 재생하며 60초가 넘는 공백은 `advance`로 나눕니다.
 
-[지옥 마실](docs/hell-stroll/README.md)은 고블린 궁수(`goblin_archer`), 오크 전사(`orc`), 화염 정령(`fire_elemental`)으로 진행합니다. 전편(`hell_stroll`) 또는 전장 연습(`practice_01`~`practice_10`)을 고르세요. 연습은 초기 장비로 시작하며 저장과 기록이 따로 남습니다. 도개교, 종, 빗장, 광산과 요새의 장치는 E 한 번으로 작동합니다. 마지막 수호자를 처치한 뒤 마력원을 회수하고 출발한 문까지 돌아가 E로 탈출하세요.
+[지옥 마실](docs/hell-stroll/README.md)에서 다섯 직업을 고를 수 있습니다. 이전 링크·저장·CLI·MCP에서 명시한 `goblin_archer`, `orc`, `fire_elemental`은 기존 종족으로 재현합니다. 전편(`hell_stroll`) 또는 전장 연습(`practice_01`~`practice_10`)을 고르세요. 연습은 초기 장비로 시작하며 저장과 기록이 따로 남습니다. 도개교, 종, 빗장, 광산과 요새의 장치는 E 한 번으로 작동합니다. 마지막 수호자를 처치한 뒤 마력원을 회수하고 출발한 문까지 돌아가 E로 탈출하세요.
 
-종탑의 중정에서 졸개를 몰아 관통 사격이나 화염 작렬로 정리하세요. 오크의 철퇴는 한 번에 세 명까지 맞힙니다. 방패병과의 정면 대결을 피하려면 동쪽 바깥길을 이용하세요.
+독살자는 독병을 던지고 물러나거나 중독된 적을 기습하세요. 성기사는 신성한 일격을 맞혀 체력을 회복하고 먼 적에게 방패를 던집니다. 종탑의 중정에서 졸개를 몰아 관통 사격이나 화염 작렬로 정리하세요. 방패 전사의 철퇴는 한 번에 세 명까지 맞힙니다. 방패병과의 정면 대결을 피하려면 동쪽 바깥길을 이용하세요.
 
 내려찍기는 뒤로, 화살은 옆으로 피하고 균열은 원 밖으로 벗어나세요. 붉은 깃 대장을 쓰러뜨리면 명령을 받던 병사가 잠시 멈춥니다. 이미 발사된 화살은 남습니다.
 
-망령이 날면 화살표 쪽으로 고개를 들거나 바닥의 원을 벗어나 착지할 때 치세요. 심연의 수호자가 팔을 휘두르면 물러나고, 내려찍기와 균열은 옆으로 피하세요. 마지막 단계에서는 빛나는 핵을 맞히거나 공격 직후 내려온 팔을 오크로 치면 피해가 두 배입니다.
+망령이 날면 화살표 쪽으로 고개를 들거나 바닥의 원을 벗어나 착지할 때 치세요. 심연의 수호자가 팔을 휘두르면 물러나고, 내려찍기와 균열은 옆으로 피하세요. 마지막 단계에서는 빛나는 핵을 맞히거나 공격 직후 내려온 팔을 방패 전사로 치면 피해가 두 배입니다.
 
 성문에서는 줄지어 오는 척후를 노리거나 서쪽으로 돌아가세요. 시장 중앙 경사로는 양방향으로 걸을 수 있습니다. 수호자 뒤 북문에서 7층은 서쪽에 무기, 8층은 동쪽에 방어구가 있고 반대편에는 회복약이 있습니다. 장비를 건너뛰어도 2·5·7·10층에 들어서면 레벨이 오르고 자원이 회복됩니다. 요새의 두 장치를 켜면 양옆 지름길과 중앙 계단이 열립니다. 계단 북쪽에서 출발문을 향해 올라가세요.
 
-[열 전장 비교 결과](docs/audit/ten-fields.md)에서 직행과 장비 탐험의 시간, 브라우저 성능과 이전 저장 검사를 확인하세요. 같은 시드로 세 종족을 비교하려면 `node --import tsx tools/strollBalance.ts campaign field-1`을 실행하고, 독립 연습은 `campaign`을 `practice`로 바꾸세요.
+[열 전장 비교 결과](docs/audit/ten-fields.md)에서 직행과 장비 탐험의 시간, 브라우저 성능과 이전 저장 검사를 확인하세요. 같은 시드로 다섯 직업과 이전 세 종족을 비교하려면 `node --import tsx tools/strollBalance.ts campaign field-1`을 실행하고, 독립 연습은 `campaign`을 `practice`로 바꾸세요.
 
-CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
+CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class warrior --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
 
 ## 저장소 길잡이
 
