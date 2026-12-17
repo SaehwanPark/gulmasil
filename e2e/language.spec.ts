@@ -3,8 +3,6 @@ import { decodeAdventure } from '../src/application/adventureSave.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { expect, test } from '@playwright/test';
 
-test.skip(process.env.VITE_GULMASIL_LANGUAGE !== '1', '영문 화면 검증 빌드');
-
 for (const mode of ['adventure', 'classic']) {
   test(`${mode} 언어 변경 중 포커스·입력을 유지하고 선택한 설정으로 진입한다`, async ({ page }) => {
     await page.goto('/?mode=invalid&lang=invalid');
@@ -47,7 +45,8 @@ test('저장소 접근이 막혀도 선택한 언어로 실행한다', async ({ 
   await expect(page.getByText('Browser storage is unavailable.')).toBeVisible();
   await page.getByText('Start Adventure').click();
   await expect(page.locator('canvas')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByRole('link', { name: 'Start screen' }).click();
+  await expect(page.locator('[name=lang]')).toHaveValue('en');
 });
 
 test('같은 입력 뒤 언어와 무관하게 두 모드의 저장이 런 식별자를 제외하고 일치한다', async ({ page }) => {
@@ -85,4 +84,55 @@ test('같은 입력 뒤 언어와 무관하게 두 모드의 저장이 런 식�
   const ko = await play('ko');
   const en = await play('en');
   expect(en).toEqual(ko);
+});
+
+test('한국어 모험을 영어로 이어도 원본 저장·기록과 한글 시드를 보존한다', async ({ page }) => {
+  const record = {
+    mode: 'adventure', runId: 'old', rules: 37, scenario: '지옥 마실', hero: '오크 전사', seed: '중독',
+    floor: 3, timeMs: 19000, actions: 37, victory: false,
+    result: '고블린 궁수의 중독 지속 피해로 사망 (피해 2) · 세 갈래 감옥 · 2개 전장 통과',
+  };
+  await page.goto('/?mode=adventure&seed=중독');
+  await page.getByText('모험 저장', { exact: true }).click();
+  const before = await page.evaluate(entry => {
+    localStorage.setItem('gulmasil:adventure:history:v1', JSON.stringify([entry]));
+    return localStorage.getItem('gulmasil:adventure:save:v1');
+  }, record);
+  await page.getByText('시작 화면').click();
+  await page.locator('[name=lang]').selectOption('en');
+  await page.getByText(/Adventure history/).click();
+  const row = page.locator('.adventure-history li');
+  await expect(row).toContainText('Orc Warrior · Hell Stroll');
+  await expect(row).toContainText('Goblin Archer’s Poison');
+  await expect(row).toContainText('Three-Way Prison · Battlefields cleared · 2');
+  await expect(row).toContainText('Seed 중독');
+  await page.getByRole('link', { name: 'Resume Adventure' }).click();
+  await expect(page.locator('.pause')).toContainText('Saved Adventure · Paused');
+  await expect(page.locator('.pause')).toContainText('Seed 중독');
+  expect(await page.evaluate(() => [localStorage.getItem('gulmasil:adventure:save:v1'),
+    localStorage.getItem('gulmasil:adventure:history:v1')])).toEqual([before, JSON.stringify([record])]);
+});
+
+test('영문 전장에서 물약·조작·큰 지도·XP의 표시 이름에 원문이나 ID가 새지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 540 });
+  await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-1&lang=en');
+  const checkText = async () => {
+    const text = await page.evaluate(() => [
+      document.body.innerText, ...Array.from(document.querySelectorAll('[aria-label], [title]'),
+        element => element.getAttribute('aria-label') ?? element.getAttribute('title')),
+    ].join(' '));
+    expect(text).not.toMatch(/[가-힣]|[a-z]_[a-z]|\{\d+\}/);
+  };
+  await expect(page.getByRole('progressbar', { name: 'Level experience' })).toBeVisible();
+  await page.getByRole('button', { name: 'Help and settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Help and settings' })).toBeVisible();
+  await checkText();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('m');
+  await expect(page.getByRole('dialog', { name: 'Full field map' })).toBeVisible();
+  await checkText();
+  await page.keyboard.press('m');
+  await page.keyboard.press('p');
+  await expect(page.locator('footer')).toContainText('Healing Potion');
+  await checkText();
 });

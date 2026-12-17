@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { groundWaypoint } from '../application/ground.ts';
 import { cell } from '../application/motion.ts';
 import { Warning } from './ThreatHud.tsx';
@@ -33,22 +34,22 @@ export function Casting({ hud, driver }: { hud: Hud; driver: ReturnType<typeof c
         const mark = !view.campaign || level === undefined ? '' : stair ? '⇄' : blocked ? '×'
           : level > (view.ground?.[py]?.[px]?.level ?? 0) ? '↑' : level < (view.ground?.[py]?.[px]?.level ?? 0) ? '↓' : '';
         const covered = preview.tiles.some(t => sameCoord(t, pos));
-        return <button key={x} aria-label={`지도 ${x}, ${y}`} disabled={disabled} tabIndex={-1}
+        return <button key={x} aria-label={tr('지도 {0}, {1}', x, y)} disabled={disabled} tabIndex={-1}
           className={tile === 'wall' ? 'wall' : tile === 'unknown' ? 'unknown' : [covered ? 'covered' : '', threatened(view, pos) ? 'danger' : ''].join(' ')}
           aria-pressed={Boolean(center && sameCoord(center, pos))}
-          onClick={() => driver.selectTile(pos)}>{player ? '▲' : target ? '◆' : mark}</button>;
+          onClick={() => driver.selectTile(pos)}>{localText(player ? '▲' : target ? '◆' : mark)}</button>;
       }))}
     </div>}
     <footer className="casting">
       <Warning {...hud}/>
-      {view.campaign && tactical && <small>⇄ 관문 · ↑ 높은 곳 · ↓ 낮은 곳 · × 인접 통과 불가</small>}
-      <p>조준 중 · {skill.name} · MP {skill.manaCost} · ST {skill.staminaCost} · {point}　{preview.error ||
-        `${preview.tiles.length}칸 · 보이는 적 ${preview.targets.length}명${preview.uncertain ? ' · 미확인 구역' : ''}`}</p>
-      <button onClick={() => driver.command('Tab')}>{tactical ? '시점' : '전술 지도'} Tab</button>
-      {skill.target !== 'self' && <button onClick={() => driver.command('KeyR')}>적 선택 {keyName(hud.settings, 'KeyR')}</button>}
-      <button disabled={Boolean(preview.error)} onClick={() => driver.command('Enter')}>{paused ? '예약' : '확정'} Enter</button>
-      <button onClick={() => driver.command('Escape')}>취소 Esc</button>
-      <button onClick={() => driver.command('KeyP')}>{paused ? '재개' : '정지'} {keyName(hud.settings, 'KeyP')}</button>
+      {view.campaign && tactical && <small>{tr('⇄ 관문 · ↑ 높은 곳 · ↓ 낮은 곳 · × 인접 통과 불가')}</small>}
+      <p>{tr('조준 중 ·')} {localText(skill.name)} · MP {skill.manaCost} · ST {skill.staminaCost} · {localText(point)}　{localText(preview.error) ||
+        tr('{0}칸 · 보이는 적 {1}명{2}', preview.tiles.length, preview.targets.length, preview.uncertain ? ' ' + tr('· 미확인 구역') : '')}</p>
+      <button onClick={() => driver.command('Tab')}>{tactical ? tr('시점') : tr('전술 지도')} Tab</button>
+      {skill.target !== 'self' && <button onClick={() => driver.command('KeyR')}>{tr('적 선택')} {keyName(hud.settings, 'KeyR')}</button>}
+      <button disabled={Boolean(preview.error)} onClick={() => driver.command('Enter')}>{paused ? tr('예약') : tr('확정')} Enter</button>
+      <button onClick={() => driver.command('Escape')}>{tr('취소 Esc')}</button>
+      <button onClick={() => driver.command('KeyP')}>{paused ? tr('재개') : tr('정지')} {keyName(hud.settings, 'KeyP')}</button>
     </footer>
   </>;
 }

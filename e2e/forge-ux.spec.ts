@@ -59,7 +59,7 @@ function makeForgeUiSave(options: {
     pendingBossReward: options.hasReward
       ? {
           bossId: 'qa-gui-boss',
-          bossName: '시험 보스',
+          bossName: '광산 수호자',
           choices: [
             {
               ...createBaseItemInstance(content.items.get('guardian_halberd')!, 'qa-gui-reward'),
@@ -103,20 +103,20 @@ function makeForgeUiSave(options: {
   return serializeSave(state);
 }
 
-async function loadSavedRun(page: Page, savedRun: string): Promise<void> {
+async function loadSavedRun(page: Page, savedRun: string, en = false): Promise<void> {
   await page.addInitScript((save) => {
     if (window.sessionStorage.getItem('gulmasil:qa-fixture-loaded') === '1') return;
     window.localStorage.setItem('gulmasil:save:v1', save);
     window.sessionStorage.setItem('gulmasil:qa-fixture-loaded', '1');
   }, savedRun);
-  await page.goto('/?mode=classic');
+  await page.goto('/?mode=classic&lang=' + (en ? 'en' : 'ko'));
   const viewport = page.locator('.dungeon-viewport-frame');
   await expect(viewport).toHaveAttribute('data-renderer-status', 'ready', {
     timeout: 15_000,
   });
   await page.keyboard.press('KeyM');
-  await page.getByRole('button', { name: '저장 불러오기' }).click();
-  await expect(page.locator('.status-banner')).toContainText('저장된 게임을 불러왔습니다');
+  await page.getByRole('button', { name: en ? 'Load save' : '저장 불러오기' }).click();
+  await expect(page.locator('.status-banner')).toContainText(en ? 'Loaded floor' : '저장된 게임을 불러왔습니다');
 }
 
 async function focusWithKeyboard(page: Page, locator: Locator): Promise<void> {
@@ -325,7 +325,7 @@ test.describe('L5 대장간 시각·조작 계약', () => {
     await expect(page.locator('.game-layout')).toBeFocused();
   });
 
-  test('키보드만으로 가방 만석 보상을 조각으로 바꾸고 0턴을 유지한다', async ({ page }) => {
+  for (const en of [false, true]) test((en ? 'en ' : 'ko ') + '키보드만으로 가방 만석 보상을 조각으로 바꾸고 0턴을 유지한다', async ({ page }) => {
     const potionDef = content.items.get('healing_potion');
     if (!potionDef) throw new Error('치유 물약 정의가 없습니다.');
     const fullInventory = Array.from({ length: 12 }, (_, index) =>
@@ -334,18 +334,20 @@ test.describe('L5 대장간 시각·조작 계약', () => {
     await loadSavedRun(
       page,
       makeForgeUiSave({ shards: 0, inventory: fullInventory, hasReward: true }),
+      en,
     );
 
-    const rewardButton = page.getByRole('button', { name: '보스 보상 선택' });
+    const rewardButton = page.getByRole('button', { name: en ? 'Choose boss reward' : '보스 보상 선택' });
     await focusWithKeyboard(page, rewardButton);
     await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: /보스 처치 보상/ });
-    const shardsButton = dialog.getByRole('button', { name: /장비 대신 조각 8개 수령/ });
+    const dialog = page.getByRole('dialog', { name: en ? /Boss reward · Mine Guardian/ : /보스 처치 보상/ });
+    if (en) await expect(dialog).not.toContainText(/[가-힣]|[a-z]_[a-z]/);
+    const shardsButton = dialog.getByRole('button', { name: en ? /Take 8 shards instead of gear/ : /장비 대신 조각 8개 수령/ });
     await focusWithKeyboard(page, shardsButton);
     await page.keyboard.press('Enter');
 
     await expect(dialog).toHaveCount(0);
-    const shards = page.locator('.stat-row').filter({ hasText: '재련 조각' });
+    const shards = page.locator('.stat-row').filter({ hasText: en ? 'Forge shards' : '재련 조각' });
     await expect(shards.locator('strong')).toHaveText('8');
     await expect(page.locator('.dungeon-viewport-frame')).toHaveAttribute(
       'data-rendered-turn',

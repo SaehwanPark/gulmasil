@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Coord } from '../engine/types.ts';
 
@@ -31,12 +32,12 @@ export function MapViewport({ bounds, label, children, mark, player }: {
   };
   return <>
     {mark && <div className="map-controls">
-      <button aria-label="축소" disabled={zoom === 1} onClick={() => scale(.8)}>−</button>
-      <button onClick={() => { move(fit); select(undefined); }}>전체 보기 · {Math.round(zoom * 100)}%</button>
-      <button aria-label="확대" disabled={zoom === 8} onClick={() => scale(1.25)}>＋</button>
+      <button aria-label={tr('축소')} disabled={zoom === 1} onClick={() => scale(.8)}>−</button>
+      <button onClick={() => { move(fit); select(undefined); }}>{tr('전체 보기 ·')} {Math.round(zoom * 100)}%</button>
+      <button aria-label={tr('확대')} disabled={zoom === 8} onClick={() => scale(1.25)}>＋</button>
     </div>}
     <svg viewBox={`${x - width / zoom / 2} ${y - height / zoom / 2} ${width / zoom} ${height / zoom}`}
-      role="img" aria-label={label + (cursor ? ` · 선택 ${cursor.x}, ${cursor.y}` : '')} tabIndex={mark ? 0 : undefined}
+      role="img" aria-label={label + (cursor ? tr(' · 선택 {0}, {1}', cursor.x, cursor.y) : '')} tabIndex={mark ? 0 : undefined}
       onWheel={event => {
         if (mark && !event.ctrlKey) scale(event.deltaY < 0 ? 1.25 : .8, local(event.currentTarget, event.clientX, event.clientY));
       }}
@@ -73,7 +74,7 @@ export function MapViewport({ bounds, label, children, mark, player }: {
         select({ x: i, y: j });
         center(i + .5, j + .5, zoom);
       }}>
-      {children}
+      {localText(children)}
       {cursor && <rect {...cursor} width="1" height="1" fill="none" stroke="white" strokeWidth=".13"/>}
     </svg>
   </>;

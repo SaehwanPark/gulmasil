@@ -9,10 +9,10 @@ import {
 
 const SAVE_KEY = 'gulmasil:save:v1';
 
-async function saveCurrentBrowserRun(page: Page): Promise<GameState> {
+async function saveCurrentBrowserRun(page: Page, en = false): Promise<GameState> {
   await page.keyboard.press('KeyM');
-  await page.getByRole('button', { name: '브라우저 저장' }).click();
-  await page.getByRole('button', { name: '닫기 (Esc)' }).click();
+  await page.getByRole('button', { name: en ? 'Save in browser' : '브라우저 저장' }).click();
+  await page.getByRole('button', { name: en ? 'Close (Esc)' : '닫기 (Esc)' }).click();
   const raw = await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY);
   if (!raw) throw new Error('missing save');
   const loaded = deserializeSave(raw);
@@ -565,13 +565,13 @@ test.describe('Browser first-frame & renderer lifecycle (#10)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('run history (Shift+H) opens at 0 turns and defeat auto-opens TOP 10 + Morgue (#39)', async ({
+  for (const en of [false, true]) test((en ? 'en ' : 'ko ') + 'run history (Shift+H) opens at 0 turns and defeat auto-opens TOP 10 + Morgue (#39)', async ({
     page,
   }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
-    await page.goto('/?mode=classic');
+    await page.goto('/?mode=classic' + (en ? '&lang=en' : ''));
     const viewport = page.locator('.dungeon-viewport-frame');
     await expect(viewport).toHaveAttribute('data-renderer-status', 'ready', {
       timeout: 15_000,
@@ -579,13 +579,13 @@ test.describe('Browser first-frame & renderer lifecycle (#10)', () => {
 
     await page.keyboard.press('Shift+H');
     await expect(page.locator('#run-history-title')).toBeVisible();
-    await expect(page.locator('.in-progress-banner')).toContainText('순위 미포함');
+    await expect(page.locator('.in-progress-banner')).toContainText(en ? 'unranked' : '순위 미포함');
     await page.keyboard.press('Escape');
     await expect(page.locator('#run-history-title')).toBeHidden();
     await expect(viewport).toHaveAttribute('data-rendered-turn', '0');
 
     // Rig a save with 1 HP and poisoned status from goblin_archer, then wait 1 turn to die
-    const state = await saveCurrentBrowserRun(page);
+    const state = await saveCurrentBrowserRun(page, en);
     await writeBrowserSave(page, {
       ...withCurrentFloor(state, { ...getCurrentFloorState(state), enemies: [] }),
       player: {
@@ -606,22 +606,23 @@ test.describe('Browser first-frame & renderer lifecycle (#10)', () => {
     });
 
     await page.keyboard.press('KeyM');
-    await page.getByRole('button', { name: '저장 불러오기' }).click();
+    await page.getByRole('button', { name: en ? 'Load save' : '저장 불러오기' }).click();
     await page.keyboard.press('Period');
 
     await expect(page.locator('[data-testid="current-run-summary"]')).toBeVisible({
       timeout: 5_000,
     });
     await expect(page.locator('[data-testid="current-run-summary"]')).toContainText(
-      '고블린 궁수',
+      en ? 'Goblin Archer' : '고블린 궁수',
     );
     await expect(page.locator('.history-table')).toBeVisible();
 
     // Enter opens Morgue detail
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-testid="morgue-detail"]')).toBeVisible();
-    await expect(page.locator('[data-testid="morgue-detail"]')).toContainText('시드 복사');
+    await expect(page.locator('[data-testid="morgue-detail"]')).toContainText(en ? 'Copy seed' : '시드 복사');
 
+    if (en) await expect(page.locator('[data-testid="morgue-detail"]')).not.toContainText(/[가-힣]|poisoned/);
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-testid="morgue-detail"]')).toBeHidden();
     await page.keyboard.press('Escape');

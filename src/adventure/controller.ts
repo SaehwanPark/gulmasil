@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import { identified, remember, type Sighting } from './sightings.ts';
 import { contact } from './contact.ts';
 import { interaction } from './interaction.ts';
@@ -40,7 +41,7 @@ const headings = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
 const step = Math.PI / 4;
 const defaultPitch = -0.11;
 const heading = (yaw: number) => (Math.round(yaw / step) % 8 + 8) % 8;
-const roles = { melee: '근접', ranged: '원거리', charger: '돌진', summoner: '소환', support: '지원', area_control: '범위 공격' };
+const roles = { melee: tr('근접'), ranged: tr('원거리'), charger: tr('돌진'), summoner: tr('소환'), support: tr('지원'), area_control: tr('범위 공격') };
 const moves = new Map([['KeyW', 0], ['KeyD', 2], ['KeyS', 4], ['KeyA', 6]]);
 export interface Hud {
   view: View;
@@ -107,7 +108,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let auto: AutoPlan | undefined;
   let packOpen: Hud['packOpen'] = false;
   let feedback: { text: string; until: number } | undefined;
-  let held = '', note = restored ? '저장된 모험 · 일시 정지' : '시계를 시작하려면 탐험을 선택하세요';
+  let held = '', note = restored ? tr('저장된 모험 · 일시 정지') : tr('시계를 시작하려면 탐험을 선택하세요');
   const movement = new Set<string>();
   const sneakKeys = new Set<string>();
   let tap: { code: string; at: number } | undefined;
@@ -193,9 +194,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary());
     const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0] : undefined;
-    const focus = impact && 'index' in impact ? '먼 적 · 조준 중' : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
-    const phase = snapshot.pendingMelee || snapshot.pendingRanged ? (state.rules >= 19 && snapshot.primaryHeld ? '준비 중 · 방향 고정' : '준비 중')
-      : snapshot.playerReadyAt > state.timeMs ? '회복 중' : '';
+    const focus = impact && 'index' in impact ? tr('먼 적 · 조준 중') : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
+    const phase = snapshot.pendingMelee || snapshot.pendingRanged ? (state.rules >= 19 && snapshot.primaryHeld ? tr('준비 중 · 방향 고정') : tr('준비 중'))
+      : snapshot.playerReadyAt > state.timeMs ? tr('회복 중') : '';
     const area = preview();
     scene.mark(area);
     const flash = Boolean(!mix.off.includes('flash') && mix.level > 0.35 && strike?.hits.length &&
@@ -227,7 +228,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (view.grip && !old.grip) sound.step(view.biome, mix);
     if (view.court && view.relicCollected && !before.observation.relicCollected) {
       sound.bell(mix);
-      note = '북문 개방 · 중앙 계단과 측면 통로 열림';
+      note = tr('북문 개방 · 중앙 계단과 측면 통로 열림');
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
@@ -298,7 +299,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       }
       const down = view.currentFloor > old.currentFloor;
       flight = settings.reduced || view.currentNodeId ? undefined : { down, start: state.timeMs };
-      note = view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? view.zoneName + ' 도착' : down ? '아래층으로 내려옴' : '위층으로 올라옴';
+      note = view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? tr('{0} 도착', view.zoneName) : down ? tr('아래층으로 내려옴') : tr('위층으로 올라옴');
     } else if (old.player.pos.x !== view.player.pos.x || old.player.pos.y !== view.player.pos.y) {
       sound.step(view.biome, view.sneaking ? { ...mix, volume: settings.volume * .25 } : mix);
       if (!feedback) note = '';
@@ -307,7 +308,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (loot.length) {
       const equipped = new Set(loot.filter(event => event.type === 'item_equipped').map(event => event.itemId));
       note = loot.filter(event => event.type === 'item_equipped' || !equipped.has(event.itemId))
-        .map(event => event.itemName + (event.type === 'item_equipped' ? ' 장착' : ' 획득')).join(' · ');
+        .map(event => event.itemName + (event.type === 'item_equipped' ? ' ' + tr('장착') : ' ' + tr('획득'))).join(' · ');
     }
     if (flight && (state.paused || view.pendingBossReward || view.status !== 'playing' || received ||
       view.visibleTelegraphs.length || view.visibleEnemies.some(enemy => enemy.warning?.danger))) flight = undefined;
@@ -334,7 +335,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
           ? result + ' · ' + view.zoneName + ' · ' + (game.currentFloor === 10 && game.relicCollected
             ? '마력원 회수' : game.currentFloor - 1 + '개 전장 통과') : result,
       }, ownSlot, practice);
-      note = (victory && !seals ? '' : result + ' · ') + game.turn + '회 · ' + (recorded ? '기록 저장됨' : '기록 저장 실패');
+      note = (victory && !seals ? '' : result + ' · ') + tr('{0}회 ·', game.turn) + ' ' + (recorded ? tr('기록 저장됨') : tr('기록 저장 실패'));
     }
     sound.environment(view.biome, mix, !lab && !state.paused && !view.pendingBossReward && view.status === 'playing');
     if (redraw) scene.invalidate();
@@ -345,10 +346,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const raw = state.gaze ? encodeAdventure(state) : encodeAdventure(state, yaw, pitch);
     saved = Boolean(decodeAdventure(raw, pack)) && storeAdventure(raw, practice);
     if (saved) ownSlot = raw;
-    note = (practice ? '연습' : '모험') + (saved ? ' 저장 완료' : ' 저장 실패 · 브라우저 저장 공간과 접근 권한을 확인하세요');
+    note = (practice ? tr('연습') : tr('모험')) + (saved ? ' ' + tr('저장 완료') : ' ' + tr('저장 실패 · 브라우저 저장 공간과 접근 권한을 확인하세요'));
     show();
   }
-  function pause(message = '일시 정지') {
+  function pause(message = tr('일시 정지')) {
     if (completed) return;
     if (atlas) atlas.resume = false;
     auto = undefined;
@@ -367,24 +368,24 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       // 접수한 조사만 이동을 멈춰 효과가 발생하기 전에 대상 칸을 벗어나지 않게 한다.
       if (intent.kind === 'field' && intent.action.type === 'interact') stopWalking();
       if (intent.kind !== 'move') clearSelection();
-      note = state.queued ? '한 행동 예약됨 · Esc 취소' : '';
+      note = state.queued ? tr('한 행동 예약됨 · Esc 취소') : '';
       return refresh();
-    } else note = result.reason === 'busy' ? '행동 중'
-      : result.reason === 'gate_sealed' ? '구역 보스를 먼저 쓰러뜨리세요'
-      : result.reason === 'objective_incomplete' ? view.relicName + ' 회수가 필요합니다'
-      : result.reason === 'insufficient_resource' ? '체력이나 스태미나가 부족합니다'
-      : result.reason === 'inventory_full' ? '가방에 빈자리가 없습니다' : '지금은 할 수 없습니다';
+    } else note = result.reason === 'busy' ? tr('행동 중')
+      : result.reason === 'gate_sealed' ? tr('구역 보스를 먼저 쓰러뜨리세요')
+      : result.reason === 'objective_incomplete' ? view.relicName + ' ' + tr('회수가 필요합니다')
+      : result.reason === 'insufficient_resource' ? tr('체력이나 스태미나가 부족합니다')
+      : result.reason === 'inventory_full' ? tr('가방에 빈자리가 없습니다') : tr('지금은 할 수 없습니다');
     show();
   }
   function nextAuto() {
     if (!auto || state.paused || state.timeMs < state.playerReadyAt) return;
-    if (view.searchUntil) return pause('원거리 교전 중');
+    if (view.searchUntil) return pause(tr('원거리 교전 중'));
     const distant = view.rules >= 17 && view.outlines
       ? { outlines: view.outlines, detailRadius: state.game.player.fovRadius + .5 } : undefined;
     const decision = decideAuto(projectObservation(state.game, pack), auto, distant);
     if ('stop' in decision) return pause(decision.stop);
     const result = submitClockIntent(state, decision.intent, pack);
-    if (!result.ok) return pause('자동 행동 불가');
+    if (!result.ok) return pause(tr('자동 행동 불가'));
     state = result.state;
     if (decision.intent.kind === 'move' && decision.plan.destination) {
       const { x, y } = decision.plan.destination;
@@ -393,7 +394,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       state = turnView(state, yaw, pitch);
     }
     auto = decision.plan;
-    note = (auto.mode === 'rest' ? '자동 휴식' : '자동 탐색') + ' · Esc 중단';
+    note = (auto.mode === 'rest' ? tr('자동 휴식') : tr('자동 탐색')) + ' ' + tr('· Esc 중단');
     refresh();
   }
   function reserve(intent: ClockIntent) {
@@ -410,10 +411,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (result.ok) {
       saved = false;
       state = result.state;
-      if (action.type === 'claim_boss_reward_shards') return pause('재련 조각 획득');
-      note = '변경 완료 · 시간 정지';
-    } else note = result.reason === 'busy' ? '행동 또는 예약을 먼저 마치세요'
-      : view.searchUntil ? '원거리 교전 중' : '현재 조건에서는 변경할 수 없습니다';
+      if (action.type === 'claim_boss_reward_shards') return pause(tr('재련 조각 획득'));
+      note = tr('변경 완료 · 시간 정지');
+    } else note = result.reason === 'busy' ? tr('행동 또는 예약을 먼저 마치세요')
+      : view.searchUntil ? tr('원거리 교전 중') : tr('현재 조건에서는 변경할 수 없습니다');
     refresh();
   }
   function look(dx: number, dy: number) {
@@ -443,12 +444,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function castingCommand(code: string) {
     if (code === 'Escape') {
       clearSelection();
-      note = '조준 취소';
+      note = tr('조준 취소');
     } else if (code === 'Tab') {
       tactical = !tactical;
       if (tactical) stopWalking();
       cursor = tactical ? cell(cursor ?? aimFloor(view, yaw, pitch) ?? view.player.pos) : undefined;
-      if (tactical && document.pointerLockElement === canvas) pause('지도 · 마우스 잠금 해제');
+      if (tactical && document.pointerLockElement === canvas) pause(tr('지도 · 마우스 잠금 해제'));
     } else if (code === 'KeyR') {
       const selected = view.skills.find(skill => skill.id === selection);
       const targets = view.visibleEnemies.filter(e => selected && !previewSkill(view, selected, e.pos).error);
@@ -461,7 +462,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
         return submit(area.skill.target === 'self' ? { kind: 'self', skillId: area.skill.id }
           : { kind: 'cast', skillId: area.skill.id, target: area.center });
       }
-      note = area?.error ?? '위치를 선택하세요';
+      note = area?.error ?? tr('위치를 선택하세요');
     } else if (code.startsWith('Arrow')) {
       const dx = Number(code === 'ArrowRight') - Number(code === 'ArrowLeft');
       const dy = Number(code === 'ArrowDown') - Number(code === 'ArrowUp');
@@ -482,7 +483,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     flight = undefined;
     if (auto) {
       auto = undefined;
-      note = '자동 행동 중단';
+      note = tr('자동 행동 중단');
       show();
       if (code === 'KeyO' || code === 'KeyR') return pause(note);
     }
@@ -491,7 +492,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (result.ok) {
         saved = false;
         state = result.state;
-        pause('보상 획득');
+        pause(tr('보상 획득'));
       }
       return;
     }
@@ -499,10 +500,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (packOpen) {
       if (code === 'Escape' || code === packOpen) {
         packOpen = false;
-        pause('일시 정지');
+        pause(tr('일시 정지'));
       } else if (code === 'KeyI' || code === 'KeyK') {
         packOpen = code;
-        note = '시간 정지';
+        note = tr('시간 정지');
         show();
       }
       return;
@@ -518,7 +519,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       atlas = undefined;
       if (!resume || document.hidden) return show();
       command('KeyP');
-      if (locked) canvas.requestPointerLock?.()?.catch(() => pause('화면을 클릭해 마우스를 다시 잠그세요'));
+      if (locked) canvas.requestPointerLock?.()?.catch(() => pause(tr('화면을 클릭해 마우스를 다시 잠그세요')));
       return;
     }
     if (choosing) {
@@ -531,7 +532,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (code === 'KeyE') {
         const action = interaction(view);
         if (action.kind === 'locked') {
-          note = '관문 잠김';
+          note = tr('관문 잠김');
           return show();
         }
         if (action.kind === 'direct') {
@@ -549,7 +550,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (lab) return;
       clearSelection();
       packOpen = code === 'KeyK' ? 'KeyK' : 'KeyI';
-      return pause(packOpen === 'KeyK' ? '기술 · 학습과 장착, 입력 배정' : '한 행동을 예약한 뒤 ' + keyName(settings, 'KeyP') + '로 재개하세요');
+      return pause(packOpen === 'KeyK' ? tr('기술 · 학습과 장착, 입력 배정') : tr('한 행동을 예약한 뒤 {0}로 재개하세요', keyName(settings, 'KeyP')));
     }
     if (view.jumpEnabled && code === 'Space') {
       if (state.paused || tactical) return;
@@ -564,7 +565,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       last = performance.now();
       saved = false;
       state = setExperimentalPaused(state, false);
-      note = audio ? '' : '오디오를 사용할 수 없습니다';
+      note = audio ? '' : tr('오디오를 사용할 수 없습니다');
       canvas.focus();
       refresh();
       return;
@@ -572,7 +573,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (code === 'Escape' && !selection && state.queued) {
       saved = false;
       state = cancelClockIntent(state);
-      note = '예약 취소';
+      note = tr('예약 취소');
       return refresh();
     }
     if (/^Digit[1-4]$/.test(code)) {
@@ -580,14 +581,14 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const slot = Number(code.slice(5)) - 1;
       const bottle = view.belt[slot];
       if (bottle?.itemId) return submit({ kind: 'potion', slot });
-      note = bottle ? bottle.name + ' 소진' : '물약 미배정 · ' + keyName(settings, 'KeyI') + ' 가방';
+      note = bottle ? bottle.name + ' ' + tr('소진') : tr('물약 미배정 ·') + ' ' + keyName(settings, 'KeyI') + ' ' + tr('가방');
       return show();
     }
     if (selection && !code.startsWith('Skill') && (state.paused || tactical || !moves.has(code))) return castingCommand(code);
     if (state.paused && !code.startsWith('Skill') && code !== 'KeyF' && code !== 'KeyT') return;
     if (!lab && (code === 'KeyO' || code === 'KeyR')) {
       if (state.pendingAction || state.queued || state.timeMs < state.playerReadyAt) {
-        note = '행동이 끝난 뒤 다시 시도하세요';
+        note = tr('행동이 끝난 뒤 다시 시도하세요');
         return show();
       }
       stopWalking();
@@ -597,7 +598,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const skill = code.startsWith('Skill') ? view.skills[Number(code.slice(5)) - 1] : undefined;
     if (skill && !skill.usableNow) {
       clearSelection();
-      note = skill.cooldownRemaining ? '재사용 대기 중' : '자원 부족';
+      note = skill.cooldownRemaining ? tr('재사용 대기 중') : tr('자원 부족');
       return show();
     }
     if (selection && skill && (!skill.aoe || skill.straight)) clearSelection();
@@ -621,7 +622,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const choice = target(code);
       if (choice) submit(choice.intent);
       else {
-        note = state.playerReadyAt > state.timeMs ? '행동 중' : '시야와 사거리, 사용 조건을 확인하세요';
+        note = state.playerReadyAt > state.timeMs ? tr('행동 중') : tr('시야와 사거리, 사용 조건을 확인하세요');
         show();
       }
     } else if (code === 'ArrowLeft' || code === 'ArrowRight') look(code === 'ArrowLeft' ? -step : step, 0);
@@ -642,15 +643,15 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     failed = undefined;
     if (!binding || skillId && !skill?.usableNow) {
       failed = { slot: index, until: state.timeMs + 1100 };
-      note = !binding ? '기술 미배정 · ' + keyName(settings, 'KeyK') + ' 기술' : !skill ? '기본 주문을 장착하세요'
-        : skill.cooldownRemaining ? '재사용 대기 중' : '자원 부족';
+      note = !binding ? tr('기술 미배정 ·') + ' ' + keyName(settings, 'KeyK') + ' ' + tr('기술') : !skill ? tr('기본 주문을 장착하세요')
+        : skill.cooldownRemaining ? tr('재사용 대기 중') : tr('자원 부족');
       return show();
     }
     if (primaryInput && !state.paused && state.rules >= 19 && !lab) {
       const next = holdPrimary(state, true, pack);
       if (!next.primaryHeld) {
         failed = { slot: index, until: state.timeMs + 1100 };
-        note = '지금은 공격할 수 없습니다';
+        note = tr('지금은 공격할 수 없습니다');
         return show();
       }
       repeatSource = source;
@@ -735,12 +736,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (tap?.code === code && state.timeMs - tap.at < motionMs) command(code);
     tap = undefined;
   }, options);
-  window.addEventListener('blur', () => pause('포커스 이탈'), options);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause('비활성 탭'); }, options);
+  window.addEventListener('blur', () => pause(tr('포커스 이탈')), options);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(tr('비활성 탭')); }, options);
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement !== canvas && !state.paused) pause('마우스 잠금 해제');
+    if (document.pointerLockElement !== canvas && !state.paused) pause(tr('마우스 잠금 해제'));
   }, options);
-  document.addEventListener('pointerlockerror', () => { note = '방향키로 시점을 조절하세요'; show(); }, options);
+  document.addEventListener('pointerlockerror', () => { note = tr('방향키로 시점을 조절하세요'); show(); }, options);
   function canUseMouse() {
     return !state.paused && !packOpen && !view.pendingBossReward && view.status === 'playing';
   }
@@ -764,13 +765,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   canvas.addEventListener('click', event => {
     if (event.button !== 0 || !canUseMouse() || tactical || document.pointerLockElement === canvas) return;
     if (selection) return command('Enter');
-    canvas.requestPointerLock?.()?.catch(() => { note = '방향키로 시점을 조절하세요'; show(); });
+    canvas.requestPointerLock?.()?.catch(() => { note = tr('방향키로 시점을 조절하세요'); show(); });
   }, options);
   document.addEventListener('mousemove', (event) => {
     if (document.pointerLockElement === canvas && !state.paused) {
       if (auto && (event.movementX || event.movementY)) {
         auto = undefined;
-        note = '자동 행동 중단';
+        note = tr('자동 행동 중단');
         show();
       }
       look(event.movementX * 0.003 * settings.sensitivity, -event.movementY * 0.003 * settings.sensitivity);
@@ -778,7 +779,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   }, options);
   function advance(elapsed: number) {
     const result = advanceExperimentalClock(state, state.timeMs + elapsed, pack);
-    if (!result.ok) return pause('시계 정지');
+    if (!result.ok) return pause(tr('시계 정지'));
     const changed = result.state.pulse !== state.pulse || result.state.shot !== state.shot || result.state.air !== state.air || result.state.enemies !== state.enemies || result.state.game !== state.game || state.playerReadyAt > state.timeMs && result.state.timeMs >= state.playerReadyAt ||
       !canBufferAttack(state) && canBufferAttack(result.state);
     const before = view;
@@ -792,9 +793,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (auto) {
       if (view.status !== 'playing' || view.pendingBossReward) auto = undefined;
-      else if (didPlayerTakeDamage(state.publicEvents.slice(events)) || view.player.hp < before.player.hp) return pause('피해 감지');
-      else if (view.bolts?.length || view.searchUntil || view.visibleEnemies.length || view.visibleTelegraphs.length) return pause('위협 발견');
-      else if (!before.shop && view.shop) return pause('상점 발견');
+      else if (didPlayerTakeDamage(state.publicEvents.slice(events)) || view.player.hp < before.player.hp) return pause(tr('피해 감지'));
+      else if (view.bolts?.length || view.searchUntil || view.visibleEnemies.length || view.visibleTelegraphs.length) return pause(tr('위협 발견'));
+      else if (!before.shop && view.shop) return pause(tr('상점 발견'));
       else nextAuto();
     }
     if (held && !tactical && state.timeMs >= state.playerReadyAt) command(held);
@@ -802,7 +803,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const timer = window.setInterval(() => {
     if (state.paused || view.pendingBossReward || view.status !== 'playing') return;
     const elapsed = Math.floor(performance.now() - last);
-    if (elapsed > 500 || document.hidden) return pause('시간 지연 감지');
+    if (elapsed > 500 || document.hidden) return pause(tr('시간 지연 감지'));
     if (elapsed <= 0) return;
     last += elapsed;
     // 지연된 한 프레임도 자동 행동 중에는 준비 경계와 안전 확인을 건너뛰지 않는다.
@@ -849,7 +850,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     view = snapshot.observation;
     walks = new Map();
     const choice = target(primary());
-    if (!choice) return pause('대상 없음');
+    if (!choice) return pause(tr('대상 없음'));
     submit(choice.intent);
     last = performance.now();
     const pending = snapshot.attack;
@@ -865,7 +866,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (value.reduced) { walks = new Map(); reactions = new Map(); }
     scene.setFov(settings.fov);
     mix = effectMix(settings);
-    note = storeOptions(settings) ? '설정 적용 완료' : '설정 저장 실패 · 이번 탐험에만 적용합니다';
+    note = storeOptions(settings) ? tr('설정 적용 완료') : tr('설정 저장 실패 · 이번 탐험에만 적용합니다');
     show();
   }
   function limitBag(limited: boolean) {
@@ -873,7 +874,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (!next) return;
     state = next;
     saved = false;
-    note = limited ? '가방 제한 적용' : '가방 제한 해제';
+    note = limited ? tr('가방 제한 적용') : tr('가방 제한 해제');
     refresh();
   }
   function loot(dropId?: string) {
@@ -881,7 +882,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (!next) return;
     state = next;
     saved = false;
-    note = dropId ? '교환 완료' : '물건을 발밑에 남겼습니다';
+    note = dropId ? tr('교환 완료') : tr('물건을 발밑에 남겼습니다');
     refresh();
   }
   return { command, activate, save, configure, manage, limitBag, loot, field(action: FieldAction) { reserve({ kind: 'field', action }); },

@@ -1,3 +1,4 @@
+import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { trapDialogTab } from './dialogFocus.ts';
 import type { Launch } from '../application/launch.ts';
@@ -128,7 +129,7 @@ export function App({ launch }: { launch: Launch }) {
   });
   const [historyError, setHistoryError] = useState<string | null>(() => {
     const res = loadHistoryFromBrowser();
-    return res.ok ? null : res.message;
+    return res.ok ? null : localText(res.message);
   });
   const recordedRunIdsRef = useRef<Set<string>>(new Set());
   const [mode, setMode] = useState<InteractionMode>({ kind: 'play' });
@@ -141,7 +142,7 @@ export function App({ launch }: { launch: Launch }) {
     useState<string | null>(null);
   const modeRef = useRef<InteractionMode>(mode);
   const [statusMessage, setStatusMessage] = useState<string>(
-    '방향키/WASD 또는 클릭으로 이동하세요. 스킬(1~4), 자동 탐색(O), 휴식(R), 줍기(G)를 사용할 수 있습니다.',
+    tr('방향키/WASD 또는 클릭으로 이동하세요. 스킬(1~4), 자동 탐색(O), 휴식(R), 줍기(G)를 사용할 수 있습니다.'),
   );
   const [hoverTile, setHoverTile] = useState<Coord | null>(null);
   const [cameraBounds, setCameraBounds] = useState<CameraTileBounds | null>(null);
@@ -172,7 +173,7 @@ export function App({ launch }: { launch: Launch }) {
       id: 0,
       turn: 0,
       tone: 'system',
-      text: '던전 탐색을 시작했습니다. 방향키/WASD로 이동하거나 [O] 자동 탐색을 누르세요.',
+      text: tr('던전 탐색을 시작했습니다. 방향키/WASD로 이동하거나 [O] 자동 탐색을 누르세요.'),
     },
   ]);
 
@@ -324,51 +325,51 @@ export function App({ launch }: { launch: Launch }) {
       if (kind === 'step_towards') {
         if (stoppedReason === 'new_threat_spotted') {
           return stepsTaken === 0
-            ? '주변에 적이 있어 원거리 자동 이동을 시작하지 않았습니다.'
-            : '새로운 적을 발견하여 이동을 멈췄습니다!';
+            ? tr('주변에 적이 있어 원거리 자동 이동을 시작하지 않았습니다.')
+            : tr('새로운 적을 발견하여 이동을 멈췄습니다!');
         }
         if (stoppedReason === 'took_damage') {
-          return '공격을 받아 이동을 멈췄습니다!';
+          return tr('공격을 받아 이동을 멈췄습니다!');
         }
         if (stoppedReason === 'unreachable') {
-          return '알려진 경로로 도달할 수 없는 위치입니다.';
+          return tr('알려진 경로로 도달할 수 없는 위치입니다.');
         }
         if (stepsTaken > 0) {
-          return `${stepsTaken}칸 이동했습니다.`;
+          return tr('{0}칸 이동했습니다.', stepsTaken);
         }
         return '';
       }
       if (kind === 'auto_explore') {
         if (stoppedReason === 'new_threat_spotted') {
-          return '적을 발견하여 자동 탐색을 멈췄습니다!';
+          return tr('적을 발견하여 자동 탐색을 멈췄습니다!');
         }
         if (stoppedReason === 'encounter_spotted') {
-          return '조우를 발견하여 자동 탐색을 멈췄습니다!';
+          return tr('조우를 발견하여 자동 탐색을 멈췄습니다!');
         }
         if (stoppedReason === 'shop_spotted') {
-          return '던전 상점을 발견하여 자동 탐색을 멈췄습니다!';
+          return tr('던전 상점을 발견하여 자동 탐색을 멈췄습니다!');
         }
         if (stoppedReason === 'forge_spotted') {
-          return '대장간을 발견하여 자동 탐색을 멈췄습니다!';
+          return tr('대장간을 발견하여 자동 탐색을 멈췄습니다!');
         }
         if (stoppedReason === 'fully_explored') {
-          return '현재 층의 모든 구역을 탐색했습니다.';
+          return tr('현재 층의 모든 구역을 탐색했습니다.');
         }
         if (stoppedReason === 'took_damage') {
-          return '피해를 입어 자동 탐색을 멈췄습니다!';
+          return tr('피해를 입어 자동 탐색을 멈췄습니다!');
         }
-        return `자동 탐색 종료 (${stepsTaken}턴 이동).`;
+        return tr('자동 탐색 종료 ({0}턴 이동).', stepsTaken);
       }
       if (stoppedReason === 'healed_full') {
-        return '체력을 모두 회복했습니다.';
+        return tr('체력을 모두 회복했습니다.');
       }
       if (stoppedReason === 'new_threat_spotted') {
-        return '적이 시야에 나타나 휴식을 중단했습니다!';
+        return tr('적이 시야에 나타나 휴식을 중단했습니다!');
       }
       if (stoppedReason === 'took_damage') {
-        return '공격을 받아 휴식을 중단했습니다!';
+        return tr('공격을 받아 휴식을 중단했습니다!');
       }
-      return `휴식 종료 (${stepsTaken}턴 경과).`;
+      return tr('휴식 종료 ({0}턴 경과).', stepsTaken);
     },
     [],
   );
@@ -390,8 +391,8 @@ export function App({ launch }: { launch: Launch }) {
     transitionMode({ kind: 'play' });
     if (!result.ok) {
       queuedActionRef.current = null;
-      setStatusMessage(result.message);
-      appendLog(beforeObs.turn, [{ tone: 'system', text: result.message }]);
+      setStatusMessage(localText(result.message));
+      appendLog(beforeObs.turn, [{ tone: 'system', text: localText(result.message) }]);
       if (result.reason === 'confirmation_required' && beforeObs.portalHere) {
         transitionMode({ kind: 'portal', selectedPortalId: beforeObs.portalHere.id });
       }
@@ -413,20 +414,20 @@ export function App({ launch }: { launch: Launch }) {
         kind: 'encounter',
         selectedChoiceId: result.observation.encounterChoicesHere[0]?.id,
       });
-      setStatusMessage(`조우 발생: ${result.observation.encounterHere.name}`);
+      setStatusMessage(tr('조우 발생: {0}', result.observation.encounterHere.name));
     } else if (
       result.observation.onStairs === 'exit' &&
       result.observation.status === 'playing'
     ) {
       setStatusMessage(
-        '탈출 계단 위입니다! Enter / > 키 또는 [탈출] 버튼을 누르세요.',
+        tr('탈출 계단 위입니다! Enter / > 키 또는 [탈출] 버튼을 누르세요.'),
       );
     } else if (
       result.observation.onStairs === 'down' &&
       result.observation.status === 'playing'
     ) {
       setStatusMessage(
-        '내려가는 계단 위입니다! Enter / > 키 또는 [하강] 버튼을 누르세요.',
+        tr('내려가는 계단 위입니다! Enter / > 키 또는 [하강] 버튼을 누르세요.'),
       );
     } else if (logged.length > 0) {
       setStatusMessage(logged[logged.length - 1]!.text);
@@ -475,7 +476,7 @@ export function App({ launch }: { launch: Launch }) {
         kind: 'encounter',
         selectedChoiceId: outcome.observation.encounterChoicesHere[0]?.id,
       });
-      setStatusMessage(`조우 발생: ${outcome.observation.encounterHere.name}`);
+      setStatusMessage(tr('조우 발생: {0}', outcome.observation.encounterHere.name));
       if (outcome.events.length > 0) {
         transitionSeqRef.current += 1;
         isPresentingRef.current = true;
@@ -565,13 +566,13 @@ export function App({ launch }: { launch: Launch }) {
   const requestSalvage = useCallback(
     (item: ItemInstance) => {
       if (item.kind === 'consumable') {
-        setStatusMessage('소모품은 분해할 수 없습니다.');
+        setStatusMessage(tr('소모품은 분해할 수 없습니다.'));
         return;
       }
       const needsConfirmation = item.rarity === 'rare' || item.rarity === 'unique';
       if (needsConfirmation && salvageConfirmationItemId !== item.id) {
         setSalvageConfirmationItemId(item.id);
-        setStatusMessage(`${item.name}을(를) 분해하려면 확인 버튼을 한 번 더 누르세요.`);
+        setStatusMessage(tr('{0}을(를) 분해하려면 확인 버튼을 한 번 더 누르세요.', item.name));
         return;
       }
       setSalvageConfirmationItemId(null);
@@ -599,8 +600,8 @@ export function App({ launch }: { launch: Launch }) {
       if (!skill.usableNow) {
         setStatusMessage(
           skill.cooldownRemaining > 0
-            ? `${skill.name}은(는) ${skill.cooldownRemaining}턴 후 사용 가능합니다.`
-            : `${skill.name}을(를) 사용할 자원이 부족합니다.`,
+            ? tr('{0}은(는) {1}턴 후 사용 가능합니다.', skill.name, skill.cooldownRemaining)
+            : tr('{0}을(를) 사용할 자원이 부족합니다.', skill.name),
         );
         return;
       }
@@ -612,8 +613,8 @@ export function App({ launch }: { launch: Launch }) {
       transitionMode({ kind: 'target', skillId: skill.id, cursor });
       setStatusMessage(
         hasValidTarget
-          ? `[${skill.name}] 타겟팅 (사거리 ${skill.range}): 방향키/Tab 선택, Enter/클릭 시전, Esc 취소`
-          : `[${skill.name}] 사거리(${skill.range}) 내 유효한 적이 없습니다. 방향키로 확인하거나 Esc로 취소하세요 (턴 미소비).`,
+          ? tr('[{0}] 타겟팅 (사거리 {1}): 방향키/Tab 선택, Enter/클릭 시전, Esc 취소', skill.name, skill.range)
+          : tr('[{0}] 사거리({1}) 내 유효한 적이 없습니다. 방향키로 확인하거나 Esc로 취소하세요 (턴 미소비).', skill.name, skill.range),
       );
     },
     [dispatchAction, observation, transitionMode],
@@ -623,7 +624,7 @@ export function App({ launch }: { launch: Launch }) {
     if (observation.status !== 'playing') return;
     const shootSkill = createShootTargetSkill(observation);
     if (!shootSkill) {
-      setStatusMessage('원거리 무기(활)를 장착해야 사격할 수 있습니다.');
+      setStatusMessage(tr('원거리 무기(활)를 장착해야 사격할 수 있습니다.'));
       return;
     }
     const { cursor, hasValidTarget } = getInitialTargetCursor(
@@ -633,8 +634,8 @@ export function App({ launch }: { launch: Launch }) {
     transitionMode({ kind: 'target', skillId: SHOOT_TARGET_ID, cursor });
     setStatusMessage(
       hasValidTarget
-        ? `[기본 사격] 타겟팅 (사거리 ${shootSkill.range}): 방향키/Tab 선택, Enter/클릭 사격, Esc 취소`
-        : `[기본 사격] 사거리(${shootSkill.range}) 내 유효한 적이 없습니다. Esc로 취소하세요 (턴 미소비).`,
+        ? tr('[기본 사격] 타겟팅 (사거리 {0}): 방향키/Tab 선택, Enter/클릭 사격, Esc 취소', shootSkill.range)
+        : tr('[기본 사격] 사거리({0}) 내 유효한 적이 없습니다. Esc로 취소하세요 (턴 미소비).', shootSkill.range),
     );
   }, [observation, transitionMode]);
 
@@ -674,20 +675,20 @@ export function App({ launch }: { launch: Launch }) {
     const ok = saveRunToBrowser(sessionRef.current.exportSave());
     setStatusMessage(
       ok
-        ? `현재 진행 상태를 브라우저에 저장했습니다 (턴 ${observation.turn}).`
-        : '저장에 실패했습니다.',
+        ? tr('현재 진행 상태를 브라우저에 저장했습니다 (턴 {0}).', observation.turn)
+        : tr('저장에 실패했습니다.'),
     );
   }, [observation.turn]);
 
   const handleLoad = useCallback(() => {
     const raw = loadRunFromBrowser();
     if (!raw) {
-      setStatusMessage('저장된 게임 데이터가 없습니다.');
+      setStatusMessage(tr('저장된 게임 데이터가 없습니다.'));
       return;
     }
     const res = sessionRef.current.loadSave(raw);
     if (!res.ok) {
-      setStatusMessage(res.message);
+      setStatusMessage(localText(res.message));
       return;
     }
     cancelAutoAction();
@@ -700,7 +701,7 @@ export function App({ launch }: { launch: Launch }) {
     setObservation(res.observation);
     setSeedInput(res.observation.seed);
     knownEntityKeysRef.current.clear();
-    const loadMsg = `저장된 게임을 불러왔습니다 (지하 ${res.observation.currentFloor}층, 턴 ${res.observation.turn}).`;
+    const loadMsg = tr('저장된 게임을 불러왔습니다 (지하 {0}층, 턴 {1}).', res.observation.currentFloor, res.observation.turn);
     setLogMessages([
       { id: nextLogIdRef.current++, turn: res.observation.turn, tone: 'system', text: loadMsg },
     ]);
@@ -733,7 +734,7 @@ export function App({ launch }: { launch: Launch }) {
       setObservation(obs);
       setHoverTile(null);
       knownEntityKeysRef.current.clear();
-      const startMsg = `[${obs.className}] 시드 "${cleanSeed}"로 [${obs.scenarioName}]을(를) 시작했습니다.`;
+      const startMsg = tr('[{0}] 시드 "{1}"로 [{2}]을(를) 시작했습니다.', obs.className, cleanSeed, obs.scenarioName);
       setLogMessages([
         { id: nextLogIdRef.current++, turn: 0, tone: 'system', text: startMsg },
       ]);
@@ -748,9 +749,9 @@ export function App({ launch }: { launch: Launch }) {
     setObservation(res.observation);
     if (res.ok) {
       appendLog(res.observation.turn, [
-        { tone: 'system', text: `탐험을 포기했습니다 (턴 ${res.observation.turn}).` },
+        { tone: 'system', text: tr('탐험을 포기했습니다 (턴 {0}).', res.observation.turn) },
       ]);
-      setStatusMessage('탐험을 포기했습니다 (순위 제외).');
+      setStatusMessage(tr('탐험을 포기했습니다 (순위 제외).'));
     }
     transitionMode({
       kind: 'run_history',
@@ -762,12 +763,12 @@ export function App({ launch }: { launch: Launch }) {
   const handleClearHistory = useCallback(() => {
     const res = clearHistoryInBrowser();
     if (!res.ok) {
-      setHistoryError(res.message);
+      setHistoryError(localText(res.message));
       return;
     }
     setHistoryError(null);
     setHistoryStore(createEmptyHistoryStore());
-    setStatusMessage('탐험 기록을 초기화했습니다.');
+    setStatusMessage(tr('탐험 기록을 초기화했습니다.'));
   }, []);
 
   useEffect(() => {
@@ -783,7 +784,7 @@ export function App({ launch }: { launch: Launch }) {
       const next = upsertRunRecord(prev, terminalRecord);
       const saveRes = saveHistoryToBrowser(next);
       if (!saveRes.ok) {
-        setHistoryError(saveRes.message);
+        setHistoryError(localText(saveRes.message));
       }
       return next;
     });
@@ -885,19 +886,19 @@ export function App({ launch }: { launch: Launch }) {
         case 'cancel':
           if (mode.kind === 'target') {
             transitionMode({ kind: 'play' });
-            setStatusMessage('스킬 타겟팅을 취소했습니다 (턴 미소비).');
+            setStatusMessage(tr('스킬 타겟팅을 취소했습니다 (턴 미소비).'));
           } else if (mode.kind === 'examine') {
             transitionMode({ kind: 'play' });
-            setStatusMessage('관찰 모드를 종료하고 플레이어로 복귀했습니다 (0턴).');
+            setStatusMessage(tr('관찰 모드를 종료하고 플레이어로 복귀했습니다 (0턴).'));
           } else if (mode.kind === 'level_map') {
             transitionMode({ kind: 'play' });
-            setStatusMessage('전체 지도를 닫았습니다 (0턴).');
+            setStatusMessage(tr('전체 지도를 닫았습니다 (0턴).'));
           } else if (mode.kind === 'run_history') {
             if (mode.showDetail) {
               transitionMode({ ...mode, showDetail: false });
             } else {
               transitionMode({ kind: 'play' });
-              setStatusMessage('탐험 기록을 닫았습니다 (0턴).');
+              setStatusMessage(tr('탐험 기록을 닫았습니다 (0턴).'));
             }
           } else if (
             mode.kind === 'inventory' ||
@@ -912,12 +913,12 @@ export function App({ launch }: { launch: Launch }) {
             mode.kind === 'menu'
           ) {
             transitionMode({ kind: 'play' });
-            setStatusMessage('창을 닫았습니다 (0턴).');
+            setStatusMessage(tr('창을 닫았습니다 (0턴).'));
           } else if (
             autoCursorRef.current !== null ||
             queuedActionRef.current !== null
           ) {
-            cancelAutoAction('자동 행동을 취소했습니다.');
+            cancelAutoAction(tr('자동 행동을 취소했습니다.'));
           }
           break;
         case 'open_inventory':
@@ -936,7 +937,7 @@ export function App({ launch }: { launch: Launch }) {
             break;
           }
           if (!observation.encounterHere) {
-            setStatusMessage('현재 위치에 상호작용할 조우가 없습니다 (0턴).');
+            setStatusMessage(tr('현재 위치에 상호작용할 조우가 없습니다 (0턴).'));
             break;
           }
           transitionMode({
@@ -1052,7 +1053,7 @@ export function App({ launch }: { launch: Launch }) {
             const item =
               items.find((i) => i.id === mode.selectedItemId) ?? items[0];
             if (!item) {
-              setStatusMessage('가방이 비어 있습니다.');
+              setStatusMessage(tr('가방이 비어 있습니다.'));
               break;
             }
             dispatchAction(
@@ -1108,13 +1109,13 @@ export function App({ launch }: { launch: Launch }) {
           const initial = targets[0] ?? observation.player.pos;
           transitionMode({ kind: 'examine', cursor: initial });
           setStatusMessage(
-            `관찰 모드 (0턴): 방향키 이동, Tab 대상 순환, Esc 복귀 — ${describeTileAt(observation, initial)}`,
+            tr('관찰 모드 (0턴): 방향키 이동, Tab 대상 순환, Esc 복귀 — {0}', describeTileAt(observation, initial)),
           );
           break;
         }
         case 'open_level_map':
           transitionMode({ kind: 'level_map', cursor: observation.player.pos });
-          setStatusMessage('전체 지도 모드 (0턴): 방향키/클릭 선택, Enter 안전 이동, Esc 닫기');
+          setStatusMessage(tr('전체 지도 모드 (0턴): 방향키/클릭 선택, Enter 안전 이동, Esc 닫기'));
           break;
         case 'move_cursor':
           if (
@@ -1131,7 +1132,7 @@ export function App({ launch }: { launch: Launch }) {
             transitionMode({ ...mode, cursor: nextCursor });
             if (mode.kind === 'examine') {
               setStatusMessage(
-                `관찰 (${nextCursor.x}, ${nextCursor.y}): ${describeTileAt(observation, nextCursor)}`,
+                tr('관찰 ({0}, {1}): {2}', nextCursor.x, nextCursor.y, describeTileAt(observation, nextCursor)),
               );
             }
           }
@@ -1146,10 +1147,10 @@ export function App({ launch }: { launch: Launch }) {
             if (nextCursor) {
               transitionMode({ kind: 'examine', cursor: nextCursor });
               setStatusMessage(
-                `관찰 (${nextCursor.x}, ${nextCursor.y}): ${describeTileAt(observation, nextCursor)}`,
+                tr('관찰 ({0}, {1}): {2}', nextCursor.x, nextCursor.y, describeTileAt(observation, nextCursor)),
               );
             } else {
-              setStatusMessage('현재 시야 내에 관찰할 주요 대상이 없습니다.');
+              setStatusMessage(tr('현재 시야 내에 관찰할 주요 대상이 없습니다.'));
             }
           }
           break;
@@ -1158,12 +1159,12 @@ export function App({ launch }: { launch: Launch }) {
             const dest = mode.cursor;
             const tile = observation.tiles[dest.y]?.[dest.x];
             if (!tile || tile === 'unknown' || tile === 'wall') {
-              setStatusMessage('탐색된 이동 가능 타일만 목적지로 지정할 수 있습니다.');
+              setStatusMessage(tr('탐색된 이동 가능 타일만 목적지로 지정할 수 있습니다.'));
               break;
             }
             const path = findKnownPath(observation, dest);
             if (!path || path.length === 0) {
-              setStatusMessage('알려진 안전한 경로로 도달할 수 없는 위치입니다.');
+              setStatusMessage(tr('알려진 안전한 경로로 도달할 수 없는 위치입니다.'));
               break;
             }
             transitionMode({ kind: 'play' });
@@ -1182,7 +1183,7 @@ export function App({ launch }: { launch: Launch }) {
               transitionMode({ ...mode, cursor: nextCursor });
             } else {
               setStatusMessage(
-                `[${activeTargetingSkill.name}] 사거리(${activeTargetingSkill.range}) 내 유효한 적이 없습니다.`,
+                tr('[{0}] 사거리({1}) 내 유효한 적이 없습니다.', activeTargetingSkill.name, activeTargetingSkill.range),
               );
             }
           }
@@ -1243,7 +1244,7 @@ export function App({ launch }: { launch: Launch }) {
 
   const hoverInfo = useMemo(() => {
     if (mode.kind === 'examine') {
-      return `관찰 (${mode.cursor.x}, ${mode.cursor.y}): ${describeTileAt(observation, mode.cursor)}`;
+      return tr('관찰 ({0}, {1}): {2}', mode.cursor.x, mode.cursor.y, describeTileAt(observation, mode.cursor));
     }
     if (!hoverTile) return null;
     return describeTileAt(observation, hoverTile);
@@ -1264,24 +1265,24 @@ export function App({ launch }: { launch: Launch }) {
     <div className="app-shell">
       <header className="top-bar">
         <div className="brand">
-          <h1>굴마실 · Gulmasil</h1>
+          <h1>{tr('굴마실 · Gulmasil')}</h1>
           <span className="version-badge">v{observation.version}</span>
           <span className="floor-badge">
-            {observation.zoneName ? `${observation.zoneName} · ` : ''}
+            {localText(observation.zoneName ? `${observation.zoneName} · ` : '')}
             {observation.currentNodeId
-              ? `탐방 ${observation.visitedNodeIds.length}지역`
-              : `지하 ${observation.currentFloor} / ${observation.totalFloors}층`}
+              ? tr('탐방 {0}지역', observation.visitedNodeIds.length)
+              : tr('지하 {0} / {1}층', observation.currentFloor, observation.totalFloors)}
             {observation.scenarioId === 'seven_citadels' ||
             observation.collectedSeals.length > 0
-              ? ` · 인장 ${observation.collectedSeals.length}/4`
+              ? tr(' · 인장 {0}/4', observation.collectedSeals.length)
               : ''}
           </span>
           <span className="goal-badge">
             {observation.relicRequired
               ? observation.relicCollected
-                ? `${observation.relicName} 회수 완료 → 탈출`
-                : `${observation.relicName} 회수 → 탈출`
-              : `${observation.scenarioName}`}
+                ? tr('{0} 회수 완료 → 탈출', observation.relicName)
+                : tr('{0} 회수 → 탈출', observation.relicName)
+              : localText(observation.scenarioName)}
           </span>
         </div>
         <div className="top-actions">
@@ -1296,20 +1297,20 @@ export function App({ launch }: { launch: Launch }) {
               });
             }}
           >
-            기록 · TOP 10
+            {tr('기록 · TOP 10')}
           </button>
-          {observation.turn === 0 && <a href="?">시작 화면</a>}
+          {observation.turn === 0 && <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>}
           <button
             type="button"
             onClick={() => transitionMode({ kind: 'menu' })}
           >
-            메뉴 (M)
+            {tr('메뉴 (M)')}
           </button>
           <button
             type="button"
             onClick={() => transitionMode({ kind: 'help', returnMode: mode })}
           >
-            도움말 (?)
+            {tr('도움말 (?)')}
           </button>
         </div>
       </header>
@@ -1318,7 +1319,7 @@ export function App({ launch }: { launch: Launch }) {
         ref={gameLayoutRef}
         className="game-layout"
         tabIndex={-1}
-        aria-label="게임 화면"
+        aria-label={tr('게임 화면')}
       >
         <section className="viewport-panel">
           <div className="status-banner" role="status" aria-live="polite">
@@ -1333,12 +1334,12 @@ export function App({ launch }: { launch: Launch }) {
               ))}
             </ul>
             <div className="surroundings-row">
-              <span className="surroundings-text">{surroundingsSummary}</span>
+              <span className="surroundings-text">{localText(surroundingsSummary)}</span>
               <button
                 type="button"
                 onClick={() => transitionMode({ kind: 'message_history' })}
               >
-                [P] 전체 기록 ({logMessages.length})
+                {tr('[P] 전체 기록 (')}{logMessages.length})
               </button>
             </div>
           </div>
@@ -1347,14 +1348,14 @@ export function App({ launch }: { launch: Launch }) {
               <div
                 className="boss-hp-hud"
                 role="status"
-                aria-label={`보스 ${observation.visibleBoss.name} 체력`}
+                aria-label={tr('보스 {0} 체력', observation.visibleBoss.name)}
                 data-testid="boss-hp-hud"
               >
                 <div className="boss-hp-header">
                   <strong>
-                    {observation.visibleBoss.name}
+                    {localText(observation.visibleBoss.name)}
                     {observation.visibleBoss.phase > 1
-                      ? ` · ${observation.visibleBoss.phase}페이즈`
+                      ? tr(' · {0}페이즈', observation.visibleBoss.phase)
                       : ''}
                   </strong>
                   <span>
@@ -1387,7 +1388,7 @@ export function App({ launch }: { launch: Launch }) {
                 </div>
                 {observation.visibleBoss.telegraph && (
                   <div className="boss-telegraph-badge">
-                    예고: {observation.visibleBoss.telegraph.label} (
+                    {tr('예고:')} {localText(observation.visibleBoss.telegraph.label)} (
                     {observation.visibleBoss.telegraph.targetPos.x},{' '}
                     {observation.visibleBoss.telegraph.targetPos.y})
                   </div>
@@ -1431,7 +1432,7 @@ export function App({ launch }: { launch: Launch }) {
           </div>
           <div className="viewport-footer">
             <span className="hover-desc">
-              {hoverInfo ?? '타일 위에 마우스를 올리거나 [x]로 관찰하세요.'}
+              {localText(hoverInfo) ?? tr('타일 위에 마우스를 올리거나 [x]로 관찰하세요.')}
             </span>
             <div className="context-actions">
               <button
@@ -1439,7 +1440,7 @@ export function App({ launch }: { launch: Launch }) {
                 disabled={observation.status !== 'playing'}
                 onClick={handleAutoExplore}
               >
-                탐색 (O)
+                {tr('탐색 (O)')}
               </button>
               <button
                 type="button"
@@ -1450,7 +1451,7 @@ export function App({ launch }: { launch: Launch }) {
                 }
                 onClick={handleRest}
               >
-                휴식 (R)
+                {tr('휴식 (R)')}
               </button>
               <button
                 type="button"
@@ -1465,7 +1466,7 @@ export function App({ launch }: { launch: Launch }) {
                 }
                 onClick={() => dispatchAction({ type: 'pickup' })}
               >
-                {observation.relicHere ? '유물 (G)' : '줍기 (G)'}
+                {observation.relicHere ? tr('유물 (G)') : tr('줍기 (G)')}
               </button>
               {observation.encounterHere && (
                 <button
@@ -1479,7 +1480,7 @@ export function App({ launch }: { launch: Launch }) {
                     })
                   }
                 >
-                  조우 (F)
+                  {tr('조우 (F)')}
                 </button>
               )}
               {(observation.onStairs === 'down' ||
@@ -1490,7 +1491,7 @@ export function App({ launch }: { launch: Launch }) {
                   disabled={observation.status !== 'playing'}
                   onClick={() => dispatchAction({ type: 'descend' })}
                 >
-                  {observation.onStairs === 'exit' ? '탈출 (>)' : '하강 (>)'}
+                  {observation.onStairs === 'exit' ? tr('탈출 (>)') : tr('하강 (>)')}
                 </button>
               )}
               {observation.shopHere && (
@@ -1500,7 +1501,7 @@ export function App({ launch }: { launch: Launch }) {
                   disabled={observation.status !== 'playing'}
                   onClick={() => transitionMode({ kind: 'shop' })}
                 >
-                  상점 (F)
+                  {tr('상점 (F)')}
                 </button>
               )}
               {observation.forgeHere && (
@@ -1510,7 +1511,7 @@ export function App({ launch }: { launch: Launch }) {
                   disabled={observation.status !== 'playing'}
                   onClick={() => transitionMode({ kind: 'forge' })}
                 >
-                  대장간 (F)
+                  {tr('대장간 (F)')}
                 </button>
               )}
               {observation.isHub && observation.visiblePortals.length > 0 && (
@@ -1525,7 +1526,7 @@ export function App({ launch }: { launch: Launch }) {
                     })
                   }
                 >
-                  관문 이동
+                  {tr('관문 이동')}
                 </button>
               )}
               {observation.pendingBossReward && (
@@ -1535,7 +1536,7 @@ export function App({ launch }: { launch: Launch }) {
                   disabled={observation.status !== 'playing'}
                   onClick={() => transitionMode({ kind: 'boss_reward' })}
                 >
-                  보스 보상 선택
+                  {tr('보스 보상 선택')}
                 </button>
               )}
               <button
@@ -1543,11 +1544,11 @@ export function App({ launch }: { launch: Launch }) {
                 disabled={observation.status !== 'playing'}
                 onClick={() => dispatchAction({ type: 'wait' })}
               >
-                대기 (Space)
+                {tr('대기 (Space)')}
               </button>
             </div>
             <div className="anim-controls">
-              <span>속도:</span>
+              <span>{tr('속도:')}</span>
               {(['normal', 'fast', 'instant'] as const).map((speed) => (
                 <button
                   key={speed}
@@ -1556,10 +1557,10 @@ export function App({ launch }: { launch: Launch }) {
                   onClick={() => setAnimationSpeed(speed)}
                 >
                   {speed === 'normal'
-                    ? '보통'
+                    ? tr('보통')
                     : speed === 'fast'
-                      ? '빠름'
-                      : '끄기'}
+                      ? tr('빠름')
+                      : tr('끄기')}
                 </button>
               ))}
             </div>
@@ -1569,10 +1570,10 @@ export function App({ launch }: { launch: Launch }) {
         <aside className="hud-panel">
           <div className="hud-card">
             <h2>
-              {observation.className} Lv.{observation.player.level}
+              {localText(observation.className)} Lv.{observation.player.level}
             </h2>
             <div className="stat-row">
-              <span>체력 (HP)</span>
+              <span>{tr('체력 (HP)')}</span>
               <strong>
                 {observation.player.hp} / {observation.player.maxHp}
               </strong>
@@ -1581,14 +1582,14 @@ export function App({ launch }: { launch: Launch }) {
               <div className="hp-bar-fill" style={{ width: `${hpPct}%` }} />
             </div>
             <div className="stat-row">
-              <span>스태미나 / 마나</span>
+              <span>{tr('스태미나 / 마나')}</span>
               <strong>
                 ST {observation.player.stamina}/{observation.player.maxStamina}{' '}
                 · MP {observation.player.mana}/{observation.player.maxMana}
               </strong>
             </div>
             <div className="stat-row">
-              <span>위력(근/원/주) · 방어</span>
+              <span>{tr('위력(근/원/주) · 방어')}</span>
               <strong>
                 {observation.effectiveMeleePower}/
                 {observation.effectiveRangedPower}/
@@ -1596,7 +1597,7 @@ export function App({ launch }: { launch: Launch }) {
               </strong>
             </div>
             <div className="stat-row">
-              <span>능력치(힘/민/지) · XP · 골드</span>
+              <span>{tr('능력치(힘/민/지) · XP · 골드')}</span>
               <strong>
                 {observation.stats.str}/{observation.stats.dex}/
                 {observation.stats.int} · {observation.player.xp}/
@@ -1605,7 +1606,7 @@ export function App({ launch }: { launch: Launch }) {
             </div>
             {observation.reforgeEnabled && (
               <div className="stat-row">
-                <span>재련 조각</span>
+                <span>{tr('재련 조각')}</span>
                 <strong>{observation.reforgeShards ?? 0}</strong>
               </div>
             )}
@@ -1613,7 +1614,7 @@ export function App({ launch }: { launch: Launch }) {
               <div className="status-pills">
                 {observation.player.statuses.map((st) => (
                   <span key={st.statusId} className="status-pill">
-                    {contentPack.statuses.get(st.statusId)?.name ?? st.statusId}{' '}
+                    {localText(contentPack.statuses.get(st.statusId)?.name ?? st.statusId)}{' '}
                     ({st.remainingTurns})
                   </span>
                 ))}
@@ -1622,25 +1623,25 @@ export function App({ launch }: { launch: Launch }) {
           </div>
 
           <div className="hud-card">
-            <h2>미니맵 · 목표</h2>
+            <h2>{tr('미니맵 · 목표')}</h2>
             <Minimap observation={observation} cameraBounds={cameraBounds} />
             {observation.relicRequired && (
               <div className="stat-row" style={{ marginTop: 8 }}>
                 <span>
-                  {observation.relicCollected ? '☑' : '☐'} {observation.relicName}
+                  {observation.relicCollected ? '☑' : '☐'} {localText(observation.relicName)}
                 </span>
-                <strong>{observation.relicCollected ? '회수 완료' : '미회수'}</strong>
+                <strong>{observation.relicCollected ? tr('회수 완료') : tr('미회수')}</strong>
               </div>
             )}
             <div className="stat-row">
-              <span>{observation.status === 'victory' ? '☑' : '☐'} 탈출 계단 생환</span>
-              <strong>{observation.status === 'victory' ? '완료' : '진행 중'}</strong>
+              <span>{observation.status === 'victory' ? '☑' : '☐'} {tr('탈출 계단 생환')}</span>
+              <strong>{observation.status === 'victory' ? tr('완료') : tr('진행 중')}</strong>
             </div>
           </div>
 
           <div className="hud-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <h2 style={{ margin: 0 }}>스킬 (1~4)</h2>
+              <h2 style={{ margin: 0 }}>{tr('스킬 (1~4)')}</h2>
               <div style={{ display: 'flex', gap: 6 }}>
                 {observation.canShoot && (
                   <button
@@ -1654,7 +1655,7 @@ export function App({ launch }: { launch: Launch }) {
                     disabled={observation.status !== 'playing'}
                     onClick={activateShootMode}
                   >
-                    [T] 사격 ({observation.shootRange})
+                    {tr('[T] 사격 (')}{observation.shootRange})
                   </button>
                 )}
                 <button
@@ -1671,8 +1672,8 @@ export function App({ launch }: { launch: Launch }) {
                   }}
                 >
                   {observation.pendingSkillChoices.length > 0
-                    ? `학습 (+${observation.pendingSkillChoices.length})`
-                    : '관리 (Shift+S)'}
+                    ? tr('학습 (+{0})', observation.pendingSkillChoices.length)
+                    : tr('관리 (Shift+S)')}
                 </button>
               </div>
             </div>
@@ -1685,15 +1686,15 @@ export function App({ launch }: { launch: Launch }) {
                     activeTargetingSkill?.id === skill.id ? 'highlight-btn' : ''
                   }
                   disabled={!skill.usableNow}
-                  title={skill.description}
+                  title={localText(skill.description)}
                   onClick={() => activateSkillSlot(skill)}
                 >
                   <span>
-                    [{idx + 1}] {skill.name}
+                    [{idx + 1}] {localText(skill.name)}
                   </span>
                   <span className="muted">
                     {skill.cooldownRemaining > 0
-                      ? `쿨 ${skill.cooldownRemaining}턴`
+                      ? tr('쿨 {0}턴', skill.cooldownRemaining)
                       : skill.staminaCost > 0
                         ? `ST ${skill.staminaCost}`
                         : `MP ${skill.manaCost}`}
@@ -1704,10 +1705,10 @@ export function App({ launch }: { launch: Launch }) {
           </div>
 
           <div className="hud-card">
-            <h2>시야 내 적 ({observation.visibleEnemies.length})</h2>
+            <h2>{tr('시야 내 적 (')}{observation.visibleEnemies.length})</h2>
             {observation.visibleEnemies.length === 0 ? (
               <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
-                현재 시야에 적이 없습니다.
+                {tr('현재 시야에 적이 없습니다.')}
               </p>
             ) : (
               <>
@@ -1736,7 +1737,7 @@ export function App({ launch }: { launch: Launch }) {
                       >
                         <span>
                           {isTargeted ? '▶ ' : ''}
-                          {enemy.name}
+                          {localText(enemy.name)}
                         </span>
                         <span>
                           HP {enemy.hp}/{enemy.maxHp}
@@ -1747,7 +1748,7 @@ export function App({ launch }: { launch: Launch }) {
                 </ul>
                 {observation.visibleEnemies.length > 4 && (
                   <div className="muted" style={{ fontSize: '0.8rem', marginTop: 4 }}>
-                    +{observation.visibleEnemies.length - 4}명 더 있음 ([x]로 확인)
+                    +{observation.visibleEnemies.length - 4}{tr('명 더 있음 ([x]로 확인)')}
                   </div>
                 )}
               </>
@@ -1764,14 +1765,14 @@ export function App({ launch }: { launch: Launch }) {
                 })
               }
             >
-              [I] 가방 ({observation.player.inventory.length}/
+              {tr('[I] 가방 (')}{observation.player.inventory.length}/
               {observation.unlimitedInventory ? '∞' : 12})
             </button>
             <button
               type="button"
               onClick={() => transitionMode({ kind: 'character' })}
             >
-              [V] 상세
+              {tr('[V] 상세')}
             </button>
             <button
               type="button"
@@ -1782,7 +1783,7 @@ export function App({ launch }: { launch: Launch }) {
                 })
               }
             >
-              [X] 지도
+              {tr('[X] 지도')}
             </button>
           </div>
         </aside>
@@ -1825,7 +1826,7 @@ export function App({ launch }: { launch: Launch }) {
             });
             setObservation(result.observation);
             setStatusMessage(
-              result.ok ? '대장간에서 장비를 제작했습니다 (0턴).' : result.message,
+              result.ok ? tr('대장간에서 장비를 제작했습니다 (0턴).') : localText(result.message),
             );
             if (result.ok) transitionMode({ kind: 'play' });
           }}
@@ -1881,8 +1882,8 @@ export function App({ launch }: { launch: Launch }) {
             setObservation(res.observation);
             setStatusMessage(
               res.ok
-                ? `스킬을 학습했습니다 (0턴).`
-                : res.message,
+                ? tr('스킬을 학습했습니다 (0턴).')
+                : localText(res.message),
             );
           }}
           onEquipSkill={(skillId, slotIndex) => {
@@ -1894,8 +1895,8 @@ export function App({ launch }: { launch: Launch }) {
             setObservation(res.observation);
             setStatusMessage(
               res.ok
-                ? `슬롯 ${slotIndex + 1}에 스킬을 장착했습니다 (0턴).`
-                : res.message,
+                ? tr('슬롯 {0}에 스킬을 장착했습니다 (0턴).', slotIndex + 1)
+                : localText(res.message),
             );
           }}
           onClose={() => transitionMode({ kind: 'play' })}
@@ -1909,14 +1910,14 @@ export function App({ launch }: { launch: Launch }) {
             const res = sessionRef.current.act({ type: 'buy_item', itemId });
             setObservation(res.observation);
             setStatusMessage(
-              res.ok ? '아이템을 구매했습니다 (0턴).' : res.message,
+              res.ok ? tr('아이템을 구매했습니다 (0턴).') : localText(res.message),
             );
           }}
           onSellItem={(itemId) => {
             const res = sessionRef.current.act({ type: 'sell_item', itemId });
             setObservation(res.observation);
             setStatusMessage(
-              res.ok ? '아이템을 판매했습니다 (0턴).' : res.message,
+              res.ok ? tr('아이템을 판매했습니다 (0턴).') : localText(res.message),
             );
           }}
           onClose={() => transitionMode({ kind: 'play' })}
@@ -1934,9 +1935,9 @@ export function App({ launch }: { launch: Launch }) {
             setObservation(res.observation);
             if (res.ok) {
               transitionMode({ kind: 'play' });
-              setStatusMessage('보스 고유 보상을 획득했습니다 (0턴).');
+              setStatusMessage(tr('보스 고유 보상을 획득했습니다 (0턴).'));
             } else {
-              setStatusMessage(res.message);
+              setStatusMessage(localText(res.message));
             }
           }}
           onClaimShards={() => {
@@ -1946,9 +1947,9 @@ export function App({ launch }: { launch: Launch }) {
             setObservation(result.observation);
             if (result.ok) {
               transitionMode({ kind: 'play' });
-              setStatusMessage('장비 대신 재련 조각을 받았습니다 (0턴).');
+              setStatusMessage(tr('장비 대신 재련 조각을 받았습니다 (0턴).'));
             } else {
-              setStatusMessage(result.message);
+              setStatusMessage(localText(result.message));
             }
           }}
           onClose={() => transitionMode({ kind: 'play' })}
@@ -2000,8 +2001,8 @@ export function App({ launch }: { launch: Launch }) {
             setObservation(res.observation);
             setStatusMessage(
               next
-                ? '무제한 인벤토리를 활성화했습니다 (0턴).'
-                : '무제한 인벤토리를 비활성화했습니다 (기본 12칸, 0턴).',
+                ? tr('무제한 인벤토리를 활성화했습니다 (0턴).')
+                : tr('무제한 인벤토리를 비활성화했습니다 (기본 12칸, 0턴).'),
             );
           }}
           onClose={() => transitionMode({ kind: 'play' })}
@@ -2044,7 +2045,7 @@ export function App({ launch }: { launch: Launch }) {
           }}
           onClose={() => {
             transitionMode({ kind: 'play' });
-            setStatusMessage('전체 지도를 닫았습니다 (0턴).');
+            setStatusMessage(tr('전체 지도를 닫았습니다 (0턴).'));
           }}
         />
       )}
@@ -2061,25 +2062,25 @@ export function App({ launch }: { launch: Launch }) {
             <div className="modal-header">
               <h2 id="help-modal-title">
                 {mode.returnMode.kind === 'target'
-                  ? '타겟팅 모드 도움말'
+                  ? tr('타겟팅 모드 도움말')
                   : mode.returnMode.kind === 'examine'
-                    ? '관찰 모드 도움말'
+                    ? tr('관찰 모드 도움말')
                     : mode.returnMode.kind === 'level_map'
-                      ? '전체 지도 도움말'
+                      ? tr('전체 지도 도움말')
                       : mode.returnMode.kind === 'inventory'
-                        ? '가방 도움말'
+                        ? tr('가방 도움말')
                         : mode.returnMode.kind === 'encounter'
-                          ? '조우 도움말'
+                          ? tr('조우 도움말')
                           : mode.returnMode.kind === 'forge'
-                            ? '대장간 도움말'
-                          : '굴마실 플레이 가이드'}
+                            ? tr('대장간 도움말')
+                          : tr('굴마실 플레이 가이드')}
               </h2>
               <button
                 ref={closeHelpBtnRef}
                 type="button"
                 onClick={() => transitionMode(mode.returnMode)}
               >
-                닫기 (Esc)
+                {tr('닫기 (Esc)')}
               </button>
             </div>
             <ul className="help-modal-list">
@@ -2098,14 +2099,14 @@ export function App({ launch }: { launch: Launch }) {
                         : PLAY_MODE_HINTS
               ).map((hint) => (
                 <li key={hint.keys}>
-                  <code>{hint.keys}</code> — {hint.label}
+                  <code>{localText(hint.keys)}</code> — {localText(hint.label)}
                 </li>
               ))}
               <li>
-                <strong>목표:</strong> 지하 깊은 곳의 목표 유물(노란 다이아몬드)을 회수한 뒤 탈출 계단(&gt;)으로 생환하세요.
+                <strong>{tr('목표:')}</strong> {tr('지하 깊은 곳의 목표 유물(노란 다이아몬드)을 회수한 뒤 탈출 계단(&gt;)으로 생환하세요.')}
               </li>
               <li>
-                <strong>전술 팁:</strong> 방패 밀치기 등으로 적을 화염/독/가시 함정에 밀어넣으면 큰 이점을 얻을 수 있습니다.
+                <strong>{tr('전술 팁:')}</strong> {tr('방패 밀치기 등으로 적을 화염/독/가시 함정에 밀어넣으면 큰 이점을 얻을 수 있습니다.')}
               </li>
             </ul>
           </div>

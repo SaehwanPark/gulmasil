@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 import type { ContentPack } from '../content/schema.ts';
@@ -33,43 +34,43 @@ export function CharacterModal({
       >
         <div className="modal-header">
           <h2 id="character-modal-title">
-            캐릭터 상세 — {observation.className} (Lv.{observation.player.level})
+            {tr('캐릭터 상세 —')} {localText(observation.className)} (Lv.{observation.player.level})
           </h2>
           <button ref={closeBtnRef} type="button" onClick={onClose}>
-            닫기 (Esc)
+            {tr('닫기 (Esc)')}
           </button>
         </div>
 
         <div className="character-grid">
           <div className="hud-card">
-            <h3>기본 능력치</h3>
+            <h3>{tr('기본 능력치')}</h3>
             <div className="stat-row">
-              <span>체력 (HP)</span>
+              <span>{tr('체력 (HP)')}</span>
               <strong>
                 {observation.player.hp} / {observation.player.maxHp}
               </strong>
             </div>
             <div className="stat-row">
-              <span>스태미나 (ST)</span>
+              <span>{tr('스태미나 (ST)')}</span>
               <strong>
                 {observation.player.stamina} / {observation.player.maxStamina}
               </strong>
             </div>
             <div className="stat-row">
-              <span>마나 (MP)</span>
+              <span>{tr('마나 (MP)')}</span>
               <strong>
                 {observation.player.mana} / {observation.player.maxMana}
               </strong>
             </div>
             <div className="stat-row">
-              <span>힘 / 민첩 / 지능</span>
+              <span>{tr('힘 / 민첩 / 지능')}</span>
               <strong>
                 {observation.stats.str} / {observation.stats.dex} /{' '}
                 {observation.stats.int}
               </strong>
             </div>
             <div className="stat-row">
-              <span>근접 / 원거리 / 주문 위력</span>
+              <span>{tr('근접 / 원거리 / 주문 위력')}</span>
               <strong>
                 {observation.effectiveMeleePower} /{' '}
                 {observation.effectiveRangedPower} /{' '}
@@ -77,14 +78,14 @@ export function CharacterModal({
               </strong>
             </div>
             <div className="stat-row">
-              <span>물리 방어 / 화염·독 저항</span>
+              <span>{tr('물리 방어 / 화염·독 저항')}</span>
               <strong>
                 {observation.effectiveDefense} / {observation.effectiveFireResist}·
                 {observation.effectivePoisonResist}
               </strong>
             </div>
             <div className="stat-row">
-              <span>경험치 (XP)</span>
+              <span>{tr('경험치 (XP)')}</span>
               <strong>
                 {observation.player.xp} / {observation.player.nextLevelXp}
               </strong>
@@ -92,27 +93,27 @@ export function CharacterModal({
           </div>
 
           <div className="hud-card">
-            <h3>장착 장비</h3>
+            <h3>{tr('장착 장비')}</h3>
             <div className="stat-row">
-              <span>무기</span>
+              <span>{tr('무기')}</span>
               <strong>
                 {observation.player.equippedWeapon
-                  ? `${observation.player.equippedWeapon.name} (${observation.player.equippedWeapon.description})`
-                  : '없음'}
+                  ? `${localText(observation.player.equippedWeapon.name)} (${localText(observation.player.equippedWeapon.description)})`
+                  : tr('없음')}
               </strong>
             </div>
             <div className="stat-row">
-              <span>방어구</span>
+              <span>{tr('방어구')}</span>
               <strong>
                 {observation.player.equippedArmor
-                  ? `${observation.player.equippedArmor.name} (+${observation.player.equippedArmor.defenseBonus ?? 0})`
-                  : '없음'}
+                  ? `${localText(observation.player.equippedArmor.name)} (+${observation.player.equippedArmor.defenseBonus ?? 0})`
+                  : tr('없음')}
               </strong>
             </div>
-            <h3 style={{ marginTop: 12 }}>활성 상태이상</h3>
+            <h3 style={{ marginTop: 12 }}>{tr('활성 상태이상')}</h3>
             {observation.player.statuses.length === 0 ? (
               <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>
-                적용된 상태이상이 없습니다.
+                {tr('적용된 상태이상이 없습니다.')}
               </p>
             ) : (
               <div className="status-pills">
@@ -120,7 +121,7 @@ export function CharacterModal({
                   const def = contentPack.statuses.get(st.statusId);
                   return (
                     <span key={st.statusId} className="status-pill">
-                      {def?.name ?? st.statusId} ({st.remainingTurns}턴)
+                      {localText(def?.name ?? st.statusId)} ({tr('{0}턴', st.remainingTurns)})
                     </span>
                   );
                 })}
@@ -130,20 +131,20 @@ export function CharacterModal({
         </div>
 
         <div className="hud-card" style={{ marginTop: 12 }}>
-          <h3>보유 스킬</h3>
+          <h3>{tr('보유 스킬')}</h3>
           <ul className="modal-item-list">
             {observation.skills.map((skill, idx) => (
               <li key={skill.id} className="modal-item-row">
                 <div className="modal-item-main">
                   <span className="slot-letter">[{idx + 1}]</span>
-                  <strong>{skill.name}</strong>
+                  <strong>{localText(skill.name)}</strong>
                   <span className="kind-badge">
-                    사거리 {skill.range} · ST {skill.staminaCost} · MP{' '}
+                    {tr('사거리')} {skill.range} · ST {skill.staminaCost} · MP{' '}
                     {skill.manaCost}
                   </span>
                 </div>
                 <div className="muted" style={{ fontSize: '0.82rem' }}>
-                  {skill.description}
+                  {localText(skill.description)}
                 </div>
               </li>
             ))}

@@ -1,11 +1,9 @@
 export type Language = 'ko' | 'en';
 
-export const selectionEnabled = import.meta.env.VITE_GULMASIL_LANGUAGE === '1';
 const key = 'gulmasil:language';
 
 /** Only accept known values, including when storage is blocked or contains an obsolete setting. */
 export function initialLanguage(query: URLSearchParams): Language {
-  if (!selectionEnabled) return 'ko';
   const requested = query.get('lang');
   if (requested === 'ko' || requested === 'en') return requested;
   try { return localStorage.getItem(key) === 'en' ? 'en' : 'ko'; }

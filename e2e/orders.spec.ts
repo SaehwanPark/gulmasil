@@ -11,14 +11,14 @@ import { travel } from '../tools/stroll/travel.ts';
 test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 연습 저장');
 const pack = getNodeContentPack();
 
-async function resume(page: Page, state: ExperimentalClockState, pitch = 0) {
+async function resume(page: Page, state: ExperimentalClockState, pitch = 0, en = false) {
   await page.addInitScript(({ save, options }) => {
     localStorage.setItem('gulmasil:adventure:save:v1:practice', save);
     localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));
   }, { save: encodeAdventure(state, 0, pitch), options: { ...defaults(true), volume: 0 } });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-  await page.goto('/?mode=adventure&resume=practice');
-  await page.getByText('연습 저장', { exact: true }).waitFor();
+  await page.goto('/?mode=adventure&resume=practice' + (en ? '&lang=en' : ''));
+  await page.getByText(en ? 'Save practice' : '연습 저장', { exact: true }).waitFor();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
 }
@@ -30,25 +30,25 @@ for (const [scenario, goal] of [['practice_04', '북쪽 인장 찾기'], ['pract
   });
 }
 
-test('심장에서 마력원을 회수한 뒤 남문까지 돌아와야 탈출한다', async ({ page }) => {
+for (const en of [false, true]) test((en ? 'en ' : 'ko ') + '심장에서 마력원을 회수한 뒤 남문까지 돌아와야 탈출한다', async ({ page }) => {
   const { initial, inputs } = travel({ route: 'practice_10', classId: 'goblin_archer', seed: 'route-1', aim: 'body' }, pack);
   const pickup = inputs.findIndex(input => input.command === 'submit' && input.intent.kind === 'pickup');
   if (pickup < 0) throw new Error('마력원 미도달');
   const source = replayClock(initial, inputs.slice(0, pickup), pack);
   if (!source.ok) throw new Error(source.reason);
-  await resume(page, source.state);
+  await resume(page, source.state, 0, en);
   const prompt = page.locator('footer p');
-  await expect(prompt).toContainText('E 마력원 회수');
+  await expect(prompt).toContainText(en ? 'E Recover Power core' : 'E 마력원 회수');
   await page.keyboard.press('e');
   await page.clock.fastForward(100);
-  await expect(prompt).toContainText('마력원을 들고 남쪽 입구로 탈출');
+  await expect(prompt).toContainText(en ? 'Escape south with the power core' : '마력원을 들고 남쪽 입구로 탈출');
   await page.keyboard.down('s');
   for (let i = 0; i < 15; i++) await page.clock.fastForward(300);
   await page.keyboard.up('s');
-  await expect(prompt).toContainText('E 남문으로 탈출');
+  await expect(prompt).toContainText(en ? 'E Escape south' : 'E 남문으로 탈출');
   await page.keyboard.press('e');
   await page.clock.fastForward(100);
-  await expect(page.getByRole('heading', { name: '연습 · 탈출 성공' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: en ? 'Practice · Escaped' : '연습 · 탈출 성공' })).toBeVisible();
 });
 
 test('무음·동작 감소에서도 사선과 지면 위험을 구분하고 전진해 마법진을 벗어난다', async ({ page }) => {

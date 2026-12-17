@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 
@@ -87,7 +88,7 @@ export function Minimap({ observation, cameraBounds = null }: MinimapProps) {
       width={width}
       height={height}
       className="minimap-canvas"
-      aria-label="던전 미니맵"
+      aria-label={tr('던전 미니맵')}
     />
   );
 }

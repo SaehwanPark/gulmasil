@@ -31,12 +31,13 @@ test('모험 시계 정지 및 시점 기준 이동과 안전 정지', async ({ 
   await expect(map).toHaveAccessibleName('지도 19, 6 · 북쪽');
 });
 
-test('travel-1 키 입력으로 전투와 층 이동, 지연 정지, 유물 획득과 탈출', async ({ page }) => {
+for (const language of ['ko', 'en']) test('travel-1 ' + language + ' 키 입력으로 전투와 층 이동, 지연 정지, 유물 획득과 탈출', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 800, height: 540 });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-  await page.goto('/?mode=adventure');
-  await page.getByText('탐험 시작').waitFor();
+  await page.goto('/?mode=adventure&lang=' + language);
+  const en = language === 'en';
+  await page.getByText(en ? 'Start Adventure' : '탐험 시작').waitFor();
   await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.keyboard.press('p');
   const sequence = clockTrace.parse(JSON.parse(readFileSync('tests/fixtures/clock-travel.json', 'utf8')));
@@ -60,20 +61,20 @@ test('travel-1 키 입력으로 전투와 층 이동, 지연 정지, 유물 획�
       heading = next;
       await page.keyboard.press('w');
     } else {
-      if (input.intent.kind === 'descend') await expect(page.getByText('E 계단 이용')).toBeVisible();
+      if (input.intent.kind === 'descend') await expect(page.getByText(en ? 'E Use stairs' : 'E 계단 이용')).toBeVisible();
       await page.keyboard.press('e');
       if (input.at === 13500) {
         await page.clock.fastForward(160);
         time += 160;
-        await expect(page.locator('header')).toContainText('2층');
+        await expect(page.locator('header')).toContainText(en ? '2F' : '2층');
         await page.clock.fastForward(800);
-        await expect(page.getByText('시간 지연 감지')).toBeVisible();
+        await expect(page.getByText(en ? 'Time lag detected' : '시간 지연 감지')).toBeVisible();
         await page.keyboard.press('p');
       }
     }
   }
   await page.clock.fastForward(100);
-  await expect(page.getByText('탈출 성공')).toBeVisible();
+  await expect(page.getByText(en ? 'Escaped' : '탈출 성공')).toBeVisible();
   await expect(page.locator('header')).toContainText('25.4 s');
 });
 

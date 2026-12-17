@@ -1,6 +1,6 @@
 import { adventureHistory, adventureSlot, type AdventureRecord } from '../platform/adventureStorage.ts';
-import { selectionEnabled, type Language } from '../i18n/language.ts';
-import { heroes, scenarios } from '../i18n/launch.ts';
+import { englishLabel, launchNames } from '../i18n/presentation.ts';
+import { type Language } from '../i18n/language.ts';
 import { count, message } from '../i18n/messages.ts';
 import type { ContentPack } from '../content/schema.ts';
 
@@ -11,14 +11,8 @@ export function AdventureHistory({ language, content }: { language: Language; co
   const training = adventureHistory(true);
   const practice = adventureSlot(true);
   const t = message.bind(null, language);
-  const suffix = selectionEnabled ? '&lang=' + language : '';
-  const names = new Map<string, string>();
-  if (language === 'en') {
-    for (const source of [...content.classes.values(), ...content.courtHeroes?.values() ?? []]) {
-      names.set(source.name, heroes.get(source.id)?.name ?? source.name);
-    }
-    for (const source of content.scenarios.values()) names.set(source.name, scenarios.get(source.id)?.name ?? source.name);
-  }
+  const suffix = '&lang=' + language;
+  const names = language === 'en' ? launchNames(content) : new Map<string, string>();
 
   function row(record: AdventureRecord) {
     const hero = names.get(record.hero) ?? record.hero;
@@ -26,7 +20,7 @@ export function AdventureHistory({ language, content }: { language: Language; co
     const elapsed = (record.timeMs / 1000).toFixed(1) + (language === 'en' ? 's' : '초');
     const distance = record.regions ? (language === 'en' ? 'Visited ' : '방문 ') + count(language, record.regions, '곳')
       : language === 'en' ? 'Floor ' + record.floor : record.floor + '층';
-    const result = language === 'en' ? t(record.victory ? '탈출 성공' : '탐험 종료') : record.result;
+    const result = language === 'en' ? englishLabel(record.result) : record.result;
     return <li key={record.runId}>{hero} · {scenario} · {distance}<br/>
       {result} · {elapsed} · {count(language, record.actions, '회')} · {t('시드')} {record.seed}</li>;
   }

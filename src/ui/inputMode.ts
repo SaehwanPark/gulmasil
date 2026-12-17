@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import type { ObservedSkill, PlayerObservation } from '../application/session.ts';
 
 type ObservedEnemy = PlayerObservation['visibleEnemies'][number];
@@ -125,58 +126,58 @@ export interface CommandHint {
 }
 
 export const PLAY_MODE_HINTS: readonly CommandHint[] = [
-  { keys: '방향키 / WASD / Vi', label: '이동·근접 공격' },
-  { keys: '1~4', label: '스킬 사용' },
-  { keys: 'T', label: '기본 사격 (활)' },
-  { keys: 'O / R / G', label: '자동 탐색 / 휴식 / 줍기' },
-  { keys: 'I / V / F / M', label: '가방 / 상세 / 상호작용 / 메뉴' },
-  { keys: 'x / Shift+X', label: '관찰 / 전체 지도 (0턴)' },
-  { keys: 'Space / .', label: '1턴 대기' },
-  { keys: 'Enter / > / <', label: '계단 이동·탈출' },
-  { keys: 'Esc', label: '자동 행동 취소' },
-  { keys: '?', label: '도움말' },
+  { keys: tr('방향키 / WASD / Vi'), label: tr('이동·근접 공격') },
+  { keys: '1~4', label: tr('스킬 사용') },
+  { keys: 'T', label: tr('기본 사격 (활)') },
+  { keys: 'O / R / G', label: tr('자동 탐색 / 휴식 / 줍기') },
+  { keys: 'I / V / F / M', label: tr('가방 / 상세 / 상호작용 / 메뉴') },
+  { keys: 'x / Shift+X', label: tr('관찰 / 전체 지도 (0턴)') },
+  { keys: 'Space / .', label: tr('1턴 대기') },
+  { keys: 'Enter / > / <', label: tr('계단 이동·탈출') },
+  { keys: 'Esc', label: tr('자동 행동 취소') },
+  { keys: '?', label: tr('도움말') },
 ];
 
 export const INVENTORY_MODE_HINTS: readonly CommandHint[] = [
-  { keys: '방향키 / a~l', label: '아이템 선택 (0턴)' },
-  { keys: 'Enter', label: '사용 / 장착' },
-  { keys: 'Delete / Backspace', label: '버리기' },
-  { keys: 'S', label: '분해 (재련 조각)' },
-  { keys: 'Esc / I', label: '가방 닫기 (0턴)' },
+  { keys: tr('방향키 / a~l'), label: tr('아이템 선택 (0턴)') },
+  { keys: 'Enter', label: tr('사용 / 장착') },
+  { keys: 'Delete / Backspace', label: tr('버리기') },
+  { keys: 'S', label: tr('분해 (재련 조각)') },
+  { keys: 'Esc / I', label: tr('가방 닫기 (0턴)') },
 ];
 
 export const FORGE_MODE_HINTS: readonly CommandHint[] = [
-  { keys: 'Tab / Shift+Tab', label: '제작 후보 이동' },
-  { keys: 'Enter / Space', label: '선택한 장비 제작 (0턴)' },
-  { keys: 'Esc / F', label: '대장간 닫기 (0턴)' },
+  { keys: 'Tab / Shift+Tab', label: tr('제작 후보 이동') },
+  { keys: 'Enter / Space', label: tr('선택한 장비 제작 (0턴)') },
+  { keys: 'Esc / F', label: tr('대장간 닫기 (0턴)') },
 ];
 
 export const ENCOUNTER_MODE_HINTS: readonly CommandHint[] = [
-  { keys: '방향키 + Enter', label: '선택지 고르고 확정' },
-  { keys: '1~9', label: '선택지 즉시 확정' },
-  { keys: 'Esc / F', label: '조우 닫기 (0턴)' },
+  { keys: tr('방향키 + Enter'), label: tr('선택지 고르고 확정') },
+  { keys: '1~9', label: tr('선택지 즉시 확정') },
+  { keys: 'Esc / F', label: tr('조우 닫기 (0턴)') },
 ];
 
 export const EXAMINE_MODE_HINTS: readonly CommandHint[] = [
-  { keys: '방향키 / WASD', label: '관찰 커서 이동 (0턴)' },
-  { keys: 'Tab / Shift+Tab', label: '시야 내 대상 순환' },
-  { keys: 'Esc', label: '플레이어로 복귀 (0턴)' },
-  { keys: '?', label: '도움말' },
+  { keys: tr('방향키 / WASD'), label: tr('관찰 커서 이동 (0턴)') },
+  { keys: 'Tab / Shift+Tab', label: tr('시야 내 대상 순환') },
+  { keys: 'Esc', label: tr('플레이어로 복귀 (0턴)') },
+  { keys: '?', label: tr('도움말') },
 ];
 
 export const LEVEL_MAP_MODE_HINTS: readonly CommandHint[] = [
-  { keys: '방향키 / WASD', label: '지도 커서 이동 (0턴)' },
-  { keys: 'Enter / 이동 버튼', label: '선택한 위치로 안전 이동' },
-  { keys: 'Esc', label: '이동 없이 닫기 (0턴)' },
-  { keys: '?', label: '도움말' },
+  { keys: tr('방향키 / WASD'), label: tr('지도 커서 이동 (0턴)') },
+  { keys: tr('Enter / 이동 버튼'), label: tr('선택한 위치로 안전 이동') },
+  { keys: 'Esc', label: tr('이동 없이 닫기 (0턴)') },
+  { keys: '?', label: tr('도움말') },
 ];
 
 export const TARGET_MODE_HINTS: readonly CommandHint[] = [
-  { keys: '방향키 / WASD', label: '커서 이동 (0턴)' },
-  { keys: 'Tab / Shift+Tab', label: '유효 대상 순환' },
-  { keys: 'Enter / 클릭', label: '스킬 시전 확정' },
-  { keys: 'Esc', label: '타겟팅 취소 (0턴)' },
-  { keys: '?', label: '도움말' },
+  { keys: tr('방향키 / WASD'), label: tr('커서 이동 (0턴)') },
+  { keys: 'Tab / Shift+Tab', label: tr('유효 대상 순환') },
+  { keys: tr('Enter / 클릭'), label: tr('스킬 시전 확정') },
+  { keys: 'Esc', label: tr('타겟팅 취소 (0턴)') },
+  { keys: '?', label: tr('도움말') },
 ];
 
 function isTextInputTag(tagName: string | null | undefined): boolean {
@@ -530,8 +531,8 @@ export function createShootTargetSkill(
   if (!obs.canShoot) return null;
   return {
     id: SHOOT_TARGET_ID,
-    name: '기본 사격',
-    description: '활로 시야 내 적을 사격합니다 (0 STA, 1턴).',
+    name: tr('기본 사격'),
+    description: tr('활로 시야 내 적을 사격합니다 (0 STA, 1턴).'),
     target: 'ranged_enemy',
     range: obs.shootRange,
     staminaCost: 0,
@@ -640,30 +641,30 @@ export function validateTargetCursor(
       valid: false,
       reason:
         skill.cooldownRemaining > 0
-          ? `${skill.name}은(는) ${skill.cooldownRemaining}턴 후 사용 가능합니다.`
-          : `${skill.name}을(를) 사용할 자원이 부족합니다.`,
+          ? tr('{0}은(는) {1}턴 후 사용 가능합니다.', skill.name, skill.cooldownRemaining)
+          : tr('{0}을(를) 사용할 자원이 부족합니다.', skill.name),
     };
   }
   const dist = chebyshevDistance(obs.player.pos, cursor);
   if (dist === 0) {
-    return { valid: false, reason: '자신이 아닌 대상을 선택하세요.' };
+    return { valid: false, reason: tr('자신이 아닌 대상을 선택하세요.') };
   }
   if (dist > skill.range) {
     return {
       valid: false,
-      reason: `사거리 밖입니다 (현재 거리: ${dist}, 최대 사거리: ${skill.range}).`,
+      reason: tr('사거리 밖입니다 (현재 거리: {0}, 최대 사거리: {1}).', dist, skill.range),
     };
   }
   if (!obs.visible[cursor.y]?.[cursor.x]) {
-    return { valid: false, reason: '시야 밖의 위치는 조준할 수 없습니다.' };
+    return { valid: false, reason: tr('시야 밖의 위치는 조준할 수 없습니다.') };
   }
   const tile = obs.tiles[cursor.y]?.[cursor.x];
   if (tile === 'wall' || tile === 'unknown') {
-    return { valid: false, reason: '벽이나 미탐색 타일은 조준할 수 없습니다.' };
+    return { valid: false, reason: tr('벽이나 미탐색 타일은 조준할 수 없습니다.') };
   }
   const enemy = obs.visibleEnemies.find((e) => sameCoord(e.pos, cursor));
   if (!enemy && !skillAllowsEmptyTile(skill)) {
-    return { valid: false, reason: '선택한 타일에 적이 없습니다.' };
+    return { valid: false, reason: tr('선택한 타일에 적이 없습니다.') };
   }
   if (
     skill.id === SHOOT_TARGET_ID &&
@@ -671,7 +672,7 @@ export function validateTargetCursor(
       (a) => a.action.type === 'shoot' && sameCoord(a.action.target, cursor),
     )
   ) {
-    return { valid: false, reason: '사선이 벽이나 앞선 적에 가로막혀 있습니다.' };
+    return { valid: false, reason: tr('사선이 벽이나 앞선 적에 가로막혀 있습니다.') };
   }
   return { valid: true, enemyId: enemy?.id ?? 'ground' };
 }
@@ -760,20 +761,20 @@ export function cycleExamineCursor(
 export function describeTileAt(obs: PlayerObservation, coord: Coord): string {
   const tile = obs.tiles[coord.y]?.[coord.x];
   if (!tile || tile === 'unknown') {
-    return `(${coord.x}, ${coord.y}) 미탐색 영역`;
+    return tr('({0}, {1}) 미탐색 영역', coord.x, coord.y);
   }
 
   const isVisible = Boolean(obs.visible[coord.y]?.[coord.x]);
   const parts: string[] = [];
 
   if (sameCoord(coord, obs.player.pos)) {
-    parts.push(`${obs.className} (나) HP ${obs.player.hp}/${obs.player.maxHp}`);
+    parts.push(tr('{0} (나) HP {1}/{2}', obs.className, obs.player.hp, obs.player.maxHp));
   }
 
   if (isVisible) {
     const enemy = obs.visibleEnemies.find((e) => sameCoord(e.pos, coord));
     if (enemy) {
-      parts.push(`${enemy.name} (HP ${enemy.hp}/${enemy.maxHp}, 공격 ${enemy.attack})`);
+      parts.push(tr('{0} (HP {1}/{2}, 공격 {3})', enemy.name, enemy.hp, enemy.maxHp, enemy.attack));
     }
   }
 
@@ -783,32 +784,32 @@ export function describeTileAt(obs: PlayerObservation, coord: Coord): string {
   ) {
     parts.push(
       isVisible
-        ? `목표 유물: ${obs.relicName}`
-        : `기억된 유물: ${obs.relicName}`,
+        ? tr('목표 유물: {0}', obs.relicName)
+        : tr('기억된 유물: {0}', obs.relicName),
     );
   }
 
   const items = obs.visibleGroundItems.filter((i) => sameCoord(i.pos, coord));
   if (items.length > 0) {
     const names = items.map((i) => i.item.name).join(', ');
-    parts.push(isVisible ? `바닥 아이템: ${names}` : `기억된 아이템: ${names}`);
+    parts.push(isVisible ? tr('바닥 아이템: {0}', names) : tr('기억된 아이템: {0}', names));
   }
 
   const enc = obs.visibleEncounters.find((e) => sameCoord(e.pos, coord));
   if (enc) {
-    parts.push(isVisible ? `조우: ${enc.name}` : `기억된 조우: ${enc.name}`);
+    parts.push(isVisible ? tr('조우: {0}', enc.name) : tr('기억된 조우: {0}', enc.name));
   }
 
-  if (tile === 'wall') parts.push('던전 벽');
-  else if (tile === 'stairs_exit') parts.push('탈출 계단 (Enter / >)');
-  else if (tile === 'stairs_down') parts.push('아래층 계단 (Enter / >)');
-  else if (tile === 'stairs_up') parts.push('위층 계단 (<)');
-  else if (tile === 'fire_trap') parts.push('화염 함정 (밟으면 화염 피해)');
-  else if (tile === 'poison_cloud') parts.push('독구름 (밟으면 중독 위험)');
-  else if (tile === 'spike_trap') parts.push('가시 함정 (밟으면 관통 피해)');
+  if (tile === 'wall') parts.push(tr('던전 벽'));
+  else if (tile === 'stairs_exit') parts.push(tr('탈출 계단 (Enter / >)'));
+  else if (tile === 'stairs_down') parts.push(tr('아래층 계단 (Enter / >)'));
+  else if (tile === 'stairs_up') parts.push(tr('위층 계단 (<)'));
+  else if (tile === 'fire_trap') parts.push(tr('화염 함정 (밟으면 화염 피해)'));
+  else if (tile === 'poison_cloud') parts.push(tr('독구름 (밟으면 중독 위험)'));
+  else if (tile === 'spike_trap') parts.push(tr('가시 함정 (밟으면 관통 피해)'));
   else if (parts.length === 0) {
-    parts.push(isVisible ? '던전 바닥' : '기억된 던전 바닥');
+    parts.push(isVisible ? tr('던전 바닥') : tr('기억된 던전 바닥'));
   }
 
-  return `${parts.join(' · ')}${isVisible ? '' : ' [시야 밖 기억]'}`;
+  return `${parts.join(' · ')}${isVisible ? '' : ' ' + tr('[시야 밖 기억]')}`;
 }

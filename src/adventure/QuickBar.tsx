@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useState } from 'react';
 import type { Loadout } from '../application/loadout.ts';
 import type { connect, Hud } from './controller.ts';
@@ -5,24 +6,24 @@ import { combatKeys, inputCode, keyName } from './options.ts';
 
 type Props = { hud: Hud; driver: ReturnType<typeof connect> };
 type Binding = Loadout['bindings'][number];
-const grades = { common: '', magic: '마법 ', rare: '희귀 ', unique: '고유 ' };
+const grades = { common: '', magic: tr('마법') + ' ', rare: tr('희귀') + ' ', unique: tr('고유') + ' ' };
 
 function inputName(hud: Hud, index: number) {
   const action = combatKeys[index];
   if (!action) return '';
-  return (index === 0 ? '좌클릭 ' : index === 1 ? '우클릭 ' : '') + keyName(hud.settings, action);
+  return (index === 0 ? tr('좌클릭') + ' ' : index === 1 ? tr('우클릭') + ' ' : '') + keyName(hud.settings, action);
 }
 
 function describe(hud: Hud, entry: Binding) {
   const { view } = hud;
-  if (!entry) return { name: '미배정', status: keyName(hud.settings, 'KeyK') + ' 기술' };
+  if (!entry) return { name: tr('미배정'), status: keyName(hud.settings, 'KeyK') + ' ' + tr('기술') };
   const id = entry === 'primary' ? view.basicSpell : entry.skillId;
   const skill = view.skills.find(s => s.id === id);
-  const name = skill?.name ?? (view.combat.attackKind === 'ranged' ? '기본 사격' : id ? '기본 주문' : '기본 근접');
-  if (!skill) return { name, status: id ? '장착 필요' : '누르면 반복' };
+  const name = skill?.name ?? (view.combat.attackKind === 'ranged' ? tr('기본 사격') : id ? tr('기본 주문') : tr('기본 근접'));
+  if (!skill) return { name, status: id ? tr('장착 필요') : tr('누르면 반복') };
   const cost = [skill.manaCost && 'MP ' + skill.manaCost, skill.staminaCost && 'ST ' + skill.staminaCost].filter(Boolean).join(' ');
-  const status = skill.cooldownRemaining ? '대기 ' + skill.cooldownRemaining + '틱'
-    : !skill.usableNow ? cost + ' 부족' : cost || '비용 없음';
+  const status = skill.cooldownRemaining ? tr('대기') + ' ' + tr('{0}틱', skill.cooldownRemaining)
+    : !skill.usableNow ? cost + ' ' + tr('부족') : cost || tr('비용 없음');
   return { name, status };
 }
 
@@ -44,25 +45,25 @@ export function Bindings({ hud, driver }: Props) {
     return () => window.removeEventListener('keydown', bind);
   }, [driver, choice, hud.settings, missing]);
   return <div className="bindings">
-    <h2>입력 배정</h2>
-    <p>기술을 고르고 아래 칸을 클릭하거나 표시된 키를 누르세요. 기본 공격만 누르는 동안 반복합니다.</p>
+    <h2>{tr('입력 배정')}</h2>
+    <p>{tr('기술을 고르고 아래 칸을 클릭하거나 표시된 키를 누르세요. 기본 공격만 누르는 동안 반복합니다.')}</p>
     <div className="choices">
-      <button aria-pressed={choice === 'primary'} onClick={() => choose('primary')}>기본 공격</button>
+      <button aria-pressed={choice === 'primary'} onClick={() => choose('primary')}>{tr('기본 공격')}</button>
       {view.skills.map(skill => <button key={skill.id} aria-pressed={skillId === skill.id}
-        onClick={() => choose({ skillId: skill.id })}>{skill.name}</button>)}
-      <button aria-pressed={!choice} onClick={() => choose(null)}>해제</button>
+        onClick={() => choose({ skillId: skill.id })}>{localText(skill.name)}</button>)}
+      <button aria-pressed={!choice} onClick={() => choose(null)}>{tr('해제')}</button>
     </div>
     <div className="assign-grid">
       {view.bindings.map((entry, slot) => <button key={slot} disabled={missing}
         onClick={() => driver.manage({ type: 'bind_skill', slot, binding: choice })}>
-        <b>{inputName(hud, slot)}</b>{describe(hud, entry).name}
-        {entry === 'primary' && <small>기본</small>}
+        <b>{inputName(hud, slot)}</b>{localText(describe(hud, entry).name)}
+        {entry === 'primary' && <small>{tr('기본')}</small>}
       </button>)}
     </div>
-    {missing && <p>교체한 기술을 다시 선택하세요.</p>}
-    <button onClick={() => { choose('primary'); driver.manage({ type: 'reset_bindings' }); }}>기본 배정 복원</button>
+    {missing && <p>{tr('교체한 기술을 다시 선택하세요.')}</p>}
+    <button onClick={() => { choose('primary'); driver.manage({ type: 'reset_bindings' }); }}>{tr('기본 배정 복원')}</button>
     {view.basicSpell && !view.skills.some(s => s.id === view.basicSpell) &&
-      <p>기본 주문을 사용하려면 {view.learnedSkills.find(s => s.id === view.basicSpell)?.name}을 장착하세요.</p>}
+      <p>{tr('기본 주문을 사용하려면 {0}을 장착하세요.', view.learnedSkills.find(s => s.id === view.basicSpell)?.name)}</p>}
   </div>;
 }
 
@@ -72,16 +73,16 @@ export function Belt({ hud, driver }: Props) {
   const types = stock.filter((item, i) => stock.findIndex(other => other.defId === item.defId &&
     (other.rarity ?? 'common') === (item.rarity ?? 'common')) === i);
   return <>
-    <h2>물약 벨트</h2>
-    <p>가방 재고에서 한 칸에 한 병씩 씁니다. 같은 종류·등급의 예비 재고는 첫 칸에만 합산합니다.</p>
+    <h2>{tr('물약 벨트')}</h2>
+    <p>{tr('가방 재고에서 한 칸에 한 병씩 씁니다. 같은 종류·등급의 예비 재고는 첫 칸에만 합산합니다.')}</p>
     <div className="belt-grid">{view.belt.map((entry, slot) => {
       const current = types.find(i => i.defId === entry?.defId && (i.rarity ?? 'common') === entry.rarity);
-      return <label key={slot}>{slot + 1} · {entry ? entry.itemId ? entry.count + '병' : '소진' : '미배정'}
-        <select aria-label={slot + 1 + '번 물약'} value={current?.id ?? (entry ? 'empty' : '')}
+      return <label key={slot}>{slot + 1} · {entry ? entry.itemId ? tr('{0}병', entry.count) : tr('소진') : tr('미배정')}
+        <select aria-label={tr('{0}번 물약', slot + 1)} value={current?.id ?? (entry ? 'empty' : '')}
           onChange={event => driver.manage({ type: 'assign_belt', slot, itemId: event.target.value || null })}>
-          <option value="">배정 해제</option>
-          {!current && entry && <option value="empty" disabled>{grades[entry.rarity]}{entry.name}</option>}
-          {types.map(item => <option key={item.id} value={item.id}>{grades[item.rarity ?? 'common']}{item.name}</option>)}
+          <option value="">{tr('배정 해제')}</option>
+          {!current && entry && <option value="empty" disabled>{localText(grades[entry.rarity])}{localText(entry.name)}</option>}
+          {types.map(item => <option key={item.id} value={item.id}>{localText(grades[item.rarity ?? 'common'])}{localText(item.name)}</option>)}
         </select>
       </label>;
     })}</div>
@@ -94,16 +95,16 @@ export function QuickBar({ hud, driver }: Props) {
     const { name, status } = describe(hud, entry);
     return <button className="quick" key={slot} data-empty={!entry} data-failed={hud.failedSlot === slot}
       onClick={() => driver.activate(slot)}>
-      <kbd>{inputName(hud, slot)}</kbd><span>{name}</span><small>{hud.failedSlot === slot ? '실패 · ' : ''}{status}</small>
+      <kbd>{inputName(hud, slot)}</kbd><span>{localText(name)}</span><small>{hud.failedSlot === slot ? tr('실패 ·') + ' ' : ''}{localText(status)}</small>
     </button>;
   });
   return <div className="quickbar">
-    <div role="group" aria-label="물약">{view.belt.map((entry, slot) =>
+    <div role="group" aria-label={tr('물약')}>{view.belt.map((entry, slot) =>
       <button key={slot} className="quick" data-empty={!entry} onClick={() => driver.command('Digit' + (slot + 1))}>
-        <kbd>{slot + 1}</kbd><span>{entry ? grades[entry.rarity] + entry.name : '미배정'}</span>
-        <small>{entry ? entry.itemId ? entry.count + '병' : '소진' : keyName(hud.settings, 'KeyI') + ' 가방'}</small>
+        <kbd>{slot + 1}</kbd><span>{entry ? grades[entry.rarity] + localText(entry.name) : tr('미배정')}</span>
+        <small>{entry ? entry.itemId ? tr('{0}병', entry.count) : tr('소진') : keyName(hud.settings, 'KeyI') + ' ' + tr('가방')}</small>
       </button>)}</div>
-    <div role="group" aria-label="마우스 기술">{skills.slice(0, 2)}</div>
-    <div role="group" aria-label="단축 기술">{skills.slice(2)}</div>
+    <div role="group" aria-label={tr('마우스 기술')}>{skills.slice(0, 2)}</div>
+    <div role="group" aria-label={tr('단축 기술')}>{skills.slice(2)}</div>
   </div>;
 }

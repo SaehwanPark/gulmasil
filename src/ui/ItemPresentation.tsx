@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import type { SkillAoe } from '../content/schema.ts';
 import {
   RARITY_LABELS,
@@ -25,15 +26,15 @@ type EquipmentMetric =
   | 'fireResist';
 
 const METRIC_LABELS: Record<EquipmentMetric, string> = {
-  meleePower: '근접 위력',
-  rangedPower: '원거리 위력',
-  spellPower: '주문 위력',
-  defense: '물리 방어',
-  maxHp: '최대 HP',
-  maxMana: '최대 MP',
-  maxStamina: '최대 ST',
-  poisonResist: '독 저항',
-  fireResist: '화염 저항',
+  meleePower: tr('근접 위력'),
+  rangedPower: tr('원거리 위력'),
+  spellPower: tr('주문 위력'),
+  defense: tr('물리 방어'),
+  maxHp: tr('최대 HP'),
+  maxMana: tr('최대 MP'),
+  maxStamina: tr('최대 ST'),
+  poisonResist: tr('독 저항'),
+  fireResist: tr('화염 저항'),
 };
 
 const DEFAULT_METRIC_ORDER: readonly EquipmentMetric[] = [
@@ -57,9 +58,9 @@ const METRIC_ORDER_BY_CLASS: Readonly<Record<string, readonly EquipmentMetric[]>
 };
 
 const ITEM_KIND_LABELS: Record<ItemInstance['kind'], string> = {
-  consumable: '소모품',
-  weapon: '무기',
-  armor: '방어구',
+  consumable: tr('소모품'),
+  weapon: tr('무기'),
+  armor: tr('방어구'),
 };
 
 function signed(value: number): string {
@@ -78,18 +79,18 @@ function metricChange(
 }
 
 function formatAoe(aoe: SkillAoe | undefined): string {
-  if (!aoe) return '단일 대상';
+  if (!aoe) return tr('단일 대상');
   switch (aoe.shape) {
     case 'around_self':
-      return `주변 반경 ${aoe.radius}`;
+      return tr('주변 반경 {0}', aoe.radius);
     case 'burst':
-      return `폭발 반경 ${aoe.radius}`;
+      return tr('폭발 반경 {0}', aoe.radius);
     case 'cleave':
-      return `가르기 폭 ${aoe.width}`;
+      return tr('가르기 폭 {0}', aoe.width);
     case 'line_pierce':
-      return `직선 관통${aoe.maxTargets ? ` ${aoe.maxTargets}명` : ''}`;
+      return tr('직선 관통{0}', aoe.maxTargets ? tr(' {0}명', aoe.maxTargets) : '');
     case 'visible_multi':
-      return `시야 내 ${aoe.maxTargets}명`;
+      return tr('시야 내 {0}명', aoe.maxTargets);
   }
 }
 
@@ -104,12 +105,12 @@ function skillChanges(
     if (!previous) continue;
     if (JSON.stringify(previous.aoe) !== JSON.stringify(skill.aoe)) {
       changes.push(
-        `${skill.name} 범위 ${formatAoe(previous.aoe)}→${formatAoe(skill.aoe)}`,
+        tr('{0} 범위 {1}→{2}', skill.name, formatAoe(previous.aoe), formatAoe(skill.aoe)),
       );
     }
     if (previous.hasResources !== skill.hasResources) {
       changes.push(
-        `${skill.name} ${skill.hasResources ? '사용 가능' : '자원 부족'}`,
+        `${localText(skill.name)} ${skill.hasResources ? tr('사용 가능') : tr('자원 부족')}`,
       );
     }
   }
@@ -122,19 +123,19 @@ function functionalChanges(
 ): string[] {
   const changes: string[] = [];
   if (before.canShoot !== after.canShoot) {
-    changes.push(`기본 사격 ${after.canShoot ? '가능' : '불가'}`);
+    changes.push(tr('기본 사격 {0}', after.canShoot ? tr('가능') : tr('불가')));
   }
   if (before.shootRange !== after.shootRange && (before.canShoot || after.canShoot)) {
-    changes.push(`사거리 ${before.shootRange}→${after.shootRange}`);
+    changes.push(tr('사거리 {0}→{1}', before.shootRange, after.shootRange));
   }
   if (before.hp !== after.hp) {
-    changes.push(`현재 HP ${before.hp}→${after.hp} (상한 적용)`);
+    changes.push(tr('현재 HP {0}→{1} (상한 적용)', before.hp, after.hp));
   }
   if (before.mana !== after.mana) {
-    changes.push(`현재 MP ${before.mana}→${after.mana} (상한 적용)`);
+    changes.push(tr('현재 MP {0}→{1} (상한 적용)', before.mana, after.mana));
   }
   if (before.stamina !== after.stamina) {
-    changes.push(`현재 ST ${before.stamina}→${after.stamina} (상한 적용)`);
+    changes.push(tr('현재 ST {0}→{1} (상한 적용)', before.stamina, after.stamina));
   }
   return [...changes, ...skillChanges(before, after)];
 }
@@ -150,21 +151,21 @@ function equipmentSummary(preview: EquipmentChangePreview, classId: string): str
   if (changes.length > 0) {
     const firstFunctionalChange = functional[0];
     if (firstFunctionalChange) changes.push(firstFunctionalChange);
-    else if (firstEffect) changes.push(`${firstEffect.label} ${firstEffect.kind === 'gained' ? '획득' : firstEffect.kind === 'lost' ? '상실' : '변경'}`);
+    else if (firstEffect) changes.push(`${localText(firstEffect.label)} ${firstEffect.kind === 'gained' ? tr('획득') : firstEffect.kind === 'lost' ? tr('상실') : tr('변경')}`);
     return changes.join(' · ');
   }
   if (functional.length > 0) return functional.slice(0, 2).join(' · ');
   if (firstEffect) {
-    return `${firstEffect.label} ${firstEffect.kind === 'gained' ? '획득' : firstEffect.kind === 'lost' ? '상실' : '변경'}`;
+    return `${localText(firstEffect.label)} ${firstEffect.kind === 'gained' ? tr('획득') : firstEffect.kind === 'lost' ? tr('상실') : tr('변경')}`;
   }
-  return '실효 변화 없음';
+  return tr('실효 변화 없음');
 }
 
 function consumableSummary(item: ItemInstance): string {
   const effects: string[] = [];
-  if ((item.healAmount ?? 0) > 0) effects.push(`HP +${item.healAmount} 회복`);
-  if ((item.manaAmount ?? 0) > 0) effects.push(`MP +${item.manaAmount} 회복`);
-  if (item.cleansesStatuses) effects.push('상태 이상 해제');
+  if ((item.healAmount ?? 0) > 0) effects.push(tr('HP +{0} 회복', item.healAmount));
+  if ((item.manaAmount ?? 0) > 0) effects.push(tr('MP +{0} 회복', item.manaAmount));
+  if (item.cleansesStatuses) effects.push(tr('상태 이상 해제'));
   return effects.length > 0 ? effects.join(' · ') : item.description;
 }
 
@@ -184,39 +185,39 @@ function EquipmentPreviewDetails({ preview }: { readonly preview: EquipmentChang
 
   return (
     <details className="item-preview-details">
-      <summary>장착 결과 전체 보기</summary>
+      <summary>{tr('장착 결과 전체 보기')}</summary>
       {metrics.length > 0 || functional.length > 0 ? (
         <ul className="item-preview-list">
           {[...metrics, ...functional].map((change, index) => (
-            <li key={`${change}-${index}`}>{change}</li>
+            <li key={`${change}-${index}`}>{localText(change)}</li>
           ))}
         </ul>
       ) : (
-        <p className="muted">실효 수치 변화가 없습니다.</p>
+        <p className="muted">{tr('실효 수치 변화가 없습니다.')}</p>
       )}
       {preview.effectChanges.length > 0 && (
-        <ul className="item-preview-list" aria-label="특수 효과 변화">
+        <ul className="item-preview-list" aria-label={tr('특수 효과 변화')}>
           {preview.effectChanges.map((effect) => (
             <li key={effect.key}>
               <strong>
                 {effect.kind === 'gained'
-                  ? '효과 획득'
+                  ? tr('효과 획득')
                   : effect.kind === 'lost'
-                    ? '효과 상실'
-                    : '효과 변경'}:
+                    ? tr('효과 상실')
+                    : tr('효과 변경')}:
               </strong>{' '}
-              {effect.label}{' '}
-              {effect.beforeValue && `${effect.beforeValue} → `}
-              {effect.afterValue ?? ''}
+              {localText(effect.label)}{' '}
+              {localText(effect.beforeValue && `${effect.beforeValue} → `)}
+              {localText(effect.afterValue ?? '')}
             </li>
           ))}
         </ul>
       )}
       {statChanges.length > 0 && (
         <details className="item-raw-details">
-          <summary>최종 능력치 상세</summary>
+          <summary>{tr('최종 능력치 상세')}</summary>
           <ul className="item-preview-list">
-            {statChanges.map((change) => <li key={change}>{change}</li>)}
+            {statChanges.map((change) => <li key={change}>{localText(change)}</li>)}
           </ul>
         </details>
       )}
@@ -235,25 +236,25 @@ export function ItemPresentation({
   return (
     <div className="item-presentation" data-item-id={item.id}>
       <div className="item-presentation-badges">
-        <span className="kind-badge">{ITEM_KIND_LABELS[item.kind]}</span>
+        <span className="kind-badge">{localText(ITEM_KIND_LABELS[item.kind])}</span>
         {isEquipment && (
-          <span className="kind-badge">{RARITY_LABELS[item.rarity ?? 'common']}</span>
+          <span className="kind-badge">{localText(RARITY_LABELS[item.rarity ?? 'common'])}</span>
         )}
       </div>
       <p className="item-presentation-summary">
-        {isEquipment && preview
+        {localText(isEquipment && preview
           ? equipmentSummary(preview, classId)
           : isEquipment
             ? item.description
-            : consumableSummary(item)}
+            : consumableSummary(item))}
       </p>
       {showDetails && isEquipment && preview && (
         <EquipmentPreviewDetails preview={preview} />
       )}
       {showDetails && (
         <details className="item-raw-details">
-          <summary>{isEquipment ? '상세 속성' : '아이템 효과'}</summary>
-          <p>{item.description}</p>
+          <summary>{isEquipment ? tr('상세 속성') : tr('아이템 효과')}</summary>
+          <p>{localText(item.description)}</p>
         </details>
       )}
     </div>

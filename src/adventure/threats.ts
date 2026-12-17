@@ -1,3 +1,4 @@
+import { label as localText, tr } from '../i18n/presentation.ts';
 import { bodyRadius } from '../application/motion.ts';
 import { volley } from '../application/volley.ts';
 import { inBlast } from '../application/direct.ts';
@@ -5,10 +6,10 @@ import type { View } from './crypt.ts';
 import { chebyshevDistance, type Coord } from '../engine/types.ts';
 
 export const traits = {
-  berserk: { label: '▲ 광폭', tint: 0xff5033 },
-  regenerating: { label: '✚ 재생', tint: 0x72ff9b },
-  venomous: { label: '● 맹독', tint: 0xdf65ff },
-  warded: { label: '◇ 수호', tint: 0x62d9ff },
+  berserk: { label: tr('▲ 광폭'), tint: 0xff5033 },
+  regenerating: { label: tr('✚ 재생'), tint: 0x72ff9b },
+  venomous: { label: tr('● 맹독'), tint: 0xdf65ff },
+  warded: { label: tr('◇ 수호'), tint: 0x62d9ff },
 };
 
 export function threatened(view: View, tile: Coord) {
@@ -48,17 +49,17 @@ export function warning(view: View, now: number, facing: number) {
     const danger = view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, view.position, view.ground) : chebyshevDistance(origin, t.targetPos) <= t.radius;
     const arrow = relativeArrow(origin, t.targetPos, facing);
     const ms = t.earliestImpactAt === null ? Infinity : Math.max(0, t.earliestImpactAt - now);
-    const time = Number.isFinite(ms) ? `최단 ${(Math.ceil(ms / 100) / 10).toFixed(1)}초` : '대기';
-    return { danger, ms, brief: `${t.label} ${time}`, text: `${danger ? '⚠ 위험' : arrow} · ${t.label} · ${time}` };
+    const time = Number.isFinite(ms) ? tr('최단 {0}초', (Math.ceil(ms / 100) / 10).toFixed(1)) : tr('대기');
+    return { danger, ms, brief: `${localText(t.label)} ${time}`, text: `${danger ? tr('⚠ 위험') : arrow} · ${localText(t.label)} · ${time}` };
   });
   const direct = view.visibleEnemies.flatMap(enemy => {
     const attack = enemy.warning;
     if (!attack) return [];
     const ms = Math.max(0, attack.impactAt - now);
     const direction = relativeArrow(view.position, enemy.pos, facing);
-    const label = attack.strike === 'sweep' ? '팔 휩쓸기 · 뒤로' : enemy.rank ? attack.ranged ? '사격 · 옆으로' : '내려찍기 · 뒤로' : attack.ranged ? '사격' : '근접';
-    const time = `${(Math.ceil(ms / 100) / 10).toFixed(1)}초`;
-    const text = `${attack.danger ? '⚠ 위험' : '범위 밖'} ${direction} ${enemy.name} · ${label} ${time}`;
+    const label = attack.strike === 'sweep' ? tr('팔 휩쓸기 · 뒤로') : enemy.rank ? attack.ranged ? tr('사격 · 옆으로') : tr('내려찍기 · 뒤로') : attack.ranged ? tr('사격') : tr('근접');
+    const time = tr('{0}초', (Math.ceil(ms / 100) / 10).toFixed(1));
+    const text = `${attack.danger ? tr('⚠ 위험') : tr('범위 밖')} ${direction} ${localText(enemy.name)} · ${label} ${time}`;
     const brief = `${direction} ${label} ${time}`;
     return [{ ms, danger: attack.danger, text, brief }];
   });
@@ -67,7 +68,7 @@ export function warning(view: View, now: number, facing: number) {
     const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
     if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
     const ms = Math.max(0, (along - bodyRadius - volley.radius) / volley.speed);
-    const brief = relativeArrow(view.position, bolt.pos, facing) + ' 날아오는 화살 · 옆으로';
+    const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + tr('날아오는 화살 · 옆으로');
     return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
   });
   const ordered = [...entries, ...direct, ...incoming].sort((a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);
@@ -76,11 +77,11 @@ export function warning(view: View, now: number, facing: number) {
   if (view.rules >= 26 && ordered[2]?.danger && view.visibleEnemies.some(e => e.rank)) {
     const extra = ordered.slice(3).filter(e => e.danger).length;
     const alarms = ordered.slice(0, 3).map(e => e.brief).join(' / ');
-    return '⚠ 위험 ' + alarms + (extra ? ' · 추가 위험 ' + extra + '건' : '');
+    return tr('⚠ 위험') + ' ' + alarms + (extra ? ' ' + tr('· 추가 위험 {0}건', extra) : '');
   }
   if (first && ordered[1] && (incoming.length || view.visibleEnemies.some(e => e.rank))) {
     return [first, ordered[1]].map(e => e.text).join('　/　');
   }
   const count = ordered.filter(entry => entry.danger).length;
-  return first && count > 1 ? `${first.text} · 추가 위험 ${count - 1}건` : first?.text;
+  return first && count > 1 ? tr('{0} · 추가 위험 {1}건', first.text, count - 1) : first?.text;
 }

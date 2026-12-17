@@ -1,4 +1,4 @@
-import { selectionEnabled, selectLanguage, type Language } from '../i18n/language.ts';
+import { selectLanguage, type Language } from '../i18n/language.ts';
 import { heroes as heroCopy, scenarios, fields, localized } from '../i18n/launch.ts';
 import { count, message } from '../i18n/messages.ts';
 import { practices, practiceStage } from '../content/stroll.ts';
@@ -26,7 +26,7 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
   const chosen = heroes.find(cls => cls.id === hero) ?? heroes[0];
   return <main className="start">
     <form method="get">
-      {selectionEnabled && <label className="language">
+      <label className="language">
         {language === 'ko' ? '언어' : 'Language'}
         <select name="lang" value={language} onChange={event => {
           const next = event.target.value === 'en' ? 'en' : 'ko';
@@ -36,7 +36,7 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
           <option lang="ko" value="ko">한국어</option>
           <option lang="en" value="en">English</option>
         </select>
-      </label>}
+      </label>
       <header><span>G U L M A S I L</span><h1>{t('굴마실')}</h1><p>{t('한 번의 탐험, 하나의 목숨')}</p></header>
       {invalid && <p role="alert">{t('지원하지 않는 시작 설정입니다. 모드와 시나리오를 다시 선택하세요.')}</p>}
       <fieldset>

@@ -1,3 +1,4 @@
+import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import type { PlayerObservation } from '../application/session.ts';
 import {
   chebyshevDistance,
@@ -5,6 +6,16 @@ import {
   type Coord,
   type GameEvent,
 } from '../engine/index.ts';
+
+const effectNames = new Map([
+  ['stunned', 'Stun'], ['poisoned', 'Poison'], ['burning', 'Burn'], ['shielded', 'Fortified'],
+  ['fire_trap', 'Fire trap'], ['poison_cloud', 'Poison cloud'], ['spike_trap', 'Spike trap'],
+]);
+
+/** The event log keeps stable effect IDs. Resolve them only for the English description. */
+function effectName(id: string) {
+  return inEnglish ? effectNames.get(id) ?? id : id;
+}
 
 export type LogTone = 'normal' | 'danger' | 'reward' | 'system';
 
@@ -18,14 +29,14 @@ export interface LogMessage {
 export const MAX_LOG_MESSAGES = 300;
 
 /**
- * 플레이어와 다른 좌표 사이의 8방위 한국어 방향을 반환한다.
+ * 플레이어와 다른 좌표 사이의 8방위 방향을 반환한다.
  */
 export function formatDirectionKo(from: Coord, to: Coord): string {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  if (dx === 0 && dy === 0) return '발밑';
-  const ns = dy < 0 ? '북' : dy > 0 ? '남' : '';
-  const ew = dx > 0 ? '동' : dx < 0 ? '서' : '';
+  if (dx === 0 && dy === 0) return tr('발밑');
+  const ns = dy < 0 ? tr('북') : dy > 0 ? tr('남') : '';
+  const ew = dx > 0 ? tr('동') : dx < 0 ? tr('서') : '';
   return `${ns}${ew}`;
 }
 
@@ -43,14 +54,14 @@ export function formatPlayerEvent(
     case 'run_started':
       return {
         tone: 'system',
-        text: `던전 탐색을 시작했습니다 (시드: ${event.seed}).`,
+        text: tr('던전 탐색을 시작했습니다 (시드: {0}).', event.seed),
       };
     case 'waited':
-      return { tone: 'normal', text: '한 턴 대기하며 주변을 살핍니다.' };
+      return { tone: 'normal', text: tr('한 턴 대기하며 주변을 살핍니다.') };
     case 'rested':
       return {
         tone: 'reward',
-        text: `휴식하여 체력을 ${event.healed} 회복했습니다.`,
+        text: tr('휴식하여 체력을 {0} 회복했습니다.', event.healed),
       };
     case 'attacked': {
       const involvesPlayer =
@@ -64,7 +75,7 @@ export function formatPlayerEvent(
       }
       return {
         tone: event.targetId === 'player' ? 'danger' : 'normal',
-        text: `${event.attackerName}이(가) ${event.targetName}에게 ${event.isRanged ? '원거리 ' : ''}${event.damage} 피해 (남은 HP ${event.targetHpAfter}).`,
+        text: tr('{0}이(가) {1}에게 {2}{3} 피해 (남은 HP {4}).', event.attackerName, event.targetName, event.isRanged ? tr('원거리') + ' ' : '', event.damage, event.targetHpAfter),
       };
     }
     case 'skill_used':
@@ -74,16 +85,16 @@ export function formatPlayerEvent(
       ) {
         return null;
       }
-      return { tone: 'normal', text: `${event.skillName} 스킬을 사용했습니다!` };
+      return { tone: 'normal', text: tr('{0} 스킬을 사용했습니다!', event.skillName) };
     case 'skill_learned':
       return {
         tone: 'reward',
-        text: `레벨 ${event.level} 스킬 [${event.skillName}]을(를) 학습했습니다!`,
+        text: tr('레벨 {0} 스킬 [{1}]을(를) 학습했습니다!', event.level, event.skillName),
       };
     case 'skill_equipped':
       return {
         tone: 'system',
-        text: `[${event.skillName}]을(를) 슬롯 ${event.slotIndex + 1}에 장착했습니다.`,
+        text: tr('[{0}]을(를) 슬롯 {1}에 장착했습니다.', event.skillName, event.slotIndex + 1),
       };
     case 'knocked_back':
       if (
@@ -94,7 +105,7 @@ export function formatPlayerEvent(
       }
       return {
         tone: 'normal',
-        text: `${event.targetName}이(가) 밀려났습니다!`,
+        text: tr('{0}이(가) 밀려났습니다!', event.targetName),
       };
     case 'status_applied':
       if (
@@ -105,7 +116,7 @@ export function formatPlayerEvent(
       }
       return {
         tone: event.targetId === 'player' ? 'danger' : 'normal',
-        text: `${event.targetName}에게 [${event.statusId}] 적용 (${event.duration}턴).`,
+        text: tr('{0}에게 [{1}] 적용 ({2}턴).', event.targetName, effectName(event.statusId), event.duration),
       };
     case 'status_ticked':
       if (
@@ -116,7 +127,7 @@ export function formatPlayerEvent(
       }
       return {
         tone: event.targetId === 'player' ? 'danger' : 'normal',
-        text: `${event.targetName}이(가) [${event.statusId}]로 ${event.damage} 피해.`,
+        text: tr('{0}이(가) [{1}]로 {2} 피해.', event.targetName, effectName(event.statusId), event.damage),
       };
     case 'status_expired':
       if (
@@ -127,7 +138,7 @@ export function formatPlayerEvent(
       }
       return {
         tone: 'normal',
-        text: `[${event.statusId}] 상태가 해제되었습니다.`,
+        text: tr('[{0}] 상태가 해제되었습니다.', effectName(event.statusId)),
       };
     case 'actor_stunned':
       if (
@@ -138,7 +149,7 @@ export function formatPlayerEvent(
       }
       return {
         tone: event.actorId === 'player' ? 'danger' : 'normal',
-        text: `${event.actorName}은(는) 기절해 행동할 수 없습니다!`,
+        text: tr('{0}은(는) 기절해 행동할 수 없습니다!', event.actorName),
       };
     case 'terrain_triggered':
       if (
@@ -149,7 +160,7 @@ export function formatPlayerEvent(
       }
       return {
         tone: 'danger',
-        text: `${event.actorName}이(가) 위험 지형(${event.terrain})에서 ${event.damage} 피해!`,
+        text: tr('{0}이(가) 위험 지형({1})에서 {2} 피해!', event.actorName, effectName(event.terrain), event.damage),
       };
     case 'actor_died':
       if (
@@ -160,78 +171,78 @@ export function formatPlayerEvent(
       }
       return {
         tone: event.actorId === 'player' ? 'danger' : 'reward',
-        text: `${event.actorName}이(가) 쓰러졌습니다!`,
+        text: tr('{0}이(가) 쓰러졌습니다!', event.actorName),
       };
     case 'xp_gained':
       return {
         tone: 'reward',
-        text: `경험치 +${event.amount} 획득 (누적 ${event.totalXp}).`,
+        text: tr('경험치 +{0} 획득 (누적 {1}).', event.amount, event.totalXp),
       };
     case 'leveled_up': {
       const statParts: string[] = [];
-      if (event.statGains?.str) statParts.push(`힘 +${event.statGains.str}`);
-      if (event.statGains?.dex) statParts.push(`민첩 +${event.statGains.dex}`);
-      if (event.statGains?.int) statParts.push(`지능 +${event.statGains.int}`);
-      if (event.attackBonus > 0) statParts.push(`공격 +${event.attackBonus}`);
+      if (event.statGains?.str) statParts.push(tr('힘 +{0}', event.statGains.str));
+      if (event.statGains?.dex) statParts.push(tr('민첩 +{0}', event.statGains.dex));
+      if (event.statGains?.int) statParts.push(tr('지능 +{0}', event.statGains.int));
+      if (event.attackBonus > 0) statParts.push(tr('공격 +{0}', event.attackBonus));
       const detail = [
-        `최대 HP +${event.maxHpBonus}`,
+        tr('최대 HP +{0}', event.maxHpBonus),
         ...statParts,
-        '자원 완전 회복',
+        tr('자원 완전 회복'),
       ].join(', ');
       return {
         tone: 'reward',
-        text: `레벨 업! Lv.${event.newLevel} (${detail}).`,
+        text: tr('레벨 업! Lv.{0} ({1}).', event.newLevel, detail),
       };
     }
     case 'floor_changed':
       return {
         tone: 'system',
-        text: `지하 ${event.fromFloor}층 → 지하 ${event.toFloor}층으로 이동했습니다.`,
+        text: tr('지하 {0}층 → 지하 {1}층으로 이동했습니다.', event.fromFloor, event.toFloor),
       };
     case 'item_picked_up':
-      return { tone: 'reward', text: `${event.itemName}을(를) 주웠습니다.` };
+      return { tone: 'reward', text: tr('{0}을(를) 주웠습니다.', event.itemName) };
     case 'item_used':
       return {
         tone: 'reward',
-        text: `${event.itemName} 사용 (HP +${event.healed}).`,
+        text: tr('{0} 사용 (HP +{1}).', event.itemName, event.healed),
       };
     case 'item_equipped':
-      return { tone: 'normal', text: `${event.itemName}을(를) 장착했습니다.` };
+      return { tone: 'normal', text: tr('{0}을(를) 장착했습니다.', event.itemName) };
     case 'item_dropped':
       return {
         tone: 'normal',
-        text: `${event.itemName}을(를) 바닥에 내려놓았습니다.`,
+        text: tr('{0}을(를) 바닥에 내려놓았습니다.', event.itemName),
       };
     case 'relic_collected':
       return {
         tone: 'reward',
-        text: `목표 유물 [${event.relicName}] 회수! 탈출 계단으로 향하세요.`,
+        text: tr('목표 유물 [{0}] 회수! 탈출 계단으로 향하세요.', event.relicName),
       };
     case 'encounter_resolved':
       return {
         tone: 'system',
-        text: `[${event.encounterName}] ${event.choiceLabel}`,
+        text: `[${localText(event.encounterName)}] ${localText(event.choiceLabel)}`,
       };
     case 'victory_escaped':
       return {
         tone: 'reward',
-        text: `승리! ${event.turn}턴 만에 던전을 돌파하고 생환했습니다.`,
+        text: tr('승리! {0}턴 만에 던전을 돌파하고 생환했습니다.', event.turn),
       };
     case 'defeat_slain':
       return {
         tone: 'danger',
-        text: `패배... ${event.turn}턴 만에 쓰러졌습니다.`,
+        text: tr('패배... {0}턴 만에 쓰러졌습니다.', event.turn),
       };
     case 'run_abandoned':
       return {
         tone: 'system',
-        text: `탐험을 포기했습니다 (턴 ${event.turn}).`,
+        text: tr('탐험을 포기했습니다 (턴 {0}).', event.turn),
       };
     case 'telegraph_started':
       if (!visibleActorIds.has(event.actorId)) return null;
       return {
         tone: 'danger',
-        text: `경고! ${event.actorName}이(가) (${event.targetPos.x}, ${event.targetPos.y})에 [${event.label}]을(를) 예고했습니다!`,
+        text: tr('경고! {0}이(가) ({1}, {2})에 [{3}]을(를) 예고했습니다!', event.actorName, event.targetPos.x, event.targetPos.y, event.label),
       };
     case 'telegraph_executed':
       if (!visibleActorIds.has(event.actorId)) return null;
@@ -239,54 +250,54 @@ export function formatPlayerEvent(
         tone: event.damage > 0 ? 'danger' : 'normal',
         text:
           event.damage > 0
-            ? `${event.actorName}의 예고 공격이 명중해 ${event.damage} 피해!`
-            : `${event.actorName}의 예고 공격을 회피했습니다.`,
+            ? tr('{0}의 예고 공격이 명중해 {1} 피해!', event.actorName, event.damage)
+            : tr('{0}의 예고 공격을 회피했습니다.', event.actorName),
       };
     case 'boss_phase_changed':
       if (!visibleActorIds.has(event.bossId)) return null;
       return {
         tone: 'danger',
-        text: `${event.bossName}이(가) 2페이즈에 돌입했습니다!`,
+        text: tr('{0}이(가) 2페이즈에 돌입했습니다!', event.bossName),
       };
     case 'boss_reward_offered':
       return {
         tone: 'reward',
-        text: `보스 [${event.bossName}] 처치 보상 선택지가 열렸습니다!`,
+        text: tr('보스 [{0}] 처치 보상 선택지가 열렸습니다!', event.bossName),
       };
     case 'boss_reward_claimed':
       return {
         tone: 'reward',
-        text: `고유 보상 [${event.itemName}]을(를) 획득했습니다!`,
+        text: tr('고유 보상 [{0}]을(를) 획득했습니다!', event.itemName),
       };
     case 'boss_reward_converted':
       return {
         tone: 'reward',
-        text: `보상 대신 재련 조각 ${event.amount}개를 받았습니다 (보유: ${event.totalShards}개).`,
+        text: tr('보상 대신 재련 조각 {0}개를 받았습니다 (보유: {1}개).', event.amount, event.totalShards),
       };
     case 'item_salvaged':
       return {
         tone: 'reward',
-        text: `[${event.itemName}]을(를) 분해해 재련 조각 ${event.amount}개를 얻었습니다 (보유: ${event.totalShards}개).`,
+        text: tr('[{0}]을(를) 분해해 재련 조각 {1}개를 얻었습니다 (보유: {2}개).', event.itemName, event.amount, event.totalShards),
       };
     case 'forge_item_crafted':
       return {
         tone: 'reward',
-        text: `[${event.itemName}]을(를) ${event.cost}조각에 제작했습니다 (남은 제작 ${event.remainingUses}회).`,
+        text: tr('[{0}]을(를) {1}조각에 제작했습니다 (남은 제작 {2}회).', event.itemName, event.cost, event.remainingUses),
       };
     case 'gold_gained':
       return {
         tone: 'reward',
-        text: `${event.amount}G를 획득했습니다 (보유: ${event.totalGold}G).`,
+        text: tr('{0}G를 획득했습니다 (보유: {1}G).', event.amount, event.totalGold),
       };
     case 'item_bought':
       return {
         tone: 'system',
-        text: `[${event.itemName}]을(를) ${event.price}G에 구매했습니다.`,
+        text: tr('[{0}]을(를) {1}G에 구매했습니다.', event.itemName, event.price),
       };
     case 'item_sold':
       return {
         tone: 'reward',
-        text: `[${event.itemName}]을(를) ${event.price}G에 판매했습니다.`,
+        text: tr('[{0}]을(를) {1}G에 판매했습니다.', event.itemName, event.price),
       };
   }
 }
@@ -318,7 +329,7 @@ export function formatTurnEventsForLog(
     const entries: Array<{ readonly tone: LogTone; readonly text: string }> = [
       {
         tone: kills > 0 ? 'reward' : 'normal',
-        text: `${playerSkill.skillName}: ${playerAttacks.length}명 적중${kills > 0 ? `, ${kills}명 처치` : ''}!`,
+        text: tr('{0}: {1}명 적중{2}!', playerSkill.skillName, playerAttacks.length, kills > 0 ? tr(', {0}명 처치', kills) : ''),
       },
     ];
     for (const ev of events) {
@@ -363,13 +374,13 @@ export function deriveDiscoveryMessages(
     if (knownEntityKeys.has(key)) {
       messages.push({
         tone: 'danger',
-        text: `${enemy.name}이(가) 다시 시야에 나타났습니다 (${dir} ${dist}칸).`,
+        text: tr('{0}이(가) 다시 시야에 나타났습니다 ({1} {2}칸).', enemy.name, dir, dist),
       });
     } else {
       knownEntityKeys.add(key);
       messages.push({
         tone: 'danger',
-        text: `${enemy.name}을(를) 발견했습니다 (${dir} ${dist}칸)!`,
+        text: tr('{0}을(를) 발견했습니다 ({1} {2}칸)!', enemy.name, dir, dist),
       });
     }
   }
@@ -385,7 +396,7 @@ export function deriveDiscoveryMessages(
       const dir = formatDirectionKo(after.player.pos, after.visibleRelicPos);
       messages.push({
         tone: 'reward',
-        text: `목표 유물 [${after.relicName}] 발견 (${dir} ${dist}칸)!`,
+        text: tr('목표 유물 [{0}] 발견 ({1} {2}칸)!', after.relicName, dir, dist),
       });
     }
   }
@@ -399,7 +410,7 @@ export function deriveDiscoveryMessages(
       const dir = formatDirectionKo(after.player.pos, g.pos);
       messages.push({
         tone: 'normal',
-        text: `바닥에서 ${g.item.name} 발견 (${dir} ${dist}칸).`,
+        text: tr('바닥에서 {0} 발견 ({1} {2}칸).', g.item.name, dir, dist),
       });
     }
   }
@@ -413,7 +424,7 @@ export function deriveDiscoveryMessages(
       const dir = formatDirectionKo(after.player.pos, enc.pos);
       messages.push({
         tone: 'system',
-        text: `조우 [${enc.name}] 발견 (${dir} ${dist}칸).`,
+        text: tr('조우 [{0}] 발견 ({1} {2}칸).', enc.name, dir, dist),
       });
     }
   }
@@ -437,10 +448,10 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
   for (const enemy of sortedEnemies.slice(0, 2)) {
     const dist = chebyshevDistance(p, enemy.pos);
     const dir = formatDirectionKo(p, enemy.pos);
-    entries.push(`${enemy.name}(${dir} ${dist}칸)`);
+    entries.push(tr('{0}({1} {2}칸)', enemy.name, dir, dist));
   }
   if (sortedEnemies.length > 2) {
-    entries.push(`적 +${sortedEnemies.length - 2}명`);
+    entries.push(tr('적 +{0}명', sortedEnemies.length - 2));
   }
 
   // 2. 현재 시야 내 유물 / 조우
@@ -452,8 +463,8 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
     const dir = formatDirectionKo(p, obs.visibleRelicPos);
     entries.push(
       dist === 0
-        ? `유물 ${obs.relicName}(발밑)`
-        : `유물 ${obs.relicName}(${dir} ${dist}칸)`,
+        ? tr('유물 {0}(발밑)', obs.relicName)
+        : tr('유물 {0}({1} {2}칸)', obs.relicName, dir, dist),
     );
   }
 
@@ -462,7 +473,7 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
     const dist = chebyshevDistance(p, enc.pos);
     const dir = formatDirectionKo(p, enc.pos);
     entries.push(
-      dist === 0 ? `조우:${enc.name}(발밑)` : `조우:${enc.name}(${dir} ${dist}칸)`,
+      dist === 0 ? tr('조우:{0}(발밑)', enc.name) : tr('조우:{0}({1} {2}칸)', enc.name, dir, dist),
     );
   }
 
@@ -484,13 +495,13 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
         const dir = formatDirectionKo(p, { x, y });
         const name =
           tile === 'stairs_exit'
-            ? '탈출 계단'
+            ? tr('탈출 계단')
             : tile === 'stairs_down'
-              ? '아래층 계단'
-              : '위층 계단';
+              ? tr('아래층 계단')
+              : tr('위층 계단');
         stairsLabel = sameCoord(p, { x, y })
-          ? `${name}(발밑)`
-          : `${name}(${dir} ${dist}칸)`;
+          ? tr('{0}(발밑)', name)
+          : tr('{0}({1} {2}칸)', name, dir, dist);
       } else if (
         tile === 'fire_trap' ||
         tile === 'poison_cloud' ||
@@ -501,10 +512,10 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
           nearestHazard = {
             label:
               tile === 'fire_trap'
-                ? '화염 함정'
+                ? tr('화염 함정')
                 : tile === 'poison_cloud'
-                  ? '독구름'
-                  : '가시 함정',
+                  ? tr('독구름')
+                  : tr('가시 함정'),
             pos: { x, y },
           };
         }
@@ -523,11 +534,11 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
     const dir = formatDirectionKo(p, first.pos);
     const base =
       dist === 0
-        ? `${first.item.name}(발밑)`
-        : `${first.item.name}(${dir} ${dist}칸)`;
+        ? tr('{0}(발밑)', first.item.name)
+        : tr('{0}({1} {2}칸)', first.item.name, dir, dist);
     entries.push(
       visibleItems.length > 1
-        ? `${base} 외 ${visibleItems.length - 1}개`
+        ? tr('{0} 외 {1}개', base, visibleItems.length - 1)
         : base,
     );
   }
@@ -537,13 +548,13 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
     const dir = formatDirectionKo(p, nearestHazard.pos);
     entries.push(
       hazardCount > 1
-        ? `${nearestHazard.label}(${dir} ${dist}칸) 외 위험 ${hazardCount - 1}`
-        : `${nearestHazard.label}(${dir} ${dist}칸)`,
+        ? tr('{0}({1} {2}칸) 외 위험 {3}', nearestHazard.label, dir, dist, hazardCount - 1)
+        : tr('{0}({1} {2}칸)', nearestHazard.label, dir, dist),
     );
   }
 
   if (entries.length === 0) {
-    return '주변 시야: 특이 사항 없음';
+    return tr('주변 시야: 특이 사항 없음');
   }
-  return `주변 시야: ${entries.slice(0, 4).join(' · ')}${entries.length > 4 ? ` (+${entries.length - 4}, x로 확인)` : ''}`;
+  return tr('주변 시야: {0}{1}', entries.slice(0, 4).join(' · '), entries.length > 4 ? tr(' (+{0}, x로 확인)', entries.length - 4) : '');
 }

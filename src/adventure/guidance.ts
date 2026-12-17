@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import { findKnownPath, findNearestExplorationTarget } from '../application/session.ts';
 import { sameCoord, type Coord } from '../engine/types.ts';
 import type { View } from './crypt.ts';
@@ -5,8 +6,8 @@ import type { View } from './crypt.ts';
 type Portal = View['visiblePortals'][number];
 
 export function lockReason(view: View, portal: Portal) {
-  if (view.gateSealed || portal.bossLocked) return '보스 처치 필요';
-  if ((portal.requiredSealCount ?? 0) > view.collectedSeals.length) return '인장 부족';
+  if (view.gateSealed || portal.bossLocked) return tr('보스 처치 필요');
+  if ((portal.requiredSealCount ?? 0) > view.collectedSeals.length) return tr('인장 부족');
   return '';
 }
 
@@ -30,7 +31,7 @@ export function guidance(view: View, pin: string | undefined) {
   if (!view.gateSealed && (!view.currentNodeId || view.isExitNode)) {
     for (const [y, row] of view.tiles.entries()) {
       const x = row.findIndex(tile => tile === 'stairs_down' || tile === 'stairs_exit' && !needsRelic);
-      if (x >= 0) return toward({ x, y }, row[x] === 'stairs_exit' ? '탈출' : '아래층');
+      if (x >= 0) return toward({ x, y }, row[x] === 'stairs_exit' ? tr('탈출') : tr('아래층'));
     }
   }
   const open = view.visiblePortals.filter(p => !lockReason(view, p));
@@ -38,9 +39,9 @@ export function guidance(view: View, pin: string | undefined) {
   const cleared = view.routes.some(r => r.current && r.cleared);
   const portal = onward.length === 1 ? onward[0] : cleared && !onward.length && open.length === 1 ? open[0] : undefined;
   if (portal && !view.isExitNode && !view.sealPending) return toward(portal.pos, portal.label);
-  if (onward.length > 1) return { step: undefined, label: '지역 연결도에서 선택' };
+  if (onward.length > 1) return { step: undefined, label: tr('지역 연결도에서 선택') };
   const edge = findNearestExplorationTarget(obs);
-  if (edge) return toward(edge, '탐색');
+  if (edge) return toward(edge, tr('탐색'));
 }
 
 /** 같은 칸에서 시점이나 논리 시각만 변하면 경로를 다시 찾지 않는다. */
@@ -69,6 +70,6 @@ export function ledgeHint(view: View, facing: number, key: string) {
     x += dx;
     y += dy;
     if (!view.visible[y]?.[x] || view.tiles[y]?.[x] !== 'floor') return;
-    if (brassRim(view, x, y, -dx, -dy)) return '황동 턱 · ' + key.replace(/^Key/, '') + ' 점프 · 높은 턱은 길게 누르기';
+    if (brassRim(view, x, y, -dx, -dy)) return tr('황동 턱 ·') + ' ' + key.replace(/^Key/, '') + ' ' + tr('점프 · 높은 턱은 길게 누르기');
   }
 }
