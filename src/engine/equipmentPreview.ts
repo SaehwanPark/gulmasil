@@ -73,6 +73,7 @@ export interface EquipmentChangePreview {
   readonly effectChanges: readonly EquipmentEffectChange[];
 }
 
+/** 현재 장비의 발동 효과와 합산 보너스를 비교용 키와 표시값으로 정리한다. */
 function equipmentEffects(
   actor: Actor,
   content: ContentPack,
@@ -138,12 +139,13 @@ function equipmentEffects(
   return effects;
 }
 
+/** 같은 키의 수치 변경과 사라진 효과를 먼저 기록하고 새 효과를 덧붙인다. */
 function effectChanges(
   before: readonly EquipmentEffectSummary[],
   after: readonly EquipmentEffectSummary[],
 ): EquipmentEffectChange[] {
-  const beforeByKey = new Map(before.map((effect) => [effect.key, effect]));
-  const afterByKey = new Map(after.map((effect) => [effect.key, effect]));
+  const beforeByKey = new Map(before.map(/** 새로 생긴 효과를 판별할 교체 전 기준을 만든다. */ (effect) => [effect.key, effect]));
+  const afterByKey = new Map(after.map(/** 사라지거나 값이 바뀐 효과를 찾도록 교체 후 값을 묶는다. */ (effect) => [effect.key, effect]));
   const changes: EquipmentEffectChange[] = [];
 
   for (const effect of before) {
@@ -180,11 +182,12 @@ function effectChanges(
   return changes;
 }
 
+/** 현재 자원과 장비를 기준으로 능력치와 기술의 실제 범위를 함께 포착한다. */
 function snapshotEquipmentResult(
   actor: Actor,
   content: ContentPack,
 ): EquipmentPreviewSnapshot {
-  const skills = actor.skills.flatMap((skillId) => {
+  const skills = actor.skills.flatMap(/** 정의가 남은 기술만 장착 순서대로 비용·범위 비교에 포함한다. */ (skillId) => {
     const definition = content.skills.get(skillId);
     if (!definition) return [];
     const aoe = getEffectiveSkillAoe(definition.aoe, actor.equippedWeapon);

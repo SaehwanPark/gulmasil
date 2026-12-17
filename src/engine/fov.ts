@@ -2,7 +2,7 @@ import { exposed } from './elevation.ts';
 import type { Coord, DungeonMap } from './types.ts';
 import { inBounds } from './types.ts';
 
-/** 타일이 시야를 차단하는지 확인합니다. */
+/** 지도 경계 밖과 벽은 광선을 가로막는다. */
 function isOpaque(map: DungeonMap, pos: Coord): boolean {
   if (!inBounds(map, pos)) {
     return true;
@@ -41,6 +41,7 @@ export function getLineCoords(origin: Coord, target: Coord): readonly Coord[] {
   return coords;
 }
 
+/** 목표 벽 자체는 보이도록 끝 칸을 빼고 한 방향으로만 차폐를 검사한다. */
 function isRayClear(map: DungeonMap, origin: Coord, target: Coord): boolean {
   const line = getLineCoords(origin, target);
   for (let i = 0; i < line.length - 1; i += 1) {
@@ -70,7 +71,7 @@ export function computeFov(
   origin: Coord,
   radius: number,
 ): boolean[][] {
-  const visible: boolean[][] = Array.from({ length: map.height }, () =>
+  const visible: boolean[][] = Array.from({ length: map.height }, /** 각 행에 독립 배열을 할당해 발견 표시가 다른 행으로 번지지 않게 한다. */ () =>
     Array<boolean>(map.width).fill(false),
   );
 
@@ -100,9 +101,9 @@ export function mergeExplored(
   explored: readonly (readonly boolean[])[],
   visible: readonly (readonly boolean[])[],
 ): boolean[][] {
-  return explored.map((row, y) => {
+  return explored.map(/** 새로 보이는 칸이 없는 행도 원본과 배열을 공유하지 않는다. */ (row, y) => {
     const seen = visible[y];
     if (!seen?.includes(true)) return row.slice();
-    return row.map((wasExplored, x) => wasExplored || Boolean(seen[x]));
+    return row.map(/** 시야에서 사라진 칸도 탐색 기억에서 지우지 않는다. */ (wasExplored, x) => wasExplored || Boolean(seen[x]));
   });
 }

@@ -38,7 +38,10 @@ export function nextFloat(rng: RngState): { value: number; next: RngState } {
   };
 }
 
-/** [min, max] 범위(양 끝 포함)의 정수 난수와 다음 RNG 상태를 반환합니다. */
+/**
+ * 양 끝을 포함해 정수를 추첨한다. 최솟값과 최댓값이 같아도 난수는 한 번 소비한다.
+ * @throws 최댓값이 최솟값보다 작을 때.
+ */
 export function nextInt(
   rng: RngState,
   min: number,
@@ -55,7 +58,10 @@ export function nextInt(
   };
 }
 
-/** 배열에서 무작위 원소 하나를 선택합니다. */
+/**
+ * 배열 인덱스를 한 번 추첨해 원소와 다음 RNG 상태를 돌려준다.
+ * @throws 배열이 비었거나 뽑은 원소가 undefined일 때.
+ */
 export function pick<T>(
   rng: RngState,
   items: readonly T[],

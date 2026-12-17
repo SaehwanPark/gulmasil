@@ -22,12 +22,14 @@ import { chebyshevDistance, DIRECTIONS, inBounds, offsetCoord, sameCoord } from 
 
 export const DEFAULT_BOW_RANGE = 5;
 
+/** 소모품을 제외해 착용 슬롯에 넣을 수 있는 물품으로 좁힌다. */
 export function isEquipmentItemInstance(
   item: ItemInstance,
 ): item is EquipmentItemInstance {
   return item.kind === 'weapon' || item.kind === 'armor';
 }
 
+/** 기본 능력치에 현재 무기와 방어구 보정을 한 번씩 합산한다. */
 export function effectiveStats(actor: Actor): ActorStats {
   const base = actor.stats ?? { str: 0, dex: 0, int: 0 };
   return {
@@ -46,6 +48,7 @@ export function effectiveStats(actor: Actor): ActorStats {
   };
 }
 
+/** 활과 지팡이는 명시한 근접 보너스만 쓰고 다른 무기는 기존 공격 보너스도 인정한다. */
 function weaponMeleeBonus(weapon: ItemInstance | null): number {
   if (!weapon) return 0;
   if (weapon.weaponType === 'bow' || weapon.weaponType === 'staff') {
@@ -54,6 +57,7 @@ function weaponMeleeBonus(weapon: ItemInstance | null): number {
   return weapon.meleePowerBonus ?? weapon.attackBonus ?? 0;
 }
 
+/** 원거리 전용 보너스가 없는 활은 일반 공격 보너스를 대신 쓴다. */
 function weaponRangedBonus(weapon: ItemInstance | null): number {
   if (!weapon) return 0;
   if (weapon.weaponType === 'bow') {
@@ -62,6 +66,7 @@ function weaponRangedBonus(weapon: ItemInstance | null): number {
   return weapon.rangedPowerBonus ?? 0;
 }
 
+/** 주문 전용 보너스가 없는 지팡이는 일반 공격 보너스를 대신 쓴다. */
 function weaponSpellBonus(weapon: ItemInstance | null): number {
   if (!weapon) return 0;
   if (weapon.weaponType === 'staff') {
@@ -70,6 +75,7 @@ function weaponSpellBonus(weapon: ItemInstance | null): number {
   return weapon.spellPowerBonus ?? 0;
 }
 
+/** 단검은 힘·민첩 중 큰 값을 쓰며 능력치가 없는 개체는 기존 공격 공식을 유지한다. */
 export function effectiveMeleePower(actor: Actor): number {
   if (!actor.stats) {
     return actor.attack + (actor.equippedWeapon?.attackBonus ?? 0);
@@ -89,6 +95,7 @@ export function effectiveMeleePower(actor: Actor): number {
 
 export const HEAVY_ARMOR_POWER_PENALTY = 2;
 
+/** 민첩과 장비를 반영한 사격 위력에서 중갑 불이익을 빼되 0 아래로 내리지 않는다. */
 export function effectiveRangedPower(actor: Actor): number {
   const heavyPenalty =
     actor.equippedArmor?.armorWeight === 'heavy' ? HEAVY_ARMOR_POWER_PENALTY : 0;
@@ -106,6 +113,7 @@ export function effectiveRangedPower(actor: Actor): number {
   );
 }
 
+/** 지능과 장비를 반영한 주문 위력에서 중갑 불이익을 빼되 0 아래로 내리지 않는다. */
 export function effectiveSpellPower(actor: Actor): number {
   const heavyPenalty =
     actor.equippedArmor?.armorWeight === 'heavy' ? HEAVY_ARMOR_POWER_PENALTY : 0;
@@ -123,10 +131,12 @@ export function effectiveSpellPower(actor: Actor): number {
   );
 }
 
+/** 공격 방식을 구분하지 않는 호출에는 근접 위력을 제공한다. */
 export function effectiveAttack(actor: Actor): number {
   return effectiveMeleePower(actor);
 }
 
+/** 기본 상한과 유효 능력치·장비에서 최대 자원을 구한다. 현재 자원은 변경하지 않는다. */
 export function computeDerivedResourceCaps(actor: Actor): {
   readonly maxHp: number;
   readonly maxStamina: number;
@@ -185,11 +195,12 @@ export function equipEquipmentOnActor(
 /** 가방 속 장비를 장착하고 기존 장비를 가방으로 돌려보낸다. */
 export function equipFromBag(actor: Actor, item: EquipmentItemInstance): Actor {
   const previous = item.kind === 'weapon' ? actor.equippedWeapon : actor.equippedArmor;
-  const inventory = actor.inventory.filter(entry => entry.id !== item.id);
+  const inventory = actor.inventory.filter(/** 착용할 장비 개체만 가방에서 뺀다. */ entry => entry.id !== item.id);
   if (previous) inventory.push(previous);
   return { ...equipEquipmentOnActor(actor, item), inventory };
 }
 
+/** 장착한 두 슬롯과 활성 상태의 방어 보너스를 기본 방어력에 더한다. */
 export function effectiveDefense(actor: Actor, content: ContentPack): number {
   let bonus = actor.equippedArmor?.defenseBonus ?? 0;
   bonus += actor.equippedWeapon?.defenseBonus ?? 0;
@@ -202,6 +213,7 @@ export function effectiveDefense(actor: Actor, content: ContentPack): number {
   return actor.defense + bonus;
 }
 
+/** 기본 독 저항과 장비 보정을 합쳐 독 피해 감소량을 정한다. */
 export function effectivePoisonResist(actor: Actor): number {
   return (
     (actor.poisonResist ?? 0) +
@@ -210,6 +222,7 @@ export function effectivePoisonResist(actor: Actor): number {
   );
 }
 
+/** 기본 화염 저항과 장비 보정을 합쳐 불 피해 감소량을 정한다. */
 export function effectiveFireResist(actor: Actor): number {
   return (
     (actor.fireResist ?? 0) +
@@ -218,16 +231,18 @@ export function effectiveFireResist(actor: Actor): number {
   );
 }
 
+/** 명시한 공격 방식을 우선하며 누락됐으면 인접 표적과 첫 피해 효과로 추론한다. */
 export function inferSkillDelivery(skill: SkillDefinition): AttackDelivery {
   if (skill.delivery) return skill.delivery;
   if (skill.target === 'adjacent_enemy') return 'melee';
-  const dmgEffect = skill.effects.find((e) => e.type === 'damage');
+  const dmgEffect = skill.effects.find(/** 여러 효과 중 처음 주는 피해의 속성으로 주문 여부를 판단한다. */ (e) => e.type === 'damage');
   if (dmgEffect && dmgEffect.type === 'damage' && dmgEffect.damageType === 'fire') {
     return 'spell';
   }
   return 'ranged';
 }
 
+/** 공격 방식별 위력과 상태 보너스를 적용한 뒤 속성별 방어를 빼고 최소 1의 피해를 보장한다. */
 export function computeCombatDamage(options: {
   readonly attacker: Actor;
   readonly defender: Actor;
@@ -265,7 +280,7 @@ export function computeCombatDamage(options: {
   if (
     bonusVsStatusId &&
     bonusVsStatusMultiplier &&
-    defender.statuses.some((s) => s.statusId === bonusVsStatusId)
+    defender.statuses.some(/** 지정 상태가 실제 방어자에게 있어야 추가 배율을 적용한다. */ (s) => s.statusId === bonusVsStatusId)
   ) {
     raw = Math.round(raw * bonusVsStatusMultiplier);
   }
@@ -282,10 +297,12 @@ export type ShootValidationResult =
   | { readonly ok: true; readonly enemyIndex: number; readonly range: number }
   | { readonly ok: false; readonly reason: RejectionReason; readonly message: string };
 
+/** 기본 사격은 활을 장착한 경우에만 허용한다. */
 export function canPlayerShoot(player: Actor): boolean {
   return player.equippedWeapon?.weaponType === 'bow';
 }
 
+/** 활의 사거리를 칸 단위로 구하고 사격 불가 시 0을 반환한다. */
 export function getPlayerShootRange(player: Actor): number {
   if (!canPlayerShoot(player)) return 0;
   return player.equippedWeapon?.range ?? DEFAULT_BOW_RANGE;
@@ -299,11 +316,12 @@ export interface SkillAreaResult<T extends AreaActor = Actor> {
   readonly targetEnemies: readonly T[];
 }
 
+/** 원본을 보존하며 거리 순으로 정렬해 다중 표적 선택을 재현한다. */
 function sortEnemiesDeterministically<T extends AreaActor>(
   origin: Coord,
   list: readonly T[],
 ): T[] {
-  return [...list].sort((a, b) => {
+  return [...list].sort(/** 체비쇼프 거리가 같으면 행·열·개체 ID 순으로 결정한다. */ (a, b) => {
     const da = chebyshevDistance(origin, a.pos);
     const db = chebyshevDistance(origin, b.pos);
     if (da !== db) return da - db;
@@ -313,6 +331,7 @@ function sortEnemiesDeterministically<T extends AreaActor>(
   });
 }
 
+/** 폭발·부채꼴·관통 형태는 명시적으로 금지하지 않는 한 빈칸도 조준할 수 있다. */
 export function skillAllowsEmptyTile(
   skill: Pick<SkillDefinition, 'aoe'>,
 ): boolean {
@@ -353,14 +372,14 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
   readonly enemies: readonly T[];
 }): SkillAreaResult<T> {
   const { map, playerPos, skill, targetPos, enemies } = options;
-  const living = enemies.filter((e) => e.hp > 0);
+  const living = enemies.filter(/** 범위 판정 전에 사망한 적을 제외한다. */ (e) => e.hp > 0);
   const aoe = skill.aoe;
 
   if (!aoe) {
     if (skill.target === 'self' || !targetPos) {
       return { areaTiles: [playerPos], targetEnemies: [] };
     }
-    const matched = living.filter((e) => sameCoord(e.pos, targetPos));
+    const matched = living.filter(/** 범위가 없는 기술은 지정 좌표의 적만 맞힌다. */ (e) => sameCoord(e.pos, targetPos));
     return { areaTiles: [targetPos], targetEnemies: matched };
   }
 
@@ -376,8 +395,8 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
         areaTiles.push(pos);
       }
     }
-    const matched = living.filter((e) =>
-      areaTiles.some((t) => sameCoord(t, e.pos)),
+    const matched = living.filter(/** 자신 주변 효과에 들어온 적을 선별한다. */ (e) =>
+      areaTiles.some(/** 시전자 주변 칸과 적의 현재 위치가 일치하는지 확인한다. */ (t) => sameCoord(t, e.pos)),
     );
     return {
       areaTiles,
@@ -386,7 +405,7 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
   }
 
   if (aoe.shape === 'visible_multi') {
-    const inRange = living.filter((e) => {
+    const inRange = living.filter(/** 다중 표적을 고를 때 자기 칸과 사거리 밖을 제외하고 필요 시 시선을 검사한다. */ (e) => {
       const dist = chebyshevDistance(playerPos, e.pos);
       if (dist === 0 || dist > skill.range) return false;
       if (skill.requiresLos && !hasLineOfSight(map, playerPos, e.pos)) return false;
@@ -397,7 +416,7 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
       aoe.maxTargets,
     );
     return {
-      areaTiles: sorted.map((e) => e.pos),
+      areaTiles: sorted.map(/** 선택된 적의 칸만 다중 공격 범위로 알린다. */ (e) => e.pos),
       targetEnemies: sorted,
     };
   }
@@ -407,7 +426,7 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
   }
 
   if (aoe.shape === 'cleave') {
-    const dirIdx = DIRECTIONS.findIndex((d) =>
+    const dirIdx = DIRECTIONS.findIndex(/** 인접 조준 칸으로부터 휘두를 방향의 기준 인덱스를 찾는다. */ (d) =>
       sameCoord(offsetCoord(playerPos, d), targetPos),
     );
     if (dirIdx === -1) {
@@ -424,8 +443,8 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
         areaTiles.push(pos);
       }
     }
-    const matched = living.filter((e) =>
-      areaTiles.some((t) => sameCoord(t, e.pos)),
+    const matched = living.filter(/** 휘두르는 방향에 포함된 적을 추린다. */ (e) =>
+      areaTiles.some(/** 휘두름이 덮는 칸 중 표적 위치를 찾는다. */ (t) => sameCoord(t, e.pos)),
     );
     return {
       areaTiles,
@@ -442,8 +461,8 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
       if (chebyshevDistance(playerPos, pos) > skill.range) break;
       areaTiles.push(pos);
     }
-    const matched = living.filter((e) =>
-      areaTiles.some((t) => sameCoord(t, e.pos)),
+    const matched = living.filter(/** 관통 경로와 겹치는 적을 가려낸다. */ (e) =>
+      areaTiles.some(/** 해당 적의 칸을 관통선이 지나는지 확인한다. */ (t) => sameCoord(t, e.pos)),
     );
     const sorted = sortEnemiesDeterministically(playerPos, matched);
     return {
@@ -464,8 +483,8 @@ export function resolveSkillAreaAndTargets<T extends AreaActor>(options: {
       areaTiles.push(pos);
     }
   }
-  const matched = living.filter((e) =>
-    areaTiles.some((t) => sameCoord(t, e.pos)),
+  const matched = living.filter(/** 폭발 지점 주위에서 피해를 받을 적을 찾는다. */ (e) =>
+    areaTiles.some(/** 폭발 범위에 표적 칸이 실제 포함되는지 확인한다. */ (t) => sameCoord(t, e.pos)),
   );
   return {
     areaTiles,
@@ -516,6 +535,7 @@ export function validateShootTarget(
   for (let i = 0; i < line.length - 1; i += 1) {
     const stepPos = line[i]!;
     const blocker = floor.enemies.find(
+      /** 목표 전에 사선을 가로막는 살아 있는 적을 찾는다. */
       (e) => e.hp > 0 && sameCoord(e.pos, stepPos),
     );
     if (blocker) {
@@ -527,6 +547,7 @@ export function validateShootTarget(
     }
   }
   const enemyIndex = floor.enemies.findIndex(
+    /** 목표 칸에서 사격 판정을 이어갈 적의 배열 위치를 구한다. */
     (e) => e.hp > 0 && sameCoord(e.pos, target),
   );
   if (enemyIndex === -1) {
@@ -539,6 +560,7 @@ export function validateShootTarget(
   return { ok: true, enemyIndex, range };
 }
 
+/** 처치 시 양쪽 장비의 체력·마나 회복을 합쳐 각 상한까지만 채운다. */
 export function applyEquipmentOnKill(actor: Actor): Actor {
   const healHp =
     (actor.equippedWeapon?.onKillHealHp ?? 0) +
@@ -554,6 +576,7 @@ export function applyEquipmentOnKill(actor: Actor): Actor {
   };
 }
 
+/** 명시한 등급이 없으면 보스 표시와 정예 특성 순으로 추론한다. */
 export function getActorTier(actor: Actor): ActorTier {
   if (actor.tier) return actor.tier;
   if (actor.isBoss) return 'boss';
@@ -561,13 +584,15 @@ export function getActorTier(actor: Actor): ActorTier {
   return 'minion';
 }
 
+/** 현재 상태 중 행동을 막는 효과가 하나라도 있는지 확인한다. */
 export function isActorStunned(actor: Actor, content: ContentPack): boolean {
-  return actor.statuses.some((st) => {
+  return actor.statuses.some(/** 알 수 없는 상태 정의는 행동을 막지 않는다. */ (st) => {
     const def = content.statuses.get(st.statusId);
     return Boolean(def?.preventsAction);
   });
 }
 
+/** 같은 상태는 남은 턴을 줄이지 않고 갱신하며 적용 이벤트를 추가한다. */
 export function applyStatusToActor(
   actor: Actor,
   statusId: string,
@@ -575,10 +600,10 @@ export function applyStatusToActor(
   events: GameEvent[],
   source?: StatusSource,
 ): Actor {
-  const existing = actor.statuses.find((s) => s.statusId === statusId);
+  const existing = actor.statuses.find(/** 이미 걸린 상태인지 ID로 찾아 중복 부여를 피한다. */ (s) => s.statusId === statusId);
   let nextStatuses: ActiveStatus[];
   if (existing) {
-    nextStatuses = actor.statuses.map((s) =>
+    nextStatuses = actor.statuses.map(/** 지속 시간이 같거나 더 긴 효과가 출처를 제공하면 새 출처를 기록한다. */ (s) =>
       s.statusId === statusId
         ? {
             statusId,
@@ -611,6 +636,7 @@ export interface ActorTickOutcome {
   readonly lethalCause?: DeathCause | undefined;
 }
 
+/** 지정한 상태만 한 틱 진행하며 피해와 만료를 기록하고 처음 치명상을 준 출처를 보존한다. */
 export function tickActorStatusesDetailed(
   actor: Actor,
   content: ContentPack,
@@ -675,6 +701,7 @@ export function tickActorStatusesDetailed(
   return { actor: { ...actor, hp, statuses: remaining }, lethalCause };
 }
 
+/** 모든 활성 상태의 피해·만료 이벤트를 추가하고 갱신된 개체만 반환한다. */
 export function tickActorStatuses(
   actor: Actor,
   content: ContentPack,
@@ -702,10 +729,12 @@ export function regenerateTurnResources(actor: Actor): Actor {
   };
 }
 
+/** 모든 기술의 대기 시간을 한 턴 줄이고 턴 자원을 회복한다. */
 export function tickCooldownsAndResources(actor: Actor): Actor {
   return regenerateTurnResources(tickSelectedCooldowns(actor, new Set(Object.keys(actor.cooldowns))));
 }
 
+/** 살아 있는 개체에 지형 효과를 적용하고 이벤트와 직접적인 사망 원인을 구분한다. */
 export function applyTerrainEffectDetailed(
   actor: Actor,
   tile: TileKind,
@@ -753,6 +782,7 @@ export function applyTerrainEffectDetailed(
   return { actor };
 }
 
+/** 지형 이벤트를 누적하되 별도 사망 원인이 필요 없는 호출에 결과 개체만 돌려준다. */
 export function applyTerrainEffect(
   actor: Actor,
   tile: TileKind,
@@ -761,6 +791,7 @@ export function applyTerrainEffect(
   return applyTerrainEffectDetailed(actor, tile, events).actor;
 }
 
+/** 공격 원점에서 멀어지도록 칸 단위로 밀고 막히기 전 착지한 칸의 지형 효과만 적용한다. */
 export function resolveKnockback(
   originPos: Coord,
   target: Actor,
@@ -780,7 +811,7 @@ export function resolveKnockback(
     if (!inBounds(floor.map, nextPos)) break;
     const tile = floor.map.tiles[nextPos.y]?.[nextPos.x];
     if (!tile || tile === 'wall') break;
-    if (blockedPositions.some((p) => sameCoord(p, nextPos))) break;
+    if (blockedPositions.some(/** 다음 칸에 다른 개체가 있으면 그 앞에서 멈춘다. */ (p) => sameCoord(p, nextPos))) break;
     currentPos = nextPos;
   }
 

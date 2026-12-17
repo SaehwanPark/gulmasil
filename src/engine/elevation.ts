@@ -3,6 +3,7 @@ import type { Coord, Surface } from './types.ts';
 /** 미탐험 칸은 null이다. 높이와 기울기의 단위는 칸이다. */
 export type Ground = readonly (readonly (Surface | null)[])[];
 
+/** 칸 중심에서 dx, dy만큼 떨어진 지점의 발판 높이를 두 축의 기울기로 보간한다. 단위는 칸이다. */
 export function heightAt(surface: Surface, dx: number, dy: number) {
   return surface.level + surface.riseX * dx + surface.riseY * dy;
 }

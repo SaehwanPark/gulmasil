@@ -218,10 +218,11 @@ const FloorShopSchema = z.object({
 
 // 큰 전장의 반복되는 바닥·벽·기억을 1칸 1문자로 보존한다. 표에 없는 문자나 과도한 확장은 허용하지 않는다.
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+/** 종전의 이중 배열과 사전 압축 형식을 모두 같은 격자로 읽는다. */
 function grid<T>(schema: z.ZodType<T>) {
   return z.union([z.array(z.array(schema)), z.strictObject({
     values: z.array(schema).min(1).max(alphabet.length), rows: z.array(z.string().min(1).max(100)).min(1).max(100),
-  }).transform(({ values, rows }, ctx) => {
+  }).transform(/** 사전 색인을 행 순서로 풀고 미정의 코드가 나오면 저장 검증을 실패시킨다. */ ({ values, rows }, ctx) => {
     const result: T[][] = [];
     for (const row of rows) {
       const cells: T[] = [];
@@ -248,10 +249,10 @@ function gridKey(cell: string | boolean | Surface) {
 
 /** 정적 값만 압축한다. 사전에 없는 표면 종류가 많거나 큰 격자는 원래 배열로 쓴다. */
 function compactGrid<T extends string | boolean | Surface>(grid: readonly (readonly T[])[]) {
-  if (grid.length > 100 || grid.some(row => row.length > 100)) return grid;
+  if (grid.length > 100 || grid.some(/** 100칸을 넘는 행이 있으면 압축 형식을 쓰지 않는다. */ row => row.length > 100)) return grid;
   const values: T[] = [];
   const indices = new Map<string | number | boolean, number>();
-  const rows = grid.map(row => row.map(cell => {
+  const rows = grid.map(/** 격자의 행 경계를 유지한 채 색인 문자열로 바꾼다. */ row => row.map(/** 처음 만난 값에만 사전 번호를 부여하고 같은 값은 기존 코드를 쓴다. */ cell => {
     const key = gridKey(cell);
     let index = indices.get(key);
     if (index === undefined) {
@@ -290,7 +291,9 @@ const FloorStateSchema = z.object({
       level: z.number().finite(), ceiling: z.number().finite().nullable(),
       crossing: z.literal(true).optional(),
       riseX: z.number().min(-1).max(1), riseY: z.number().min(-1).max(1),
-    }).refine(s => s.ceiling === null || s.ceiling > s.level + (Math.abs(s.riseX) + Math.abs(s.riseY)) / 2)).optional(),
+    }).refine(
+      /** 천장이 있는 칸은 경사면의 가장 높은 모서리보다 높아야 한다. */
+      s => s.ceiling === null || s.ceiling > s.level + (Math.abs(s.riseX) + Math.abs(s.riseY)) / 2)).optional(),
     startPos: CoordSchema,
     stairsUpPos: CoordSchema.optional(),
     stairsDownPos: CoordSchema.optional(),
@@ -355,25 +358,26 @@ export type LoadSaveResult =
   | { readonly ok: true; readonly state: GameState }
   | { readonly ok: false; readonly message: string };
 
-/** 게임 상태를 JSON 문자열로 직렬화합니다. */
+/** 기본은 원래 격자를 유지한 JSON이다. compact를 켜면 지도·탐색·시야 격자에 사전 압축을 시도한다. */
 export function serializeSave(state: GameState, compact = false): string {
   if (!compact) return JSON.stringify(state);
-  const floors = state.floors.map(f => ({ ...f, explored: compactGrid(f.explored),
+  const floors = state.floors.map(/** 층별 탐색 기록과 지도 격자를 저장용으로 복사·압축한다. */ f => ({ ...f, explored: compactGrid(f.explored),
     map: { ...f.map, tiles: compactGrid(f.map.tiles), ground: f.map.ground && compactGrid(f.map.ground) },
   }));
   return JSON.stringify({ ...state, floors, visible: compactGrid(state.visible) });
 }
 
+/** 저장된 격자의 행 수와 각 행의 폭을 지도 크기와 대조한다. */
 function matchesGridDimensions(
   grid: readonly (readonly unknown[])[],
   { width, height }: { readonly width: number; readonly height: number },
 ): boolean {
-  return grid.length === height && grid.every((row) => row.length === width);
+  return grid.length === height && grid.every(/** 행 길이가 하나라도 다르면 불완전한 지도로 본다. */ (row) => row.length === width);
 }
 
 /**
- * 저장 JSON 문자열을 검증하고 복원합니다.
- * 스키마 버전 불일치나 손상된 데이터는 명시적 오류를 반환합니다.
+ * 저장 JSON의 구조와 층별 격자 크기를 검증한다. 직전 스키마는 재련을 비활성화하고 조각 0개로 옮긴다.
+ * 지원하지 않는 버전과 손상된 데이터는 실패 원인을 담은 결과로 반환한다.
  */
 export function deserializeSave(raw: string): LoadSaveResult {
   let parsedJson: unknown;
