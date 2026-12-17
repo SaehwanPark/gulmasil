@@ -14,7 +14,7 @@ import { stoneMap } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
-import { armor, wings } from './giant.ts';
+import { armor, wings, wingBody } from './giant.ts';
 import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
 import { enemyScale, eyeHeight } from '../application/projectile.ts';
@@ -497,6 +497,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       else actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         heading + (enemy.facing === undefined ? thrust * .24 : 0), recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
+      if (enemy.form && enemy.flight) {
+        wingBody(box, enemy, time, mix.level <= .35, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
+        continue;
+      }
       if (enemy.form === 'beetle' && enemy.warning) {
         actor.rotation.x = .19;
         actor.updateMatrix();

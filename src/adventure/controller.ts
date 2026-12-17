@@ -262,7 +262,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
-      if (!enemy.stature) continue;
+      if (!enemy.stature && !enemy.flight) continue;
       const prior = old.visibleEnemies.find(
         /** 같은 적의 직전 높이와 회복 상태를 비교해 착지·날갯소리를 구분한다. */
         e => e.id === enemy.id);

@@ -1,6 +1,66 @@
 version: 6
 enemies:
   # 1구역: 잊힌 납골당 (1~4층)
+  - id: sky_stone
+    name: 돌가고일
+    adventureForm: stone
+    wingCourse: mine
+    silhouette: beast
+    material: stone
+    maxHp: 13
+    attack: 5
+    defense: 0
+    fovRadius: 7
+    xpValue: 10
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
+  - id: sky_winged
+    name: 날개 가고일
+    adventureForm: winged
+    wingCourse: doors
+    silhouette: beast
+    material: stone
+    maxHp: 14
+    attack: 4
+    defense: 0
+    fovRadius: 7
+    xpValue: 10
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
+  - id: sky_wasp
+    name: 독침벌
+    adventureForm: wasp
+    wingCourse: prison
+    silhouette: beast
+    material: organic
+    maxHp: 9
+    attack: 4
+    defense: 0
+    fovRadius: 7
+    xpValue: 10
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
+  - id: sky_raven
+    name: 거대 까마귀
+    adventureForm: raven
+    wingCourse: fort
+    silhouette: beast
+    material: organic
+    maxHp: 14
+    attack: 6
+    defense: 0
+    fovRadius: 7
+    xpValue: 10
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
   - id: crypt_weaver
     name: 실거미
     adventureForm: weaver

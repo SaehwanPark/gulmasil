@@ -1,4 +1,4 @@
-import { formSchema } from '../engine/stature.ts';
+import { formSchema, wingOf } from '../engine/stature.ts';
 import { clues, clueError } from './clues.ts';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
@@ -89,6 +89,7 @@ export const MajorRewardOptionSchema = z.object({
 
 export const EnemyDefinitionSchema = z.object({
   adventureForm: formSchema.optional(),
+  wingCourse: z.enum(['mine', 'doors', 'prison', 'fort']).optional(),
   silhouette: z.enum(['guardian', 'queen', 'overlord', 'spider', 'beetle', 'cap', 'ooze', 'beast', 'spirit', 'flame', 'archer', 'mage', 'shield', 'soldier']).optional(),
   material: z.enum(['organic', 'bone', 'metal', 'stone', 'ethereal', 'slime']).optional(),
   id: z.string().min(1),
@@ -689,6 +690,11 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
 
   for (let i = 0; i < enemiesDoc.enemies.length; i += 1) {
     const enemy = enemiesDoc.enemies[i]!;
+    if (Boolean(wingOf({ form: enemy.adventureForm })) !== Boolean(enemy.wingCourse) ||
+      enemy.wingCourse && (enemy.isBoss || enemy.rangedRange || enemy.role !== 'melee' ||
+        enemiesDoc.enemies.some(other => other !== enemy && other.wingCourse === enemy.wingCourse))) {
+      throw new ContentValidationError('enemies.yaml', `enemies[${i}].wingCourse`, '비행형은 전장마다 일반 근접 적 하나만 지정합니다.');
+    }
     if (enemy.inflictStatusId && !statuses.has(enemy.inflictStatusId)) {
       throw new ContentValidationError(
         'enemies.yaml',

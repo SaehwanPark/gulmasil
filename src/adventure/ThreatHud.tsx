@@ -48,9 +48,10 @@ export function ThreatHud({ view, facing, fieldSigns, sightings }: Hud) {
     {view.visibleEnemies.map(
       /** 비행 개체의 높이와 현재 근접 공격 가능 여부를 함께 안내한다. */
       e => e.flight && <div key={'flight-' + e.id}>
-      {localText(e.stature && relativeArrow(view.position, e.pos, facing))} {localText(e.name)} · {e.lift ? e.stature ? tr('공중 ↑ 위를 보세요') : tr('공중') : tr('착지 회복')} · {view.meleeTargets.includes(e.id) ? tr('근접 가능') : tr('근접 불가')}
+      {relativeArrow(view.position, e.pos, facing)} {localText(e.name)} · {e.recovering ? tr('반격 기회') :
+        e.lift ? e.lift > 1.3 ? tr('공중 ↑ 위를 보세요') : tr('공중') : e.form ? tr('지상') : tr('착지 회복')} · {view.meleeTargets.includes(e.id) ? tr('근접 가능') : tr('근접 불가')}
     </div>)}
-    {view.visibleEnemies.map(e => e.form && e.recovering &&
+    {view.visibleEnemies.map(e => e.form && !e.flight && e.recovering &&
       <div key={'opening-' + e.id}>{relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {tr('· 반격 기회')}</div>)}
     {marked.map(/** 표식이 있는 정예 적의 이름과 특성만 표시한다. */ e => e.eliteTrait &&
       <div key={e.id}>✦ {localText(e.name)} · {localText(traits[e.eliteTrait].label)}</div>)}
