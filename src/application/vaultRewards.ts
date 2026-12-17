@@ -75,7 +75,10 @@ const stores = {
 export function prize(pack: ContentPack, hero: string, gear: Gear, id: string, course: District, rules: number): ItemInstance {
   const store = stores[rules >= 36 ? course : 'court'];
   const selection = gear === 'weapon' ? weapons[store.weapon] : armors[store.armor];
-  const [base, name, properties] = selection[primaryAttack(hero).kind];
+  const category = primaryAttack(hero).kind;
+  const [base, name, properties] = hero === 'rogue' && gear === 'weapon'
+    ? ['rusty_dagger', '돌격 단검', weapons[store.weapon].melee[2]] as const
+    : selection[hero === 'rogue' ? 'ranged' : category];
   const def = pack.items.get(base);
   if (!def || def.kind !== gear) throw new Error('전장 장비 정의 오류 ' + base);
   return { ...createBaseItemInstance(def, id), ...properties, name, rarity: 'rare',

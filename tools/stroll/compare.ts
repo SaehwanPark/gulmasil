@@ -4,7 +4,7 @@ import type { measure } from './metrics.ts';
 
 export const plan = z.strictObject({
   scenes: z.array(scenario).nonempty().max(4),
-  heroes: z.array(hero).nonempty().max(3),
+  heroes: z.array(hero).nonempty().max(hero.options.length),
   seeds: z.array(z.string().trim().min(1).max(256)).nonempty().max(12),
   policies: z.array(policy).nonempty().max(5),
 }).refine(

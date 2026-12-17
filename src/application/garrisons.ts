@@ -77,7 +77,9 @@ function supplies(floor: FloorState, course: Course, pack: ContentPack, hero: st
   const kind = primaryAttack(hero).kind;
   const weapon = { melee: 'battle_axe', ranged: 'composite_bow', spell: 'crimson_staff' };
   const armor = { melee: 'plate_armor', ranged: 'ranger_cloak', spell: 'scholar_robe' };
-  const caches = course === 'shrine' ? [weapon[kind], 'greater_healing_potion'] : ['greater_healing_potion', armor[kind]];
+  const caches = course === 'shrine'
+    ? [hero === 'rogue' ? 'ga_midas_dagger' : weapon[kind], 'greater_healing_potion']
+    : ['greater_healing_potion', hero === 'rogue' ? 'ranger_cloak' : armor[kind]];
   return [...floor.groundItems, ...caches.map(
     /** 보급 개체의 위치와 ID를 순서로 결정하고 정의 누락 시 생성을 중단한다. */
     (id, i) => {

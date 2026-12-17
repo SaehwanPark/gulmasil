@@ -1,8 +1,8 @@
 import { selectLanguage, type Language } from '../i18n/language.ts';
-import { heroes as heroCopy, scenarios, fields, localized } from '../i18n/launch.ts';
+import { heroes as heroCopy, fieldCopy, scenarios, fields, localized } from '../i18n/launch.ts';
 import { count, message } from '../i18n/messages.ts';
 import { practices, practiceStage } from '../content/stroll.ts';
-import { hasStrollHeroes, onlyStrollHeroes } from '../content/heroes.ts';
+import { hasStrollHeroes, usesFieldKit } from '../content/heroes.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { AdventureHistory } from './AdventureHistory.tsx';
 import { useState } from 'react';
@@ -22,8 +22,11 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
   const selected = content.scenarios.get(scenario);
   const practice = practiceStage(scenario);
   const stroll = practice || scenario === 'hell_stroll';
-  const exclusive = onlyStrollHeroes(content, scenario);
-  const heroes = exclusive ? [...content.courtHeroes?.values() ?? []] : [...content.classes.values(), ...(hasStrollHeroes(scenario) ? content.courtHeroes?.values() ?? [] : [])];
+  const field = usesFieldKit(content, scenario);
+  const variants = [...content.courtHeroes?.values() ?? []].filter(
+    /** 새 원정은 공통 직업만, 검증 장면은 이전 종족만 추가한다. */
+    cls => content.classes.has(cls.id) === field);
+  const heroes = field ? variants : [...content.classes.values(), ...(hasStrollHeroes(scenario) ? variants : [])];
   const chosen = heroes.find(
     /** 시나리오 변경 후에도 허용되는 직업이면 이전 선택을 유지한다. */
     cls => cls.id === hero) ?? heroes[0];
@@ -62,7 +65,7 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
         </div>
       </fieldset>
       <fieldset>
-        <legend>{practice ? t('연습 종족') : exclusive ? t('종족') : hasStrollHeroes(scenario) ? t('직업 또는 지옥 마실 종족') : t('직업')}</legend>
+        <legend>{!field && hasStrollHeroes(scenario) ? t('직업 또는 지옥 마실 종족') : t('직업')}</legend>
         <div className="heroes">
           {heroes.map(/** 현재 시나리오에서 고를 수 있는 직업의 이름과 설명을 표시한다. */ cls => <label key={cls.id}>
             <input type="radio" name="hero" value={cls.id} checked={chosen?.id === cls.id} onChange={
@@ -71,7 +74,7 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
             <img src={`./assets/dcss/actor/${cls.id}.png`} alt=""/>{localized(language, heroCopy, cls).name}
           </label>)}
         </div>
-        <p>{chosen && localized(language, heroCopy, chosen).description}</p>
+        <p>{chosen && localized(language, field ? fieldCopy : heroCopy, chosen).description}</p>
       </fieldset>
       <label htmlFor="journey">{t('시나리오')}</label>
       <select name={stroll ? undefined : 'scenario'} id="journey" value={practice ? 'hell_stroll' : scenario} onChange={

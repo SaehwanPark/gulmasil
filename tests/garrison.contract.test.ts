@@ -10,8 +10,8 @@ import { travel } from '../tools/stroll/travel.ts';
 
 const pack = getNodeContentPack();
 
-it('성문 감사에서 종족과 규칙을 생략하면 현행 전장 전용 세 종족을 실행한다',
-  /** 성문 감사 CLI를 기본 설정으로 실행해 세 영웅이 빠짐없이 나오는지 확인한다. */
+it('성문 감사에서 직업과 규칙을 생략하면 공통 다섯 직업을 실행한다',
+  /** 성문 감사 CLI를 기본 설정으로 실행해 다섯 영웅이 빠짐없이 나오는지 확인한다. */
   () => {
     const output = execFileSync(process.execPath, [
       '--import', 'tsx', 'tools/clock-audit.ts', '--seed', 'audit-0', '--scenario', 'practice_01',
@@ -22,7 +22,7 @@ it('성문 감사에서 종족과 규칙을 생략하면 현행 전장 전용 �
     const heroes = output.trim().split('\n').map(
       /** 각 JSON 행을 검증한 뒤 영웅 ID를 읽는다. */
       line => trial.parse(JSON.parse(line)).hero);
-    expect(heroes.sort()).toEqual(['fire_elemental', 'goblin_archer', 'orc']);
+    expect(heroes.sort()).toEqual([...pack.classes.keys()].sort());
   });
 
 it.each(['court-1', 'court-2'])('%s 전편과 연습은 같은 부대·보급을 쓰며 이전 규칙의 배치는 유지된다',

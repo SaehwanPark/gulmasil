@@ -258,12 +258,12 @@ test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한�
     expect(saved).toContain('full-1');
     await page.getByLabel('시나리오').selectOption('hell_stroll');
     await page.getByLabel('전편 또는 전장 연습').selectOption('practice_04');
-    await page.getByText('화염 정령', { exact: true }).click();
+    await page.getByText('화염 술사', { exact: true }).click();
     await page.getByText('연습 시작', { exact: true }).click();
     await page.getByText('연습 저장', { exact: true }).click();
     await page.getByText('시작 화면').click();
     await page.getByText('전장 연습 이어하기').click();
-    await expect(page.getByText('화염 정령 Lv.1')).toBeVisible();
+    await expect(page.getByText('화염 술사 Lv.1')).toBeVisible();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
     // 500ms 이상 프레임이 비면 자동 정지하므로 긴 이동만 나눠 진행한다.
@@ -280,7 +280,7 @@ test('전편 저장과 전장 연습의 재개·승리·재도전을 분리한�
     expect(await full()).toBe(saved);
     await page.clock.resume();
     await page.getByText('다시 연습').click();
-    await expect(page.getByText('화염 정령 Lv.1')).toBeVisible();
+    await expect(page.getByText('화염 술사 Lv.1')).toBeVisible();
     await page.getByText('시작 화면').click();
     await expect(page.getByText('전장 연습 기록')).toBeVisible();
     await page.getByText('모험 이어하기', { exact: true }).click();
@@ -321,20 +321,20 @@ test('전장 연습에서 사망해도 전편 저장으로 돌아온다',
     expect(await full()).toBe(saved);
   });
 
-test('정식 목록의 지옥 마실 한 항목에서 세 종족으로 전편 또는 연습에 입장한다',
-  /** 정식 목록 한 항목에서 지옥 마실의 종족과 전편·연습 경로를 선택해야 한다. */
+test('정식 목록의 지옥 마실 한 항목에서 다섯 직업으로 전편 또는 연습에 입장한다',
+  /** 정식 목록 한 항목에서 지옥 마실의 직업과 전편·연습 경로를 선택해야 한다. */
   async ({ page }) => {
     test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 팩 전용');
     await page.goto('/');
     await page.getByLabel('시나리오').selectOption('hell_stroll');
-    await expect(page.locator('input[name=hero]')).toHaveCount(3);
+    await expect(page.locator('input[name=hero]')).toHaveCount(5);
     await expect(page.getByLabel('전편 또는 전장 연습').locator('option')).toHaveCount(11);
-    await page.getByText('오크 전사', { exact: true }).click();
+    await page.getByText('성기사', { exact: true }).click();
     await page.getByLabel('시드').fill('release-1');
     await page.getByText('모험 시작', { exact: true }).click();
-    await expect(page.getByText('오크 전사 Lv.1')).toBeVisible();
+    await expect(page.getByText('성기사 Lv.1')).toBeVisible();
     await expect(page.locator('section')).toContainText('지옥 마실 · 1/10층 · 시드 release-1');
-    await page.goto('/?mode=adventure&scenario=hell_stroll&hero=warrior');
+    await page.goto('/?mode=adventure&scenario=hell_stroll&hero=unknown');
     await expect(page.getByRole('alert')).toBeVisible();
   });
 

@@ -68,14 +68,16 @@ function stock(slots: Loadout['belt'], before: Inventory, inventory: Inventory) 
 }
 
 /** 기본 공격을 주문으로 쓰는 직업의 기술 ID를 찾는다. 다른 직업은 지정하지 않는다. */
-export function basicSpell(hero: string) {
-  return hero === 'pyromancer' ? 'firebolt' : hero === 'fire_elemental' ? 'ember' : undefined;
+export function basicSpell({ classId, player }: Pick<GameState, 'classId' | 'player'>) {
+  if (classId === 'fire_elemental') return 'ember';
+  if (classId === 'pyromancer') return (player.learnedSkills ?? player.skills).includes('ember') ? 'ember' : 'firebolt';
+  return undefined;
 }
 
 /** 기본 공격·보조 기술과 장착 순서의 기술 네 칸을 초기화한다. */
 function defaults(game: GameState): Loadout['bindings'] {
   const skills = game.player.skills;
-  const second = skills.find(/** 기본 주문과 겹치지 않는 첫 장착 기술을 보조 입력에 둔다. */ id => id !== basicSpell(game.classId));
+  const second = skills.find(/** 기본 주문과 겹치지 않는 첫 장착 기술을 보조 입력에 둔다. */ id => id !== basicSpell(game));
   return ['primary', second ? { skillId: second } : null, ...Array.from({ length: 4 },
     /** 네 기술 입력에 대응하는 장착 기술이 없으면 빈칸을 유지한다. */
     (_, i) => {
