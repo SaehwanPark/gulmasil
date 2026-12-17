@@ -1,3 +1,4 @@
+import { wyvernParts } from './wyvernBody.ts';
 import { forms, type Form } from '../engine/stature.ts';
 import { exposed, groundHeight, type Ground } from '../engine/elevation.ts';
 import type { Coord } from '../engine/types.ts';
@@ -45,7 +46,7 @@ export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: read
   return undefined;
 }
 
-interface Target { readonly form?: Form | undefined; readonly stature?: Stature | undefined; readonly lift?: number; readonly pos: Coord; readonly id: string }
+interface Target { readonly facing?: number | undefined; readonly form?: Form | undefined; readonly stature?: Stature | undefined; readonly lift?: number; readonly pos: Coord; readonly id: string }
 
 /** 근접 부채꼴과 원거리 선분에 몸체가 닿는 후보를 가까운 순으로 돌려준다. */
 export function contacts<T extends Target>(
@@ -54,28 +55,34 @@ export function contacts<T extends Target>(
 ) {
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   return candidates.flatMap(/** 공격 방향·도달 거리와 차폐를 통과한 대상에만 판정용 거리와 각도를 붙인다. */ target => {
-    const dx = target.pos.x - origin.x, dy = target.pos.y - origin.y;
-    const distance = Math.hypot(dx, dy);
-    const radius = reachRadius(target.stature, target.form);
-    if (distance > shape.reach + radius + 1e-9) return [];
-    if (ground) {
-      const rise = (target.lift ?? 0) + groundHeight(ground, target.pos) - foot;
-      if (shape.halfAngle && Math.hypot(distance, rise) > shape.reach + radius) return [];
-      if (!exposed(ground, origin, target.pos, 0.86 + (foot - groundHeight(ground, origin)), (target.form ? forms[target.form].height : 1.29) + (target.lift ?? 0))) return [];
-    }
-    const along = dx * sin - dy * cos;
-    const lateral = dx * cos + dy * sin;
-    const across = Math.abs(lateral);
-    const angle = Math.atan2(across, along);
-    const outside = Math.max(0, angle - shape.halfAngle);
-    const nearest = Math.min(shape.reach, Math.max(0, distance * Math.cos(outside)));
-    const gap = Math.hypot(distance * Math.cos(outside) - nearest, distance * Math.sin(outside));
-    if (gap > radius + (shape.halfAngle ? 0 : 0.12)) return [];
-    // 부채꼴의 가장 가까운 점이 몸체에 닿으면 그 접점까지의 벽을 검사한다.
-    const bearing = yaw + Math.sign(lateral) * Math.min(angle, shape.halfAngle);
-    const point = { x: origin.x + nearest * Math.sin(bearing), y: origin.y - nearest * Math.cos(bearing) };
-    if (!clearPath(tiles, origin, point)) return [];
-    return [{ target, distance, angle }];
+    const parts = target.form === 'wyvern' ? wyvernParts(target.pos, target.facing ?? Math.PI) : [{
+      pos: target.pos, radius: reachRadius(target.stature, target.form), base: 0,
+      height: target.form ? forms[target.form].height : 1.29,
+    }];
+    return parts.flatMap(({ pos, radius, base, height }) => {
+      const dx = pos.x - origin.x, dy = pos.y - origin.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > shape.reach + radius + 1e-9) return [];
+      if (ground) {
+        const rise = (target.lift ?? 0) + groundHeight(ground, pos) - foot;
+        const vertical = target.form === 'wyvern' ? Math.max(0, rise + base - .86, .86 - rise - base - height) : rise;
+        if (shape.halfAngle && Math.hypot(distance, vertical) > shape.reach + radius) return [];
+        if (!exposed(ground, origin, pos, 0.86 + (foot - groundHeight(ground, origin)), base + height + (target.lift ?? 0))) return [];
+      }
+      const along = dx * sin - dy * cos;
+      const lateral = dx * cos + dy * sin;
+      const across = Math.abs(lateral);
+      const angle = Math.atan2(across, along);
+      const outside = Math.max(0, angle - shape.halfAngle);
+      const nearest = Math.min(shape.reach, Math.max(0, distance * Math.cos(outside)));
+      const gap = Math.hypot(distance * Math.cos(outside) - nearest, distance * Math.sin(outside));
+      if (gap > radius + (shape.halfAngle ? 0 : 0.12)) return [];
+      // 부채꼴의 가장 가까운 점이 몸체에 닿으면 그 접점까지의 벽을 검사한다.
+      const bearing = yaw + Math.sign(lateral) * Math.min(angle, shape.halfAngle);
+      const point = { x: origin.x + nearest * Math.sin(bearing), y: origin.y - nearest * Math.cos(bearing) };
+      if (!clearPath(tiles, origin, point)) return [];
+      return [{ target, distance, angle }];
+    }).sort((a, b) => a.distance - b.distance).slice(0, 1);
   }).sort(/** 가까운 대상부터 정렬하고 동점이면 각도와 ID로 확정한다. */ (a, b) => a.distance - b.distance || a.angle - b.angle ||
     (a.target.id < b.target.id ? -1 : a.target.id > b.target.id ? 1 : 0)).map(
       /** 공간 판정 순서를 유지하되 계산 중간값은 제거한다. */
@@ -83,7 +90,7 @@ export function contacts<T extends Target>(
 }
 
 /** 원형 효과는 몸체 가장자리까지 포함하고, 중심과 몸체 사이의 벽을 검사한다. */
-export function inBlast(tiles: Tiles, center: Coord, radius: number, target: Coord, ground?: Ground) {
-  return Math.hypot(target.x - center.x, target.y - center.y) <= radius + bodyRadius &&
+export function inBlast(tiles: Tiles, center: Coord, radius: number, target: Coord, ground?: Ground, extent = bodyRadius) {
+  return Math.hypot(target.x - center.x, target.y - center.y) <= radius + extent &&
     clearPath(tiles, center, target) && exposed(ground, center, target, 0.1, 0.65);
 }

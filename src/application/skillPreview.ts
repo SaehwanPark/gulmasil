@@ -1,3 +1,5 @@
+import { wyvernParts } from './wyvernBody.ts';
+import type { Form } from '../engine/stature.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
 import { clearPath, contacts, inBlast } from './direct.ts';
 import { cell } from './motion.ts';
@@ -36,13 +38,18 @@ function spatialArea(view: View, skill: Skill, cursor?: Coord): Preview {
   }
   const shape = skill.aoe;
   if (!shape) return invalid('범위 기술이 아닙니다');
+  /** 비룡의 일부만 폭발에 닿아도 대상 하나로 계산한다. */
+  const within = (e: { pos: Coord; form?: Form | undefined; facing?: number | undefined }, radius: number) =>
+    e.form === 'wyvern' ? wyvernParts(e.pos, e.facing ?? Math.PI).some(part =>
+      inBlast(view.tiles, center, radius, part.pos, view.ground, part.radius)) :
+      inBlast(view.tiles, center, radius, e.pos, view.ground);
   /** 범위 중심에서 가까운 순서로 연속 좌표를 비교한다. */
   const byDistance = (a: Coord, b: Coord) =>
     Math.hypot(a.x - center.x, a.y - center.y) - Math.hypot(b.x - center.x, b.y - center.y);
   if (shape.shape === 'visible_multi') {
     const chosen = view.visibleEnemies.filter(
       /** 가시 적 중 사거리와 지형 차폐를 통과한 적을 고른다. */
-      e => inBlast(view.tiles, origin, skill.range, e.pos, view.ground))
+      e => (e.form !== 'wyvern' || (e.lift ?? 0) <= 1.3) && within(e, skill.range))
       .sort(
         /** 다중 기술의 거리 동점은 개체 ID 순으로 푼다. */
         (a, b) => byDistance(a.pos, b.pos) || (a.id < b.id ? -1 : 1)).slice(0, shape.maxTargets);
@@ -74,7 +81,7 @@ function spatialArea(view: View, skill: Skill, cursor?: Coord): Preview {
   const affected = <T extends { pos: Coord; id: string }>(list: readonly T[]) =>
     radius !== undefined ? list.filter(
       /** 중심과 지형으로 가로막히지 않은 반경 내 후보를 고른다. */
-      e => inBlast(view.tiles, center, radius, e.pos, view.ground))
+      e => within(e, radius))
       .sort(
         /** 폭발 중심에서 같은 거리의 대상도 ID로 순서를 고정한다. */
         (a, b) => byDistance(a.pos, b.pos) || (a.id < b.id ? -1 : 1))
@@ -82,7 +89,7 @@ function spatialArea(view: View, skill: Skill, cursor?: Coord): Preview {
   const tiles = affected(cells).map(/** 영향받는 후보 칸에서 위치만 추린다. */ e => e.pos);
   const bodies = view.visibleEnemies.filter(
     /** 높이 뜬 특수 체형은 지상 기술의 예상 표적에서 뺀다. */
-    e => !e.stature || (e.lift ?? 0) <= 1.3);
+    e => !e.stature && e.form !== 'wyvern' || (e.lift ?? 0) <= 1.3);
   const targets = affected(bodies).slice(0, shape.shape === 'line_pierce' ? shape.maxTargets : undefined);
   if (skill.target !== 'self' && !skillAllowsEmptyTile(skill) && !targets.length) return invalid('적이 필요합니다');
   return { skill, center, error: '', tiles, targets: targets.map(

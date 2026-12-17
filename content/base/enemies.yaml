@@ -1,6 +1,21 @@
 version: 6
 enemies:
   # 1구역: 잊힌 납골당 (1~4층)
+  - id: mountain_wyvern
+    name: 잿불비룡
+    adventureForm: wyvern
+    silhouette: beast
+    material: organic
+    maxHp: 58
+    attack: 9
+    defense: 1
+    fireResist: 1
+    fovRadius: 8
+    xpValue: 36
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
   - id: sky_stone
     name: 돌가고일
     adventureForm: stone

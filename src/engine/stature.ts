@@ -4,10 +4,11 @@ import { z } from 'zod';
 export const stature = z.enum(['specter', 'shrine', 'gallery', 'heart']);
 export type Stature = z.infer<typeof stature>;
 export const size = { specter: 1, shrine: 2.7, gallery: 2.6, heart: 5.2 } as const;
-export const formSchema = z.enum(['hound', 'weaver', 'beetle', 'stone', 'winged', 'wasp', 'raven']);
+export const formSchema = z.enum(['wyvern', 'hound', 'weaver', 'beetle', 'stone', 'winged', 'wasp', 'raven']);
 export type Form = z.infer<typeof formSchema>;
 /** 논리 칸 단위의 지상 피격 원기둥과 공격 시간(ms). */
 export const forms = {
+  wyvern: { radius: .86, height: 2.1, windup: 950, recovery: 2400 },
   stone: { radius: .32, height: 1.27, windup: 780, recovery: 1150 },
   winged: { radius: .33, height: 1.25, windup: 1250, recovery: 1550 },
   wasp: { radius: .28, height: .7, windup: 850, recovery: 1200 },

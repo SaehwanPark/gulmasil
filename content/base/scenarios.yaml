@@ -667,6 +667,7 @@ scenarios:
         # 3. 폭풍의 성채
         - id: sc_storm_1
           adventurePatrol: valley
+          adventureRoost: mountain_wyvern
           adventureLayout: pass
           adventureFlight: wraith
           name: "폭풍의 성채 외곽"
