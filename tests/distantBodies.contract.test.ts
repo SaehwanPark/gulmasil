@@ -129,3 +129,17 @@ it('닫힌 복도 뒤의 적과 전리품은 복원·회전·사격 뒤에도 �
     });
     expect(views[1]).toEqual(views[0]);
   });
+
+it.each([38, 43, 44] as const)('규칙 %i의 감옥에서 미탐색 높이를 가로지르는 사수 식별 시점을 보존한다', rules => {
+  const initial = startAdventure(createNewRun('court-1', pack, undefined, 'practice_03', 'warrior'), pack, rules);
+  const result = replayClock(initial, [
+    { at: 120, command: 'steer', yaw: -Math.PI / 4 },
+    { at: 540, command: 'steer', yaw: 0 },
+    { at: 1650, command: 'advance' },
+  ], pack);
+  if (!result.ok) throw new Error(result.reason);
+  const view = observeExperimentalClock(result.state, pack).observation;
+  const archer = ({ pos }: { pos: { x: number; y: number } }) => pos.x === 39 && pos.y === 34;
+  expect(view.visibleEnemies.some(archer)).toBe(rules >= 44);
+  expect(Boolean(view.outlines?.some(archer))).toBe(rules < 44);
+});

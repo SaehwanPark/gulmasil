@@ -30,7 +30,7 @@ import { startVillage } from './village.ts';
 import { enterExpedition } from './expedition.ts';
 import { collectOnEntry, primaryAttack, upgrade } from './clockLoot.ts';
 import { previewSkill } from './skillPreview.ts';
-import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
+import { exposed, eyeHeight, groundHeight, type Ground } from '../engine/elevation.ts';
 import { visibleSamples, sightLane } from './distantBodies.ts';
 import { contactDistance, enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
@@ -388,11 +388,10 @@ function searchDeadline(state: ExperimentalClockState) {
 }
 
 /** 칸 시야와 현재 눈높이에서 보간한 몸체까지의 차폐를 함께 검사한다. */
-function visibleBody(state: ExperimentalClockState, enemy: GameState['player']) {
+function visibleBody(state: ExperimentalClockState, enemy: GameState['player'], ground: Ground | undefined) {
   const pos = enemyCenter(state, enemy);
   const tile = cell(pos);
   const origin = playerCenter(state);
-  const ground = getCurrentFloorState(state.game).map.ground;
   const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(ground, origin) : 0);
   const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
   return state.game.visible[tile.y]?.[tile.x] && exposed(ground, origin, pos, eye, height);
@@ -439,7 +438,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   // 활공 중에는 출발 칸 대신 현재 보이는 몸체로 식별한다.
   const candidates = node?.adventureRoost ? floor.enemies.filter(enemy => enemy.hp > 0 &&
     (enemy.form === 'wyvern' || observation.visibleEnemies.some(e => e.id === enemy.id))) : observation.visibleEnemies;
-  const seen = candidates.filter(enemy => visibleBody(state, enemy));
+  // 규칙 43까지는 미탐색 높이가 끼면 멀리 보이는 윤곽만 남겼다. 44부터는 시야 안의 실제 차폐를 판정한다.
+  const terrain = state.rules < 44 ? observation.ground : floor.map.ground;
+  const seen = candidates.filter(enemy => visibleBody(state, enemy, terrain));
   const known = new Set(seen.map(/** 이미 식별한 적이 익명 윤곽으로도 보이지 않게 한다. */ e => e.id));
   const guardian = seen.find(/** 관찰한 특수 체형 중 망령을 제외한 수호자를 찾는다. */ e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
@@ -1740,14 +1741,14 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
 
 /** 보이는 두 체형의 첫 타격은 최소 450ms 띄운다. 돌진 중인 마지막 보폭도 보호한다. */
 function crossingDelay(state: ExperimentalClockState, actor: GameState['player'], at: number, den: boolean) {
-  const { enemies } = getCurrentFloorState(state.game);
-  if (!state.game.visible[actor.pos.y]?.[actor.pos.x] || !visibleBody(state, actor)) return 0;
+  const { enemies, map } = getCurrentFloorState(state.game);
+  if (!state.game.visible[actor.pos.y]?.[actor.pos.x] || !visibleBody(state, actor, map.ground)) return 0;
   for (const step of state.enemies) {
     if (!step.windup || step.id === actor.id) continue;
     const end = step.at + ((step.windup.rush ?? 1) - 1) * 160;
     if (at <= step.at - 450 || at >= end + 450) continue;
     const other = enemies.find(e => e.id === step.id);
-    if (other && (other.form || den && step.windup.ranged) && state.game.visible[other.pos.y]?.[other.pos.x] && visibleBody(state, other)) return end + 450 - at;
+    if (other && (other.form || den && step.windup.ranged) && state.game.visible[other.pos.y]?.[other.pos.x] && visibleBody(state, other, map.ground)) return end + 450 - at;
   }
   return 0;
 }
