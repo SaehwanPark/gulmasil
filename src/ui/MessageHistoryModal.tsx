@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { LogMessage } from './messageLog.ts';
 
@@ -63,14 +64,14 @@ export function MessageHistoryModal({
       >
         <div className="modal-header">
           <h2 id="message-history-title">
-            전체 사건 기록 ({messages.length}건) · [P / Esc 닫기]
+            {tr('전체 사건 기록 (')}{messages.length}{tr('건) · [P / Esc 닫기]')}
           </h2>
           <button ref={closeBtnRef} type="button" onClick={onClose}>
-            닫기 (Esc)
+            {tr('닫기 (Esc)')}
           </button>
         </div>
         {messages.length === 0 ? (
-          <p className="muted">아직 기록된 사건이 없습니다.</p>
+          <p className="muted">{tr('아직 기록된 사건이 없습니다.')}</p>
         ) : (
           <ul ref={listRef} className="history-list">
             {messages.map((m) => (

@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { MapViewport } from './MapViewport.tsx';
 import type { Coord } from '../engine/types.ts';
 import { keyName } from './options.ts';
@@ -7,7 +8,7 @@ import type { Hud } from './controller.ts';
 
 type MapProps = Pick<Hud, 'view' | 'trail' | 'facing' | 'fieldSigns'>;
 
-export const compass = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+export const compass = [tr('북'), tr('북동'), tr('동'), tr('남동'), tr('남'), tr('남서'), tr('서'), tr('북서')];
 
 /** 북쪽이 위인 지도에서 첫 발자취가 화면 밖으로 나갈 때만 테두리에 표시한다. 통로를 추정하지 않는다. */
 export function entryBearing({ view, trail, fieldSigns }: Omit<MapProps, 'facing'>) {
@@ -20,7 +21,7 @@ export function entryBearing({ view, trail, fieldSigns }: Omit<MapProps, 'facing
   if (span <= 6) return;
   const angle = Math.round(Math.atan2(dx, -dy) * 4 / Math.PI);
   return { x: x + dx * 5.8 / span, y: y + dy * 5.8 / span,
-    label: '입구 ' + compass[(angle + 8) % 8] + '쪽', distance: Math.round(Math.hypot(dx, dy)) };
+    label: tr('입구 {0}쪽', compass[(angle + 8) % 8]), distance: Math.round(Math.hypot(dx, dy)) };
 }
 
 /** 실제 입구와 미니맵 밖의 방향 표식에 같은 흰 문을 쓴다. */
@@ -42,7 +43,7 @@ export function returnLane({ view, trail }: Pick<MapProps, 'view' | 'trail'>) {
   if ((view.player.pos.x - x) * gate <= 0) return;
   const crossing = trail?.find(p => p.depth === view.currentFloor && p.x === x && Math.abs(p.y - entry.y) <= 5);
   if (!crossing || ![-1, 0, 1].every(dx => view.tiles[crossing.y + 1]?.[x + dx] === 'floor')) return;
-  return (gate > 0 ? '서쪽' : '동쪽') + '으로 복귀 · 경비가 막으면 회랑 남쪽 줄로';
+  return tr('{0}으로 복귀 · 경비가 막으면 회랑 남쪽 줄로', gate > 0 ? tr('서쪽') : tr('동쪽'));
 }
 
 /** 정지 중 현재 층의 관찰과 발자취만 맞춰 본다. 원경 지형과 적·보물의 내부 위치는 사용하지 않는다. */
@@ -82,7 +83,7 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
   return <div className="survey-detail">
     <figure>
       <MapViewport bounds={{ left, top, right, bottom }} player={view.player.pos} mark={mark}
-        label={`북쪽이 위인 전장 지도 · 현재 ${x}, ${y} · 방문 ${visited.length || 1}칸`}>
+        label={tr('북쪽이 위인 전장 지도 · 현재 {0}, {1} · 방문 {2}칸', x, y, visited.length || 1)}>
         {Array.from(paths, ([color, d]) => <path key={color} fill={color} d={d}/>)}
         <path d={visible} fill="#fff5cc" fillOpacity=".17" stroke="#fff2cb" strokeOpacity=".45" strokeWidth=".045"/>
         <g stroke="#171320" strokeWidth=".15">
@@ -99,15 +100,15 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
         </g>
       </MapViewport>
       <figcaption>
-        <span>↑ 북쪽</span><span>▲ 현재{atEntry && ' · 입구에 있음'}</span><span>{fieldSigns ? '흰 문' : '●'} 입구</span>
-        <span>◆ 목표·장치</span><span>■ 출구·계단</span><span>✦ 희귀 장비</span><span>밝은 격자 · 현재 시야</span><span>청록색 발자취</span>
+        <span>{tr('↑ 북쪽')}</span><span>{tr('▲ 현재')}{atEntry && ' ' + tr('· 입구에 있음')}</span><span>{fieldSigns ? tr('흰 문') : '●'} {tr('입구')}</span>
+        <span>{tr('◆ 목표·장치')}</span><span>{tr('■ 출구·계단')}</span><span>{tr('✦ 희귀 장비')}</span><span>{tr('밝은 격자 · 현재 시야')}</span><span>{tr('청록색 발자취')}</span>
       </figcaption>
-      {bearing && <p>{bearing.label} · 직선 약 {bearing.distance}칸</p>}
+      {bearing && <p>{localText(bearing.label)} {tr('· 직선 약')} {tr('{0}칸', bearing.distance)}</p>}
     </figure>
     <div>
       {retreat && <p>{retreat}</p>}
       {prizes.map(({ prize }) => <div key={prize.id} className="survey-prize">
-        <b>✦ {prize.name} · 착용 시 변화</b>
+        <b>✦ {localText(prize.name)} {tr('· 착용 시 변화')}</b>
         <Comparison view={view} item={prize}/>
       </div>)}
     </div>
@@ -117,7 +118,7 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
 export function FieldMap(props: MapProps & Pick<Hud, 'destination'>) {
   const [open, setOpen] = useState(false);
   return <div className="survey">
-    <button aria-expanded={open} onClick={() => setOpen(!open)}>전장 지도 {open ? '접기' : '보기'}</button>
+    <button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? tr('전장 지도 접기') : tr('전장 지도 보기')}</button>
     {open && <Survey {...props}/>}
   </div>;
 }
@@ -144,15 +145,15 @@ export function Atlas(props: Hud & { close: () => void; mark: (point?: Coord) =>
     return () => dialog?.close();
   }, []);
   const { view, destination, mark, close } = props;
-  return <dialog ref={ref} className="atlas" aria-label="큰 전장 지도" onCancel={event => { event.preventDefault(); close(); }}>
+  return <dialog ref={ref} className="atlas" aria-label={tr('큰 전장 지도')} onCancel={event => { event.preventDefault(); close(); }}>
     <div className="atlas-bar">
-      <b>{view.zoneName} · 시간 정지</b>
-      <span role="status">{destination ? `⚑ 목적지 ${destination.x}, ${destination.y} · 약 ${Math.round(Math.hypot(
-        destination.x - view.position.x, destination.y - view.position.y))}칸` : '발견한 칸을 눌러 목적지 지정'}</span>
-      <button disabled={!destination} onClick={() => mark()}>핀 해제</button>
-      <button onClick={close}>{keyName(props.settings, 'KeyM')} 닫기</button>
+      <b>{localText(view.zoneName)} {tr('· 시간 정지')}</b>
+      <span role="status">{destination ? tr('⚑ 목적지 {0}, {1} · 약 {2}칸', destination.x, destination.y, Math.round(Math.hypot(
+        destination.x - view.position.x, destination.y - view.position.y))) : tr('발견한 칸을 눌러 목적지 지정')}</span>
+      <button disabled={!destination} onClick={() => mark()}>{tr('핀 해제')}</button>
+      <button onClick={close}>{keyName(props.settings, 'KeyM')} {tr('닫기')}</button>
     </div>
     <Survey {...props}/>
-    <small>휠 확대·축소　드래그 이동　지도에서 방향키로 선택 후 Enter　같은 칸을 다시 누르면 해제</small>
+    <small>{tr('휠 확대·축소　드래그 이동　지도에서 방향키로 선택 후 Enter　같은 칸을 다시 누르면 해제')}</small>
   </dialog>;
 }

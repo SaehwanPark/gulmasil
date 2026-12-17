@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 
@@ -54,14 +55,14 @@ export function PortalModal({
       >
         <div className="modal-header">
           <h2 id="portal-modal-title">
-            {observation.isHub ? '연결 관문 선택' : '경로 이동 확인'}
+            {observation.isHub ? tr('연결 관문 선택') : tr('경로 이동 확인')}
           </h2>
           <button type="button" onClick={onClose}>
-            닫기 (Esc)
+            {tr('닫기 (Esc)')}
           </button>
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
-          목적지 테마·위험·보상 단서를 확인하고 이동할 경로를 선택하세요.
+          {tr('목적지 테마·위험·보상 단서를 확인하고 이동할 경로를 선택하세요.')}
         </p>
         <ul className="modal-list">
           {portals.map((portal, idx) => {
@@ -79,14 +80,14 @@ export function PortalModal({
                 <div className="modal-item-row">
                   <div>
                     <strong>
-                      [{idx + 1}] {portal.label}
+                      [{idx + 1}] {localText(portal.label)}
                     </strong>
                     {(portal.themeHint || portal.riskHint || portal.rewardHint) && (
                       <div className="muted" style={{ fontSize: '0.84rem' }}>
                         {[
-                          portal.themeHint && `테마: ${portal.themeHint}`,
-                          portal.riskHint && `위험: ${portal.riskHint}`,
-                          portal.rewardHint && `보상: ${portal.rewardHint}`,
+                          portal.themeHint && tr('테마: {0}', portal.themeHint),
+                          portal.riskHint && tr('위험: {0}', portal.riskHint),
+                          portal.rewardHint && tr('보상: {0}', portal.rewardHint),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -94,12 +95,12 @@ export function PortalModal({
                     )}
                     {!portal.bidirectional && (
                       <div style={{ fontSize: '0.82rem', color: '#f3b366' }}>
-                        {portal.oneWayWarning ?? '일방향 경로: 확정 후 이전 지역으로 돌아올 수 없습니다.'}
+                        {localText(portal.oneWayWarning) ?? tr('일방향 경로: 확정 후 이전 지역으로 돌아올 수 없습니다.')}
                       </div>
                     )}
                     {sealsMissing && (
                       <div style={{ fontSize: '0.82rem', color: '#e07a7a' }}>
-                        잠금: 인장 {portal.requiredSealCount}개 필요 (현재 {observation.collectedSeals.length}개)
+                        {tr('잠금: 인장')} {portal.requiredSealCount}{tr('개 필요 (현재')} {observation.collectedSeals.length}{tr('개)')}
                       </div>
                     )}
                   </div>
@@ -111,7 +112,7 @@ export function PortalModal({
                       onConfirmPortal(portal.id);
                     }}
                   >
-                    이동
+                    {tr('이동')}
                   </button>
                 </div>
               </li>

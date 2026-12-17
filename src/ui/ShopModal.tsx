@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 import {
@@ -74,12 +75,12 @@ export function ShopModal({
     observation.equipmentPreviews.map((preview) => [preview.itemId, preview]),
   );
   const stockSections = [
-    { label: '소모품', items: shop.stock.filter((entry) => entry.item.kind === 'consumable') },
-    { label: '장비', items: shop.stock.filter((entry) => entry.item.kind !== 'consumable') },
+    { label: tr('소모품'), items: shop.stock.filter((entry) => entry.item.kind === 'consumable') },
+    { label: tr('장비'), items: shop.stock.filter((entry) => entry.item.kind !== 'consumable') },
   ];
   const inventorySections = [
-    { label: '소모품', items: observation.player.inventory.filter((item) => item.kind === 'consumable') },
-    { label: '장비', items: observation.player.inventory.filter((item) => item.kind !== 'consumable') },
+    { label: tr('소모품'), items: observation.player.inventory.filter((item) => item.kind === 'consumable') },
+    { label: tr('장비'), items: observation.player.inventory.filter((item) => item.kind !== 'consumable') },
   ];
 
   return (
@@ -98,27 +99,27 @@ export function ShopModal({
       >
         <div className="modal-header">
           <h2 id="shop-modal-title">
-            {shop.name} · 보유 골드: {observation.gold}G
+            {localText(shop.name)} {tr('· 보유 골드:')} {observation.gold}G
           </h2>
           <button ref={closeButtonRef} type="button" onClick={onClose}>
-            닫기 (Esc)
+            {tr('닫기 (Esc)')}
           </button>
         </div>
 
         {!canTrade && (
           <div className="history-error-banner" role="alert">
-            적이 시야에 있을 때는 상점 거래를 할 수 없습니다.
+            {tr('적이 시야에 있을 때는 상점 거래를 할 수 없습니다.')}
           </div>
         )}
 
         <div className="morgue-grid">
           <div className="morgue-card">
-            <h3>판매 상품</h3>
+            <h3>{tr('판매 상품')}</h3>
             {stockSections.map((section) => (
               <section key={section.label} className="shop-item-section">
-                <h4>{section.label} ({section.items.length})</h4>
+                <h4>{localText(section.label)} ({section.items.length})</h4>
                 {section.items.length === 0 ? (
-                  <p className="muted item-section-empty">없음</p>
+                  <p className="muted item-section-empty">{tr('없음')}</p>
                 ) : (
                   <ul className="modal-item-list">
                     {section.items.map((entry) => {
@@ -126,7 +127,7 @@ export function ShopModal({
                       return (
                         <li key={entry.item.id} className="modal-item-row">
                           <div className="modal-item-main shop-item-main">
-                            <strong>{entry.item.name}</strong>
+                            <strong>{localText(entry.item.name)}</strong>
                             <button
                               type="button"
                               data-shop-action-id={`buy-${entry.item.id}`}
@@ -138,12 +139,12 @@ export function ShopModal({
                               }
                             >
                               {entry.sold
-                                ? '품절'
+                                ? tr('품절')
                                 : !affordable
-                                  ? `${entry.price}G (부족)`
+                                  ? tr('{0}G (부족)', entry.price)
                                   : bagFull
-                                    ? `${entry.price}G (가득)`
-                                    : `구매 (${entry.price}G)`}
+                                    ? tr('{0}G (가득)', entry.price)
+                                    : tr('구매 ({0}G)', entry.price)}
                             </button>
                           </div>
                           <ItemPresentation
@@ -162,23 +163,23 @@ export function ShopModal({
 
           <div className="morgue-card">
             <h3>
-              내 가방 ({observation.player.inventory.length}/
+              {tr('내 가방 (')}{observation.player.inventory.length}/
               {observation.unlimitedInventory ? '∞' : MAX_INVENTORY_SIZE})
             </h3>
             {observation.player.inventory.length === 0 && (
-              <p className="muted">판매할 아이템이 없습니다.</p>
+              <p className="muted">{tr('판매할 아이템이 없습니다.')}</p>
             )}
             {inventorySections.map((section) => (
               <section key={section.label} className="shop-item-section">
-                <h4>{section.label} ({section.items.length})</h4>
+                <h4>{localText(section.label)} ({section.items.length})</h4>
                 {section.items.length === 0 ? (
-                  <p className="muted item-section-empty">없음</p>
+                  <p className="muted item-section-empty">{tr('없음')}</p>
                 ) : (
                   <ul className="modal-item-list">
                     {section.items.map((item) => (
                       <li key={item.id} className="modal-item-row">
                         <div className="modal-item-main shop-item-main">
-                          <strong>{item.name}</strong>
+                          <strong>{localText(item.name)}</strong>
                           <button
                             type="button"
                             data-shop-action-id={`sell-${item.id}`}
@@ -189,7 +190,7 @@ export function ShopModal({
                               )
                             }
                           >
-                            판매 (+{getItemSellPrice(item)}G)
+                            {tr('판매 (+')}{getItemSellPrice(item)}G)
                           </button>
                         </div>
                         <ItemPresentation

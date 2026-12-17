@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 import type { ForgeTier, ItemInstance } from '../engine/index.ts';
@@ -10,9 +11,9 @@ interface ForgeModalProps {
 }
 
 const TIER_LABELS: Readonly<Record<ForgeTier, string>> = {
-  magic: '마법 장비',
-  rare: '희귀 장비',
-  unique: '대장간 고유 장비',
+  magic: tr('마법 장비'),
+  rare: tr('희귀 장비'),
+  unique: tr('대장간 고유 장비'),
 };
 
 function alreadyOwnUnique(observation: PlayerObservation, item: ItemInstance): boolean {
@@ -55,22 +56,22 @@ export function ForgeModal({ observation, onCraft, onClose }: ForgeModalProps) {
         onClick={(event) => event.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 id="forge-modal-title">대장간 · 단계 {forge.stage}</h2>
-          <button type="button" onClick={onClose}>닫기 (Esc)</button>
+          <h2 id="forge-modal-title">{tr('대장간 · 단계')} {forge.stage}</h2>
+          <button type="button" onClick={onClose}>{tr('닫기 (Esc)')}</button>
         </div>
         <p className="muted" role="status">
-          재련 조각 {observation.reforgeShards ?? 0}개 · 남은 제작 {forge.remainingUses}회 · 제작/취소는 0턴
+          {tr('재련 조각')} {observation.reforgeShards ?? 0}{tr('개 · 남은 제작')} {forge.remainingUses}{tr('회 · 제작/취소는 0턴')}
         </p>
         <p className="muted">
-          제안은 이 대장간에 고정됩니다. 제작하면 선택한 장비가 가방에 들어갑니다.
+          {tr('제안은 이 대장간에 고정됩니다. 제작하면 선택한 장비가 가방에 들어갑니다.')}
         </p>
-        {danger && <p role="alert">적이 보여 대장간을 사용할 수 없습니다.</p>}
-        {inventoryFull && <p role="alert">가방이 가득 찼습니다. 제작 전에 공간을 비우세요.</p>}
+        {danger && <p role="alert">{tr('적이 보여 대장간을 사용할 수 없습니다.')}</p>}
+        {inventoryFull && <p role="alert">{tr('가방이 가득 찼습니다. 제작 전에 공간을 비우세요.')}</p>}
         <div className="forge-offers">
           {forge.offers.map((offer) => (
             <section key={offer.tier} aria-labelledby={`forge-tier-${offer.tier}`}>
               <h3 id={`forge-tier-${offer.tier}`}>
-                {TIER_LABELS[offer.tier]} · {offer.cost}조각
+                {localText(TIER_LABELS[offer.tier])} · {offer.cost}{tr('조각')}
               </h3>
               <ul className="modal-item-list">
                 {offer.choices.map((item) => {
@@ -85,14 +86,14 @@ export function ForgeModal({ observation, onCraft, onClose }: ForgeModalProps) {
                   return (
                     <li key={item.id} className="modal-item-row">
                       <div className="modal-item-main" style={{ justifyContent: 'space-between' }}>
-                        <strong>{item.name}</strong>
+                        <strong>{localText(item.name)}</strong>
                         <button
                           type="button"
                           disabled={disabled}
                           onClick={() => onCraft(offer.tier, item.id)}
-                          aria-label={`${item.name} 제작, ${offer.cost} 재련 조각`}
+                          aria-label={tr('{0} 제작, {1} 재련 조각', item.name, offer.cost)}
                         >
-                          제작
+                          {tr('제작')}
                         </button>
                       </div>
                       <ItemPresentation
@@ -100,7 +101,7 @@ export function ForgeModal({ observation, onCraft, onClose }: ForgeModalProps) {
                         classId={observation.classId}
                         preview={previews.get(item.id)}
                       />
-                      {duplicateUnique && <small>이미 보유한 고유 장비입니다.</small>}
+                      {duplicateUnique && <small>{tr('이미 보유한 고유 장비입니다.')}</small>}
                     </li>
                   );
                 })}

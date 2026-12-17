@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
 import { cell } from '../application/motion.ts';
 
@@ -28,14 +29,14 @@ export function contact(before: Frame, after: Frame) {
   const kill = events.find(e => e.type === 'actor_died' && e.byActorId === view.player.id);
   const hit = hits.find(e => e.targetHpAfter === 0) ?? hits[0];
   if (hit) {
-    const label = kill ? ' · 처치 완료' : events.some(e => e.type === 'knocked_back') ? ' · 밀침'
-      : events.some(e => e.type === 'status_applied' && e.statusId === 'burning') ? ' · 화상' : '';
-    const others = hits.length > 1 ? ' 외 ' + (hits.length - 1) + '명' : '';
-    return { text: hit.targetName + ' · ' + hit.damage + ' 피해' + label + others, killed: Boolean(kill) };
+    const label = kill ? ' ' + tr('· 처치 완료') : events.some(e => e.type === 'knocked_back') ? ' ' + tr('· 밀침')
+      : events.some(e => e.type === 'status_applied' && e.statusId === 'burning') ? ' ' + tr('· 화상') : '';
+    const others = hits.length > 1 ? ' ' + tr('외 {0}명', hits.length - 1) : '';
+    return { text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + label + others, killed: Boolean(kill) };
   }
   const { outcome } = row.attack;
   const blocked = row.at === after.shot?.at && stoppedAtWall(after);
-  const text = outcome === 'miss' ? blocked ? '벽에 막힘' : '빗나감'
-    : outcome === 'interrupted' ? '중단됨' : outcome === 'hit' ? '명중' : '시전 완료';
+  const text = outcome === 'miss' ? blocked ? tr('벽에 막힘') : tr('빗나감')
+    : outcome === 'interrupted' ? tr('중단됨') : outcome === 'hit' ? tr('명중') : tr('시전 완료');
   return { text, killed: false };
 }

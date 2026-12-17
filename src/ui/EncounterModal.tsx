@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 
@@ -49,25 +50,25 @@ export function EncounterModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2 id="encounter-modal-title">조우: {enc.name}</h2>
+          <h2 id="encounter-modal-title">{tr('조우:')} {localText(enc.name)}</h2>
           <button type="button" onClick={onClose}>
-            닫기 (Esc)
+            {tr('닫기 (Esc)')}
           </button>
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
-          {enc.description}
+          {localText(enc.description)}
         </p>
         {(enc.rewardCategory || enc.riskHint) && (
           <div className="muted" style={{ fontSize: '0.88rem', marginBottom: '0.75rem' }}>
-            {enc.rewardCategory && <span>보상: {enc.rewardCategory}</span>}
+            {enc.rewardCategory && <span>{tr('보상:')} {localText(enc.rewardCategory)}</span>}
             {enc.rewardCategory && enc.riskHint && <span> · </span>}
-            {enc.riskHint && <span>위험: {enc.riskHint}</span>}
+            {enc.riskHint && <span>{tr('위험:')} {localText(enc.riskHint)}</span>}
           </div>
         )}
         <ul
           className="modal-item-list"
           role="listbox"
-          aria-label="조우 선택지"
+          aria-label={tr('조우 선택지')}
           aria-activedescendant={
             activeChoice ? `encounter-choice-${activeChoice.id}` : undefined
           }
@@ -91,7 +92,7 @@ export function EncounterModal({
               >
                 <div className="modal-item-main">
                   <span className="slot-letter">[{idx + 1}]</span>
-                  <strong>{ch.label}</strong>
+                  <strong>{localText(ch.label)}</strong>
                 </div>
               </li>
             );
@@ -100,14 +101,14 @@ export function EncounterModal({
         {activeChoice && (
           <div className="modal-action-bar">
             <span className="muted" style={{ fontSize: '0.82rem' }}>
-              방향키 + Enter 또는 [1~9] 키로 선택 확정 (닫기는 0턴)
+              {tr('방향키 + Enter 또는 [1~9] 키로 선택 확정 (닫기는 0턴)')}
             </span>
             <button
               type="button"
               disabled={observation.status !== 'playing'}
               onClick={() => onConfirmChoice(activeChoice.id)}
             >
-              선택 확정 (Enter)
+              {tr('선택 확정 (Enter)')}
             </button>
           </div>
         )}

@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import {
   Application,
   Assets,
@@ -443,7 +444,7 @@ export function DungeonCanvas({
       .catch((error: unknown) => {
         if (destroyed) return;
         const message =
-          error instanceof Error ? error.message : '알 수 없는 렌더러 오류';
+          error instanceof Error ? error.message : tr('알 수 없는 렌더러 오류');
         setRendererState({ status: 'error', message });
       });
 
@@ -1184,7 +1185,7 @@ export function DungeonCanvas({
       <div
         ref={containerRef}
         className="dungeon-canvas-host"
-        aria-label="던전 맵 뷰포트"
+        aria-label={tr('던전 맵 뷰포트')}
         onClick={(e) => {
           const coord = coordFromPointerEvent(e);
           if (coord) onTileClick(coord);
@@ -1196,12 +1197,12 @@ export function DungeonCanvas({
       />
       {rendererState.status === 'loading' ? (
         <div className="dungeon-canvas-overlay" role="status">
-          던전 화면을 초기화하는 중...
+          {tr('던전 화면을 초기화하는 중...')}
         </div>
       ) : null}
       {rendererState.status === 'error' ? (
         <div className="dungeon-canvas-overlay error" role="alert">
-          렌더러 초기화 실패: {rendererState.message}
+          {tr('렌더러 초기화 실패:')} {localText(rendererState.message)}
         </div>
       ) : null}
     </div>

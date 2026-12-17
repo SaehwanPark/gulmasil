@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import type { PlayerObservation } from '../application/session.ts';
 import { getRunRankingGroup, getTopTenForGroup, type RunRecord } from '../engine/index.ts';
 
@@ -17,12 +18,12 @@ export function buildRunHistoryView(
   requestedGroup?: string,
 ): RunHistoryView {
   const currentGroup = getRunRankingGroup(observation);
-  const labels = new Map([[currentGroup, '현재 탐험 규칙']]);
+  const labels = new Map([[currentGroup, tr('현재 탐험 규칙')]]);
   const scenarioRecords = records.filter((record) => record.scenarioId === observation.scenarioId);
   for (const record of [...scenarioRecords].reverse()) {
     if (!labels.has(record.rankingGroup)) {
-      const rules = record.rankingGroup.endsWith(':forge-v1') ? '재련 가능' : '재련 없음';
-      labels.set(record.rankingGroup, `이전 규칙 (v${record.engineVersion}, ${rules})`);
+      const rules = record.rankingGroup.endsWith(':forge-v1') ? tr('재련 가능') : tr('재련 없음');
+      labels.set(record.rankingGroup, tr('이전 규칙 (v{0}, {1})', record.engineVersion, rules));
     }
   }
 

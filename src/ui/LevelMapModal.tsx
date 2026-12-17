@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   findKnownPath,
@@ -43,32 +44,32 @@ export function LevelMapModal({
 
   const travelCheck = useMemo(() => {
     if (sameCoord(cursor, observation.player.pos)) {
-      return { ok: false, reason: '현재 플레이어 위치입니다.' };
+      return { ok: false, reason: tr('현재 플레이어 위치입니다.') };
     }
     const tile = observation.tiles[cursor.y]?.[cursor.x];
     if (!tile || tile === 'unknown') {
-      return { ok: false, reason: '미탐색 영역으로는 자동 이동할 수 없습니다.' };
+      return { ok: false, reason: tr('미탐색 영역으로는 자동 이동할 수 없습니다.') };
     }
     if (tile === 'wall') {
-      return { ok: false, reason: '벽 타일로는 이동할 수 없습니다.' };
+      return { ok: false, reason: tr('벽 타일로는 이동할 수 없습니다.') };
     }
     if (isKnownHazardTile(tile)) {
       return {
         ok: false,
-        reason: '알려진 위험 지형입니다. 자동 이동 대신 직접 이동으로 진입하세요.',
+        reason: tr('알려진 위험 지형입니다. 자동 이동 대신 직접 이동으로 진입하세요.'),
       };
     }
     if (observation.visibleEnemies.length > 0) {
       return {
         ok: false,
-        reason: '시야에 적이 있어 원거리 자동 이동을 시작할 수 없습니다.',
+        reason: tr('시야에 적이 있어 원거리 자동 이동을 시작할 수 없습니다.'),
       };
     }
     const path = findKnownPath(observation, cursor);
     if (!path || path.length === 0) {
-      return { ok: false, reason: '알려진 안전한 경로로 도달할 수 없습니다.' };
+      return { ok: false, reason: tr('알려진 안전한 경로로 도달할 수 없습니다.') };
     }
-    return { ok: true, reason: `안전 경로 ${path.length}칸 (Enter로 이동)` };
+    return { ok: true, reason: tr('안전 경로 {0}칸 (Enter로 이동)', path.length) };
   }, [cursor, observation]);
 
   useEffect(() => {
@@ -168,10 +169,10 @@ export function LevelMapModal({
       >
         <div className="modal-header">
           <h2 id="level-map-title">
-            전체 지도 — 지하 {observation.currentFloor}층 (0턴)
+            {tr('전체 지도 — 지하')} {observation.currentFloor}{tr('층 (0턴)')}
           </h2>
           <button type="button" onClick={onClose}>
-            닫기 (Esc)
+            {tr('닫기 (Esc)')}
           </button>
         </div>
         <div className="level-map-canvas-wrap">
@@ -180,7 +181,7 @@ export function LevelMapModal({
             width={width}
             height={height}
             className="level-map-canvas"
-            aria-label="현재 층 전체 지도"
+            aria-label={tr('현재 층 전체 지도')}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const tx = Math.floor((e.clientX - rect.left) / cellSize);
@@ -197,11 +198,11 @@ export function LevelMapModal({
           />
         </div>
         <div className="level-map-legend">
-          <span>■ 하늘: 플레이어</span>
-          <span>■ 빨강: 시야 내 적</span>
-          <span>■ 금색: 계단/유물</span>
-          <span>■ 주황: 알려진 함정</span>
-          <span>□ 밝음: 현재 시야 / 어두움: 기억</span>
+          <span>{tr('■ 하늘: 플레이어')}</span>
+          <span>{tr('■ 빨강: 시야 내 적')}</span>
+          <span>{tr('■ 금색: 계단/유물')}</span>
+          <span>{tr('■ 주황: 알려진 함정')}</span>
+          <span>{tr('□ 밝음: 현재 시야 / 어두움: 기억')}</span>
         </div>
         <div className="level-map-footer">
           <div>
@@ -209,16 +210,16 @@ export function LevelMapModal({
               <strong>
                 ({cursor.x}, {cursor.y})
               </strong>{' '}
-              {describeTileAt(observation, cursor)}
+              {localText(describeTileAt(observation, cursor))}
             </div>
-            <div className="muted">{travelCheck.reason}</div>
+            <div className="muted">{localText(travelCheck.reason)}</div>
           </div>
           <button
             type="button"
             disabled={!travelCheck.ok}
             onClick={() => onConfirmTravel(cursor)}
           >
-            이 위치로 이동 (Enter)
+            {tr('이 위치로 이동 (Enter)')}
           </button>
         </div>
       </div>

@@ -1062,3 +1062,8 @@ button.highlight-btn {
   font-size: 0.76rem;
   color: #ebcb8b;
 }
+
+:lang(en) .hover-desc {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

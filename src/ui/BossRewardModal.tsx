@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 import { itemPerformanceSignature, type ItemInstance } from '../engine/index.ts';
@@ -50,15 +51,15 @@ export function BossRewardModal({
       >
         <div className="modal-header">
           <h2 id="boss-reward-title">
-            보스 처치 보상 · {reward.bossName}
+            {tr('보스 처치 보상 ·')} {localText(reward.bossName)}
           </h2>
           <button type="button" onClick={onClose}>
-            나중에 (Esc)
+            {tr('나중에 (Esc)')}
           </button>
         </div>
 
         <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>
-          아래 장비 중 하나를 선택해 가방에 획득하세요 (0턴).
+          {tr('아래 장비 중 하나를 선택해 가방에 획득하세요 (0턴).')}
         </p>
 
         <ul className="modal-item-list">
@@ -69,13 +70,13 @@ export function BossRewardModal({
             return (
               <li key={item.id} className="modal-item-row">
                 <div className="modal-item-main" style={{ justifyContent: 'space-between' }}>
-                  <strong>{item.name}</strong>
+                  <strong>{localText(item.name)}</strong>
                   <button
                     type="button"
                     disabled={observation.status !== 'playing'}
                     onClick={() => onClaimReward(item.id)}
                   >
-                    선택 획득
+                    {tr('선택 획득')}
                   </button>
                 </div>
                 <ItemPresentation
@@ -84,7 +85,7 @@ export function BossRewardModal({
                   preview={previewByItemId.get(item.id)}
                 />
                 {alreadyOwned && (
-                  <small className="muted">이미 보유한 장비와 같은 효과·옵션입니다.</small>
+                  <small className="muted">{tr('이미 보유한 장비와 같은 효과·옵션입니다.')}</small>
                 )}
               </li>
             );
@@ -93,15 +94,14 @@ export function BossRewardModal({
         {observation.reforgeEnabled && reward.shardAlternative !== undefined && (
           <div className="modal-action-bar">
             <p>
-              장비를 고르지 않고 재련 조각 {reward.shardAlternative}개를 받을 수 있습니다.
-              가방 공간을 사용하지 않으며, 이 보상은 한 번만 선택할 수 있습니다.
+              {tr('장비를 고르지 않고 재련 조각 {0}개를 받을 수 있습니다. 가방 공간을 사용하지 않으며, 이 보상은 한 번만 선택할 수 있습니다.', reward.shardAlternative)}
             </p>
             <button
               type="button"
               disabled={observation.status !== 'playing'}
               onClick={onClaimShards}
             >
-              장비 대신 조각 {reward.shardAlternative}개 수령
+              {tr('장비 대신 조각 {0}개 수령', reward.shardAlternative)}
             </button>
           </div>
         )}

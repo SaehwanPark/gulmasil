@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 import {
@@ -24,9 +25,9 @@ interface RunHistoryModalProps {
 }
 
 function outcomeBadge(outcome: RunRecord['outcome']): string {
-  if (outcome === 'victory') return '승리';
-  if (outcome === 'defeat') return '사망';
-  return '포기';
+  if (outcome === 'victory') return tr('승리');
+  if (outcome === 'defeat') return tr('사망');
+  return tr('포기');
 }
 
 export function RunHistoryModal({
@@ -89,8 +90,8 @@ export function RunHistoryModal({
         <div className="modal-header">
           <h2 id="run-history-title">
             {showDetail && activeRecord
-              ? `상세 탐험 기록 (Morgue) · ${activeRecord.className}`
-              : `탐험 기록 · ${observation.scenarioName} TOP 10`}
+              ? tr('상세 탐험 기록 (Morgue) · {0}', activeRecord.className)
+              : tr('탐험 기록 · {0} TOP 10', observation.scenarioName)}
           </h2>
           <div style={{ display: 'flex', gap: 6 }}>
             {activeRecord && (
@@ -98,18 +99,18 @@ export function RunHistoryModal({
                 type="button"
                 onClick={() => onToggleDetail(!showDetail)}
               >
-                {showDetail ? '목록으로 (Esc)' : '상세 보기 (Enter)'}
+                {showDetail ? tr('목록으로 (Esc)') : tr('상세 보기 (Enter)')}
               </button>
             )}
             <button type="button" onClick={onClose}>
-              닫기 (Esc)
+              {tr('닫기 (Esc)')}
             </button>
           </div>
         </div>
 
         {historyError && (
           <div className="history-error-banner" role="alert">
-            {historyError}
+            {localText(historyError)}
           </div>
         )}
 
@@ -122,30 +123,30 @@ export function RunHistoryModal({
               <strong>
                 {currentSummary.outcome === 'victory'
                   ? currentSummary.conquestTier === 'enhanced_conquest'
-                    ? '강화 마왕 정복!'
+                    ? tr('강화 마왕 정복!')
                     : currentSummary.conquestTier === 'full_conquest'
-                      ? '완전 정복 달성!'
-                      : '생환 성공!'
+                      ? tr('완전 정복 달성!')
+                      : tr('생환 성공!')
                   : currentSummary.outcome === 'defeat'
-                    ? '탐험 실패 (사망)'
-                    : '탐험 포기 (순위 제외)'}
+                    ? tr('탐험 실패 (사망)')
+                    : tr('탐험 포기 (순위 제외)')}
               </strong>
               <span>
-                {currentSummary.className} Lv.{currentSummary.level} · 최대{' '}
-                {currentSummary.maxFloorReached}/{currentSummary.totalFloors}층 ·{' '}
-                {currentSummary.turn}턴
+                {localText(currentSummary.className)} Lv.{currentSummary.level} {tr('· 최대')}{' '}
+                {currentSummary.maxFloorReached}/{currentSummary.totalFloors}{tr('층 ·')}{' '}
+                {tr('{0}턴', currentSummary.turn)}
                 {currentSummary.collectedSealsCount !== undefined
-                  ? ` · 인장 ${currentSummary.collectedSealsCount}개`
+                  ? tr(' · 인장 {0}개', currentSummary.collectedSealsCount)
                   : ''}
               </span>
             </div>
             <div className="run-result-detail">
               {currentSummary.outcome === 'defeat' && (
-                <span>사인: {formatDeathCause(currentSummary.deathCause)}</span>
+                <span>{tr('사인:')} {localText(formatDeathCause(currentSummary.deathCause))}</span>
               )}
               {currentSummary.observedBoss && (
                 <span>
-                  관측 보스 [{currentSummary.observedBoss.name}] 잔여 HP:{' '}
+                  {tr('관측 보스 [')}{localText(currentSummary.observedBoss.name)}{tr('] 잔여 HP:')}{' '}
                   {currentSummary.observedBoss.hp}/
                   {currentSummary.observedBoss.maxHp}
                 </span>
@@ -153,8 +154,8 @@ export function RunHistoryModal({
               {currentSummary.outcome !== 'abandoned' && (
                 <span className="muted">
                   {currentInTopTen
-                    ? 'TOP 10 순위에 진입했습니다!'
-                    : '이번 탐험은 TOP 10 순위 밖입니다.'}
+                    ? tr('TOP 10 순위에 진입했습니다!')
+                    : tr('이번 탐험은 TOP 10 순위 밖입니다.')}
                 </span>
               )}
             </div>
@@ -164,10 +165,10 @@ export function RunHistoryModal({
         {observation.status === 'playing' && !showDetail && (
           <div className="in-progress-banner">
             <span>
-              진행 중 (순위 미포함): {observation.className} Lv.
-              {observation.player.level} · 현재 {observation.currentFloor}/
-              {observation.totalFloors}층 (최대 {observation.maxFloorReached}층) ·{' '}
-              {observation.turn}턴
+              {tr('진행 중 (순위 미포함):')} {localText(observation.className)} Lv.
+              {observation.player.level} {tr('· 현재')} {observation.currentFloor}/
+              {observation.totalFloors}{tr('층 (최대')} {observation.maxFloorReached}{tr('층) ·')}{' '}
+              {tr('{0}턴', observation.turn)}
             </span>
           </div>
         )}
@@ -176,72 +177,72 @@ export function RunHistoryModal({
           <div className="morgue-detail" data-testid="morgue-detail">
             <div className="morgue-grid">
               <div className="morgue-card">
-                <h3>탐험 개요</h3>
+                <h3>{tr('탐험 개요')}</h3>
                 <p>
-                  결과: <strong>{outcomeBadge(activeRecord.outcome)}</strong> ·{' '}
-                  {activeRecord.className} Lv.{activeRecord.level}
+                  {tr('결과:')} <strong>{localText(outcomeBadge(activeRecord.outcome))}</strong> ·{' '}
+                  {localText(activeRecord.className)} Lv.{activeRecord.level}
                 </p>
                 <p>
-                  시나리오: {activeRecord.scenarioName} · 최대{' '}
-                  {activeRecord.maxFloorReached}/{activeRecord.totalFloors}층 (종료{' '}
-                  {activeRecord.endFloor}층) · {activeRecord.turn}턴
+                  {tr('시나리오:')} {localText(activeRecord.scenarioName)} {tr('· 최대')}{' '}
+                  {activeRecord.maxFloorReached}/{activeRecord.totalFloors}{tr('층 (종료')}{' '}
+                  {activeRecord.endFloor}{tr('층) ·')} {tr('{0}턴', activeRecord.turn)}
                 </p>
                 {activeRecord.outcome === 'defeat' && (
                   <p className="danger-text">
-                    사인: {formatDeathCause(activeRecord.deathCause)}
+                    {tr('사인:')} {localText(formatDeathCause(activeRecord.deathCause))}
                   </p>
                 )}
                 {activeRecord.observedBoss && (
                   <p>
-                    관측 보스 [{activeRecord.observedBoss.name}]: HP{' '}
+                    {tr('관측 보스 [')}{localText(activeRecord.observedBoss.name)}]: HP{' '}
                     {activeRecord.observedBoss.hp}/{activeRecord.observedBoss.maxHp}
                   </p>
                 )}
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
-                  <code>시드: {activeRecord.seed}</code>
+                  <code>{tr('시드:')} {activeRecord.seed}</code>
                   <button
                     type="button"
                     onClick={() => handleCopySeed(activeRecord.seed)}
                   >
-                    {copiedSeed === activeRecord.seed ? '복사됨' : '시드 복사'}
+                    {copiedSeed === activeRecord.seed ? tr('복사됨') : tr('시드 복사')}
                   </button>
                 </div>
               </div>
 
               <div className="morgue-card">
-                <h3>최종 장비 및 스킬</h3>
+                <h3>{tr('최종 장비 및 스킬')}</h3>
                 <p>
-                  무기:{' '}
+                  {tr('무기:')}{' '}
                   {activeRecord.finalWeapon
-                    ? `${activeRecord.finalWeapon.name} (+${activeRecord.finalWeapon.attackBonus ?? 0} 공격)`
-                    : '맨손'}
+                    ? tr('{0} (+{1} 공격)', activeRecord.finalWeapon.name, activeRecord.finalWeapon.attackBonus ?? 0)
+                    : tr('맨손')}
                 </p>
                 <p>
-                  방어구:{' '}
+                  {tr('방어구:')}{' '}
                   {activeRecord.finalArmor
-                    ? `${activeRecord.finalArmor.name} (+${activeRecord.finalArmor.defenseBonus ?? 0} 방어)`
-                    : '없음'}
+                    ? tr('{0} (+{1} 방어)', activeRecord.finalArmor.name, activeRecord.finalArmor.defenseBonus ?? 0)
+                    : tr('없음')}
                 </p>
                 <p>
-                  스킬:{' '}
-                  {activeRecord.finalSkills.map((s) => s.name).join(', ') || '없음'}
+                  {tr('스킬:')}{' '}
+                  {activeRecord.finalSkills.map((s) => localText(s.name)).join(', ') || tr('없음')}
                 </p>
                 {activeRecord.milestones.length > 0 && (
                   <p className="muted">
-                    주요 이력: {activeRecord.milestones.slice(-5).join(' → ')}
+                    {tr('주요 이력:')} {activeRecord.milestones.slice(-5).map(localText).join(' → ')}
                   </p>
                 )}
               </div>
             </div>
 
             <div className="morgue-card" style={{ marginTop: 10 }}>
-              <h3>마지막 사건 ({activeRecord.recentEvents.length})</h3>
+              <h3>{tr('마지막 사건 (')}{activeRecord.recentEvents.length})</h3>
               <ul className="morgue-events">
                 {activeRecord.recentEvents.map((ev, idx) => {
                   const desc = formatPlayerEvent(ev, new Set(['player']));
                   return (
                     <li key={idx}>
-                      {desc ? desc.text : ev.type}
+                      {desc ? desc.text : ev.type === 'moved' ? tr('이동') : tr('시야 밖 사건')}
                     </li>
                   );
                 })}
@@ -251,7 +252,7 @@ export function RunHistoryModal({
         ) : (
           <div className="history-list-section">
             {groups.length > 1 && (
-              <div className="history-group-picker" role="group" aria-label="순위 규칙">
+              <div className="history-group-picker" role="group" aria-label={tr('순위 규칙')}>
                 {groups.map(({ id, label }) => (
                   <button
                     key={id}
@@ -259,25 +260,25 @@ export function RunHistoryModal({
                     aria-pressed={id === rankingGroup}
                     onClick={() => onSelectRankingGroup(id)}
                   >
-                    {label}
+                    {localText(label)}
                   </button>
                 ))}
               </div>
             )}
             {topTen.length === 0 ? (
               <p className="muted" style={{ margin: '12px 0' }}>
-                아직 기록된 완료/사망 탐험이 없습니다.
+                {tr('아직 기록된 완료/사망 탐험이 없습니다.')}
               </p>
             ) : (
               <table className="history-table">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>결과</th>
-                    <th>직업</th>
-                    <th>최대층</th>
-                    <th>턴</th>
-                    <th>요약</th>
+                    <th>{tr('결과')}</th>
+                    <th>{tr('직업')}</th>
+                    <th>{tr('최대층')}</th>
+                    <th>{tr('턴')}</th>
+                    <th>{tr('요약')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -297,18 +298,18 @@ export function RunHistoryModal({
                         style={{ cursor: 'pointer' }}
                       >
                         <td>{idx + 1}</td>
-                        <td>{outcomeBadge(rec.outcome)}</td>
+                        <td>{localText(outcomeBadge(rec.outcome))}</td>
                         <td>
-                          {rec.className} Lv.{rec.level}
+                          {localText(rec.className)} Lv.{rec.level}
                         </td>
                         <td>
-                          {rec.maxFloorReached}/{rec.totalFloors}층
+                          {rec.maxFloorReached}/{rec.totalFloors}{tr('층')}
                         </td>
                         <td>{rec.turn}</td>
                         <td>
                           {rec.outcome === 'victory'
-                            ? '유물 회수 생환'
-                            : formatDeathCause(rec.deathCause)}
+                            ? tr('유물 회수 생환')
+                            : localText(formatDeathCause(rec.deathCause))}
                         </td>
                       </tr>
                     );
@@ -319,9 +320,9 @@ export function RunHistoryModal({
 
             {abandonedRuns.length > 0 && (
               <div className="muted" style={{ fontSize: '0.8rem', marginTop: 8 }}>
-                최근 포기 기록 ({abandonedRuns.length}건, 순위 제외):{' '}
+                {tr('최근 포기 기록 (')}{abandonedRuns.length}{tr('건, 순위 제외):')}{' '}
                 {abandonedRuns
-                  .map((r) => `${r.className} ${r.maxFloorReached}층(${r.turn}턴)`)
+                  .map((r) => tr('{0} {1}층({2}턴)', r.className, r.maxFloorReached, r.turn))
                   .join(' · ')}
               </div>
             )}
@@ -336,7 +337,7 @@ export function RunHistoryModal({
                 className="primary-btn"
                 onClick={() => setConfirmNewRun(true)}
               >
-                새 탐험 시작
+                {tr('새 탐험 시작')}
               </button>
             ) : (
               <button
@@ -347,7 +348,7 @@ export function RunHistoryModal({
                   onStartNewRun();
                 }}
               >
-                확인: 새 탐험 시작
+                {tr('확인: 새 탐험 시작')}
               </button>
             )}
             {activeRecord && !showDetail && (
@@ -355,7 +356,7 @@ export function RunHistoryModal({
                 type="button"
                 onClick={() => onToggleDetail(true)}
               >
-                상세 기록 보기
+                {tr('상세 기록 보기')}
               </button>
             )}
           </div>
@@ -366,7 +367,7 @@ export function RunHistoryModal({
                 onClick={() => setConfirmClear(true)}
                 disabled={historyStore.records.length === 0}
               >
-                기록 초기화
+                {tr('기록 초기화')}
               </button>
             ) : (
               <>
@@ -378,10 +379,10 @@ export function RunHistoryModal({
                     onClearHistory();
                   }}
                 >
-                  확인: 전체 기록 삭제
+                  {tr('확인: 전체 기록 삭제')}
                 </button>
                 <button type="button" onClick={() => setConfirmClear(false)}>
-                  취소
+                  {tr('취소')}
                 </button>
               </>
             )}

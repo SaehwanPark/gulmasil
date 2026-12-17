@@ -1,3 +1,4 @@
+import { tr } from '../i18n/presentation.ts';
 import { z } from 'zod';
 import type { Mix } from './feel.ts';
 
@@ -8,9 +9,9 @@ const added = ['KeyK', ...combatKeys] as const;
 export const actions = [...legacy, ...added, 'KeyM'] as const;
 export type Action = typeof actions[number];
 export const labels: Record<Action, string> = {
-  KeyM: '큰 전장 지도', KeyW: '전진', KeyA: '좌', KeyS: '후진', KeyD: '우', KeyF: '근접', KeyT: '사격', KeyE: '조사',
-  KeyI: '가방', KeyK: '기술', KeyQ: '좌클릭 기술', KeyG: '우클릭 기술',
-  KeyZ: '단축 기술 1', KeyX: '단축 기술 2', KeyC: '단축 기술 3', KeyV: '단축 기술 4', KeyO: '탐색', KeyR: '휴식', KeyP: '정지',
+  KeyM: tr('큰 전장 지도'), KeyW: tr('전진'), KeyA: tr('좌'), KeyS: tr('후진'), KeyD: tr('우'), KeyF: tr('근접'), KeyT: tr('사격'), KeyE: tr('조사'),
+  KeyI: tr('가방'), KeyK: tr('기술'), KeyQ: tr('좌클릭 기술'), KeyG: tr('우클릭 기술'),
+  KeyZ: tr('단축 기술 1'), KeyX: tr('단축 기술 2'), KeyC: tr('단축 기술 3'), KeyV: tr('단축 기술 4'), KeyO: tr('탐색'), KeyR: tr('휴식'), KeyP: tr('정지'),
 };
 const schema = z.strictObject({
   sneak: z.string().regex(/^(Shift|Key[A-Z])$/).default('Shift'),

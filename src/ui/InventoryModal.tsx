@@ -1,3 +1,4 @@
+import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 import { getReforgeShardValue, type ItemInstance } from '../engine/index.ts';
@@ -36,8 +37,8 @@ export function InventoryModal({
     observation.equipmentPreviews.map((preview) => [preview.itemId, preview]),
   );
   const sections = [
-    { label: '소모품', items: displayItems.filter((item) => item.kind === 'consumable') },
-    { label: '장비', items: displayItems.filter((item) => item.kind !== 'consumable') },
+    { label: tr('소모품'), items: displayItems.filter((item) => item.kind === 'consumable') },
+    { label: tr('장비'), items: displayItems.filter((item) => item.kind !== 'consumable') },
   ];
   const activeItem =
     displayItems.find((i) => i.id === selectedItemId) ?? displayItems[0] ?? null;
@@ -66,47 +67,47 @@ export function InventoryModal({
       >
         <div className="modal-header">
           <h2 id="inventory-modal-title">
-            가방 ({items.length}/{observation.unlimitedInventory ? '∞' : 12}) · a–l 빠른 선택 / ↑↓ 전체 탐색
+            {tr('가방 (')}{items.length}/{observation.unlimitedInventory ? '∞' : 12}{tr(') · a–l 빠른 선택 / ↑↓ 전체 탐색')}
           </h2>
           <button type="button" onClick={onClose}>
-            닫기 (Esc)
+            {tr('닫기 (Esc)')}
           </button>
         </div>
 
         <div className="equipped-summary">
           {observation.reforgeEnabled && (
             <div className="muted" role="status">
-              재련 조각 {observation.reforgeShards ?? 0}개 · 무기/방어구 분해는 0턴
+              {tr('재련 조각')} {observation.reforgeShards ?? 0}{tr('개 · 무기/방어구 분해는 0턴')}
             </div>
           )}
           <div>
-            <span className="muted">장착 무기:</span>{' '}
+            <span className="muted">{tr('장착 무기:')}</span>{' '}
             <strong>
               {observation.player.equippedWeapon
-                ? `${observation.player.equippedWeapon.name} (${observation.player.equippedWeapon.description})`
-                : '없음'}
+                ? `${localText(observation.player.equippedWeapon.name)} (${localText(observation.player.equippedWeapon.description)})`
+                : tr('없음')}
             </strong>
           </div>
           <div>
-            <span className="muted">장착 방어구:</span>{' '}
+            <span className="muted">{tr('장착 방어구:')}</span>{' '}
             <strong>
               {observation.player.equippedArmor
-                ? `${observation.player.equippedArmor.name} (방어 +${observation.player.equippedArmor.defenseBonus ?? 0})`
-                : '없음'}
+                ? tr('{0} (방어 +{1})', observation.player.equippedArmor.name, observation.player.equippedArmor.defenseBonus ?? 0)
+                : tr('없음')}
             </strong>
           </div>
         </div>
 
         {items.length === 0 && (
           <p className="muted" style={{ padding: '8px 0' }}>
-            가방이 비어 있습니다. 바닥의 아이템 위에서 [G] 키로 주울 수 있습니다.
+            {tr('가방이 비어 있습니다. 바닥의 아이템 위에서 [G] 키로 주울 수 있습니다.')}
           </p>
         )}
         <ul
           className="modal-item-list"
           role="listbox"
           tabIndex={0}
-          aria-label="가방 아이템"
+          aria-label={tr('가방 아이템')}
           aria-activedescendant={
             activeItem ? `inventory-item-${activeItem.id}` : undefined
           }
@@ -117,7 +118,7 @@ export function InventoryModal({
               role="presentation"
               className="item-section-heading"
             >
-              <h3>{section.label} ({section.items.length})</h3>
+              <h3>{localText(section.label)} ({section.items.length})</h3>
             </li>,
             ...(section.items.length === 0
               ? [
@@ -126,7 +127,7 @@ export function InventoryModal({
                     role="presentation"
                     className="item-section-empty muted"
                   >
-                    없음
+                    {tr('없음')}
                   </li>,
                 ]
               : section.items.map((item) => {
@@ -144,8 +145,8 @@ export function InventoryModal({
                       onClick={() => onSelectItem(item.id)}
                     >
                       <div className="modal-item-main">
-                        <span className="slot-letter">{shortcutLabel}</span>
-                        <strong>{item.name}</strong>
+                        <span className="slot-letter">{localText(shortcutLabel)}</span>
+                        <strong>{localText(item.name)}</strong>
                       </div>
                       <ItemPresentation
                         item={item}
@@ -162,7 +163,7 @@ export function InventoryModal({
         {activeItem && (
           <div className="modal-action-bar">
             <div className="modal-action-details">
-              <strong>선택: {activeItem.name}</strong>
+              <strong>{tr('선택:')} {localText(activeItem.name)}</strong>
               <ItemPresentation
                 item={activeItem}
                 classId={observation.classId}
@@ -176,15 +177,15 @@ export function InventoryModal({
                 onClick={() => onUseOrEquip(activeItem)}
               >
                 {activeItem.kind === 'consumable'
-                  ? '사용 (Enter)'
-                  : '장착 (Enter)'}
+                  ? tr('사용 (Enter)')
+                  : tr('장착 (Enter)')}
               </button>
               <button
                 type="button"
                 disabled={observation.status !== 'playing'}
                 onClick={() => onDrop(activeItem)}
               >
-                버리기 (Del)
+                {tr('버리기 (Del)')}
               </button>
               {observation.reforgeEnabled && activeItem.kind !== 'consumable' && (
                 <button
@@ -192,14 +193,14 @@ export function InventoryModal({
                   disabled={observation.status !== 'playing'}
                   aria-label={
                     salvageConfirmationItemId === activeItem.id
-                      ? `${activeItem.name} 분해 확인`
-                      : `${activeItem.name} 분해, 재련 조각 ${getReforgeShardValue(activeItem)}개`
+                      ? tr('{0} 분해 확인', activeItem.name)
+                      : tr('{0} 분해, 재련 조각 {1}개', activeItem.name, getReforgeShardValue(activeItem))
                   }
                   onClick={() => onSalvage(activeItem)}
                 >
                   {salvageConfirmationItemId === activeItem.id
-                    ? `분해 확인 (+${getReforgeShardValue(activeItem)}조각)`
-                    : `분해 (+${getReforgeShardValue(activeItem)}조각, S)`}
+                    ? tr('분해 확인 (+{0}조각)', getReforgeShardValue(activeItem))
+                    : tr('분해 (+{0}조각, S)', getReforgeShardValue(activeItem))}
                 </button>
               )}
             </div>

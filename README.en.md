@@ -2,28 +2,30 @@
 
 A browser-native, open-source dungeon-crawling roguelike RPG with traditional tactical depth, modern controls, and data-driven content.
 
-[한국어 README](README.md) · [Play Online (GitHub Pages)](https://saehwanpark.github.io/gulmasil/) · [Releases](https://github.com/SaehwanPark/gulmasil/releases) · [Project proposal](docs/PROJECT_PROPOSAL.md) · [Development guide](AGENTS.md) · [Changelog](CHANGELOG.md) · [Content authoring](docs/CONTENT_AUTHORING.md) · [Asset provenance](docs/ASSET_PROVENANCE.md)
+[한국어 README](README.md) · [Play Online (GitHub Pages)](https://saehwanpark.github.io/gulmasil/?lang=en) · [Releases](https://github.com/SaehwanPark/gulmasil/releases) · [Project proposal](docs/PROJECT_PROPOSAL.md) · [Development guide](AGENTS.md) · [Changelog](CHANGELOG.md) · [Content authoring](docs/CONTENT_AUTHORING.md) · [Asset provenance](docs/ASSET_PROVENANCE.md)
 
-**Play in Browser:** Launch directly on [GitHub Pages](https://saehwanpark.github.io/gulmasil/) with zero setup, or download a static web bundle from [Releases](https://github.com/SaehwanPark/gulmasil/releases).
+**Play in Browser:** Launch directly on [GitHub Pages](https://saehwanpark.github.io/gulmasil/?lang=en) with zero setup, or download a static web bundle from [Releases](https://github.com/SaehwanPark/gulmasil/releases).
 
 ## Start playing
 
-The start screen defaults to 3D Adventure. Choose a mode, class, scenario and seed on the start screen. The mode stays fixed for the run. The game interface is in Korean.
+The start screen defaults to 3D Adventure. Choose a mode, class, scenario and seed on the start screen. The mode stays fixed for the run.
+
+Choose [English](https://saehwanpark.github.io/gulmasil/?lang=en) or [한국어](https://saehwanpark.github.io/gulmasil/?lang=ko) in the **Language** selector (언어). Korean is the default. The browser remembers your choice. A direct link with `lang=en` or `lang=ko` takes precedence. Both modes can load saves and records from either language. [Translation guide (Korean)](docs/v2/LANGUAGE.md)
 
 |Mode|Play and available scenarios|
 |---|---|
-|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play the original seven scenarios, including four extended campaigns. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=hell_stroll&hero=orc&seed=route-1) has three dedicated races. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?mode=adventure).|
+|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play the original seven scenarios, including four extended campaigns. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=hell_stroll&hero=orc&seed=route-1) has three dedicated races. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure).|
 |Classic (클래식)|Top-down turn-based play. Choose the 12-floor campaign, either short scenario or any of the three extended campaigns. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
 
 ### Adventure controls
 
-- The upper left shows your weapon, armor, class attack power and defense. On the minimap, yellow shows your facing and the teal chevron suggests your next step. 탐색 points toward the edge of explored terrain.
-- In branching campaigns, open I → 지역 연결도 to review visited areas and known gates. Select an unlocked local gate for directions. Select it again or leave the area to clear it. In the Citadels hub you can depart from anywhere.
+- The upper left shows your level, XP to the next level, weapon, armor, class attack power and defense. On the minimap, yellow shows your facing and the teal chevron suggests your next step. Explore points toward the edge of explored terrain.
+- In branching campaigns, open I → Region routes to review visited areas and known gates. Select an unlocked local gate for directions. Select it again or leave the area to clear it. In the Citadels hub you can depart from anywhere.
 
-- [The Mist March (안개 너머의 영지)](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=mist_march&seed=survey-3) is exclusive to Adventure. Press I in the village for a briefing. Break one seal along the road, forest or hills route. Clear the northern fort or pass, defeat the lord and escape. The survey map and four side areas are optional.
-- [Golden Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=golden_abyss) spans 20 floors. In all four extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
-- In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Press E on a diamond portal to travel. For one-way trips, read the warning and press Enter to confirm or Esc to cancel.
-- In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
+- [The Mist March (안개 너머의 영지)](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=mist_march&seed=survey-3) is exclusive to Adventure. Press I in the village for a briefing. Break one seal along the road, forest or hills route. Clear the northern fort or pass, defeat the lord and escape. The survey map and four side areas are optional.
+- [Golden Abyss](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=golden_abyss) spans 20 floors. In all four extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
+- In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Press E on a diamond portal to travel. For one-way trips, read the warning and press Enter to confirm or Esc to cancel.
+- In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
 - In new Adventures, approach the Storm Citadel along the exposed ridge or through the sheltered valley. Climb the sanctuary dais via the western steps or the eastern ramp. The gate by the entrance lets you retreat before defeating the lord.
 - When a diving wraith marks its landing, step outside the mark and strike during recovery. Rangers can also aim up at the airborne target.
 
@@ -37,15 +39,15 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - Press **I** to assign potions from your bag. Tap **1–4** to drink one. Depleted slots remember the exact type and grade and refill on pickup. The first slot of each type counts the spares.
 - Press **K** to learn and equip skills. Select a skill and click a slot or press its key. Left and right click also work on **Q/G**, with four more shortcuts on **Z/X/C/V**. By default, left click uses your class attack and right click uses the first secondary skill. Duplicate bindings share costs and cooldowns.
 - Click the view to capture the mouse. Hold your class attack to repeat it. Rangers fire the first arrow immediately. Scrolling stops repetition and keeps your assignments. F attacks in melee and T shoots. While aiming, Tab opens the tactical map. Confirm with the same skill key, either mouse button in the view, or Enter. Esc cancels. I and K cancel unconfirmed aim and pause the game.
-- Distant corridors and ridges show the outline of the route. Aim at a distant silhouette until “먼 적 · 조준 중” appears. Names and health appear at closer range.
+- Distant corridors and ridges show the outline of the route. Aim at a distant silhouette until “Distant enemy · Aiming” appears. Names and health appear at closer range.
 - In new Adventure runs, basic shots, firebolts, ember lances, darts and straight arrow skills follow the crosshair toward visible targets. Aim at the exposed part of a body around a corner. Walls block shots, and aiming too high or low can miss. Piercing Shot fires immediately and can hit up to four enemies.
 - Aim area skills at the floor or a cell center on the tactical map. In new runs, strafe when the enemy shot warning appears to dodge. Direct attacks commit to a direction at windup. Position and walls at impact determine hits and misses.
 - In Hell Stroll, take the drawbridge or flank the guards along the broken western wall. In the Ash Market, collect the northern seal and return through the alleys or across the roof.
-- The outer paths in all ten Hell Stroll stages vary by seed. In the [bell courtyard](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=practice_02&hero=orc&seed=field-1), take the east stairs or the west arcade, ring the bell and leave by the north gate.
+- The outer paths in all ten Hell Stroll stages vary by seed. In the [bell courtyard](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=practice_02&hero=orc&seed=field-1), take the east stairs or the west arcade, ring the bell and leave by the north gate.
 - In the shrine and gallery, defeat the central guardian and check both sides of the north gate for gear. The eastern vault boss is optional.
 - Open any two cell bolts in the prison. The mine crystal also opens a western shortcut. After breaking the central seal at the Seven Doors, return to the entrance to find new side paths to the vaults.
 - Jump toward a brass rim on the outer path. Press and hold **Space** again to climb the next ledge. Look down from the roof for a weapon in the west or armor in the east. You can leave the guards alive.
-- When you spot a star above rare gear, press **P** and open **전장 지도 보기** to compare it with your equipment. Prison weapons heal on kills. Armor from the market or fort protects against fire.
+- When you spot a star above rare gear, press **P** and open **Show field map** to compare it with your equipment. Prison weapons heal on kills. Armor from the market or fort protects against fire.
 - In Hell Stroll, press **M** to pause and see the explored floor. Zoom with the wheel and drag to pan. Click a discovered tile or focus the map and use arrows and Enter to place a pink flag. Select it again to clear it. A pink chevron points to an off-map flag. Changing floors or reloading clears it.
 - In Hell Stroll, filled dots mark enemies identified on screen. Orange dots with dashed outlines show alert or investigating enemies. Red dots with white rims show pursuit. Hollow circles mark last sightings and fade faster as you move away.
 - The **white arch** at the edge of the minimap points toward the entrance. If a wall or a guard blocks the way, check your turquoise trail and the straight-line distance on the stage map. [Landmarks and return routes (Korean)](docs/audit/stroll-landmarks.md)
