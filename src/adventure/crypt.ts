@@ -1,3 +1,4 @@
+import { silk } from '../application/web.ts';
 import { brassRim } from './guidance.ts';
 import type { SceneryCell } from '../application/scenery.ts';
 import { drawCourt } from './court.ts';
@@ -182,8 +183,18 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       for (let i = 0; i < 6; i++) worldBox(bolt.pos.x - Math.sin(bolt.yaw) * i * .08, bolt.height,
         bolt.pos.y + Math.cos(bolt.yaw) * i * .08, .09, .09, .09, i ? 0xff9630 : 0xffffff, true);
     }
+    for (const web of view.webs ?? []) {
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        for (let n = 0; n <= 6; n++) {
+          const d = n * silk.radius / 6;
+          const x = web.pos.x + d * Math.cos(a), z = web.pos.y + d * Math.sin(a);
+          if (view.visible[Math.round(z)]?.[Math.round(x)]) box(x, .027, z, .105, .035, .105, 0xafe8ed, true);
+        }
+      }
+    }
     for (const mark of view.visibleTelegraphs) {
-      if (mark.radius <= 0 || !view.court && !view.hall && !view.street && !view.visibleBoss) continue;
+      if (mark.radius <= 0 || mark.damage !== 0 && !view.court && !view.hall && !view.street && !view.visibleBoss) continue;
       const radius = mark.radius;
       for (let i = 0; i < 32; i++) {
         const a = i * Math.PI / 16;
@@ -449,7 +460,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         }
       }
       if (enemy.warning && enemy.form) {
-        for (let d = .65; d <= 1.96; d += .2) {
+        for (let d = .65; d <= (enemy.warning.rush ? (enemy.warning.rush - 1) * Math.hypot(Math.round(Math.sin(enemy.warning.yaw)), Math.round(Math.cos(enemy.warning.yaw))) + 1.4 : 1.96); d += .2) {
           const px = pos.x + Math.sin(enemy.warning.yaw) * d, py = pos.y - Math.cos(enemy.warning.yaw) * d;
           if (!view.visible[Math.round(py)]?.[Math.round(px)] || view.tiles[Math.round(py)]?.[Math.round(px)] === 'wall') break;
           box(px, .025, py, .115, .045, .115, 0xff9729, true);
@@ -486,6 +497,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       else actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         heading + (enemy.facing === undefined ? thrust * .24 : 0), recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
+      if (enemy.form === 'beetle' && enemy.warning) {
+        actor.rotation.x = .19;
+        actor.updateMatrix();
+      }
       if (enemy.form === 'hound') {
         hound(box, enemy, mix.level <= .35);
         continue;
@@ -499,7 +514,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         /** 해당 적이 공개 예고를 준비 중이면 장식에도 반영한다. */
         t => t.actorId === enemy.id));
       if (area?.targets.includes(enemy.id)) box(x, Math.min(1.73, 1.42 * scale), y, 0.18, 0.1, 0.18, 0xffcd4f, true);
-      if (creature(box, enemy.silhouette, thrust, swing)) continue;
+      if (creature(box, enemy.silhouette, thrust, swing, enemy.form === 'weaver' &&
+        view.visibleTelegraphs.some(t => t.actorId === enemy.id))) continue;
       const skin = enemy.material === 'organic' ? 0x91a361 : 0xd3c9b4;
       const cloth = enemy.isBoss ? 0x5a2564 : enemy.eliteTrait ? 0x8954af : 0x754343;
       const helmet = enemy.material === 'metal' ? 0x848898 : 0x50444b;

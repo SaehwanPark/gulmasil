@@ -44,7 +44,7 @@ const routes: Record<Dungeon, Record<Mode, Record<Hero, Pair>>> = {
     adventure: {
       warrior: ['audit-0', 'defensive'],
       ranger: ['audit-0', 'defensive'],
-      pyromancer: ['journey-0', 'defensive'],
+      pyromancer: ['storm-1', 'defensive'],
       rogue: ['audit-22', 'defensive'],
       paladin: ['audit-0', 'defensive'],
     },
@@ -61,8 +61,8 @@ const routes: Record<Dungeon, Record<Mode, Record<Hero, Pair>>> = {
       warrior: ['storm-1', 'aggressive', ['audit-0', 'aggressive']],
       ranger: ['audit-0', 'defensive'],
       pyromancer: ['journey-0', 'defensive'],
-      rogue: ['audit-0', 'aggressive'],
-      paladin: ['audit-0', 'defensive'],
+      rogue: ['duel-9', 'defensive'],
+      paladin: ['duel-0', 'defensive'],
     },
     classic: {
       warrior: ['journey-19', 'aggressive'],

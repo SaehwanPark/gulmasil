@@ -1,3 +1,4 @@
+import { silk } from './web.ts';
 import { forms } from '../engine/stature.ts';
 import { noticeLimit, recoveryMs } from './awareness.ts';
 import { initialLoadout, loadoutSchema, restoreBelt, validLoadout } from './loadout.ts';
@@ -41,7 +42,7 @@ const schedule = {
     notice: z.strictObject({ at, exposure: at.lt(noticeLimit), pos: z.strictObject({ x: at, y: at }).optional() }).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), lostAt: at.optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
-    windup: z.strictObject({ strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
+    windup: z.strictObject({ rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
       slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
@@ -49,7 +50,7 @@ const frozen = z.strictObject({ ...schedule, depth: at, leftAt: at })
   .transform(/** 휴면 층에서 재등장 일정이 없는 경우도 같은 형태로 복원한다. */ f => ({ ...f, respawnTickAt: f.respawnTickAt }));
 const pending = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ranged'), intent: ranged, start: at, impactAt: at }),
-  z.strictObject({ kind: z.literal('move'), dir: direction, impactAt: at }),
+  z.strictObject({ kind: z.literal('move'), slowed: z.literal(true).optional(), dir: direction, impactAt: at }),
   z.strictObject({ kind: z.literal('travel'), action: z.union([travel, portal]), impactAt: at }),
   z.strictObject({ kind: z.literal('field'), action: field, impactAt: at }),
   z.strictObject({ kind: z.literal('melee'), targetId: id, impactAt: at }),
@@ -60,6 +61,7 @@ const snapshot = z.strictObject({
   distantHitAt: at.optional(), revealedUntil: at.optional(),
   lootIds: z.array(id).nonempty().optional(),
   trail: z.array(z.strictObject({ depth: at, x: at, y: at })).optional(),
+  webs: z.array(z.strictObject({ pos: pointSchema, until: at })).min(1).max(64).optional(),
   bolts: z.array(boltSchema).min(1).max(64).optional(),
   pulse: z.strictObject({ kind: z.enum(['wave', 'orb', 'flame']), at }).optional(),
   shot: z.strictObject({
@@ -104,6 +106,9 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
   }
   for (const entry of clock.enemies) {
     const member = floor.enemies.find(/** 행동 기록의 병종과 수호자 자격을 개체 정의와 대조한다. */ actor => actor.id === entry.id);
+    if (entry.windup?.rush && (member?.form !== 'beetle' || entry.windup.mark || entry.windup.web ||
+      entry.windup.rush < 3 && (!entry.from || entry.at > time + 160))) return false;
+    if (entry.windup?.web && (member?.form !== 'weaver' || !entry.windup.mark)) return false;
     if (entry.recoveryYaw !== undefined && (!member?.form || entry.phase !== 'ready' ||
       entry.at > time + forms[member.form].recovery)) return false;
     if (member?.form && entry.windup && (entry.windup.ranged || entry.windup.duration !== forms[member.form].windup)) return false;
@@ -117,7 +122,7 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
         e => e.id === entry.commander &&
           e.company?.rank === 'captain' && e.company.band === unit.band)) ||
       entry.shaken && (!unit || entry.phase !== 'ready') ||
-      entry.windup?.duration && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && unit?.rank !== 'hex' ||
+      entry.windup?.duration && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && !entry.windup.web && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
     if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
       entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
@@ -221,7 +226,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     f => f.enemies.some(
       /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
       e => e.form !== content.enemies.get(e.kind)?.adventureForm ||
-        e.form && (parsed.data.rules < 39 || e.kind !== scenario?.adventureIntro || f.depth !== 1 || Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company)) ||
+        e.form && (parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1 || Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company)) ||
         e.stature && (parsed.data.rules < 25 || !companies ||
         (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
         (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
@@ -250,6 +255,11 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     f => f.enemies.some(
     /** 적에게 당시 불가능했던 지원 일정이 있는지 찾는다. */
     e => e.support))) return undefined;
+  if (parsed.data.rules < 40 && (clock.webs || clock.pendingAction?.kind === 'move' && clock.pendingAction.slowed)) return undefined;
+  if (clock.webs?.some(w => {
+    const tile = game.floors[game.currentFloor - 1]?.map.tiles[Math.round(w.pos.y)]?.[Math.round(w.pos.x)];
+    return !tile || tile === 'wall' || w.until <= time || w.until > time + silk.duration;
+  })) return undefined;
   if (clock.bolts?.some(/** 화살의 현재 위치와 다음 이동 예약이 한 보폭 안에 유효한지 검사한다. */ b => {
     const tile = game.floors[game.currentFloor - 1]?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;

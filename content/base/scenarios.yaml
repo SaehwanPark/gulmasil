@@ -107,6 +107,7 @@ scenarios:
         bossEnemyId: abyss_overlord
         gateSealedUntilBossDefeated: true
   - id: golden_abyss
+    adventureIntro: crypt_weaver
     classic: true
     adventure: true
     adventureAttackRecoveryMs: 1600
@@ -233,6 +234,7 @@ scenarios:
         forgePlacement: seeded_non_boss
         encounterBudget: 1
   - id: forgotten_kingdom
+    adventureIntro: iron_beetle
     classic: true
     adventure: true
     adventureAttackRecoveryMs: 1600

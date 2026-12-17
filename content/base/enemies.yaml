@@ -1,6 +1,34 @@
 version: 6
 enemies:
   # 1구역: 잊힌 납골당 (1~4층)
+  - id: crypt_weaver
+    name: 실거미
+    adventureForm: weaver
+    silhouette: spider
+    material: organic
+    maxHp: 12
+    attack: 4
+    defense: 0
+    fovRadius: 7
+    xpValue: 10
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
+  - id: iron_beetle
+    name: 철갑충
+    adventureForm: beetle
+    silhouette: beetle
+    material: metal
+    maxHp: 16
+    attack: 6
+    defense: 1
+    fovRadius: 7
+    xpValue: 12
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
   - id: wild_hound
     name: 야생견
     adventureForm: hound
