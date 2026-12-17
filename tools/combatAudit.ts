@@ -7,11 +7,14 @@ import { opening } from './stroll/opening.ts';
 import { run } from './stroll/run.ts';
 
 const pack = getNodeContentPack();
+const variant = process.argv[2] ?? 'base';
+if (variant !== 'base' && variant !== 'falloff') throw new Error('base | falloff');
+const rules = variant === 'base' ? 38 : 42;
 for (const scenarioId of ['practice_02', 'practice_03', 'practice_01', 'practice_08'] as const) {
   let arena: string | undefined;
   for (const policy of ['basic', 'tactical', 'cover'] as const) {
     for (const classId of ['warrior', 'ranger', 'pyromancer', 'rogue', 'paladin'] as const) {
-      const result = run({ scenarioId, classId, policy, seed: 'court-1' }, pack, 30000, 38);
+      const result = run({ scenarioId, classId, policy, seed: 'court-1' }, pack, 30000, rules, 38);
       const { initial, inputs, state, summary } = result;
       const replay = replayClock(initial, [...inputs, { command: 'advance', at: state.timeMs }], pack);
       if (!replay.ok) throw new Error(replay.reason);
@@ -23,7 +26,15 @@ for (const scenarioId of ['practice_02', 'practice_03', 'practice_01', 'practice
       arena ??= layout;
       deepStrictEqual(layout, arena);
       const report = measure(result);
-      console.log(JSON.stringify({ ...summary, arena, peakWarnings: report.exposure.peakWarnings, ...opening(result, report, pack), start: report.start,
+      const distances = result.samples.flatMap(s => s.bodies.map(b => Math.hypot(s.pos.x - b.pos.x, s.pos.y - b.pos.y)));
+      const reduced = state.publicEvents.filter(e => e.type === 'attacked' && e.attenuated);
+      const bins = [0, 0, 0, 0];
+      for (const d of distances) {
+        const index = d <= 4 ? 0 : d < 9 ? 1 : d < 14 ? 2 : 3;
+        bins[index] = (bins[index] ?? 0) + 1;
+      }
+      const arrows = reduced.filter(e => e.type === 'attacked' && e.attackerId === initial.game.player.id).length;
+      console.log(JSON.stringify({ ...summary, arena, bins, attenuatedHits: arrows, attenuatedIncoming: reduced.length - arrows, peakWarnings: report.exposure.peakWarnings, ...opening(result, report, pack), start: report.start,
         inputs: digest(inputs), outcomes: digest(report.outcomes) }));
     }
   }

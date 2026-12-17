@@ -1,5 +1,5 @@
-import { forms } from '../engine/stature.ts';
-import { core, size, type Stature } from '../engine/stature.ts';
+import type { Coord } from '../engine/types.ts';
+import { forms, core, size, type Stature } from '../engine/stature.ts';
 import { obstruction, type Direct } from './direct.ts';
 import type { observeExperimentalClock } from './experimentalClock.ts';
 import { bodyRadius } from './motion.ts';
@@ -12,6 +12,14 @@ type View = ReturnType<typeof observeExperimentalClock>['observation'];
 /** 평상시 모델 크기와 조준 몸체가 공유하는 배율이다. */
 export function enemyScale(enemy: { stature?: Stature | undefined; isBoss?: boolean | undefined; eliteTrait?: string | undefined }) {
   return enemy.stature ? size[enemy.stature] : enemy.isBoss ? 1.29 : enemy.eliteTrait ? 1.1 : 1;
+}
+
+/** 이미 명중을 확인한 수평 광선과 몸체의 첫 접점. 높이 판정은 각 사선이 담당한다. */
+export function contactDistance(from: Coord, to: Coord, yaw: number, radius: number) {
+  const x = to.x - from.x, y = to.y - from.y;
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const chord = (radius + .12) ** 2 - (x * cos + y * sin) ** 2;
+  return Math.max(0, x * sin - y * cos - Math.sqrt(Math.max(0, chord)));
 }
 
 /** 수평 거리 단위로 공개 공간과 몸체 원기둥의 교차 구간을 구한다. 관통 한도에서 비행도 끝난다. */
@@ -80,9 +88,7 @@ export function projectilePath(view: View, intent: Direct) {
   }).sort(
     /** 앞쪽 충돌부터 관통 한도를 적용하고 식별 가능한 동점은 ID로 정한다. */
     (a, b) => a.distance - b.distance || ('id' in a.enemy && 'id' in b.enemy ? (a.enemy.id < b.enemy.id ? -1 : 1) : 0)).slice(0, limit);
-  return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, impacts: hits.map(
-    /** 익명 몸체도 포함한 전체 충돌 순서를 제공한다. */
-    h => h.enemy),
+  return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, impacts: hits,
     coreId: hits.flatMap(
       /** 식별 가능한 핵 적중 중 첫 개체를 고를 ID만 남긴다. */
       h => h.coreHit && 'id' in h.enemy ? [h.enemy.id] : [])[0],

@@ -1,3 +1,4 @@
+import { distanceFactor, rangedDamage } from '../src/engine/tactics.ts';
 import { describe, expect, it } from 'vitest';
 import { GameSession } from '../src/application/session.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -323,3 +324,30 @@ describe('전투 모델·능력치·기본 사격 계약 (#59 Slice A)',
         expect(enemy.id).toBeTruthy();
       });
   });
+
+describe('모험 원거리 충돌 거리와 최종 반올림', () => {
+  it.each([
+    [3.99, 1], [4, 1], [4.01, .99975], [8.99, .87525], [9, .875], [9.01, .87475],
+    [13.99, .75025], [14, .75], [14.01, .75], [90, .75],
+  ])('수평 %f칸에서 배율 %f', (distance, factor) => {
+    expect(distanceFactor(distance)).toBeCloseTo(factor, 8);
+  });
+
+  it.each([
+    [4, 10, 6, 1, 4], [9, 10, 6, 1, 4], [14, 10, 6, 1, 3],
+    [9, 10, 6, 2, 7], [9, 10, 6, .6, 2], [14, 2, 6, 1, 1],
+    [14, 0, 0, 1, 0], [14, 10, 0, 0, 0],
+  ])('수평 %i칸 원피해 %i 방어 %i 배율 %f의 결과는 %i', (d, power, defense, scale, expected) => {
+    expect(rangedDamage(power, defense, d, scale)).toBe(expected);
+  });
+
+  it('화염 저항과 상태 보너스, 약점, 거리 후에만 소수를 반올림한다', () => {
+    const attacker = createNewRun('spell-scale', content, 1, 'crypt_relic', 'pyromancer').player;
+    const defender = makeDummyEnemy({ fireResist: 3, statuses: [{ statusId: 'burning', remainingTurns: 2 }] });
+    const options = { content, attacker, defender, delivery: 'spell', damageType: 'fire',
+      flatDamage: 2, powerMultiplier: .8, bonusVsStatusId: 'burning', bonusVsStatusMultiplier: 1.2 } as const;
+    // (8.4 × 1.2 − 3) × 2 × .75 = 10.62
+    expect(computeCombatDamage({ ...options, distance: 14, scale: 2 })).toBe(11);
+    expect(computeCombatDamage(options)).toBe(7);
+  });
+});

@@ -244,7 +244,23 @@ export function inferSkillDelivery(skill: SkillDefinition): AttackDelivery {
   return 'ranged';
 }
 
-/** 공격 방식별 위력과 상태 보너스를 적용한 뒤 속성별 방어를 빼고 최소 1의 피해를 보장한다. */
+/** 발사 원점에서 충돌점 또는 폭발 중심까지의 수평 칸 수다. */
+export function distanceFactor(distance: number) {
+  return 1 - Math.max(0, Math.min(10, distance - 4)) * .025;
+}
+
+/** 명중한 공격만 넘긴다. 방어·약점·거리를 합친 뒤 한 번만 반올림한다. */
+export function rangedDamage(power: number, mitigation: number, distance: number, scale = 1) {
+  if (power <= 0 || scale <= 0) return 0;
+  return Math.max(1, Math.round((power - mitigation) * scale * distanceFactor(distance)));
+}
+
+/** 공개 사건에는 감쇠 적용 여부만 남긴다. 반올림 후 정수 피해가 같을 수도 있다. */
+export function attenuation(distance?: number) {
+  return distance !== undefined && distanceFactor(distance) < 1 ? { attenuated: true as const } : {};
+}
+
+/** 공격 방식별 위력과 상태 보너스를 적용한다. 수평 거리가 없는 과거 판정은 단계별 반올림을 보존한다. */
 export function computeCombatDamage(options: {
   readonly attacker: Actor;
   readonly defender: Actor;
@@ -255,6 +271,8 @@ export function computeCombatDamage(options: {
   readonly flatDamage?: number | undefined;
   readonly bonusVsStatusId?: string | undefined;
   readonly bonusVsStatusMultiplier?: number | undefined;
+  readonly distance?: number | undefined;
+  readonly scale?: number | undefined;
 }): number {
   const {
     attacker,
@@ -273,18 +291,15 @@ export function computeCombatDamage(options: {
       : delivery === 'ranged'
         ? effectiveRangedPower(attacker)
         : effectiveSpellPower(attacker);
-  let raw =
-    flatDamage !== undefined && powerMultiplier !== undefined
-      ? Math.round(flatDamage + power * powerMultiplier)
-      : flatDamage !== undefined
-        ? flatDamage
-        : Math.round(power * (powerMultiplier ?? 1));
+  const round = (n: number) => options.distance === undefined ? Math.round(n) : n;
+  let raw = flatDamage !== undefined && powerMultiplier === undefined
+    ? flatDamage : round((flatDamage ?? 0) + power * (powerMultiplier ?? 1));
   if (
     bonusVsStatusId &&
     bonusVsStatusMultiplier &&
     defender.statuses.some(/** 지정 상태가 실제 방어자에게 있어야 추가 배율을 적용한다. */ (s) => s.statusId === bonusVsStatusId)
   ) {
-    raw = Math.round(raw * bonusVsStatusMultiplier);
+    raw = round(raw * bonusVsStatusMultiplier);
   }
   const mitigation =
     damageType === 'physical'
@@ -292,7 +307,9 @@ export function computeCombatDamage(options: {
       : damageType === 'fire'
         ? effectiveFireResist(defender)
         : effectivePoisonResist(defender);
-  return Math.max(1, raw - mitigation);
+  if (options.distance !== undefined) return rangedDamage(raw, mitigation, options.distance, options.scale);
+  const damage = Math.max(1, raw - mitigation);
+  return options.scale === undefined ? damage : Math.max(1, Math.round(damage * options.scale));
 }
 
 export type ShootValidationResult =

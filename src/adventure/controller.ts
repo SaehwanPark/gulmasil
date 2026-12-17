@@ -185,7 +185,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   function predicted(intent: Direct) {
     const path = projectilePath(view, intent);
     if (path) {
-      const first = path.impacts[0];
+      const first = path.impacts[0]?.enemy;
       return first && 'id' in first ? first : undefined;
     }
     const reach = intent.attack === 'skill' ? view.skills.find(
@@ -222,7 +222,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
         : target(primary())?.enemy;
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary());
-    const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0] : undefined;
+    const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0]?.enemy : undefined;
     const focus = impact && 'index' in impact ? tr('먼 적 · 조준 중') : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
     const phase = snapshot.pendingMelee || snapshot.pendingRanged ? (state.rules >= 19 && snapshot.primaryHeld ? tr('준비 중 · 방향 고정') : tr('준비 중'))
       : snapshot.playerReadyAt > state.timeMs ? tr('회복 중') : '';
@@ -327,7 +327,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
         /** 지금 보이는 공격자에 대해서만 위치를 알아낸다. */
         enemy => enemy.id === received.attackerId);
       const arrow = source ? relativeArrow(view.player.pos, source.pos, heading(yaw)) + ' ' : '';
-      damage = `${arrow}${received.attackerName} · −${received.damage} HP`;
+      damage = `${arrow}${received.attackerName} · −${received.damage} HP` + (received.attenuated ? ' ' + tr('· 거리 감쇠') : '');
       sound.play('heavy', mix, 'organic', source ? bearing(view.player.pos, source.pos, yaw) : 0);
     }
     if (feedback && (state.timeMs >= feedback.until || note !== feedback.text)) {

@@ -177,7 +177,10 @@ it('arrow-46 입력 이력은 기록한 버전의 사거리와 상하각으로 �
       return session.state.publicEvents.filter(/** 사격 결과에서 실제 피해 사건만 남긴다. */ e => e.type === 'attacked');
     }
     expect(replay('2.9.0', 0)).toEqual([]);
-    expect(replay('2.11.0', -.11)).toEqual(replay(ENGINE_VERSION, -.11));
-    expect(replay(ENGINE_VERSION, -.11)).toMatchObject([{ targetId: 'f1-goblin_archer-4' }]);
+    expect(replay('2.11.0', -.11)).toEqual(replay('2.83.0', -.11));
+    expect(replay('2.83.0', -.11)).toMatchObject([{ targetId: 'f1-goblin_archer-4', damage: 9, targetHpAfter: 0 }]);
+    expect(replay(ENGINE_VERSION, -.11)).toMatchObject([
+      { targetId: 'f1-goblin_archer-4', damage: 8, targetHpAfter: 1, attenuated: true },
+    ]);
     expect(replay(ENGINE_VERSION, -.26)).toEqual([]);
   });

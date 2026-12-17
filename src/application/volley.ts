@@ -40,8 +40,8 @@ export function visibleBolts(state: ExperimentalClockState, origin: Coord) {
 
 /** 피해를 확정한 뒤 관찰 필터를 통과한 사건만 모험 기록에 더한다. */
 export function applyVolleyHit(state: ExperimentalClockState, owner: string, name: string, power: number,
-  pack: ContentPack, ranged = true): ExperimentalClockState {
-  const { game, events } = rangedImpact(state.game, owner, name, power, pack, ranged);
+  pack: ContentPack, ranged = true, distance?: number): ExperimentalClockState {
+  const { game, events } = rangedImpact(state.game, owner, name, power, pack, ranged, state.rules >= 42 ? distance : undefined);
   return { ...state, game, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
 }
 
@@ -60,7 +60,9 @@ export function advanceBolts(state: ExperimentalClockState, player: Coord, pack:
     if (!clearPath(tiles, pos, next) || ground && surfaceHit(ground, pos, next, height, z)) continue;
     if (Math.hypot(player.x - next.x, player.y - next.y) <= bodyRadius + volley.radius &&
       z >= foot - volley.radius && z <= foot + 1.3 + volley.radius) {
-      result = applyVolleyHit(result, bolt.owner, bolt.name, bolt.power, pack);
+      // 고정 보폭이므로 사수 이동·사망·저장 복원과 무관하게 원점부터의 수평 거리가 남는다.
+      const distance = (volley.range - remaining + 1) * step;
+      result = applyVolleyHit(result, bolt.owner, bolt.name, bolt.power, pack, true, distance);
       if (result.game.status !== 'playing') break;
     } else if (remaining > 1) {
       bolts.push({ ...bolt, at: bolt.at + motionMs, remaining: remaining - 1, pos: next, height: z });

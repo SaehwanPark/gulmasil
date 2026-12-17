@@ -87,3 +87,7 @@ adventureForm에 weaver 또는 beetle을 지정한다. 첫 계단 또는 첫 관
 ## 짧은 비행과 착지 반격
 
 비행형 adventureForm과 wingCourse를 함께 지정한다. prison, mine, doors, fort마다 근접 일반 병사 한 자리만 교체한다. 이동과 공격 조합은 stature.ts의 wingSchema가 검증한다. 광산 단차와 요새 진입로에서 천장·착지 공간을 확인한다. 급강하 망령은 종전 flight 속성을 쓴다.
+
+## 공격이 닿은 거리
+
+위력 계열과 실제 전달 경로를 구분한다. 방패 투척처럼 근접 위력을 쓰는 투사체에도 수평 충돌 거리를 적용한다. burst는 중심까지 한 번, line_pierce와 visible_multi는 적마다 센다. 범위 안에서의 추가 감쇠와 화상 틱의 재감쇠는 없다.

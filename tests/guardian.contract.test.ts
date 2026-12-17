@@ -114,10 +114,11 @@ it.each([[225, 1, 0], [224, 2, 3], [113, 2, 3], [112, 3, 3], [0, undefined, 0]] 
   '한 번의 큰 타격으로 HP %i가 남으면 단계 %s, 증원 %i명이다',
     /** 첫 화살 피해로 단계 경계를 건너뛴 뒤 증원 수와 사망 시 정리를 대조한다. */
     (hp, phase, count) => {
-      const s = play(start('10', 'goblin_archer'), steer(0, 0), steer(650, null), aim(650));
+      // 충돌점까지 4칸 안으로 전진해 거리 감쇠와 단계 경계를 분리한다.
+      const s = play(start('10', 'goblin_archer'), steer(0, 0), steer(800, null), aim(800));
       // 최대 HP에서 한 화살이 두 경계를 넘거나 즉사시킬 수 있도록 첫 공격력만 올린다.
       const player = { ...s.game.player, attack: s.game.player.attack + (320 - hp - 8) };
-      const hit = play({ ...s, game: { ...s.game, player } }, ...swing(650));
+      const hit = play({ ...s, game: { ...s.game, player } }, ...swing(800));
       const wave = { ...hit, game: { ...hit.game, player: { ...hit.game.player, attack: s.game.player.attack } } };
       /** 현재 전장에 남은 증원만 읽는다. */
       const adds = (state: State) => getCurrentFloorState(state.game).enemies.filter(
@@ -127,8 +128,8 @@ it.each([[225, 1, 0], [224, 2, 3], [113, 2, 3], [112, 3, 3], [0, undefined, 0]] 
       expect(view(wave).visibleBoss?.phase).toBe(phase);
       expect(adds(wave)).toHaveLength(count);
       expect(adds(wave).every(/** 증원마다 추가 경험치가 없는지 본다. */ e => e.xpValue === 0)).toBe(true);
-      /** 1450ms에 다시 공격한 뒤 2600ms의 증원을 비교한다. */
-      const next = (state: State) => play(state, ...swing(1450), advance(2600));
+      /** 1600ms에 다시 공격한 뒤 2600ms의 증원을 비교한다. */
+      const next = (state: State) => play(state, ...swing(1600), advance(2600));
       const later = next(wave);
       expect(next(restore(wave))).toEqual(later);
       expect(adds(later)).toHaveLength(hp ? 3 : 0);

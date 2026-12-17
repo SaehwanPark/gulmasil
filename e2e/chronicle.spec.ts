@@ -12,8 +12,10 @@ const slot = 'gulmasil:adventure:save:v1';
 
 /** 공개 입력으로 완주 또는 사망 직전까지 진행한 원정을 정지 복원한다. */
 async function atBoundary(page: Page, scenario: string, hero: string) {
-  const seed = 'audit-0';
-  const { inputs } = simulateAdventure({ scenario, seed, hero, policy: 'defensive', rules: currentClockRules, delay: 0 }, pack, 6000);
+  const escape = scenario === 'deep_campaign';
+  const seed = escape ? 'audit-0' : 'journey-0';
+  const { inputs, state } = simulateAdventure({ scenario, seed, hero, policy: 'defensive', rules: currentClockRules, delay: 0 }, pack, 6000);
+  expect(state.game.status).toBe(escape ? 'victory' : 'defeat');
   const last = inputs.at(-1);
   if (!last) throw new Error('원정 입력 누락');
   const initial = startAdventure(createNewRun(seed, pack, undefined, scenario, hero), pack);
@@ -57,7 +59,7 @@ test('1화 탈출 뒤 2화 패배·재도전·저장 복원에도 첫 완주는 
     await expect(page.locator('#journey')).toHaveValue('golden_abyss');
     await expect(page.getByRole('radio', { name: '방패 전사' })).toBeChecked();
     await page.getByText('화염 술사', { exact: true }).click();
-    await page.getByLabel('시드').fill('audit-0');
+    await page.getByLabel('시드').fill('journey-0');
     await page.getByRole('button', { name: '모험 시작' }).click();
     await expect(page.locator('aside')).toContainText('화염 술사 Lv.1');
     await atBoundary(page, 'golden_abyss', 'pyromancer');
