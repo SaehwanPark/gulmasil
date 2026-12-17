@@ -21,6 +21,7 @@
 ## 계약과 캠페인 비교
 
 - [check-agents.ts](check-agents.ts) — 저장소 스킬 등록과 지침의 로컬 참조·npm 실행 예시를 검사한다.
+- [check-tsdoc.ts](check-tsdoc.ts) — 추적 TypeScript 함수와 선언의 TSDoc 연결을 경로별로 검사한다. [사용법과 기준](../docs/audit/function-docs.md)
 - [check-quality.ts](check-quality.ts) — TypeScript 프로그램에서 품질 규범 위반 후보를 찾아 기준표와 대조한다.
 - [classic-enemy-trace.ts](classic-enemy-trace.ts) — 클래식 정책의 결정별 상태·관찰을 기록해 버전 간 차이를 추적한다.
 - [scenarioAudit.ts](scenarioAudit.ts) — 정식 모험별 입력·브라우저 저장과 공개 세션 재생의 종료 결과를 대조한다.
