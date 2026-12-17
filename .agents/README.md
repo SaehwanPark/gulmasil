@@ -1,6 +1,6 @@
 # 굴마실 작업 안내
 
-[게임 소개와 스크린샷](../README.md) · [브라우저에서 플레이](https://saehwanpark.github.io/gulmasil/)
+[게임 소개와 스크린샷](../README.md) · [개발 안내](../DEVELOPMENT.md) · [브라우저에서 플레이](https://saehwanpark.github.io/gulmasil/)
 
 작업 전 [공통 지침](../AGENTS.md)과 [분야별 스킬](skills/README.md)을 확인하세요. 스킬을 옮기거나 추가하면 두 목록도 갱신하세요.
 

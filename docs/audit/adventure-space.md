@@ -14,7 +14,7 @@ npm run --silent audit:clock -- --rules 6 --scenario deep_gauntlet --seed audit-
 
 - 클래식은 3턴 HP 32/32, 기존 travel-1 전사는 2층 78행동 25000ms 승리다. 두 명령 모두 두 번의 출력이 일치했다. 기존 targetId와 CLI --target은 호환 입력이다. 방향 조준의 검증은 별도 입력으로 수행한다.
 - [MCP 계약](../../tests/clockMcp.contract.test.ts)은 audit-0 전사의 정책 입력을 첫 방향 공격 준비 중에 저장한다. 정지 복원 후 같은 시각에 재개해 CLI 일괄 실행과 최종 공개 관찰 전체를 비교한다. targetId 없이 steer와 aim을 포함해 47180ms, 136행동으로 승리했다. [시계 계약](../../tests/experimentalClock.contract.test.ts)은 예약·재개·연속 이동 중 공격을 30/60/144 FPS로 나눈 결과와 일괄 실행을 비교한다.
-- [README의 화염 술사 예제](../../README.md#실행-및-테스트)는 동쪽으로 80ms 이동한 뒤 북쪽으로 발사한다. crypt-1728에서 (8.267, 17) 부근, 380ms 명중, MP 15다. MCP에서도 new_run의 mode를 adventure로 설정하고 advance_time에 같은 inputs와 targetMs를 전달한다.
+- [개발 안내의 화염 술사 예제](../../DEVELOPMENT.md#실행-및-테스트)는 동쪽으로 80ms 이동한 뒤 북쪽으로 발사한다. crypt-1728에서 (8.267, 17) 부근, 380ms 명중, MP 15다. MCP에서도 new_run의 mode를 adventure로 설정하고 advance_time에 같은 inputs와 targetMs를 전달한다.
 - [브라우저 저장](../../src/application/adventureSave.ts)은 지원 팩의 규칙 1~6을 해당 규칙으로 복원한다. 규칙 1의 별도 팩 호환 목록은 [엔진 문서](../v2/ENGINE.md#규칙-2와-캠페인-압력)를 따른다. 복원 시 정지하고 누르고 있던 이동키는 해제한다. 모드·규칙별 기록은 유지한다. [MCP 리플레이](../../src/application/clockSession.ts)는 엔진과 팩 버전이 모두 일치해야 한다. CLI의 원시 입력 배열은 버전을 포함하지 않으므로 실행 버전을 함께 기록한다.
 
 ## 정책 비교

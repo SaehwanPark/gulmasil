@@ -317,7 +317,7 @@ Classic adapter (Pixi/React)     Adventure adapter (Three/React)
 
 ### 모험 MCP
 
-**현재 모험 입력**은 [통합 검증](../audit/adventure-space.md)과 [CLI 예제](../../README.md#실행-및-테스트)를 참조한다. 규칙 6부터 이동에 steer, 직접 공격에 submit 또는 queue의 aim, 지점 기술에 cast를 쓴다. 시점과 독립적인 이동 방향, 공격 방향은 모두 북쪽 0에서 시계 방향으로 잰 라디안이다. 직접 공격은 observation.position과 보이는 몸체를 기준으로 조준한다. 근접에는 meleeArc, 지점 선택에는 기술 사거리, 방향 사격에는 규칙 9부터 시야 끝을 적용한다. 아래의 대상 ID 목록은 기존 입력 호환용이다.
+**현재 모험 입력**은 [통합 검증](../audit/adventure-space.md)과 [CLI 예제](../../DEVELOPMENT.md#실행-및-테스트)를 참조한다. 규칙 6부터 이동에 steer, 직접 공격에 submit 또는 queue의 aim, 지점 기술에 cast를 쓴다. 시점과 독립적인 이동 방향, 공격 방향은 모두 북쪽 0에서 시계 방향으로 잰 라디안이다. 직접 공격은 observation.position과 보이는 몸체를 기준으로 조준한다. 근접에는 meleeArc, 지점 선택에는 기술 사거리, 방향 사격에는 규칙 9부터 시야 끝을 적용한다. 아래의 대상 ID 목록은 기존 입력 호환용이다.
 
 `new_run`의 기본 모드는 classic이다. `mode: "adventure"`는 시나리오와 직업을 검증하여 모험 세션을 생성한다. CLI에서 `--scenario crypt_relic --class warrior`처럼 명시하면 같은 층 수를 사용한다. 시나리오 생략 시 CLI는 기존 1층 실험을 유지한다.
 
