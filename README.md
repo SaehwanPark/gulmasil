@@ -1,6 +1,6 @@
 # 굴마실 · Gulmasil
 
-**[바로 플레이](https://saehwanpark.github.io/gulmasil/?lang=ko)** · [플레이 가이드](https://saehwanpark.github.io/gulmasil/manual/) · [개발 안내](DEVELOPMENT.md) · [English](README.en.md)
+[바로 플레이](https://saehwanpark.github.io/gulmasil/?lang=ko) · [플레이 가이드](https://saehwanpark.github.io/gulmasil/manual/) · [개발 안내](DEVELOPMENT.md) · [English](README.en.md)
 
 굴마실은 데스크톱 브라우저에서 혼자 즐기는 오픈소스 로그라이크 RPG입니다. 설치나 가입 없이 시작하고, 진행 중인 원정은 이 브라우저에 저장합니다.
 
@@ -8,11 +8,11 @@
 
 ## 던전을 걷는 두 가지 방법
 
-**[모험](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=ko)**에서는 1인칭으로 실시간 전투를 벌입니다. 종탑까지 동쪽 계단으로 뛰어갈까요, 발소리를 죽이고 서쪽 회랑으로 돌아갈까요?
+[모험](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=ko)에서는 1인칭으로 실시간 전투를 벌입니다. 종탑까지 동쪽 계단으로 뛰어갈까요, 발소리를 죽이고 서쪽 회랑으로 돌아갈까요?
 
 ![모험에서 방패와 철퇴를 들고 종탑의 중정을 바라보는 모습](docs/screenshots/courtyard.jpg)
 
-**[클래식](https://saehwanpark.github.io/gulmasil/?mode=classic&lang=ko)**에서는 한 수를 두면 적도 움직입니다. 납골당에서 고블린을 만났다면 지도를 살피고 한 명씩 상대할 수 있는 좁은 길을 찾아보세요.
+[클래식](https://saehwanpark.github.io/gulmasil/?mode=classic&lang=ko) 에서는 한 수를 두면 적도 움직입니다. 납골당에서 고블린을 만났다면 지도를 살피고 한 명씩 상대할 수 있는 좁은 길을 찾아보세요.
 
 ![클래식에서 고블린을 발견해 납골당 갈림길에 멈춘 방패 전사](docs/screenshots/crypt.jpg)
 
