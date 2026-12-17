@@ -7,16 +7,23 @@ const ranges = [
   ['sensitivity', tr('마우스 감도'), 0.25, 3, 0.25], ['fov', tr('수직 시야각'), 55, 95, 1], ['volume', tr('음량'), 0, 1, 0.05],
 ] as const;
 
+/** 현재 전장에서 쓰는 조작과 연출 옵션만 편집하고 적용을 누르기 전까지 초안을 유지한다. */
 export function Settings({ initial, apply, jump, sneak, fieldSigns, directional }: { directional: boolean; fieldSigns: boolean; jump: boolean; sneak: boolean; initial: Options; apply: (value: Options) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [settings, change] = useState(initial);
-  useEffect(() => { change(initial); }, [initial]);
+  useEffect(/** 외부에서 적용한 설정이 바뀌면 편집 초안도 맞춘다. */ () => { change(initial); }, [initial]);
   return <>
-    <button onClick={() => ref.current?.showModal()}>{tr('도움말·설정')}</button>
-    <dialog className="pack options" aria-label={tr('도움말·설정')} ref={ref} onClose={() => change(initial)}>
+    <button onClick={
+      /** 도움말과 설정을 모달로 열어 배경 입력을 막는다. */
+      () => ref.current?.showModal()}>{tr('도움말·설정')}</button>
+    <dialog className="pack options" aria-label={tr('도움말·설정')} ref={ref} onClose={
+      /** 창을 닫으면 적용하지 않은 편집을 버린다. */
+      () => change(initial)}>
       <div className="pack-top">
-        <button onClick={() => { apply(settings); ref.current?.close(); }}>{tr('적용')}</button>
-        <button onClick={() => ref.current?.close()}>{tr('취소')}</button>
+        <button onClick={
+          /** 편집값을 세션에 반영한 다음 창을 닫는다. */
+          () => { apply(settings); ref.current?.close(); }}>{tr('적용')}</button>
+        <button onClick={/** 적용 콜백을 부르지 않고 취소한다. */ () => ref.current?.close()}>{tr('취소')}</button>
         <b>{tr('시간 정지 · 도움말과 설정')}</b>
       </div>
       <h2>{tr('탐험')}</h2>
@@ -29,36 +36,62 @@ export function Settings({ initial, apply, jump, sneak, fieldSigns, directional 
       <p>{tr('가방에서 1~4에 물약을 배정하고 기술창에서 좌우 클릭과 단축 기술을 배정합니다. 마우스를 잠그면 기본 공격만 누르는 동안 반복합니다. 휠은 반복을 멈춥니다. 지점 조준 중 다시 같은 입력이나 좌우 클릭으로 확정합니다. 다중 사격은 표시된 대상을 확인한 뒤 확정하세요. 조준 중 Tab으로 지도를 열고 방향키로 이동한 뒤 Enter로 확정합니다. Esc로 조준이나 예약을 취소합니다.')} {jump ? tr('점프와 정지 키는 아래에서 따로 지정합니다.') : tr('Space로 정지·재개합니다.')} {tr('자동 탐색은 적이나 피해를 감지하면 멈춥니다.')}</p>
       {sneak && <p>{tr('잠행 키를 누른 채 이동하면 지상 속도가 45%로 줄고 발소리가 작아집니다. 가까이 다가가거나 오래 보이면 들킵니다. 적이 경계하면 엄폐하세요. 소리를 조사하는 적은 소리가 난 자리로 갑니다. 추격을 떨치려면 시야를 끊고 조용히 벗어나세요. 점프와 공격이 은폐를 풉니다. 계속 누르면 착지 0.3초 뒤, 공격 효과 0.6초 뒤에 다시 숨습니다.')}</p>}
       <div className="option-grid">
-        {ranges.map(([key, label, min, max, step]) => <label key={key}>{localText(label)} {settings[key]}
+        {ranges.map(
+          /** 항목별 허용 범위와 간격에 맞는 조절기를 만든다. */
+          ([key, label, min, max, step]) => <label key={key}>{localText(label)} {settings[key]}
           <input aria-label={localText(label)} type="range" min={min} max={max} step={step} value={settings[key]}
-            onChange={event => change({ ...settings, [key]: event.target.valueAsNumber })}/></label>)}
+              onChange={
+                /** 조절기에서 읽은 숫자만 해당 설정에 반영한다. */
+                event => change({ ...settings, [key]: event.target.valueAsNumber })}/></label>)}
         {([['reduced', tr('동작 감소')], ['shake', tr('타격 흔들림')], ['bob', tr('걷기 시점 상하 이동')],
-          ['flash', tr('명중 섬광')], ['particles', tr('타격 입자')]] as const).map(([key, text]) =>
-          <label key={key}>{localText(text)}<input type="checkbox" checked={settings[key]} disabled={key !== 'reduced' && settings.reduced}
-            onChange={event => change({ ...settings, [key]: event.target.checked })}/></label>)}
+          ['flash', tr('명중 섬광')], ['particles', tr('타격 입자')]] as const).map(
+            /** 독립적인 연출 옵션을 확인란으로 표시한다. */
+            ([key, text]) =>
+            <label key={key}>{localText(text)}<input type="checkbox" checked={settings[key]} disabled={key !== 'reduced' && settings.reduced}
+              onChange={
+                /** 다른 연출 설정은 유지하고 현재 항목만 켜거나 끈다. */
+                event => change({ ...settings, [key]: event.target.checked })}/></label>)}
       </div>
       <h2>{tr('조작 키')}</h2>
       <p>{tr('같은 키를 고르면 두 동작의 키를 맞바꿉니다. 점프나 잠행 키를 가져오면 해당 동작은 기본 키로 돌아갑니다. 휴식 키는 조준 중 적 선택에 사용합니다.')}</p>
-      <div className="option-grid">{actions.filter(action => fieldSigns || action !== 'KeyM').map(action => <label key={action}>{localText(labels[action])}
-        <select aria-label={localText(labels[action])} value={settings.keys[action]} onChange={event => change(rebind(settings, action, event.target.value))}>
-          {letters.map(letter => <option key={letter} value={'Key' + letter}>{localText(letter)}</option>)}
+      <div className="option-grid">{actions.filter(
+        /** 큰 지도를 지원하는 경우에만 지도 키를 노출한다. */
+        action => fieldSigns || action !== 'KeyM').map(
+        /** 현재 물리 키를 보여 주는 행동별 선택기를 만든다. */
+        action => <label key={action}>{localText(labels[action])}
+        <select aria-label={localText(labels[action])} value={settings.keys[action]} onChange={
+          /** 중복 배정이면 이전 키와 맞바꾼 결과를 초안에 쓴다. */
+          event => change(rebind(settings, action, event.target.value))}>
+          {letters.map(
+            /** 표시하는 알파벳에 대응하는 브라우저 키 코드를 옵션 값으로 쓴다. */
+            letter => <option key={letter} value={'Key' + letter}>{localText(letter)}</option>)}
         </select>
       </label>)}</div>
       {jump && <label>{tr('점프')}
-        <select aria-label={tr('점프')} value={settings.jump} onChange={event => change({ ...settings, jump: event.target.value })}>
+        <select aria-label={tr('점프')} value={settings.jump} onChange={
+          /** 점프에 사용할 물리 키만 임시 변경한다. */
+          event => change({ ...settings, jump: event.target.value })}>
           <option value="Space">Space</option>
-          {letters.map(letter => <option key={letter} disabled={settings.sneak === 'Key' + letter || Object.values(settings.keys).includes('Key' + letter)}
+          {letters.map(
+            /** 잠행과 일반 행동이 쓰는 글자는 점프에 중복 배정하지 않는다. */
+            letter => <option key={letter} disabled={settings.sneak === 'Key' + letter || Object.values(settings.keys).includes('Key' + letter)}
             value={'Key' + letter}>{localText(letter)}</option>)}
         </select>
       </label>}
       {sneak && <label>{tr('잠행')}
-        <select aria-label={tr('잠행')} value={settings.sneak} onChange={event => change({ ...settings, sneak: event.target.value })}>
+        <select aria-label={tr('잠행')} value={settings.sneak} onChange={
+          /** 잠행을 유지할 키 선택을 초안에 반영한다. */
+          event => change({ ...settings, sneak: event.target.value })}>
           <option value="Shift">Shift</option>
-          {letters.map(letter => <option key={letter} disabled={settings.jump === 'Key' + letter || Object.values(settings.keys).includes('Key' + letter)}
+          {letters.map(
+            /** 점프나 일반 행동에 이미 지정한 글자는 선택을 막는다. */
+            letter => <option key={letter} disabled={settings.jump === 'Key' + letter || Object.values(settings.keys).includes('Key' + letter)}
             value={'Key' + letter}>{localText(letter)}</option>)}
         </select>
       </label>}
-      <button onClick={() => change(defaults(matchMedia('(prefers-reduced-motion: reduce)').matches))}>{tr('초기값 복원')}</button>
+      <button onClick={
+        /** 현재 시스템의 동작 감소 선호를 반영해 초안만 초기화한다. */
+        () => change(defaults(matchMedia('(prefers-reduced-motion: reduce)').matches))}>{tr('초기값 복원')}</button>
     </dialog>
   </>;
 }

@@ -89,8 +89,10 @@ export function ornaments(box: Block, enemy: View['visibleEnemies'][number], tim
 
 /** 비인간형은 독립된 몸체를 그린다. 직업 장식과 수호자는 공통 몸체를 이어서 그린다. */
 export function creature(box: Block, shape: View['visibleEnemies'][number]['silhouette'], thrust = 0, swing = 0): boolean {
+  /** 생물의 몸체 변환을 공유하는 부품을 필요에 따라 발광시킨다. */
   const part = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, glow = false) =>
     box(x, y, z, w, h, d, tint, glow, true);
+  /** 얼굴 중심의 좌우에 같은 색으로 빛나는 눈을 배치한다. */
   const eyes = (y: number, z: number, tint: number) => {
     for (const side of [-1, 1]) part(side * 0.09, y, z, 0.07, 0.046, 0.04, tint, true);
   };

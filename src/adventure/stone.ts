@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export function stoneMap() {
   const size = 32;
   const data = new Uint8Array(size * size * 4);
+  /** 텍스처 좌표만 섞어 같은 돌결을 재현하고 게임 난수는 소비하지 않는다. */
   const grain = (x: number, y: number) => {
     const n = Math.imul(x + y * 131, 0x45d9f3b);
     return ((n ^ (n >>> 16)) & 255) / 255;

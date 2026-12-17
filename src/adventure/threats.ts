@@ -12,8 +12,11 @@ export const traits = {
   warded: { label: tr('◇ 수호'), tint: 0x62d9ff },
 };
 
+/** 공개된 지면 예고 중 지정 위치를 덮는 것이 있는지 확인한다. */
 export function threatened(view: View, tile: Coord) {
-  return view.visibleTelegraphs.some(t => view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, tile, view.ground) : chebyshevDistance(tile, t.targetPos) <= t.radius);
+  return view.visibleTelegraphs.some(
+    /** 규칙 5부터 지형 차단을 적용하고 옛 규칙은 칸 거리만 쓴다. */
+    t => view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, tile, view.ground) : chebyshevDistance(tile, t.targetPos) <= t.radius);
 }
 
 /** 규칙 5부터 예고의 거리와 벽 차단을 피해 판정과 공유한다. */
@@ -43,16 +46,19 @@ export function relativeArrow(origin: Coord, source: Coord, facing: number) {
   return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][(Math.round(angle * 4 / Math.PI) + 16 - facing) % 8];
 }
 
+/** 공개된 예고와 비행체를 표시 시각(ms) 기준으로 요약한다. 경고가 없으면 undefined다. */
 export function warning(view: View, now: number, facing: number) {
   const origin = view.player.pos;
-  const entries = view.visibleTelegraphs.map(t => {
-    const danger = view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, view.position, view.ground) : chebyshevDistance(origin, t.targetPos) <= t.radius;
-    const arrow = relativeArrow(origin, t.targetPos, facing);
-    const ms = t.earliestImpactAt === null ? Infinity : Math.max(0, t.earliestImpactAt - now);
-    const time = Number.isFinite(ms) ? tr('최단 {0}초', (Math.ceil(ms / 100) / 10).toFixed(1)) : tr('대기');
-    return { danger, ms, brief: `${localText(t.label)} ${time}`, text: `${danger ? tr('⚠ 위험') : arrow} · ${localText(t.label)} · ${time}` };
-  });
-  const direct = view.visibleEnemies.flatMap(enemy => {
+  const entries = view.visibleTelegraphs.map(
+    /** 지면 예고에 상대 방향과 가장 빠른 피격 시각을 붙이고 미정 시각은 대기로 둔다. */
+    t => {
+      const danger = view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, view.position, view.ground) : chebyshevDistance(origin, t.targetPos) <= t.radius;
+      const arrow = relativeArrow(origin, t.targetPos, facing);
+      const ms = t.earliestImpactAt === null ? Infinity : Math.max(0, t.earliestImpactAt - now);
+      const time = Number.isFinite(ms) ? tr('최단 {0}초', (Math.ceil(ms / 100) / 10).toFixed(1)) : tr('대기');
+      return { danger, ms, brief: `${localText(t.label)} ${time}`, text: `${danger ? tr('⚠ 위험') : arrow} · ${localText(t.label)} · ${time}` };
+    });
+  const direct = view.visibleEnemies.flatMap(/** 공격을 예고한 적만 추려 남은 시간과 회피 방향을 표시한다. */ enemy => {
     const attack = enemy.warning;
     if (!attack) return [];
     const ms = Math.max(0, attack.impactAt - now);
@@ -63,25 +69,33 @@ export function warning(view: View, now: number, facing: number) {
     const brief = `${direction} ${label} ${time}`;
     return [{ ms, danger: attack.danger, text, brief }];
   });
-  const incoming = (view.bolts ?? []).flatMap(bolt => {
-    const dx = view.position.x - bolt.pos.x, dy = view.position.y - bolt.pos.y;
-    const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
-    if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
-    const ms = Math.max(0, (along - bodyRadius - volley.radius) / volley.speed);
-    const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + tr('날아오는 화살 · 옆으로');
-    return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
-  });
-  const ordered = [...entries, ...direct, ...incoming].sort((a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);
+  const incoming = (view.bolts ?? []).flatMap(
+    /** 이미 지나갔거나 몸을 비껴가는 화살은 제외하고 접촉까지의 시간을 추정한다. */
+    bolt => {
+      const dx = view.position.x - bolt.pos.x, dy = view.position.y - bolt.pos.y;
+      const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
+      if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
+      const ms = Math.max(0, (along - bodyRadius - volley.radius) / volley.speed);
+      const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + tr('날아오는 화살 · 옆으로');
+      return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
+    });
+  const ordered = [...entries, ...direct, ...incoming].sort(
+    /** 현재 위험한 항목부터 같은 위험도에서는 도착이 빠른 순으로 정렬한다. */
+    (a, b) => Number(b.danger) - Number(a.danger) || a.ms - b.ms);
   const first = ordered[0];
   // 다른 부대의 공격이 겹쳐도 늦게 터지는 지면 예고의 회피 지시가 묻히지 않게 한다.
-  if (view.rules >= 26 && ordered[2]?.danger && view.visibleEnemies.some(e => e.rank)) {
-    const extra = ordered.slice(3).filter(e => e.danger).length;
-    const alarms = ordered.slice(0, 3).map(e => e.brief).join(' / ');
+  if (view.rules >= 26 && ordered[2]?.danger && view.visibleEnemies.some(
+    /** 세 위험을 함께 표시할 부대 전투인지 확인한다. */
+    e => e.rank)) {
+    const extra = ordered.slice(3).filter(/** 앞의 세 예고를 뺀 뒤 남은 실질 위험만 센다. */ e => e.danger).length;
+    const alarms = ordered.slice(0, 3).map(/** 동시에 읽을 세 예고를 짧은 회피 문구로 줄인다. */ e => e.brief).join(' / ');
     return tr('⚠ 위험') + ' ' + alarms + (extra ? ' ' + tr('· 추가 위험 {0}건', extra) : '');
   }
-  if (first && ordered[1] && (incoming.length || view.visibleEnemies.some(e => e.rank))) {
-    return [first, ordered[1]].map(e => e.text).join('　/　');
+  if (first && ordered[1] && (incoming.length || view.visibleEnemies.some(
+    /** 화살 없이도 두 예고를 병기할 계급 보유 적을 찾는다. */
+    e => e.rank))) {
+    return [first, ordered[1]].map(/** 우선순위가 높은 두 예고의 상세 문구를 이어 붙인다. */ e => e.text).join('　/　');
   }
-  const count = ordered.filter(entry => entry.danger).length;
+  const count = ordered.filter(/** 대표 경고에 더할 개수에서 범위 밖 예고는 뺀다. */ entry => entry.danger).length;
   return first && count > 1 ? tr('{0} · 추가 위험 {1}건', first.text, count - 1) : first?.text;
 }

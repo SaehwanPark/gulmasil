@@ -64,9 +64,14 @@ export function createSky(scene: THREE.Scene) {
   }));
   scene.add(rain);
   return {
+    /** 카메라에 하늘과 비를 맞추고 날씨에 따라 안개와 가시 거리를 바꾼다. 빗줄기 이동에만 표시 시간(ms)을 쓴다. */
     update(camera: THREE.PerspectiveCamera, view: View, time: number, animate: boolean, heart: boolean) {
       ember.value = heart;
-      const outside = Boolean(view.ground?.some(row => row.some(s => s?.ceiling === null)));
+      const outside = Boolean(view.ground?.some(
+        /** 지면 행 중 하늘에 노출된 곳을 찾는다. */
+        row => row.some(
+          /** 미관찰 지형과 천장이 없는 표면을 구별한다. */
+          s => s?.ceiling === null)));
       sky.visible = outside;
       sky.position.copy(camera.position);
       const weather = view.campaign?.weather;
@@ -82,6 +87,7 @@ export function createSky(scene: THREE.Scene) {
         camera.updateProjectionMatrix();
       }
     },
+    /** 빗줄기와 하늘의 기하·재질을 GPU에서 해제한다. */
     dispose() {
       line.dispose();
       rain.material.dispose();

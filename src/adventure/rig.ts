@@ -25,6 +25,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
   const scale = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
   const pivot = new THREE.Object3D();
+  /** 손의 현재 변환에 부품의 위치·크기·색을 더해 장비 인스턴스 한 칸을 채운다. */
   function part(x: number, y: number, z: number, w: number, h: number, d: number, tint: number) {
     matrix.makeScale(w, h, d).setPosition(x, y, z).premultiply(pivot.matrix);
     equipment.setMatrixAt(equipment.count, matrix);
@@ -57,6 +58,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
       }
     }
   }
+  /** 화면비와 걸음·공격 진행에 맞게 손과 소지품의 자세를 매 프레임 다시 구성한다. */
   function hands(weapon: View['weapon'], family: Family, motion: Motion | undefined, aspect: number, stride: number) {
     const action = motion?.cue?.[0];
     const tint = motion?.cue?.[1] ?? 0xffdf96;
@@ -121,6 +123,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     equipment.instanceMatrix.needsUpdate = true;
     if (equipment.instanceColor) equipment.instanceColor.needsUpdate = true;
   }
+  /** 직전 불꽃을 비우고 확정된 명중 위치에서만 경과 초에 따라 파편을 흩뿌린다. */
   function particles(strike?: Strike, motion?: Motion) {
     sparks.count = 0;
     if (!strike || !motion) return;
@@ -145,6 +148,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
   }
   return { particles,
+    /** 월드의 색을 보존하고 깊이 버퍼만 지운 뒤 별도 카메라로 양손을 겹쳐 그린다. */
     draw(renderer: THREE.WebGLRenderer, aspect: number, weapon: View['weapon'], family: Family, stride: number, motion?: Motion) {
       hands(weapon, family, motion, aspect, stride);
       eye.aspect = aspect;
@@ -154,6 +158,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
       renderer.render(overlay, eye);
       renderer.autoClear = true;
     },
+    /** 장비와 불꽃이 점유한 인스턴스 버퍼 및 재질을 해제한다. */
     dispose() { equipment.dispose(); sparks.dispose(); material.dispose(); glow.dispose(); },
   };
 }

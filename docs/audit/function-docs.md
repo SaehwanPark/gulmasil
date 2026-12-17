@@ -31,3 +31,4 @@ TypeScript 언어 서비스의 getQuickInfoAtPosition으로 선언과 변수 위
 |[i18n](../../src/i18n/README.md)|25|12|0|저장된 문장과 치환 인수, 시드 보존|
 |[platform](../../src/platform/README.md)|31|12|0|저장 실패와 슬롯 분리, 음소거와 효과음 우선순위|
 |[renderer](../../src/renderer/README.md)|40|25|0|화면 좌표, 장면 초기화와 해제, 전환 번호와 완료 통지|
+|[adventure](../../src/adventure/README.md)|523|342|0|실시간 입력 예약·정지와 포커스, 현재 목격과 기억, 예고와 연출 시간, WebGL·오디오 해제|

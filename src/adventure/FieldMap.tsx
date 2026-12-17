@@ -13,7 +13,7 @@ export const compass = [tr('북'), tr('북동'), tr('동'), tr('남동'), tr('�
 /** 북쪽이 위인 지도에서 첫 발자취가 화면 밖으로 나갈 때만 테두리에 표시한다. 통로를 추정하지 않는다. */
 export function entryBearing({ view, trail, fieldSigns }: Omit<MapProps, 'facing'>) {
   if (!fieldSigns) return;
-  const entry = trail?.find(p => p.depth === view.currentFloor);
+  const entry = trail?.find(/** 현재 층에 처음 남은 발자취를 입구 방위의 기준으로 삼는다. */ p => p.depth === view.currentFloor);
   if (!entry) return;
   const { x, y } = view.player.pos;
   const dx = entry.x - x, dy = entry.y - y;
@@ -36,13 +36,17 @@ export function EntryMark({ x, y }: { x: number; y: number }) {
 /** 실제로 넘은 회랑의 남쪽 줄을 세 칸 이상 본 경우에만 귀환 선택을 알린다. */
 export function returnLane({ view, trail }: Pick<MapProps, 'view' | 'trail'>) {
   if (view.rules < 36 || (!view.court && !(view.hall === 'doors' && view.relicCollected))) return;
-  const entry = trail?.find(p => p.depth === view.currentFloor);
+  const entry = trail?.find(/** 귀환 방향을 계산할 때 이번 층의 진입 지점을 찾는다. */ p => p.depth === view.currentFloor);
   if (!entry || Math.abs(view.player.pos.y - entry.y) > 7) return;
   const gate = view.court ? (view.player.pos.x < entry.x ? -12 : 12) : -9;
   const x = entry.x + gate;
   if ((view.player.pos.x - x) * gate <= 0) return;
-  const crossing = trail?.find(p => p.depth === view.currentFloor && p.x === x && Math.abs(p.y - entry.y) <= 5);
-  if (!crossing || ![-1, 0, 1].every(dx => view.tiles[crossing.y + 1]?.[x + dx] === 'floor')) return;
+  const crossing = trail?.find(
+    /** 입구 근처 회랑을 직접 건넌 흔적이 있는지 확인한다. */
+    p => p.depth === view.currentFloor && p.x === x && Math.abs(p.y - entry.y) <= 5);
+  if (!crossing || ![-1, 0, 1].every(
+    /** 남쪽 이웃 세 칸이 모두 바닥으로 알려진 경우에만 우회를 제안한다. */
+    dx => view.tiles[crossing.y + 1]?.[x + dx] === 'floor')) return;
   return tr('{0}으로 복귀 · 경비가 막으면 회랑 남쪽 줄로', gate > 0 ? tr('서쪽') : tr('동쪽'));
 }
 
@@ -51,12 +55,13 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
   mark?: (point: Coord) => void;
 }) {
   const { x, y } = view.player.pos;
-  const visited = trail?.filter(p => p.depth === view.currentFloor) ?? [];
+  const visited = trail?.filter(/** 전장 조사에 쓸 발자취를 현재 층으로 한정한다. */ p => p.depth === view.currentFloor) ?? [];
   const entry = visited[0] ?? (!trail && fieldSigns ? view.player.pos : undefined);
   const atEntry = entry?.x === x && entry.y === y;
   const bearing = entryBearing({ view, trail, fieldSigns });
   let left = x, top = y, right = x, bottom = y;
   const paths = new Map<string, string>();
+  /** 색이 같은 격자의 SVG 경로를 모아 한 번에 그릴 수 있게 한다. */
   const paint = (x: number, y: number, color: string) => {
     paths.set(color, (paths.get(color) ?? '') + 'M' + x + ' ' + y + 'h1v1h-1Z');
   };
@@ -77,22 +82,32 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
   }
   for (const p of visited) paint(p.x, p.y, '#65d9d0');
   const objective = view.visibleRelicPos;
-  const prizes = view.loot.flatMap(({ pos, prize }) => prize ? [{ pos, prize }] : []);
-  const nextToPrize = prizes.some(({ pos }) => Math.hypot(pos.x - x, pos.y - y) <= 1.5);
+  const prizes = view.loot.flatMap(
+    /** 명시적으로 공개한 장비와 그 위치만 지도 비교에 남긴다. */
+    ({ pos, prize }) => prize ? [{ pos, prize }] : []);
+  const nextToPrize = prizes.some(
+    /** 희귀 장비와 1.5칸 이내로 가까우면 마커가 서로 가리지 않게 줄인다. */
+    ({ pos }) => Math.hypot(pos.x - x, pos.y - y) <= 1.5);
   const retreat = returnLane({ view, trail });
   return <div className="survey-detail">
     <figure>
       <MapViewport bounds={{ left, top, right, bottom }} player={view.player.pos} mark={mark}
         label={tr('북쪽이 위인 전장 지도 · 현재 {0}, {1} · 방문 {2}칸', x, y, visited.length || 1)}>
-        {Array.from(paths, ([color, d]) => <path key={color} fill={color} d={d}/>)}
+        {Array.from(paths,
+          /** 같은 표시색의 타일을 하나의 경로로 출력한다. */
+          ([color, d]) => <path key={color} fill={color} d={d}/>)}
         <path d={visible} fill="#fff5cc" fillOpacity=".17" stroke="#fff2cb" strokeOpacity=".45" strokeWidth=".045"/>
         <g stroke="#171320" strokeWidth=".15">
           {entry && !fieldSigns && <circle cx={entry.x + .5} cy={entry.y + .5} r=".72" fill="white"/>}
-          {exits.map(p => <rect key={p.x + ',' + p.y} x={p.x - .25} y={p.y - .25} width="1.5" height="1.5" fill="#b7fc83"/>)}
+          {exits.map(
+            /** 발견한 계단과 출구를 사각형으로 표시한다. */
+            p => <rect key={p.x + ',' + p.y} x={p.x - .25} y={p.y - .25} width="1.5" height="1.5" fill="#b7fc83"/>)}
           {entry && fieldSigns && <g transform={atEntry ? 'translate(-1.1 0)' : undefined}><EntryMark {...entry}/></g>}
-          {[...view.encounters, ...(objective ? [objective] : [])].map(p =>
+          {[...view.encounters, ...(objective ? [objective] : [])].map(/** 공개된 조우와 유물 위치에 같은 목표 기호를 놓는다. */ p =>
             <path key={p.x + ',' + p.y} transform={`translate(${p.x + .5} ${p.y + .5})`} d="M0 -1L.86 0 0 1-.86 0Z" fill="#ffad74"/>)}
-          {prizes.map(({ pos, prize }) => <path key={prize.id} transform={`translate(${pos.x + .5} ${pos.y + .5}) scale(${nextToPrize ? .54 : 1})`}
+          {prizes.map(
+            /** 드러난 장비의 종류에 맞춰 별 표시의 색을 고른다. */
+            ({ pos, prize }) => <path key={prize.id} transform={`translate(${pos.x + .5} ${pos.y + .5}) scale(${nextToPrize ? .54 : 1})`}
             d="M0 -.93L.24 -.25 .87 0 .24 .25 0 .93-.24 .25-.87 0-.24-.25Z"
             fill={prize.kind === 'weapon' ? '#ffba47' : '#83e4ff'}/>)}
           {destination && <Destination point={destination}/>}
@@ -107,7 +122,9 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
     </figure>
     <div>
       {retreat && <p>{retreat}</p>}
-      {prizes.map(({ prize }) => <div key={prize.id} className="survey-prize">
+      {prizes.map(
+        /** 지도에 표시한 장비의 이름과 교체 시 변화를 함께 보여 준다. */
+        ({ prize }) => <div key={prize.id} className="survey-prize">
         <b>✦ {localText(prize.name)} {tr('· 착용 시 변화')}</b>
         <Comparison view={view} item={prize}/>
       </div>)}
@@ -115,10 +132,13 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
   </div>;
 }
 
+/** 정지 화면에서 현재 전장의 탐색 지도를 접거나 펼쳐 본다. */
 export function FieldMap(props: MapProps & Pick<Hud, 'destination'>) {
   const [open, setOpen] = useState(false);
   return <div className="survey">
-    <button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? tr('전장 지도 접기') : tr('전장 지도 보기')}</button>
+    <button aria-expanded={open} onClick={
+      /** 접힘 상태만 바꾸고 같은 관찰을 유지한다. */
+      () => setOpen(!open)}>{open ? tr('전장 지도 접기') : tr('전장 지도 보기')}</button>
     {open && <Survey {...props}/>}
   </div>;
 }
@@ -137,20 +157,25 @@ export function Destination({ point, origin }: { point: Coord; origin?: Coord })
   </g>;
 }
 
+/** 정지한 전장을 목적지 지정이 가능한 모달 지도로 보여 주고 닫기는 컨트롤러에 맡긴다. */
 export function Atlas(props: Hud & { close: () => void; mark: (point?: Coord) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
+  useLayoutEffect(/** 첫 표시 전에 대화상자를 모달로 열어 배경 입력을 제한한다. */ () => {
     const dialog = ref.current;
     dialog?.showModal();
-    return () => dialog?.close();
+    return /** 지도 해제 시 열었던 모달을 닫는다. */ () => dialog?.close();
   }, []);
   const { view, destination, mark, close } = props;
-  return <dialog ref={ref} className="atlas" aria-label={tr('큰 전장 지도')} onCancel={event => { event.preventDefault(); close(); }}>
+  return <dialog ref={ref} className="atlas" aria-label={tr('큰 전장 지도')} onCancel={
+    /** 브라우저의 취소를 지도 닫기 명령으로 넘겨 원래 정지 상태를 복원한다. */
+    event => { event.preventDefault(); close(); }}>
     <div className="atlas-bar">
       <b>{localText(view.zoneName)} {tr('· 시간 정지')}</b>
       <span role="status">{destination ? tr('⚑ 목적지 {0}, {1} · 약 {2}칸', destination.x, destination.y, Math.round(Math.hypot(
         destination.x - view.position.x, destination.y - view.position.y))) : tr('발견한 칸을 눌러 목적지 지정')}</span>
-      <button disabled={!destination} onClick={() => mark()}>{tr('핀 해제')}</button>
+      <button disabled={!destination} onClick={
+        /** 좌표 없이 표시 요청을 보내 현재 핀을 지운다. */
+        () => mark()}>{tr('핀 해제')}</button>
       <button onClick={close}>{keyName(props.settings, 'KeyM')} {tr('닫기')}</button>
     </div>
     <Survey {...props}/>

@@ -9,6 +9,7 @@ type Interaction = { label: string } & (
   | { kind: 'choices' | 'pack' | 'locked' }
 );
 
+/** 종·장치·유물에 맞는 상호작용 동사를 전장별로 고른다. */
 function objectiveAction(view: View) {
   if (view.court) return tr('종 울리기');
   if (view.street === 'bridge') return tr('도개교 내리기');
@@ -41,7 +42,9 @@ export function interaction(view: View): Interaction {
   if (view.shopHere) return { kind: 'pack', label: tr('상점 · 거래 / 출정') };
   if (view.isHub) return { kind: 'pack', label: tr('관문 선택') };
   if (view.portalHere) {
-    const portal = view.visiblePortals.find(p => p.id === view.portalHere?.id);
+    const portal = view.visiblePortals.find(
+      /** 발밑 관문의 최신 통행 조건을 관찰 목록에서 다시 읽는다. */
+      p => p.id === view.portalHere?.id);
     const blocked = portal ? lockReason(view, portal) : tr('관문을 찾을 수 없습니다');
     if (!portal || blocked) return { kind: 'locked', label: view.portalHere.label + ' · ' + blocked };
     if (portal.bidirectional) return {

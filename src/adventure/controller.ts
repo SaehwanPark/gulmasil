@@ -40,6 +40,7 @@ import { createCrypt, type View } from './crypt.ts';
 const headings = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
 const step = Math.PI / 4;
 const defaultPitch = -0.11;
+/** 시계 방향 방위각을 가장 가까운 여덟 방향으로 반올림하고 음수도 같은 순번으로 정규화한다. */
 const heading = (yaw: number) => (Math.round(yaw / step) % 8 + 8) % 8;
 const roles = { melee: tr('근접'), ranged: tr('원거리'), charger: tr('돌진'), summoner: tr('소환'), support: tr('지원'), area_control: tr('범위 공격') };
 const moves = new Map([['KeyW', 0], ['KeyD', 2], ['KeyS', 4], ['KeyA', 6]]);
@@ -98,6 +99,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let atlas: { resume: boolean; locked: boolean } | undefined;
   let destination: Coord | undefined;
   let pin: string | undefined;
+  /** 최신 공개 관찰과 지도에 고정한 목적지에서 길 안내를 다시 구한다. */
   const directions = () => guidance(view, pin);
   let guide = directions();
   let yaw = restored?.yaw ?? (fixture ? 0 : lab ? -step : state.gaze?.yaw ?? -step);
@@ -112,6 +114,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const movement = new Set<string>();
   const sneakKeys = new Set<string>();
   let tap: { code: string; at: number } | undefined;
+  /** 이동·잠행·짧은 누름 기억을 비우고 시계의 연속 조향을 해제한다. */
   function stopWalking() {
     movement.clear();
     sneakKeys.clear();
@@ -119,6 +122,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     held = '';
     if (state.steering || state.sneakHeld) state = steer(state, null);
   }
+  /** 유지 중인 이동 키를 현재 시선에 상대적인 방향으로 합친다. 이동 고정 중에도 잠행 입력은 반영한다. */
   function redirect() {
     const forward = Number(movement.has('KeyW')) - Number(movement.has('KeyS'));
     const right = Number(movement.has('KeyD')) - Number(movement.has('KeyA'));
@@ -130,9 +134,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let settings = lab ? defaults(reduced.matches) : loadOptions(reduced.matches);
   scene.setFov(settings.fov);
   let mix: Mix = lab ? labMix(settings.reduced) : effectMix(settings);
+  /** 직업과 고정 장면에 맞는 기본 공격의 입력 코드를 결정한다. */
   function primary() {
     if (fixture) return 'KeyF';
-    if (view.basicSpell) return 'Skill' + (view.skills.findIndex(s => s.id === view.basicSpell) + 1);
+    if (view.basicSpell) return 'Skill' + (view.skills.findIndex(
+      /** 기본 주문이 현재 들어 있는 기술 칸을 찾는다. */
+      s => s.id === view.basicSpell) + 1);
     return primaryAttack(hero).kind === 'ranged' ? 'KeyT' : 'KeyF';
   }
   let repeatSource: string | undefined;
@@ -141,18 +148,23 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let selection: string | undefined;
   let cursor: Coord | undefined;
   let tactical = false;
+  /** 선택 중인 기술 또는 준비 중인 시전의 공개 예상 범위를 구한다. */
   function preview() {
     const pending = snapshot.pendingCast;
-    const skill = view.skills.find(skill => skill.id === (selection ?? pending?.skillId));
+    const skill = view.skills.find(
+      /** 직접 선택을 우선하고 없으면 준비한 기술의 ID로 찾는다. */
+      skill => skill.id === (selection ?? pending?.skillId));
     if (!skill) return undefined;
     const point = selection ? cursor ?? aimFloor(view, yaw, pitch) : pending?.kind === 'cast' ? pending.target : undefined;
     return previewSkill(view, skill, point);
   }
+  /** 기술 선택과 바닥 커서, 전술 조준 모드를 함께 해제한다. */
   function clearSelection() {
     selection = undefined;
     cursor = undefined;
     tactical = false;
   }
+  /** 입력 코드를 현재 시선 각도의 직접 공격으로 바꾼다. 지면·자신 대상은 따로 처리한다. */
   function aim(code: string): Direct | undefined {
     if (code === 'KeyF') return { kind: 'aim', attack: 'melee', yaw };
     if (code === 'KeyT') return { kind: 'aim', attack: 'shoot', yaw, pitch };
@@ -160,16 +172,20 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (skill && (!skill.aoe || skill.straight) && skill.target !== 'self') return { kind: 'aim', attack: 'skill', skillId: skill.id, yaw, pitch };
     return undefined;
   }
+  /** 공개된 충돌 예측의 첫 대상만 반환하고 앞에 있는 익명 윤곽의 신원은 노출하지 않는다. */
   function predicted(intent: Direct) {
     const path = projectilePath(view, intent);
     if (path) {
       const first = path.impacts[0];
       return first && 'id' in first ? first : undefined;
     }
-    const reach = intent.attack === 'skill' ? view.skills.find(s => s.id === intent.skillId)?.range : view.shootRange;
+    const reach = intent.attack === 'skill' ? view.skills.find(
+      /** 투사체 경로가 없을 때 접촉 검사에 쓸 기술 사거리를 찾는다. */
+      s => s.id === intent.skillId)?.range : view.shootRange;
     const shape = intent.attack === 'melee' ? view.meleeArc : { reach: reach ?? 0, halfAngle: 0 };
     return contacts(view.tiles, view.position, intent.yaw, shape, view.visibleEnemies, view.ground, view.foot)[0];
   }
+  /** 직접 조준 규칙이면 예상 접촉을 쓰고 구 규칙이나 실험실은 표적 선택 방식을 따른다. */
   function target(code: string) {
     const intent = aim(code);
     if (state.rules >= 3 && !lab && intent) {
@@ -181,15 +197,19 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     return pickTarget(view, yaw, 'skill', view.skills[Number(code.slice(5)) - 1]?.id);
   }
   let sightings: Sighting[] = [];
+  /** 정지 중에는 목격을 추가하지 않고 실제 시야각과 화면 비율로 확인한 적만 기억한다. */
   function updateSightings(deaths: readonly string[] = []) {
     if (!fieldSigns || state.paused) return;
     const seen = identified(view, { yaw, pitch, fov: settings.fov, aspect: canvas.clientWidth / canvas.clientHeight });
     sightings = remember(sightings, seen, view.position, state.timeMs, deaths);
   }
+  /** 현재 관찰과 논리 시간으로 조준·피격·경로 표시를 계산해 장면과 HUD에 전달한다. */
   function show() {
     const attacking = strike && state.timeMs < strike.ready ? strike : undefined;
     const enemy = attacking && 'aim' in attacking && attacking.aim && state.timeMs < attacking.impactAt
-      ? predicted(attacking.aim) : attacking ? view.visibleEnemies.find(e => e.id === (attacking.hits[0]?.id ?? attacking.targetId))
+      ? predicted(attacking.aim) : attacking ? view.visibleEnemies.find(
+        /** 공격 연출이 참조할 적은 지금 보이는 목록에서만 찾는다. */
+        e => e.id === (attacking.hits[0]?.id ?? attacking.targetId))
         : target(primary())?.enemy;
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary());
@@ -205,6 +225,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       ? Math.max(0, (damageUntil - state.timeMs - 200) / 350) : 0;
     publish({ view, sightings, atlasOpen: Boolean(atlas), destination, pin, guide, fieldSigns, trail: state.trail, failedSlot: failed && state.timeMs < failed.until ? failed.slot : undefined, saved, settings, flash, hurt, packOpen, choosing, fixture: Boolean(fixture), preview: area, tactical, aiming: Boolean(selection), damage: state.timeMs < damageUntil ? damage : '', facing: heading(yaw), paused: state.paused, note, focus, phase, progress, timeMs: state.timeMs });
   }
+  /** 엔진을 다시 관찰해 직전 상태와 비교하고 소리·표시·자동 중단과 최초 종료 기록을 갱신한다. */
   function refresh(redraw = true) {
     const old = view;
     const before = snapshot;
@@ -233,20 +254,32 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
       if (!enemy.stature) continue;
-      const prior = old.visibleEnemies.find(e => e.id === enemy.id);
+      const prior = old.visibleEnemies.find(
+        /** 같은 적의 직전 높이와 회복 상태를 비교해 착지·날갯소리를 구분한다. */
+        e => e.id === enemy.id);
       const pan = bearing(view.position, enemy.pos, yaw);
       if (enemy.lift && (!prior?.lift || Math.floor(snapshot.timeMs / 700) !== Math.floor(before.timeMs / 700))) {
         sound.wings(mix, pan);
       }
       if (enemy.recovering && !prior?.recovering || prior?.lift && !enemy.lift) sound.play('heavy', mix, 'stone', pan);
     }
-    const captain = view.visibleEnemies.find(e => e.order === '측면 준비' &&
-      !old.visibleEnemies.some(prev => prev.id === e.id && prev.order === e.order));
+    const captain = view.visibleEnemies.find(/** 처음 관찰한 측면 준비 명령에만 효과음을 준다. */ e => e.order === '측면 준비' &&
+      !old.visibleEnemies.some(
+        /** 같은 개체의 같은 명령이 직전에도 표시됐다면 반복하지 않는다. */
+        prev => prev.id === e.id && prev.order === e.order));
     if (captain) sound.play('heavy', mix, 'metal', bearing(view.position, captain.pos, yaw));
-    if (view.visibleEnemies.some(e => e.order === '지휘 상실') && !old.visibleEnemies.some(e => e.order === '지휘 상실')) {
+    if (view.visibleEnemies.some(
+      /** 현재 시야에 지휘를 잃은 부하가 있는지 본다. */
+      e => e.order === '지휘 상실') && !old.visibleEnemies.some(
+      /** 지휘 상실 표시가 계속된 동안 효과음을 다시 내지 않는다. */
+      e => e.order === '지휘 상실')) {
       sound.play('heavy', mix, 'stone');
     }
-    const warning = view.visibleTelegraphs.find(t => !old.visibleTelegraphs.some(prior => prior.actorId === t.actorId));
+    const warning = view.visibleTelegraphs.find(
+      /** 새 공격 예고 중 첫 표식의 방향으로 경고음을 낸다. */
+      t => !old.visibleTelegraphs.some(
+      /** 직전 관찰과 공격자 ID가 같으면 이어지는 예고로 본다. */
+      prior => prior.actorId === t.actorId));
     if (warning) {
       sound.play('spell', mix, undefined, bearing(view.player.pos, warning.targetPos, yaw));
     }
@@ -266,15 +299,23 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     const count = snapshot.eventCount - before.eventCount;
     const recent = view.recentEvents.slice(Math.max(0, view.recentEvents.length - count)).reverse();
-    updateSightings(recent.flatMap(e => e.type === 'actor_died' ? [e.actorId] : []));
-    const incoming = recent.filter(e => e.type === 'attacked').filter(e => e.targetId === view.player.id);
+    updateSightings(recent.flatMap(
+      /** 사망한 개체의 ID를 추려 목격 기억에서 지운다. */
+      e => e.type === 'actor_died' ? [e.actorId] : []));
+    const incoming = recent.filter(
+      /** 전투 사건 중 직접 공격만 피격 분석에 사용한다. */
+      e => e.type === 'attacked').filter(
+      /** 플레이어를 겨냥한 타격만 받는 피해로 묶는다. */
+      e => e.targetId === view.player.id);
     reactions = settings.reduced ? new Map() : trackReactions(old, view, reactions,
-      new Set(incoming.map(event => event.attackerId)), state.timeMs);
-    const received = incoming.find(event => event.damage > 0);
+      new Set(incoming.map(/** 피격 반응에 사용할 공격자 ID를 모은다. */ event => event.attackerId)), state.timeMs);
+    const received = incoming.find(/** 양의 피해를 입힌 첫 타격으로 피격 방향을 판단한다. */ event => event.damage > 0);
     if (old.currentFloor !== view.currentFloor) damageUntil = 0;
     if (received && old.currentFloor === view.currentFloor) {
       damageUntil = state.timeMs + 550;
-      const source = view.visibleEnemies.find(enemy => enemy.id === received.attackerId);
+      const source = view.visibleEnemies.find(
+        /** 지금 보이는 공격자에 대해서만 위치를 알아낸다. */
+        enemy => enemy.id === received.attackerId);
       const arrow = source ? relativeArrow(view.player.pos, source.pos, heading(yaw)) + ' ' : '';
       damage = `${arrow}${received.attackerName} · −${received.damage} HP`;
       sound.play('heavy', mix, 'organic', source ? bearing(view.player.pos, source.pos, yaw) : 0);
@@ -304,14 +345,24 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       sound.step(view.biome, view.sneaking ? { ...mix, volume: settings.volume * .25 } : mix);
       if (!feedback) note = '';
     }
-    const loot = recent.filter(event => event.type === 'item_equipped' || event.type === 'item_picked_up');
+    const loot = recent.filter(
+      /** 습득과 장착 사건을 같은 알림으로 묶는다. */
+      event => event.type === 'item_equipped' || event.type === 'item_picked_up');
     if (loot.length) {
-      const equipped = new Set(loot.filter(event => event.type === 'item_equipped').map(event => event.itemId));
-      note = loot.filter(event => event.type === 'item_equipped' || !equipped.has(event.itemId))
-        .map(event => event.itemName + (event.type === 'item_equipped' ? ' ' + tr('장착') : ' ' + tr('획득'))).join(' · ');
+      const equipped = new Set(loot.filter(/** 자동 착용까지 이어진 물건을 구분한다. */ event => event.type === 'item_equipped').map(
+        /** 장착한 물품 ID를 모아 같은 개체의 중복 표시를 막는다. */
+        event => event.itemId));
+      note = loot.filter(
+        /** 습득 직후 장착한 경우에는 장착 결과만 남긴다. */
+        event => event.type === 'item_equipped' || !equipped.has(event.itemId))
+        .map(
+          /** 물품 이름에 현재 언어의 획득·장착 결과를 붙인다. */
+          event => event.itemName + (event.type === 'item_equipped' ? ' ' + tr('장착') : ' ' + tr('획득'))).join(' · ');
     }
     if (flight && (state.paused || view.pendingBossReward || view.status !== 'playing' || received ||
-      view.visibleTelegraphs.length || view.visibleEnemies.some(enemy => enemy.warning?.danger))) flight = undefined;
+      view.visibleTelegraphs.length || view.visibleEnemies.some(
+        /** 현재 몸체를 위협하는 공격 예고가 보이면 계단 전환 연출을 중단한다. */
+        enemy => enemy.warning?.danger))) flight = undefined;
     if (view.lootChoice) auto = undefined;
     if (view.lootChoice || view.pendingBossReward || view.status !== 'playing') {
       clearSelection();
@@ -325,7 +376,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const tier = victory && view.requiredSeals ? buildRunRecord(game, pack)?.conquestTier : undefined;
       const achievement = tier === 'enhanced_conquest' ? ' · 강화 마왕 격파' : tier === 'full_conquest' ? ' · 완전 정복' : '';
       const seals = view.requiredSeals ? ' · 인장 ' + view.collectedSeals.length + '개' : '';
-      const route = view.campaign?.regions.map(r => r.name).join(' → ');
+      const route = view.campaign?.regions.map(/** 종료 기록에 처음 방문한 순서로 지역명을 남긴다. */ r => r.name).join(' → ');
       const result = (victory ? '탈출 성공' : formatDeathCause(game.deathCause)) + seals + achievement + (route ? ' · 첫 방문 순서 ' + route : '');
       const recorded = finishAdventure({
         mode: 'adventure', rules: state.rules, runId: game.runId, scenario: game.scenarioName,
@@ -341,6 +392,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (redraw) scene.invalidate();
     show();
   }
+  /** 진단 장면을 제외하고 정지·보상 대기 중에만 저장한다. 다시 읽을 수 있는 원문만 해당 모드 슬롯에 쓴다. */
   function save() {
     if (lab || fixture || view.status !== 'playing' || (!state.paused && !view.pendingBossReward)) return;
     const raw = state.gaze ? encodeAdventure(state) : encodeAdventure(state, yaw, pitch);
@@ -349,6 +401,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     note = (practice ? tr('연습') : tr('모험')) + (saved ? ' ' + tr('저장 완료') : ' ' + tr('저장 실패 · 브라우저 저장 공간과 접근 권한을 확인하세요'));
     show();
   }
+  /** 자동 행동과 이동을 중단하고 포인터 잠금을 풀며 지도 닫기 때의 자동 재개도 취소한다. */
   function pause(message = tr('일시 정지')) {
     if (completed) return;
     if (atlas) atlas.resume = false;
@@ -359,6 +412,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     note = message;
     refresh();
   }
+  /** 진행 중에는 즉시 실행을 먼저 시도하고 정지 또는 행동 중에는 예약을 시도한다. 결과를 HUD에 알린다. */
   function submit(intent: ClockIntent) {
     let result = state.paused ? queueClockIntent(state, intent, pack) : submitClockIntent(state, intent, pack);
     if (!state.paused && !result.ok && result.reason === 'busy') result = queueClockIntent(state, intent, pack);
@@ -377,6 +431,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       : result.reason === 'inventory_full' ? tr('가방에 빈자리가 없습니다') : tr('지금은 할 수 없습니다');
     show();
   }
+  /** 준비가 끝나면 공개 관찰로 자동 행동을 한 단계 실행한다. 교전·위험이나 거절 시 정지한다. */
   function nextAuto() {
     if (!auto || state.paused || state.timeMs < state.playerReadyAt) return;
     if (view.searchUntil) return pause(tr('원거리 교전 중'));
@@ -397,6 +452,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     note = (auto.mode === 'rest' ? tr('자동 휴식') : tr('자동 탐색')) + ' ' + tr('· Esc 중단');
     refresh();
   }
+  /** 가방에서 선택한 행동이 실제로 예약됐을 때만 패널을 닫는다. */
   function reserve(intent: ClockIntent) {
     if (!packOpen) return;
     submit(intent);
@@ -405,6 +461,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       show();
     }
   }
+  /** 가방이나 보상 관리 요청을 시계에 보내고 수락할 때만 저장 상태를 변경한다. */
   function manage(action: Management) {
     if (!packOpen && !view.pendingBossReward) return;
     const result = manageClock(state, action, pack);
@@ -417,6 +474,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       : view.searchUntil ? tr('원거리 교전 중') : tr('현재 조건에서는 변경할 수 없습니다');
     refresh();
   }
+  /** 라디안 단위 시선 변화를 반영하고 피치를 제한한다. 정지 중인 최신 규칙에서는 조준을 바꾸지 않는다. */
   function look(dx: number, dy: number) {
     if (state.rules >= 15 && (state.paused || view.pendingBossReward || view.status !== 'playing')) return;
     if (dx || dy) flight = undefined;
@@ -436,11 +494,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (fieldSigns) updateSightings();
     if (fieldSigns || hadOutlines || view.outlines || selection || before !== heading(yaw) || oldTarget !== target(primary())?.enemy.id) show();
   }
+  /** 캔버스에 포커스를 돌리고 선택한 타일을 기술 커서로 표시한다. */
   function selectTile(point: Coord) {
     canvas.focus();
     cursor = point;
     show();
   }
+  /** 기술 조준 중에는 취소·전술 지도·표적 순환과 확정 입력을 우선 처리한다. */
   function castingCommand(code: string) {
     if (code === 'Escape') {
       clearSelection();
@@ -451,10 +511,14 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       cursor = tactical ? cell(cursor ?? aimFloor(view, yaw, pitch) ?? view.player.pos) : undefined;
       if (tactical && document.pointerLockElement === canvas) pause(tr('지도 · 마우스 잠금 해제'));
     } else if (code === 'KeyR') {
-      const selected = view.skills.find(skill => skill.id === selection);
-      const targets = view.visibleEnemies.filter(e => selected && !previewSkill(view, selected, e.pos).error);
+      const selected = view.skills.find(/** 선택을 유지한 기술이 아직 장착되어 있는지 확인한다. */ skill => skill.id === selection);
+      const targets = view.visibleEnemies.filter(
+        /** 현재 미리보기에서 거절되지 않는 가시 적만 순환한다. */
+        e => selected && !previewSkill(view, selected, e.pos).error);
       if (!targets.length) return;
-      const next = targets.findIndex(e => e.pos.x === cursor?.x && e.pos.y === cursor?.y) + 1;
+      const next = targets.findIndex(
+        /** 커서가 가리키는 표적의 다음 순번을 정한다. */
+        e => e.pos.x === cursor?.x && e.pos.y === cursor?.y) + 1;
       cursor = targets[next % targets.length]?.pos;
     } else if (code === 'Enter') {
       const area = preview();
@@ -474,10 +538,12 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     show();
   }
+  /** 누르고 있던 입력 출처를 지우고 이미 시작된 공격은 유지한 채 반복만 해제한다. */
   function releasePrimary() {
     repeatSource = undefined;
     if (state.primaryHeld) state = holdPrimary(state, false, pack);
   }
+  /** 키와 화면 명령을 현재 대화상자·보상·정지 상태에 맞게 처리한다. 보상은 선택 순번과 선택적 교환 ID로 전달한다. */
   function command(code: string | number, dropId?: string) {
     if (typeof code !== 'string' || (!moves.has(code) && !code.startsWith('Arrow') && code !== 'Space')) releasePrimary();
     flight = undefined;
@@ -519,7 +585,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       atlas = undefined;
       if (!resume || document.hidden) return show();
       command('KeyP');
-      if (locked) canvas.requestPointerLock?.()?.catch(() => pause(tr('화면을 클릭해 마우스를 다시 잠그세요')));
+      if (locked) canvas.requestPointerLock?.()?.catch(
+        /** 마우스 잠금을 다시 얻지 못하면 진행을 멈추고 재시도 방법을 안내한다. */
+        () => pause(tr('화면을 클릭해 마우스를 다시 잠그세요')));
       return;
     }
     if (choosing) {
@@ -639,7 +707,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     releasePrimary();
     auto = undefined;
     flight = undefined;
-    const skill = view.skills.find(s => s.id === skillId);
+    const skill = view.skills.find(/** 배정된 기술이 현재 자원과 대기 조건을 충족하는지 조회한다. */ s => s.id === skillId);
     failed = undefined;
     if (!binding || skillId && !skill?.usableNow) {
       failed = { slot: index, until: state.timeMs + 1100 };
@@ -659,115 +727,136 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       saved = false;
       return refresh();
     }
-    command(primaryInput ? primary() : 'Skill' + (view.skills.findIndex(s => s.id === skillId) + 1));
+    command(primaryInput ? primary() : 'Skill' + (view.skills.findIndex(
+      /** 기술 ID에 맞는 현재 칸을 찾아 단축키 명령으로 보낸다. */
+      s => s.id === skillId) + 1));
   }
   const abort = new AbortController();
   const options = { signal: abort.signal };
-  window.addEventListener('resize', () => {
+  window.addEventListener('resize', /** 화면 비율이 달라진 뒤 실제로 보이는 표식과 목격 기억을 새로 계산한다. */ () => {
     if (fieldSigns) { updateSightings(); show(); }
   }, options);
-  window.addEventListener('keydown', (event) => {
-    if (view.lootChoice || event.target instanceof Element && event.target.closest('.options')) return;
-    if (event.code === settings.keys.KeyM && (!fieldSigns || selection || lab)) return;
-    if (atlas) {
-      if (!event.altKey && !event.ctrlKey && !event.metaKey && (event.code === settings.keys.KeyM || event.code === 'Escape')) {
-        event.preventDefault();
-        if (!event.repeat) command('KeyM');
-      }
-      return;
-    }
-    if (event.code === 'Tab' && state.paused && !selection && !packOpen && !view.pendingBossReward) return trapDialogTab(event);
-    const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
-      : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
-    if (view.pendingBossReward || (packOpen && code !== 'KeyI' && code !== 'KeyK')) return;
-    if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
-      event.target instanceof HTMLSelectElement && code !== 'KeyI' && code !== 'KeyK') return;
-    if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && (event.code === 'Space' || code === 'Space')) return;
-    const modifier = settings.sneak === 'Shift' ? event.code === 'ShiftLeft' || event.code === 'ShiftRight'
-      : event.code === settings.sneak;
-    if (view.rules >= 29 && modifier && !state.paused && !tactical && !auto && !choosing) {
-      if (!event.repeat) {
-        sneakKeys.add(event.code);
-        tap = undefined;
-        redirect();
-        refresh(false);
-      }
-      return;
-    }
-    if (code === 'Tab' && (!selection || event.shiftKey || event.target !== canvas)) return;
-    if (code === 'Enter' && (!selection || event.target instanceof HTMLButtonElement)) return;
-    const index = combatKeys.findIndex(key => key === code);
-    if (index >= 0) {
-      event.preventDefault();
-      if (!event.repeat) activate(index, event.code);
-      return;
-    }
-    if (!moves.has(code) && !/^Digit[1-4]$/.test(code) && !['KeyM', 'Tab', 'Enter', 'KeyI', 'KeyK', 'KeyO', 'KeyR', 'KeyT', 'KeyF', 'KeyE', 'KeyP', 'Escape', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) return;
-    event.preventDefault();
-    if (event.repeat) return;
-    if (!tactical && !state.paused && moves.has(code)) {
-      flight = undefined;
-      if (state.rules >= 3) {
-        auto = undefined;
-        tap = !sneakKeys.size && !movement.size && !state.position && document.pointerLockElement !== canvas
-          ? { code, at: state.timeMs } : undefined;
-        movement.add(code);
-        redirect();
+  window.addEventListener('keydown',
+    /** 입력 요소와 대화상자의 기본 동작을 보호한 뒤 재지정한 키와 최초 누름만 게임 명령으로 처리한다. */
+    (event) => {
+      if (view.lootChoice || event.target instanceof Element && event.target.closest('.options')) return;
+      if (event.code === settings.keys.KeyM && (!fieldSigns || selection || lab)) return;
+      if (atlas) {
+        if (!event.altKey && !event.ctrlKey && !event.metaKey && (event.code === settings.keys.KeyM || event.code === 'Escape')) {
+          event.preventDefault();
+          if (!event.repeat) command('KeyM');
+        }
         return;
       }
-      held = code;
-    }
-    command(code);
-  }, options);
-  window.addEventListener('keyup', (event) => {
-    if (sneakKeys.delete(event.code)) {
+      if (event.code === 'Tab' && state.paused && !selection && !packOpen && !view.pendingBossReward) return trapDialogTab(event);
+      const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
+        : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
+      if (view.pendingBossReward || (packOpen && code !== 'KeyI' && code !== 'KeyK')) return;
+      if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
+        event.target instanceof HTMLSelectElement && code !== 'KeyI' && code !== 'KeyK') return;
+      if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && (event.code === 'Space' || code === 'Space')) return;
+      const modifier = settings.sneak === 'Shift' ? event.code === 'ShiftLeft' || event.code === 'ShiftRight'
+        : event.code === settings.sneak;
+      if (view.rules >= 29 && modifier && !state.paused && !tactical && !auto && !choosing) {
+        if (!event.repeat) {
+          sneakKeys.add(event.code);
+          tap = undefined;
+          redirect();
+          refresh(false);
+        }
+        return;
+      }
+      if (code === 'Tab' && (!selection || event.shiftKey || event.target !== canvas)) return;
+      if (code === 'Enter' && (!selection || event.target instanceof HTMLButtonElement)) return;
+      const index = combatKeys.findIndex(/** 가공한 키 코드가 여섯 전투 입력 중 어느 칸인지 찾는다. */ key => key === code);
+      if (index >= 0) {
+        event.preventDefault();
+        if (!event.repeat) activate(index, event.code);
+        return;
+      }
+      if (!moves.has(code) && !/^Digit[1-4]$/.test(code) && !['KeyM', 'Tab', 'Enter', 'KeyI', 'KeyK', 'KeyO', 'KeyR', 'KeyT', 'KeyF', 'KeyE', 'KeyP', 'Escape', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (!tactical && !state.paused && moves.has(code)) {
+        flight = undefined;
+        if (state.rules >= 3) {
+          auto = undefined;
+          tap = !sneakKeys.size && !movement.size && !state.position && document.pointerLockElement !== canvas
+            ? { code, at: state.timeMs } : undefined;
+          movement.add(code);
+          redirect();
+          return;
+        }
+        held = code;
+      }
+      command(code);
+    }, options);
+  window.addEventListener('keyup',
+    /** 키를 놓은 출처에 맞춰 잠행·기본 공격·이동을 해제하고 짧은 이동 입력을 구분한다. */
+    (event) => {
+      if (sneakKeys.delete(event.code)) {
+        redirect();
+        refresh(false);
+        return;
+      }
+      const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
+        : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
+      if (view.jumpEnabled && code === 'Space' && state.jumpHeld) state = jumpInput(state, false, pack);
+      if (event.code === repeatSource) releasePrimary();
+      if (held === code) held = '';
+      if (!movement.delete(code)) return;
       redirect();
-      refresh(false);
-      return;
-    }
-    const code = view.jumpEnabled && event.code === settings.jump ? 'Space'
-      : view.jumpEnabled && event.code === 'Space' ? '' : inputCode(settings, event.code);
-    if (view.jumpEnabled && code === 'Space' && state.jumpHeld) state = jumpInput(state, false, pack);
-    if (event.code === repeatSource) releasePrimary();
-    if (held === code) held = '';
-    if (!movement.delete(code)) return;
-    redirect();
-    // 잠금 없이 한 논리 틱보다 짧게 누르는 키보드 입력은 기존 한 걸음 명령으로 보존한다.
-    if (tap?.code === code && state.timeMs - tap.at < motionMs) command(code);
-    tap = undefined;
-  }, options);
-  window.addEventListener('blur', () => pause(tr('포커스 이탈')), options);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(tr('비활성 탭')); }, options);
-  document.addEventListener('pointerlockchange', () => {
+      // 잠금 없이 한 논리 틱보다 짧게 누르는 키보드 입력은 기존 한 걸음 명령으로 보존한다.
+      if (tap?.code === code && state.timeMs - tap.at < motionMs) command(code);
+      tap = undefined;
+    }, options);
+  window.addEventListener('blur',
+    /** 창에서 포커스가 떠나면 진행과 자동 행동을 정지한다. */
+    () => pause(tr('포커스 이탈')), options);
+  document.addEventListener('visibilitychange',
+    /** 탭이 감춰진 동안 논리 시간이 흐르지 않도록 멈춘다. */
+    () => { if (document.hidden) pause(tr('비활성 탭')); }, options);
+  document.addEventListener('pointerlockchange', /** 캔버스가 잠금을 잃으면 수동으로 재개할 때까지 정지한다. */ () => {
     if (document.pointerLockElement !== canvas && !state.paused) pause(tr('마우스 잠금 해제'));
   }, options);
-  document.addEventListener('pointerlockerror', () => { note = tr('방향키로 시점을 조절하세요'); show(); }, options);
+  document.addEventListener('pointerlockerror',
+    /** 잠금 요청 실패 시 키보드 시점 조작을 안내한다. */
+    () => { note = tr('방향키로 시점을 조절하세요'); show(); }, options);
+  /** 진행 중이고 정지·가방·보상 화면이 아닐 때만 마우스 전투 입력을 받는다. */
   function canUseMouse() {
     return !state.paused && !packOpen && !view.pendingBossReward && view.status === 'playing';
   }
-  canvas.addEventListener('contextmenu', event => event.preventDefault(), options);
-  canvas.addEventListener('mousedown', event => {
-    if (!canUseMouse() || tactical || event.button !== 0 && event.button !== 2) return;
-    if (event.button === 0 && document.pointerLockElement !== canvas) return;
-    event.preventDefault();
-    if (selection) return command('Enter');
-    activate(event.button === 0 ? 0 : 1, 'mouse' + event.button);
-  }, options);
-  window.addEventListener('mouseup', event => {
+  canvas.addEventListener('contextmenu',
+    /** 우클릭 배정을 위해 캔버스의 브라우저 메뉴를 막는다. */
+    event => event.preventDefault(), options);
+  canvas.addEventListener('mousedown',
+    /** 선택한 조준을 확정하거나 버튼별 전투 입력을 시작한다. 왼쪽 공격은 포인터 잠금 뒤에만 허용한다. */
+    event => {
+      if (!canUseMouse() || tactical || event.button !== 0 && event.button !== 2) return;
+      if (event.button === 0 && document.pointerLockElement !== canvas) return;
+      event.preventDefault();
+      if (selection) return command('Enter');
+      activate(event.button === 0 ? 0 : 1, 'mouse' + event.button);
+    }, options);
+  window.addEventListener('mouseup', /** 반복을 시작했던 마우스 버튼을 놓을 때만 기본 공격을 해제한다. */ event => {
     if (repeatSource === 'mouse' + event.button) releasePrimary();
   }, options);
-  canvas.addEventListener('wheel', event => {
-    if (!canUseMouse() || tactical || event.ctrlKey || event.metaKey || !event.deltaY) return;
-    event.preventDefault();
-    // 배정과 조준은 그대로 두고 기본 공격 홀드만 중단한다.
-    releasePrimary();
-  }, { ...options, passive: false });
-  canvas.addEventListener('click', event => {
+  canvas.addEventListener('wheel',
+    /** 브라우저 배율 조작을 보존하며 일반 휠 입력은 조준·배정을 유지하고 공격 반복만 끈다. */
+    event => {
+      if (!canUseMouse() || tactical || event.ctrlKey || event.metaKey || !event.deltaY) return;
+      event.preventDefault();
+      // 배정과 조준은 그대로 두고 기본 공격 홀드만 중단한다.
+      releasePrimary();
+    }, { ...options, passive: false });
+  canvas.addEventListener('click', /** 잠금 전 첫 클릭은 진행 중인 조준을 확정하거나 마우스 잠금을 요청한다. */ event => {
     if (event.button !== 0 || !canUseMouse() || tactical || document.pointerLockElement === canvas) return;
     if (selection) return command('Enter');
-    canvas.requestPointerLock?.()?.catch(() => { note = tr('방향키로 시점을 조절하세요'); show(); });
+    canvas.requestPointerLock?.()?.catch(
+      /** 브라우저가 잠금을 거절하면 대체 조작을 즉시 표시한다. */
+      () => { note = tr('방향키로 시점을 조절하세요'); show(); });
   }, options);
-  document.addEventListener('mousemove', (event) => {
+  document.addEventListener('mousemove', /** 잠금 중 수동 시점 이동은 자동 행동을 끄고 사용자 감도로 회전한다. */ (event) => {
     if (document.pointerLockElement === canvas && !state.paused) {
       if (auto && (event.movementX || event.movementY)) {
         auto = undefined;
@@ -777,6 +866,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       look(event.movementX * 0.003 * settings.sensitivity, -event.movementY * 0.003 * settings.sensitivity);
     }
   }, options);
+  /** 경과한 정수 밀리초만큼 시계를 진행하고 변화·위협·피해에 맞춰 다시 그리거나 자동 행동을 멈춘다. */
   function advance(elapsed: number) {
     const result = advanceExperimentalClock(state, state.timeMs + elapsed, pack);
     if (!result.ok) return pause(tr('시계 정지'));
@@ -787,7 +877,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     state = result.state;
     if (changed) refresh();
     else if (state.position !== view.position && state.position || state.rules >= 6 &&
-      (state.pendingAction?.kind === 'move' || state.enemies.some(e => e.from))) refresh(false);
+      (state.pendingAction?.kind === 'move' || state.enemies.some(
+        /** 걸어가는 적이 있으면 보간할 현재 위치를 계속 받아 온다. */
+        e => e.from))) refresh(false);
     else if (state.timeMs - snapshot.timeMs >= 100) {
       refresh(false);
     }
@@ -800,23 +892,26 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (held && !tactical && state.timeMs >= state.playerReadyAt) command(held);
   }
-  const timer = window.setInterval(() => {
-    if (state.paused || view.pendingBossReward || view.status !== 'playing') return;
-    const elapsed = Math.floor(performance.now() - last);
-    if (elapsed > 500 || document.hidden) return pause(tr('시간 지연 감지'));
-    if (elapsed <= 0) return;
-    last += elapsed;
-    // 지연된 한 프레임도 자동 행동 중에는 준비 경계와 안전 확인을 건너뛰지 않는다.
-    const target = state.timeMs + elapsed;
-    while (!state.paused && !view.pendingBossReward && view.status === 'playing' && state.timeMs < target) {
-      const left = target - state.timeMs;
-      // 지연 프레임도 예약 시작과 효과를 각각 관찰해 준비 동작과 발동음 누락을 막는다.
-      const boundary = state.pendingAction?.impactAt ?? (state.queued || state.primaryHeld ? state.playerReadyAt : target);
-      const slice = Math.min(left, Math.max(1, boundary - state.timeMs));
-      advance(auto ? Math.min(slice, 20, Math.max(1, state.playerReadyAt - state.timeMs)) : slice);
-    }
-  }, 20);
+  const timer = window.setInterval(
+    /** 경과량을 준비와 효과 경계로 나눠 진행한다. 500ms 초과 지연이나 숨은 문서는 즉시 정지한다. */
+    () => {
+      if (state.paused || view.pendingBossReward || view.status !== 'playing') return;
+      const elapsed = Math.floor(performance.now() - last);
+      if (elapsed > 500 || document.hidden) return pause(tr('시간 지연 감지'));
+      if (elapsed <= 0) return;
+      last += elapsed;
+      // 지연된 한 프레임도 자동 행동 중에는 준비 경계와 안전 확인을 건너뛰지 않는다.
+      const target = state.timeMs + elapsed;
+      while (!state.paused && !view.pendingBossReward && view.status === 'playing' && state.timeMs < target) {
+        const left = target - state.timeMs;
+        // 지연 프레임도 예약 시작과 효과를 각각 관찰해 준비 동작과 발동음 누락을 막는다.
+        const boundary = state.pendingAction?.impactAt ?? (state.queued || state.primaryHeld ? state.playerReadyAt : target);
+        const slice = Math.min(left, Math.max(1, boundary - state.timeMs));
+        advance(auto ? Math.min(slice, 20, Math.max(1, state.playerReadyAt - state.timeMs)) : slice);
+      }
+    }, 20);
   let frame = 0;
+  /** 확정된 논리 시각 사이의 장면만 보간하고 다음 프레임을 요청한다. */
   function draw() {
     // 20ms 타이머 사이의 프레임도 부드럽게 그리되 판정 시계는 앞당기지 않는다.
     const frozen = state.paused || view.pendingBossReward || view.status !== 'playing';
@@ -828,7 +923,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const kick = mix.off.includes('shake') ? 0 : 0.03 * Math.max(0, (damageUntil - now - 350) / 200) ** 2;
     if (flight && now >= flight.start + flightMs) flight = undefined;
     const floor = getCurrentFloorState(state.game);
-    scene.draw(p.x, p.y, yaw, pitch, view, () => distantScenery(floor.map, view.position, floor.explored), state.timeMs, mix, walks, reactions, now, strike, bob - kick, flight);
+    scene.draw(p.x, p.y, yaw, pitch, view,
+      /** 장면이 요구할 때만 탐색 기억 밖에 보이는 먼 지형을 구한다. */
+      () => distantScenery(floor.map, view.position, floor.explored), state.timeMs, mix, walks, reactions, now, strike, bob - kick, flight);
     frame = requestAnimationFrame(draw);
   }
   refresh();
@@ -861,6 +958,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       refresh();
     }
   }
+  /** 시야각과 효과 강도를 즉시 갱신한다. 설정 저장에 실패해도 현재 탐험에서는 유지한다. */
   function configure(value: Options) {
     settings = value;
     if (value.reduced) { walks = new Map(); reactions = new Map(); }
@@ -869,6 +967,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     note = storeOptions(settings) ? tr('설정 적용 완료') : tr('설정 저장 실패 · 이번 탐험에만 적용합니다');
     show();
   }
+  /** 유효한 가방 한도 변경을 반영하고 다시 저장해야 함을 표시한다. */
   function limitBag(limited: boolean) {
     const next = setBagLimit(state, limited);
     if (!next) return;
@@ -877,6 +976,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     note = limited ? tr('가방 제한 적용') : tr('가방 제한 해제');
     refresh();
   }
+  /** 발밑 물품을 교환하거나 남겨 두며 거부 시 선택 상태를 유지한다. */
   function loot(dropId?: string) {
     const next = resolveLoot(state, pack, dropId);
     if (!next) return;
@@ -885,7 +985,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     note = dropId ? tr('교환 완료') : tr('물건을 발밑에 남겼습니다');
     refresh();
   }
-  return { command, activate, save, configure, manage, limitBag, loot, field(action: FieldAction) { reserve({ kind: 'field', action }); },
+  return {
+    command, activate, save, configure, manage, limitBag, loot,
+    /** 가방에서 선택한 현장 행동을 예약 입력으로 보낸다. */
+    field(action: FieldAction) { reserve({ kind: 'field', action }); },
+    /** 큰 지도가 열린 동안 알려진 칸에만 목적지를 찍고 같은 칸을 다시 선택하면 지운다. */
     markDestination(point?: Coord) {
       if (!atlas) return;
       const tile = point && view.tiles[point.y]?.[point.x];
@@ -893,11 +997,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       destination = point && destination?.x === point.x && destination.y === point.y ? undefined : point;
       show();
     },
+    /** 관문 고정을 전환해 현재 시야 기준 안내를 다시 구한다. */
     markPortal(id: string) {
       pin = pin === id ? undefined : id;
       guide = directions();
       show();
     },
+    /** 여전히 발밑에 있는 일방통행 관문만 확인을 거쳐 요청하고 캔버스로 포커스를 돌린다. */
     confirmTravel(portalId: string) {
       if (!choosing || view.portalHere?.id !== portalId) return;
       const action = interaction(view);
@@ -906,24 +1012,34 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (action.kind === 'oneWay') submit(action.intent);
       else show();
     },
+    /** 현재 조우에 대한 선택만 수락하고 조작 포커스를 복원한다. */
     choose(encounterId: string, choiceId: string) {
       if (!choosing || view.encounterHere?.id !== encounterId) return;
       choosing = false;
       canvas.focus();
       submit({ kind: 'field', action: { type: 'interact', choiceId } });
     },
+    /** 이미 방문한 지역으로의 귀환을 관문 명령으로 예약한다. */
     revisit(portalId: string) {
       reserve({ kind: 'portal', action: { type: 'travel_portal', portalId } });
     },
+    /** 관문의 양방향 여부에 따라 일방통행 확인을 명시해 예약한다. */
     travel(portal: View['visiblePortals'][number]) {
       reserve({ kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: !portal.bidirectional } });
     },
-    pickup() { reserve({ kind: 'pickup' }); }, selectTile, replay, setMix(value: Mix) { mix = value; }, dispose() {
-    sound.dispose();
-    abort.abort();
-    clearInterval(timer);
-    cancelAnimationFrame(frame);
-    if (document.pointerLockElement === canvas) document.exitPointerLock();
-    scene.dispose();
-  } };
+    /** 가방에서 발밑 물품을 줍는 행동을 예약한다. */
+    pickup() { reserve({ kind: 'pickup' }); },
+    selectTile, replay,
+    /** 이 화면의 연출 강도 설정만 교체한다. */
+    setMix(value: Mix) { mix = value; },
+    /** 오디오와 장면을 정리하고 입력 리스너·타이머·프레임 요청과 보유한 잠금을 해제한다. */
+    dispose() {
+      sound.dispose();
+      abort.abort();
+      clearInterval(timer);
+      cancelAnimationFrame(frame);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      scene.dispose();
+    }
+  };
 }
