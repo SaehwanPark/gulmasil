@@ -34,7 +34,9 @@ export const scenarios: ReadonlyMap<string, Entry> = new Map([
   ['seven_citadels', { name: 'Seven Citadels of the Demon King', description: 'Conquer any four of the seven lords’ citadels and use their seals to storm the Demon King’s castle.' }],
   ['mist_march', { name: 'March Beyond the Mist', description: 'Break a seal in the silver mine, royal crypt or ruined citadel. Cross the northern fort or mountain pass, defeat the lord and escape.' }],
   ['hell_stroll', { name: 'Hell Stroll', description: 'Lower the drawbridge, enter the citadel and defeat the last guardian. Escape with the power core.' }],
-  ...Array.from(fields, ([id, [name, goal]]) => [id, { name: 'Practice · ' + name, description: goal + ' · Practice with starting equipment.' }] as const),
+  ...Array.from(fields,
+    /** 전편에서 쓰는 전장명과 목표를 연습용 영문 안내로 연결한다. */
+    ([id, [name, goal]]) => [id, { name: 'Practice · ' + name, description: goal + ' · Practice with starting equipment.' }] as const),
 ]);
 
 /** Preserve the original definition and its identifiers for launch, sorting and replay. */

@@ -11,7 +11,7 @@ import { buildContentPack, type ContentPack } from './schema.ts';
 
 let cachedPack: ContentPack | null = null;
 
-/** 브라우저(Vite 번들)용 검증된 기본 콘텐츠 팩을 반환합니다. */
+/** 번들에 담긴 정의를 최초 조회 때만 검증해 공유한다. 실험 전장은 진단 빌드에만 추가한다. */
 export function getBrowserContentPack(): ContentPack {
   if (!cachedPack) {
     const base = withStroll(buildContentPack({

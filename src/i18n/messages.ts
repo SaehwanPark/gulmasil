@@ -45,7 +45,9 @@ export const messages = {
 /** Insert arguments once. A seed containing braces is never interpreted as another placeholder. */
 export function message(language: Language, key: keyof typeof messages, ...args: (string | number)[]) {
   const pattern = language === 'en' ? messages[key] : key;
-  return pattern.replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)] ?? ''));
+  return pattern.replace(/\{(\d+)\}/g,
+    /** 번호가 가리키는 인수를 삽입하고 값이 없으면 빈 문자열로 둔다. */
+    (_, index: string) => String(args[Number(index)] ?? ''));
 }
 
 const units = { '층': 'floor', '개 전장': 'battlefield', '개 지역': 'region', '회': 'action', '곳': 'place' };

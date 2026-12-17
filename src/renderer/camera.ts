@@ -24,6 +24,7 @@ export interface ComputeCameraParams {
   readonly deadzoneTiles?: number | undefined;
 }
 
+/** 카메라 이동량이 지도 가장자리를 넘지 않도록 허용 범위로 제한한다. */
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -51,6 +52,7 @@ export function computeCameraOffset({
   const focusPxX = (focusTile.x + 0.5) * scaledTile;
   const focusPxY = (focusTile.y + 0.5) * scaledTile;
 
+  /** 작은 지도는 중앙에 두고 큰 지도는 완충 구간을 넘을 때만 한 축의 픽셀 오프셋을 옮긴다. */
   const resolveAxis = (
     worldSize: number,
     viewportSize: number,

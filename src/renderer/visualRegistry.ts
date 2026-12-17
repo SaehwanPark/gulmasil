@@ -229,6 +229,7 @@ export function deterministicTileVariant(
   return (h & 7) === 0 ? 1 : 0;
 }
 
+/** 실행 난수는 소비하지 않고 시드·층·좌표로 같은 생물군계의 바닥 무늬를 고정한다. */
 export function resolveFloorTextureKey(
   biome: BiomeKind,
   seed: string,
@@ -241,14 +242,17 @@ export function resolveFloorTextureKey(
   return variants[idx];
 }
 
+/** 벽은 같은 생물군계 안에서 한 텍스처를 공유한다. */
 export function resolveWallTextureKey(biome: BiomeKind): TextureKey {
   return BIOME_WALLS[biome];
 }
 
+/** 지형에 덧씌울 표식이 없는 타일은 null로 둔다. */
 export function resolveFeatureTextureKey(tile: TileKind): TextureKey | null {
   return FEATURE_TILE_KEYS[tile] ?? null;
 }
 
+/** 플레이어는 직업별 그림을 쓰고 미등록 직업·적은 각각 전사와 고블린으로 대체한다. */
 export function resolveActorTextureKey(
   kind: string,
   classId?: string,
@@ -259,6 +263,7 @@ export function resolveActorTextureKey(
   return ENEMY_TEXTURE_KEYS[kind] ?? 'enemy_goblin';
 }
 
+/** 개별 물품 그림이 없으면 같은 종류의 기본 그림을 쓴다. */
 export function resolveItemTextureKey(
   defId: string,
   kind: ItemKind,

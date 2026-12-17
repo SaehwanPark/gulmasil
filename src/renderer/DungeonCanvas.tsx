@@ -140,10 +140,11 @@ type ActiveFx =
       durationMs: number;
     };
 
+/** 등록된 텍스처를 병렬로 읽고 일부가 실패해도 나머지 리소스로 장면을 준비한다. */
 async function preloadDcssTextures(): Promise<Map<TextureKey, Texture>> {
   const entries = Object.entries(DCSS_TEXTURE_PATHS) as [TextureKey, string][];
   const loaded = await Promise.all(
-    entries.map(async ([key, path]) => {
+    entries.map(/** 픽셀 확대를 최근접 방식으로 설정하고 실패한 항목에는 빈 텍스처를 넣는다. */ async ([key, path]) => {
       try {
         const tex = await Assets.load<Texture>(path);
         tex.source.scaleMode = 'nearest';
@@ -156,6 +157,7 @@ async function preloadDcssTextures(): Promise<Map<TextureKey, Texture>> {
   return new Map(loaded);
 }
 
+/** 개체별 표식과 스프라이트를 담고 텍스처가 없으면 색 원으로 구분한다. */
 function createActorVisual(
   kind: string,
   classId: string | undefined,
@@ -195,6 +197,7 @@ function createActorVisual(
   return container;
 }
 
+/** 플레이어 관찰을 클래식 격자로 그려 타일 입력과 전환 완료를 알린다. 장면 애니메이션은 게임 턴을 진행하지 않는다. */
 export function DungeonCanvas({
   observation,
   sceneKey = 'default',
@@ -261,6 +264,7 @@ export function DungeonCanvas({
   const readyVersion =
     rendererState.status === 'ready' ? rendererState.sceneVersion : 0;
 
+  /** 대기 중인 전환 번호가 맞을 때만 타이머를 지우고 완료를 한 번 알린다. */
   function flushPresentation(seq: number): void {
     const pending = pendingPresentationRef.current;
     if (!pending || pending.seq !== seq) return;
@@ -271,10 +275,11 @@ export function DungeonCanvas({
     onCompleteRef.current?.(seq);
   }
 
-  useEffect(() => {
+  useEffect(/** 마운트된 호스트에 Pixi 애플리케이션을 준비하고 해제 시 비동기 초기화와 자원을 정리한다. */ () => {
     const host = containerRef.current;
     if (!host) return;
 
+    /** 호스트의 정수 픽셀 크기를 읽되 최소 240×200으로 제한한다. */
     const measureHost = (): { width: number; height: number } => {
       const w = Math.max(240, Math.floor(host.clientWidth));
       const h = Math.max(200, Math.floor(host.clientHeight));
@@ -296,7 +301,7 @@ export function DungeonCanvas({
         autoDensity: true,
         roundPixels: true,
       })
-      .then(async () => {
+      .then(/** 텍스처 로드 후에도 화면이 남아 있을 때만 레이어와 프레임 갱신을 연결한다. */ async () => {
         const textures = await preloadDcssTextures();
         if (destroyed) {
           app.destroy(true, { children: true });
@@ -334,7 +339,7 @@ export function DungeonCanvas({
         actorLayerRef.current = actorLayer;
         fxLayerRef.current = fxLayer;
 
-        app.ticker.add(() => {
+        app.ticker.add(/** 프레임마다 표시 위치와 일시 효과를 보간하고 끝난 연출을 제거한다. */ () => {
           const now = performance.now();
           for (const [id, container] of actorContainersRef.current.entries()) {
             const tween = actorTweensRef.current.get(id);
@@ -436,19 +441,19 @@ export function DungeonCanvas({
           }
         });
 
-        setRendererState((prev) => ({
+        setRendererState(/** 새로 준비된 장면 번호를 발급해 그리기 효과를 갱신한다. */ (prev) => ({
           status: 'ready',
           sceneVersion: prev.status === 'ready' ? prev.sceneVersion + 1 : 1,
         }));
       })
-      .catch((error: unknown) => {
+      .catch(/** 화면이 살아 있을 때만 초기화 실패를 사용자에게 표시한다. */ (error: unknown) => {
         if (destroyed) return;
         const message =
           error instanceof Error ? error.message : tr('알 수 없는 렌더러 오류');
         setRendererState({ status: 'error', message });
       });
 
-    return () => {
+    return /** 늦게 끝나는 초기화를 무효화하고 연출 예약·장면 참조와 렌더러를 정리한다. */ () => {
       destroyed = true;
       if (pendingPresentationRef.current?.timerId != null) {
         window.clearTimeout(pendingPresentationRef.current.timerId);
@@ -475,10 +480,11 @@ export function DungeonCanvas({
   }, []);
 
   // ResizeObserver로 부모 뷰포트 크기에 맞춰 Pixi 렌더러를 리사이즈하고 카메라를 갱신
-  useEffect(() => {
+  useEffect(/** 준비된 화면의 크기 변화를 관찰하고 해제 시 구독을 끊는다. */ () => {
     const host = containerRef.current;
     if (!host || readyVersion === 0) return;
 
+    /** 실제 호스트에 맞춰 렌더러와 카메라를 갱신한다. */
     const applyResize = () => {
       const app = appRef.current;
       const world = worldContainerRef.current;
@@ -516,9 +522,9 @@ export function DungeonCanvas({
     applyResize();
 
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => applyResize());
+    const observer = new ResizeObserver(/** 관찰자가 크기 변경을 알리면 현재 레이아웃을 다시 읽는다. */ () => applyResize());
     observer.observe(host);
-    return () => observer.disconnect();
+    return /** 이전 호스트에서 더 이상 크기 갱신을 받지 않는다. */ () => observer.disconnect();
   }, [
     readyVersion,
     observation.mapWidth,
@@ -528,7 +534,7 @@ export function DungeonCanvas({
   ]);
 
   // 플레이어/커서 이동 및 씬 전환에 따른 자동 추적 카메라 갱신
-  useEffect(() => {
+  useEffect(/** 포커스 칸이나 플레이어를 따라가고 장면이 바뀌면 이전 카메라 기준을 버린다. */ () => {
     const world = worldContainerRef.current;
     if (readyVersion === 0 || !world) return;
 
@@ -571,7 +577,7 @@ export function DungeonCanvas({
   ]);
 
   // 맵 & 바닥 아이템 렌더링 (타일 풀 재사용으로 할당 최소화)
-  useEffect(() => {
+  useEffect(/** 탐색 기억과 현재 시야에 맞춰 타일과 바닥 물품 표시를 갱신한다. */ () => {
     const mapLayer = mapLayerRef.current;
     const itemLayer = itemLayerRef.current;
     if (readyVersion === 0 || !mapLayer || !itemLayer) return;
@@ -729,7 +735,7 @@ export function DungeonCanvas({
   }, [observation, readyVersion]);
 
   // 경로 미리보기, 타겟팅 범위/커서 & 호버 하이라이트
-  useEffect(() => {
+  useEffect(/** 공개된 공격 예고·경로·조준 범위와 커서 표시를 한 레이어에 다시 그린다. */ () => {
     const pathLayer = pathLayerRef.current;
     if (readyVersion === 0 || !pathLayer) return;
 
@@ -829,7 +835,7 @@ export function DungeonCanvas({
   ]);
 
   // 액터 렌더링, 보간 및 이벤트 기반 전투/환경 이펙트
-  useEffect(() => {
+  useEffect(/** 관찰된 개체를 장면과 맞추고 마지막 사건을 연출한 뒤 전환 완료를 예약한다. */ () => {
     const actorLayer = actorLayerRef.current;
     const fxLayer = fxLayerRef.current;
     if (readyVersion === 0 || !actorLayer || !fxLayer) return;
@@ -961,6 +967,7 @@ export function DungeonCanvas({
     if (shouldPlayFx) {
       lastFxSeqRef.current = transitionSeq;
 
+      /** 지정한 픽셀 위치에 밀리초 단위 수명의 떠오르는 글자를 등록한다. */
       const spawnFloatText = (
         x: number,
         y: number,
@@ -989,6 +996,7 @@ export function DungeonCanvas({
         });
       };
 
+      /** 현재 표시 위치나 방금 사망한 지점을 구한다. 연출할 위치가 없으면 null이다. */
       const findActorPos = (id: string): { x: number; y: number } | null => {
         const c = actorContainersRef.current.get(id);
         if (c) return { x: c.x, y: c.y };
@@ -1129,16 +1137,18 @@ export function DungeonCanvas({
       }
       if (durationMs <= 0) {
         pendingPresentationRef.current = { seq: transitionSeq, timerId: null };
-        queueMicrotask(() => flushPresentation(transitionSeq));
+        queueMicrotask(/** 동작을 생략해도 현재 호출이 끝난 다음에 전환을 완료한다. */ () => flushPresentation(transitionSeq));
       } else if (actorTweensRef.current.size === 0) {
         const cadence = isAutoStepping ? Math.min(35, durationMs) : 0;
         const timerId = window.setTimeout(
+          /** 이동 보간이 없으면 자동 진행에 필요한 짧은 간격만 두고 완료한다. */
           () => flushPresentation(transitionSeq),
           cadence,
         );
         pendingPresentationRef.current = { seq: transitionSeq, timerId };
       } else {
         const timerId = window.setTimeout(
+          /** 프레임 갱신이 지연돼도 연출 시간에 45ms를 더한 뒤 남은 대기를 해제한다. */
           () => flushPresentation(transitionSeq),
           durationMs + 45,
         );
@@ -1154,6 +1164,7 @@ export function DungeonCanvas({
     readyVersion,
   ]);
 
+  /** 화면 좌표에서 호스트와 카메라의 이동량을 빼고 지도 밖은 null로 반환한다. */
   function coordFromPointerEvent(
     e: React.MouseEvent<HTMLDivElement>,
   ): Coord | null {
@@ -1186,14 +1197,14 @@ export function DungeonCanvas({
         ref={containerRef}
         className="dungeon-canvas-host"
         aria-label={tr('던전 맵 뷰포트')}
-        onClick={(e) => {
+        onClick={/** 지도 안을 클릭했을 때만 타일 선택을 전달한다. */ (e) => {
           const coord = coordFromPointerEvent(e);
           if (coord) onTileClick(coord);
         }}
-        onMouseMove={(e) => {
+        onMouseMove={/** 포인터를 옮기면 해당 타일이나 지도 밖임을 알린다. */ (e) => {
           onTileHover(coordFromPointerEvent(e));
         }}
-        onMouseLeave={() => onTileHover(null)}
+        onMouseLeave={/** 화면을 벗어난 포인터의 강조 표시를 지운다. */ () => onTileHover(null)}
       />
       {rendererState.status === 'loading' ? (
         <div className="dungeon-canvas-overlay" role="status">
