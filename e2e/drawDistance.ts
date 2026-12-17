@@ -15,13 +15,23 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
   document.body.replaceChildren(canvas);
   const scene = createCrypt(canvas);
   const mix = effectMix(defaults(true));
-  const frame = () => new Promise<number>(resolve => requestAnimationFrame(resolve));
+  /** 다음 화면 갱신의 타임스탬프를 밀리초로 받는다. */
+  const frame = () => new Promise<number>(
+    /** 브라우저가 프레임을 시작할 때 대기를 끝낸다. */
+    resolve => requestAnimationFrame(resolve));
+  /** 기존 장면을 무효화하고 후퇴 거리·회전·시각을 적용해 표본을 그린다. */
   const draw = ({ view, floor }: Sample, time: number, retreat = 0, yaw = 0) => {
     const pos = { x: view.position.x, y: view.position.y + retreat };
     scene.invalidate();
-    scene.draw(pos.x, pos.y, yaw, 0, view, () => distantScenery(floor.map, pos, floor.explored),
+    scene.draw(pos.x, pos.y, yaw, 0, view,
+      /** 변경한 관점에서 원경 지형을 요청할 때만 계산한다. */
+      () => distantScenery(floor.map, pos, floor.explored),
       time, mix, new Map(), new Map(), time);
   };
+  /**
+   * 표본을 그려 중앙 12×12픽셀을 비교용 데이터 URL로 읽는다.
+   * @throws 캔버스 복사에 실패하면 중단한다.
+   */
   const center = (sample: Sample) => {
     draw(sample, 0);
     const crop = document.createElement('canvas');
@@ -32,13 +42,21 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
     return crop.toDataURL();
   };
   // 문틀 (2,15)의 남쪽 면을 정면에서 본다. 지도 기억만 바꾸거나 9칸 경계를 왕복한다.
+  /**
+   * 문틀까지의 거리와 탐색 기억 및 바이옴별로 등불 색이 보이는지 검사한다.
+   * @throws 2D 표본을 읽지 못하면 실패한다.
+   */
   function lamp(distance: number, known: boolean, fungal: boolean) {
     const { view, floor } = open;
     const position = { ...view.position, x: 2, y: 15 + distance };
     draw({
       view: { ...view, position, biome: fungal ? 'fungal_cavern' : view.biome,
         tiles: known ? floor.map.tiles : view.tiles },
-      floor: known ? { ...floor, explored: floor.explored.map(row => row.map(() => true)) } : floor,
+      floor: known ? { ...floor, explored: floor.explored.map(
+        /** 이미 발견한 복도를 그리기 위해 탐색 기억을 복제한다. */
+        row => row.map(
+          /** 복도의 전 영역을 탐색한 것으로 둔다. */
+          () => true)) } : floor,
     }, 0);
     const crop = document.createElement('canvas');
     const context = crop.getContext('2d');
@@ -57,7 +75,7 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
     const before = center(closed);
     const changed = center(open) !== before;
     const restored = center(closed) === before;
-    const lamps = [false, true].map(fungal => [
+    const lamps = [false, true].map(/** 바이옴마다 9칸 경계 양쪽과 12칸의 미탐색·탐색 결과를 측정한다. */ fungal => [
       lamp(12, false, fungal), lamp(9.01, true, fungal), lamp(8.99, true, fungal), lamp(12, true, fungal),
     ]);
     const timings = [];
@@ -73,7 +91,7 @@ export async function measure(closed: Sample, open: Sample, storm: Sample) {
           if (i >= 4) intervals.push(now - last);
           last = now;
         }
-        intervals.sort((a, b) => a - b);
+        intervals.sort(/** 중앙값과 상위 지연을 읽기 위해 프레임 간격을 오름차순으로 정렬한다. */ (a, b) => a - b);
         timings.push({ fov, action, median: intervals[9], p95: intervals[18], max: intervals[19] });
       }
     }
@@ -92,7 +110,7 @@ export function fullField(view: View) {
   try {
     const context = canvas.getContext('webgl2');
     if (!context) throw new Error('WebGL 2 문맥 없음');
-    scene.draw(view.position.x, view.position.y, 0, 0, view, () => [],
+    scene.draw(view.position.x, view.position.y, 0, 0, view, /** 이미 전부 공개한 전장에는 추가 원경을 보내지 않는다. */ () => [],
       0, effectMix(defaults(true)), new Map(), new Map(), 0);
     return context.getError() === context.NO_ERROR;
   } finally {
