@@ -28,3 +28,5 @@
 .adventure-history a { color: #f6cf87; }
 .adventure-history summary { margin-top: 12px; cursor: pointer; color: #abcbe2; }
 .adventure-history li { text-align: left; margin: 8px 0; }
+.start .language { display: flex; align-items: baseline; justify-content: end; gap: .6em; }
+.start .language select { width: auto; margin: 0; padding: .35em; }
