@@ -1,6 +1,9 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test } from '@playwright/test';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
 import { terrace } from '../tests/fixtures/terrace.ts';
+
+test.beforeEach(allowShortScenarios);
 
 test('같은 층의 경사 아래에서 복원하고 단상으로 걷는다',
   /** 같은 층의 경사 아래에서 시작해 단상까지 걸은 지도 좌표를 확인한다. */

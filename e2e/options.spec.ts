@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { allowShortScenarios } from './shortScenario.ts';
 
 test('설정은 정지 중에만 적용하며 물리 키 교환과 저자극 설정을 새로고침 뒤에도 유지한다',
   /** 정지 중에 바꾼 키와 동작 감소 설정이 새로고침 후에도 남아야 한다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure');
+    await allowShortScenarios({ page });
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1');
     const open = page.getByRole('button', { name: '도움말·설정' });
     await page.getByText('시작 화면').focus();
     await page.keyboard.press('Tab');
