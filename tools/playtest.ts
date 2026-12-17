@@ -18,7 +18,7 @@ import {
 } from '../src/engine/index.ts';
 import { groundWaypoint } from '../src/application/ground.ts';
 import { isKnownHazardTile } from '../src/application/session.ts';
-import type { GameAction, GameEvent, ItemInstance } from '../src/engine/types.ts';
+import { sameCoord, type Coord, type GameAction, type GameEvent, type ItemInstance } from '../src/engine/types.ts';
 
 export type PolicyName =
   | 'aggressive'
@@ -36,7 +36,19 @@ export interface PlaytestRunOptions {
   readonly citadelOrder?: readonly string[] | undefined;
 }
 
+/** 클래식에서 적을 향해 걸은 직전 경로다. 같은 칸에서 재접근할 때만 시야 밖으로 이어 간다. */
+interface Approach {
+  readonly floor: number;
+  readonly enemyId: string;
+  readonly from: Coord;
+  readonly via: Coord;
+  readonly goal: Coord;
+  readonly attempts: number;
+  readonly turn: number;
+}
+
 interface PolicyOptions extends PlaytestRunOptions {
+  readonly pursuit?: { last?: Approach };
   readonly movement?: Movement;
   readonly visitedForges?: ReadonlySet<string>;
 }
@@ -817,7 +829,10 @@ function findKnownExplorationPath(
   return null;
 }
 
-/** 공개 관찰과 정책에 따라 전달된 세션에 직접 행동·휴식·자동 탐색을 요청한다. 반환값은 선택한 처리 경로이며 명령의 성공 여부는 세션이 결정한다. */
+/**
+ * 공개 관찰로 행동·휴식·자동 탐색을 요청한다. 반환값은 선택한 경로이고 성공 여부는 세션이 결정한다.
+ * 추격 기록을 제공하면 다음 결정에 쓸 접근 위치와 짧은 왕복 횟수를 갱신한다. 원정마다 새 기록을 쓴다.
+ */
 export function chooseActionForPolicy(
   obs: PlayerObservation,
   policy: PolicyName,
@@ -1200,6 +1215,16 @@ export function chooseActionForPolicy(
     if (next) {
       const dir = directionBetween(obs.player.pos, next);
       if (dir) {
+        const { pursuit } = options;
+        if (pursuit) {
+          const last = pursuit.last;
+          // 한 칸 전진·복귀와 방어 기술 한 번까지를 짧은 왕복으로 본다. 적이 움직였으면 다시 센다.
+          const attempts = last && obs.turn - last.turn <= 3 && last.floor === obs.currentFloor &&
+            last.enemyId === nearest.id && sameCoord(last.goal, nearest.pos) &&
+            sameCoord(last.from, obs.player.pos) && sameCoord(last.via, next) ? last.attempts + 1 : 1;
+          pursuit.last = { floor: obs.currentFloor, enemyId: nearest.id, goal: nearest.pos,
+            from: obs.player.pos, via: next, attempts, turn: obs.turn };
+        }
         session.act({ type: 'move', dir });
         return 'acted';
       }
@@ -1426,6 +1451,19 @@ export function chooseActionForPolicy(
     }
   }
 
+  // 같은 접근을 되풀이하고 새 위협이 없을 때만 자동 탐색 대신 마지막으로 본 적에게 한 칸 다가간다.
+  const last = options.pursuit?.last;
+  if (last && last.attempts >= 3 && options.pursuit && obs.turn === last.turn + 1 &&
+    !obs.visibleEnemies.length && !obs.visibleTelegraphs.length &&
+    last.floor === obs.currentFloor && sameCoord(last.via, obs.player.pos)) {
+    const next = route(last.goal)?.[0];
+    const dir = next && directionBetween(obs.player.pos, next);
+    if (dir && next && session.act({ type: 'move', dir }).ok) {
+      options.pursuit.last = { ...last, from: obs.player.pos, via: next, turn: obs.turn };
+      return 'acted';
+    }
+    delete options.pursuit.last;
+  }
   const exp = session.autoExplore(15);
   if (exp.stepsTaken > 0) return 'auto_explore';
   // 왕복 곁길은 막다른 구역이다. 탐색을 마쳤으면 알려진 귀환로로 돌아간다.
@@ -1473,7 +1511,7 @@ export function simulateRun(
   );
   const experience = new PlaytestExperienceRecorder();
   const visitedForges = new Set<string>();
-  const policyOptions = { ...options, visitedForges };
+  const policyOptions = { ...options, visitedForges, pursuit: {} };
   let eventCursor = 0;
   let maxFloorReached = 1;
   let observation = session.observe();
