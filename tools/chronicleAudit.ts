@@ -151,7 +151,7 @@ async function adventure(scenarioId: Episode, classId: Hero, variant: Variant, c
   const { game } = trial.state;
   const spec = { scenarioId, classId, seed };
   const result = verifyAdventure(pack, spec, trial);
-  if (client) await checkClockTransport(client, pack, spec, trial, result.saveIndex, result.saveMs);
+  if (client) await checkClockTransport(client, pack, spec, trial, result);
   const detail = scenarioId === 'mist_march' || scenarioId === 'hell_stroll' ? {} : choices(game, variant);
   return { ...result, ...detail, mode: 'adventure', policy, variant, actions: game.turn, sections: sections(trial),
     cause: game.deathCause && formatDeathCause(game.deathCause) };

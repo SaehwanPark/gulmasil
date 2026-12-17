@@ -38,3 +38,14 @@ it('같은 관찰 정책의 지연 입력은 재현되고 일괄 재생의 전�
     expect(replay.state.publicEvents).toEqual(a.state.publicEvents);
     expect(replay.state.combat).toEqual(a.state.combat);
   });
+
+it.each([
+  ['pyromancer', 14520, 'flame_nova'],
+  ['rogue', 19920, 'acid_flask'],
+] as const)('%s가 가려진 바닥에서는 기본 공격을 쓰고 다시 보일 때 범위기를 쓴다', (classId, at, skillId) => {
+  const { inputs, summary } = run({ ...spec, classId }, pack, 30000, 45, 45, 'base');
+  expect(summary.rejection).toBeUndefined();
+  expect(inputs).toContainEqual({ command: 'primary', down: true, at });
+  expect(inputs.some(i => i.at > at && i.command === 'submit' &&
+    i.intent.kind === 'cast' && i.intent.skillId === skillId)).toBe(true);
+});

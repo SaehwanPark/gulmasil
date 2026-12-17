@@ -9,11 +9,11 @@ export function opening(result: ReturnType<typeof run>, report: ReturnType<typeo
   const player = initial.game.player;
   const outgoing = [], incoming = [], losses = [];
   let kill: number | null = null;
-  for (const { at, event } of battle.effects) {
+  for (const { at, start, event } of battle.effects) {
     if (event.type === 'actor_died' && event.actorId !== player.id) kill ??= at;
     if (event.type === 'attacked' && event.damage > 0) {
       const hit = { at, damage: event.damage };
-      if (event.attackerId === player.id) outgoing.push(hit);
+      if (event.attackerId === player.id) outgoing.push({ ...hit, start, id: event.targetId });
       if (event.targetId === player.id) {
         incoming.push(hit);
         losses.push(hit);
@@ -24,6 +24,12 @@ export function opening(result: ReturnType<typeof run>, report: ReturnType<typeo
   }
   const firstHit = outgoing[0]?.at ?? null;
   const firstTaken = incoming[0]?.at ?? null;
+  // 첫 피격 뒤 새로 시작해 1.5초 안에 닿은 공격만 센다. 먼저 날아가던 투사체는 제외한다.
+  const counterAt = firstTaken === null ? null : outgoing.find(h => h.start !== undefined &&
+    h.start >= firstTaken && h.at > firstTaken && h.at <= firstTaken + 1500)?.at ?? null;
+  const firstTarget = outgoing[0]?.id;
+  const target = battle.enemies.find(e => e.id === firstTarget);
+  const targetHits = target?.killedAt != null ? target.hits : null;
   const approach = losses.reduce((sum, h) => sum + (firstHit === null || h.at < firstHit ? h.damage : 0), 0);
   const lead = outgoing.reduce((sum, h) => sum + (firstTaken === null || h.at < firstTaken ? h.damage : 0), 0);
   let mana = 0, stamina = 0;
@@ -39,7 +45,7 @@ export function opening(result: ReturnType<typeof run>, report: ReturnType<typeo
     i.command === 'submit' && (i.intent.kind === 'aim' || i.intent.kind === 'cast') ? [i.at] : []));
   const idle = samples.filter(s => s.bodies.length && s.timeMs >= s.readyAt &&
     !attacks.has(s.timeMs + config.delayMs)).length;
-  return { seen: exposure.firstBodySample, firstHit, firstTaken, kill, approach, maxHp: player.maxHp,
+  return { seen: exposure.firstBodySample, firstHit, firstTaken, counterAt, targetHits, kill, approach, maxHp: player.maxHp,
     lossPercent: 100 * approach / player.maxHp, lead, taken: incoming.reduce((n, h) => n + h.damage, 0),
     hits: outgoing.length, contacts: battle.publicContacts, resolved: battle.resolved,
     misses: battle.rows.filter(r => r.attack?.outcome === 'miss').length,

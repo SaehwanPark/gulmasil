@@ -7,7 +7,7 @@ import { observeExperimentalClock } from '../src/application/experimentalClock.t
 import { GameSession } from '../src/application/session.ts';
 import type { ContentPack } from '../src/content/schema.ts';
 import { ENGINE_VERSION } from '../src/engine/index.ts';
-import type { verifyAdventure } from './verifyAdventure.ts';
+import { resumeInputs, type verifyAdventure } from './verifyAdventure.ts';
 
 type Start = Parameters<typeof verifyAdventure>[1];
 type Trial = Parameters<typeof verifyAdventure>[2];
@@ -48,17 +48,17 @@ function cli({ seed, scenarioId, classId }: Start, script: string, args: string[
 
 /** CLI 전체 입력과 MCP 중간 저장·복원 후의 관찰 및 사건을 원본과 대조한다. */
 export async function checkClockTransport(
-  client: Client, pack: ContentPack, spec: Start, { state, inputs }: Trial, cut: number, at: number,
+  client: Client, pack: ContentPack, spec: Start, { state, inputs }: Trial, checkpoint: ReturnType<typeof verifyAdventure>,
 ) {
   const result = cli(spec, 'tools/virtual-clock.ts', ['--trace', '-', '--advance', String(state.timeMs)], JSON.stringify(inputs));
   deepStrictEqual(result, JSON.parse(JSON.stringify(observeExperimentalClock(state, pack))));
   const start = session.parse(await call(client, 'new_run', { ...spec, mode: 'adventure' }));
-  await call(client, 'advance_time', { ...start, inputs: inputs.slice(0, cut), targetMs: at });
+  await call(client, 'advance_time', { ...start, inputs: inputs.slice(0, checkpoint.saveIndex), targetMs: checkpoint.saveMs });
   const save = JSON.stringify(await call(client, 'export_replay', start));
   await call(client, 'end_run', start);
   const resumed = session.parse(await call(client, 'restore_replay', { save }));
   deepStrictEqual(await call(client, 'advance_time', {
-    ...resumed, inputs: [{ command: 'resume', at }, ...inputs.slice(cut)], targetMs: state.timeMs,
+    ...resumed, inputs: resumeInputs(inputs, checkpoint), targetMs: state.timeMs,
   }), result);
   deepStrictEqual(await call(client, 'get_events', { ...resumed, cursor: 0 }),
     JSON.parse(JSON.stringify({ events: state.publicEvents, nextCursor: state.publicEvents.length })));

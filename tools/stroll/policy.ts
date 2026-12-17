@@ -1,4 +1,5 @@
 import { getLineCoords } from '../../src/engine/fov.ts';
+import { previewSkill } from '../../src/application/skillPreview.ts';
 import { primaryAttack } from '../../src/application/clockLoot.ts';
 import { z } from 'zod';
 import type { replayClock } from '../../src/application/clockReplay.ts';
@@ -23,7 +24,7 @@ const rad = Math.PI / 180;
 export function settings(mode: Trial['policy']) {
   const instant = mode === 'instant';
   return {
-    version: 1, mode, sampleMs: 150, delayMs: instant ? 0 : 120,
+    version: 2, mode, sampleMs: 150, delayMs: instant ? 0 : 120,
     horizontalDegrees: instant ? 360 : 96, verticalDegrees: instant ? 180 : 74,
     radiansPerSecond: instant ? null : 3, aimAmplitude: .025, phaseStep: 1.3,
     timeoutMs: 30000, stallMs: 4500,
@@ -135,11 +136,12 @@ export function decide(frame: Frame, memory: Memory, config: Settings) {
     if (timeMs >= frame.playerReadyAt) {
       if (action && v.heading === null) inputs.push({ command: 'submit', intent: { kind: action }, at });
       else if (!action && enemy && Math.abs(angle(yaw - enemy.yaw)) < .15 && (!melee || enemy.d < 2.6)) {
+        const target = { x: p.x + Math.sin(yaw) * enemy.d, y: p.y - Math.cos(yaw) * enemy.d };
         const skill = v.skills.find(
-          /** 정책이 허용한 기술 중 즉시 사용 가능하며 목표가 사거리 안인 첫 기술을 고른다. */
-          s => config.skills.includes(s.id) && s.usableNow && enemy.d <= s.range + (s.id === 'holy_smite' ? .35 : 0));
+          /** 적의 상체가 보여도 바닥을 지정할 수 없는 곳이면 기본 공격으로 남긴다. 지연 뒤의 관찰은 쓰지 않는다. */
+          s => config.skills.includes(s.id) && s.usableNow && enemy.d <= s.range + (s.id === 'holy_smite' ? .35 : 0) &&
+            (s.id !== 'flame_nova' && s.id !== 'acid_flask' || !previewSkill(v, s, target).error));
         if (skill?.id === 'flame_nova' || skill?.id === 'acid_flask') {
-          const target = { x: p.x + Math.sin(yaw) * enemy.d, y: p.y - Math.cos(yaw) * enemy.d };
           inputs.push({ command: 'submit', intent: { kind: 'cast', skillId: skill.id, target }, at });
         } else if (skill) {
           inputs.push({ command: 'submit', intent: { kind: 'aim', attack: 'skill', skillId: skill.id, yaw, pitch }, at });
