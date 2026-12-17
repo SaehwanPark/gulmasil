@@ -1,4 +1,5 @@
 import { advanceTo, silk, webbed, type Web } from './web.ts';
+import { patrolAt } from './mixedFields.ts';
 import { introduce } from './encounterForms.ts';
 import { forms, wingOf } from '../engine/stature.ts';
 import { usesFieldKit } from '../content/heroes.ts';
@@ -189,7 +190,7 @@ export function turnView(state: ExperimentalClockState, yaw: number, pitch: numb
 /** 첫 입장과 층 이동에 맞춘 시선 각도를 라디안으로 구한다. 수호자 정보는 공개하지 않는다. */
 function entryGaze(game: GameState, first: boolean) {
   const floor = getCurrentFloorState(game);
-  const intro = first && floor.enemies.find(e => e.form && !wingOf(e) && game.visible[e.pos.y]?.[e.pos.x]);
+  const intro = first && !isRoute(game.scenarioId) && floor.enemies.find(e => e.form && game.visible[e.pos.y]?.[e.pos.x]);
   if (intro) return { yaw: Math.atan2(intro.pos.x - game.player.pos.x, game.player.pos.y - intro.pos.y), pitch: -.17 };
   const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
   const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
@@ -380,6 +381,17 @@ function searchDeadline(state: ExperimentalClockState) {
   return state.timeMs < until ? until : undefined;
 }
 
+/** 칸 시야와 현재 눈높이에서 보간한 몸체까지의 차폐를 함께 검사한다. */
+function visibleBody(state: ExperimentalClockState, enemy: GameState['player']) {
+  const pos = enemyCenter(state, enemy);
+  const tile = cell(pos);
+  const origin = playerCenter(state);
+  const ground = getCurrentFloorState(state.game).map.ground;
+  const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(ground, origin) : 0);
+  const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
+  return state.game.visible[tile.y]?.[tile.x] && exposed(ground, origin, pos, eye, height);
+}
+
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content, undefined, clockMovement(state.rules));
@@ -416,13 +428,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const origin = playerCenter(state);
   const bolts = visibleBolts(state, origin);
   const keep = visibleKeep(state);
-  const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(observation.ground, origin) : 0);
-  const seen = observation.visibleEnemies.filter(/** 칸 시야와 현재 눈높이에서 적 몸체까지의 차폐를 함께 검사한다. */ enemy => {
-    const pos = enemyCenter(state, enemy);
-    const tile = cell(pos);
-    const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
-    return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, pos, eye, height);
-  });
+  const seen = observation.visibleEnemies.filter(enemy => visibleBody(state, enemy));
   const known = new Set(seen.map(/** 이미 식별한 적이 익명 윤곽으로도 보이지 않게 한다. */ e => e.id));
   const guardian = seen.find(/** 관찰한 특수 체형 중 망령을 제외한 수호자를 찾는다. */ e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
@@ -1334,16 +1340,20 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   }];
   const source = saved ?? createExperimentalClock(game, state.rules);
   const elapsed = state.timeMs - (saved?.leftAt ?? 0);
+  // 계단 이동 회복 중에 첫 화살이나 저공 공격이 확정되지 않게 한다. 재방문은 기존 일정을 재개한다.
+  const floor = getCurrentFloorState(game);
+  const opening = !saved && state.rules >= 44 && !floor.map.ground && floor.depth === 2 && floor.enemies.some(e => e.form);
+  const grace = opening ? Math.max(0, state.playerReadyAt - state.timeMs) : 0;
   /** 시각이 설정된 효과만 비활성 경과 밀리초만큼 뒤로 옮긴다. */
   const shift = (at: number | undefined) => at === undefined ? undefined : at + elapsed;
   /** 상태·기술의 남은 대기가 휴면 중 줄어들지 않게 한다. */
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
   return {
     ...state, game, frozen, webs: undefined, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined,
-    ...(state.rules >= 15 && getCurrentFloorState(game).map.ground && { gaze: entryGaze(game, false) }),
+    ...(state.rules >= 15 && (floor.map.ground || opening) && { gaze: entryGaze(game, opening) }),
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(/** 적 행동과 시야 상실·소리·경계 기억의 시각을 함께 옮긴다. */ entry => ({
-      ...entry, at: entry.at + elapsed,
+      ...entry, at: entry.at + elapsed + grace,
       ...(entry.staggerAt !== undefined && { staggerAt: entry.staggerAt + elapsed }),
       sighting: entry.sighting && { ...entry.sighting, at: entry.sighting.at + elapsed,
         ...(entry.sighting.lostAt !== undefined && { lostAt: entry.sighting.lostAt + elapsed }) },
@@ -1713,6 +1723,20 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
     .sort(/** 플레이어 중심에 가장 가까워지는 보폭부터 선택한다. */ (a, b) => distance(a) - distance(b))[0];
 }
 
+/** 보이는 두 체형의 첫 타격은 최소 450ms 띄운다. 돌진 중인 마지막 보폭도 보호한다. */
+function crossingDelay(state: ExperimentalClockState, actor: GameState['player'], at: number, den: boolean) {
+  const { enemies } = getCurrentFloorState(state.game);
+  if (!state.game.visible[actor.pos.y]?.[actor.pos.x] || !visibleBody(state, actor)) return 0;
+  for (const step of state.enemies) {
+    if (!step.windup || step.id === actor.id) continue;
+    const end = step.at + ((step.windup.rush ?? 1) - 1) * 160;
+    if (at <= step.at - 450 || at >= end + 450) continue;
+    const other = enemies.find(e => e.id === step.id);
+    if (other && (other.form || den && step.windup.ranged) && state.game.visible[other.pos.y]?.[other.pos.x] && visibleBody(state, other)) return end + 450 - at;
+  }
+  return 0;
+}
+
 /** 직접 목격과 지휘 상태로 다음 공격 준비 또는 회복을 정한다. 같은 부대의 경고와 명중 시각은 분산한다. */
 function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, actor: GameState['player'] | undefined,
   { sighting, notice, sound, facing }: Awareness, content: ContentPack): EnemySchedule {
@@ -1749,11 +1773,18 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
     return { ...common, phase: 'ready', at: state.timeMs + delay };
   }
   let aim = state.rules >= 7 && !sees ? null : prepareEnemy(state, schedule.id, content);
+  const den = state.rules >= 44 && aim && !rank &&
+    patrolAt(content.scenarios.get(state.game.scenarioId), getCurrentFloorState(state.game)) === 'den';
+  const archer = den && aim?.ranged;
+  if (state.rules >= 44 && actor && aim && (actor.form || archer)) {
+    const wait = crossingDelay(state, actor, state.timeMs + (aim.duration ?? 750), Boolean(den));
+    if (wait) return { ...common, phase: 'ready', at: state.timeMs + wait };
+  }
   if ((aim?.strike || actor?.form) && aim?.duration) {
     return { ...common, phase: 'impact', at: state.timeMs + aim.duration, windup: aim };
   }
   const flank = leader?.phase === '포위';
-  const duration = !rank || !aim ? ENEMY_WINDUP_MS : aim.mark ? 1200 : aim.ranged ? flank ? 500 : 750
+  const duration = archer ? 750 : !rank || !aim ? ENEMY_WINDUP_MS : aim.mark ? 1200 : aim.ranged ? flank ? 500 : 750
     : rank === 'shield' || rank === 'captain' ? 800 : flank ? 400 : 550;
   const at = state.timeMs + duration;
   if (aim && rank) {

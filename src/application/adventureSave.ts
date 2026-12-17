@@ -1,3 +1,5 @@
+import { patrolAt } from './mixedFields.ts';
+import { patrols } from '../content/patrol.ts';
 import { staggerMs } from './pressure.ts';
 import { silk } from './web.ts';
 import { forms, wingOf } from '../engine/stature.ts';
@@ -233,15 +235,19 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const companies = parsed.data.rules >= 24 && fieldCompanies(game.scenarioId, parsed.data.rules);
   if (game.floors.some(
     /** 어느 층에든 지원하지 않는 특수 체형이 있는지 검사한다. */
-    f => f.enemies.some(
-      /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
-      e => e.form !== content.enemies.get(e.kind)?.adventureForm ||
-        e.form && (Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company) ||
-          (wingOf(e) ? parsed.data.rules < 41 || !companies || content.enemies.get(e.kind)?.wingCourse !== activeCourse(scenario, f.depth) :
-            parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1)) ||
-        e.stature && (parsed.data.rules < 25 || !companies ||
-        (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
-        (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
+    f => {
+      const post = parsed.data.rules >= 44 && patrolAt(scenario, f, companies ? activeCourse(scenario, f.depth) : undefined);
+      return f.enemies.some(
+        /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
+        e => e.form !== content.enemies.get(e.kind)?.adventureForm ||
+          e.form && (Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company) ||
+            !(post && patrols[post].some(([id]) => id === e.kind)) &&
+            (wingOf(e) ? parsed.data.rules < 41 || !companies || content.enemies.get(e.kind)?.wingCourse !== activeCourse(scenario, f.depth) :
+              parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1)) ||
+          e.stature && (parsed.data.rules < 25 || !companies ||
+          (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
+          (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight))));
+    })) return undefined;
   if (game.floors.some(
     /** 주둔 부대가 해당 층 지도에 속하는지 검사한다. */
     f => f.enemies.some(

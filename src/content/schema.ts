@@ -1,3 +1,4 @@
+import { validPatrol } from './patrol.ts';
 import { formSchema, wingOf } from '../engine/stature.ts';
 import { clues, clueError } from './clues.ts';
 import { parse as parseYaml } from 'yaml';
@@ -280,6 +281,7 @@ export const ScenarioNodeSchema = z.object({
   settlement: z.boolean().optional(),
   sideEntry: z.string().min(1).optional(),
   rooms: z.tuple([room, room]).optional(),
+  adventurePatrol: z.enum(['summit', 'valley']).optional(),
   adventureFlight: z.string().min(1).optional(),
   adventureLayout: z.enum(['sanctuary', 'pass', 'village']).optional(),
   id: z.string().min(1),
@@ -337,6 +339,7 @@ export const ScenarioDefinitionSchema = z.object({
   adventureCourse: z.enum(['ledge', 'court', 'pulse', 'bridge', 'market', 'route', 'depths', 'stroll']).optional(),
   classic: z.boolean().optional(),
   adventure: z.boolean().optional(),
+  adventurePatrol: z.enum(['den', 'hive']).optional(),
   adventureIntro: z.string().min(1).optional(),
   adventureAttackRecoveryMs: z.number().int().min(400).max(2400).optional(),
   id: z.string().min(1),
@@ -843,6 +846,9 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
 
   for (let i = 0; i < scenariosDoc.scenarios.length; i += 1) {
     const sc = scenariosDoc.scenarios[i]!;
+    if (sc.adventurePatrol && (!sc.adventure || sc.graph || sc.totalFloors < 2 || !validPatrol(sc.adventurePatrol, enemies))) {
+      throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].adventurePatrol`, '모험 두 번째 층에 놓을 적과 체형을 확인하세요.');
+    }
     if (sc.adventureIntro) {
       const intro = enemies.get(sc.adventureIntro);
       if (!sc.adventure || !intro?.adventureForm || intro.isBoss || intro.role !== 'melee' || intro.rangedRange) {
@@ -945,6 +951,11 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             `scenarios[${i}].graph.nodes[${nIdx}].id`,
             `중복된 그래프 노드 ID입니다: "${node.id}"`,
           );
+        }
+        if (node.adventurePatrol && (!sc.adventure || !validPatrol(node.adventurePatrol, enemies) ||
+          (node.adventurePatrol === 'summit' ? node.rooms?.[0] !== 'camp' || node.enemyBudget !== 0 : node.adventureLayout !== 'pass'))) {
+          throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventurePatrol`,
+            '비어 있는 북쪽 야영지나 고개 골짜기와 배치할 체형을 확인하세요.');
         }
         const flyer = node.adventureFlight && enemies.get(node.adventureFlight);
         if (node.adventureFlight && (node.adventureLayout !== 'pass' || !node.enemyPool?.includes(node.adventureFlight) ||

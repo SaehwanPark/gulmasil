@@ -26,6 +26,7 @@ scenarios:
       - captive_alchemist
   - id: deep_campaign
     adventureIntro: wild_hound
+    adventurePatrol: den
     adventureAttackRecoveryMs: 1600
     classic: true
     adventure: true
@@ -108,6 +109,7 @@ scenarios:
         gateSealedUntilBossDefeated: true
   - id: golden_abyss
     adventureIntro: crypt_weaver
+    adventurePatrol: hive
     classic: true
     adventure: true
     adventureAttackRecoveryMs: 1600
@@ -664,6 +666,7 @@ scenarios:
           rewardHint: "강철의 인장·중갑/무기"
         # 3. 폭풍의 성채
         - id: sc_storm_1
+          adventurePatrol: valley
           adventureLayout: pass
           adventureFlight: wraith
           name: "폭풍의 성채 외곽"
@@ -1015,7 +1018,7 @@ scenarios:
         - { id: channel, name: 옛 수로, rooms: [hall, workshop], enemyBudget: 0, hazardBudget: 0, encounterIds: [sluice] }
         - { id: hills, name: 동쪽 구릉지, rooms: [hall, camp], enemyBudget: 0, hazardBudget: 0 }
         - { id: cache, name: 숨은 보급 창고, rooms: [workshop, workshop], depthLevel: 2, enemyBudget: 1, eliteGuard: true, enemyPool: [ga_gold_raider], hazardBudget: 0, encounterIds: [stock] }
-        - { id: peaks, name: 북부 산맥, rooms: [camp, hall], enemyBudget: 0, hazardBudget: 0 }
+        - { id: peaks, name: 북부 산맥, adventurePatrol: summit, rooms: [camp, hall], enemyBudget: 0, hazardBudget: 0 }
         - { id: fort, name: 수문 요새, rooms: [hall, workshop], enemyBudget: 1, enemyPool: [goblin_archer], hazardBudget: 0, sideEntry: channel, encounterIds: [watch], bossEnemyId: march_sluice }
         - { id: crypt, name: 왕실 납골당, rooms: [hall, hall], enemyBudget: 0, hazardBudget: 2, bossEnemyId: march_spirit, grantsSealId: royal_seal }
         - { id: ruins, name: 폐성채, rooms: [camp, workshop], enemyBudget: 0, hazardBudget: 1, bossEnemyId: march_raider, grantsSealId: ruins_seal }

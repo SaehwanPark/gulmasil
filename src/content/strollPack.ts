@@ -1,9 +1,13 @@
+import { validPatrol } from './patrol.ts';
 import { practices } from './stroll.ts';
 import { courtHeroes } from './heroes.ts';
 import { EncounterDefinitionSchema, ScenarioDefinitionSchema, SkillDefinitionSchema, type ContentPack } from './schema.ts';
 
 /** 정식 팩과 검증 팩이 같은 장치·기술·전장 정의를 사용한다. */
 export function withStroll(base: ContentPack): ContentPack {
+  for (const post of ['court', 'gallery'] as const) {
+    if (!validPatrol(post, base.enemies)) throw new Error('혼합 전장에 필요한 일반 적 누락 ' + post);
+  }
   const stroll = ScenarioDefinitionSchema.parse({
     id: 'hell_stroll', adventureCourse: 'stroll', name: '지옥 마실', totalFloors: 10,
     classic: false, adventure: true, relicFloor: 1, relicName: '도개교 손잡이', encounterIds: [],

@@ -14,11 +14,13 @@ const slot = 'gulmasil:adventure:save:v1';
 async function atBoundary(page: Page, scenario: string, hero: string) {
   const escape = scenario === 'deep_campaign';
   const seed = escape ? 'audit-0' : 'journey-0';
-  const { inputs, state } = simulateAdventure({ scenario, seed, hero, policy: 'defensive', rules: currentClockRules, delay: 0 }, pack, 6000);
+  // 2화 journey-0는 규칙 44에서 탈출한다. 패배 저장은 당시 규칙으로 재생하고 재도전은 최신 규칙을 검사한다.
+  const rules = escape ? currentClockRules : 42;
+  const { inputs, state } = simulateAdventure({ scenario, seed, hero, policy: 'defensive', rules, delay: 0 }, pack, 6000);
   expect(state.game.status).toBe(escape ? 'victory' : 'defeat');
   const last = inputs.at(-1);
   if (!last) throw new Error('원정 입력 누락');
-  const initial = startAdventure(createNewRun(seed, pack, undefined, scenario, hero), pack);
+  const initial = startAdventure(createNewRun(seed, pack, undefined, scenario, hero), pack, rules);
   const result = replayClock(initial, [...inputs.slice(0, -1), { at: last.at, command: 'advance' }], pack);
   if (!result.ok) throw new Error(result.reason);
   await page.evaluate(/** 같은 프로필에 완료 전 저장만 옮긴다. */ ({ key, raw }) => localStorage.setItem(key, raw),
@@ -77,6 +79,7 @@ test('1화 탈출 뒤 2화 패배·재도전·저장 복원에도 첫 완주는 
     const raw = await page.evaluate(/** 재도전 직후 저장 원문을 읽는다. */ key => localStorage.getItem(key), slot);
     const restored = decodeAdventure(raw ?? '', pack);
     if (!restored) throw new Error('재도전 저장 누락');
+    expect(restored.state.rules).toBe(currentClockRules);
     const game = restored.state.game;
     const fresh = createNewRun(game.seed, pack, undefined, 'golden_abyss', 'pyromancer');
     expect(game.player).toEqual(fresh.player);
