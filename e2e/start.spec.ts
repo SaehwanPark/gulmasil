@@ -154,6 +154,7 @@ test('좁은 화면에서 화를 고르고 앞 이야기를 펼쳐도 기록과 
     await expect(directory).toContainText('0/4');
     await page.getByText('앞 이야기').click();
     await expect(page.getByText(/봉화 일곱/)).toBeVisible();
+    await expect(page.locator('.previously')).toContainText(/인간 요새.*포격/);
     await expect(page.getByText('5화 그 뒤')).toHaveCount(0);
   });
 

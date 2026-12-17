@@ -158,6 +158,58 @@ const scripts: Partial<Record<Episode, Script>> = {
       'The king hid a kingdom but could not erase the wagon tracks. Follow them north into the mist after the lord who took the core.',
     ],
   },
+  mist_march: {
+    opening: [
+      '지하의 태양을 넘겨받은 북부 영주를 쫓아 안개 속에 들어왔다. 은광·왕실 납골당·폐성채 중 한 곳의 봉인을 풀고 산맥 너머 성으로 가자.',
+      'The northern lord took delivery of the underground sun. Break one seal at the Silver Mine, Royal Crypt or Ruined Citadel, then cross the mountains to his castle.',
+    ],
+    area: {
+      border: [
+        '여관 벽에 세 손님이 남긴 부탁이 있다. “우린 지하에서 왔소. 마을에 해가 뜨지 않으니, 영주의 짐을 함께 찾아주시오.”',
+        'Three guests left a plea on the inn wall. “We come from below. The sun no longer rises over our village. Help us track the lord’s cargo.”',
+      ],
+      silver: [
+        '고블린 궁수가 갱목에 갈림길을 새겼다. “오늘은 광석보다 길을 캐는 날.” 측량도가 보이면 읽을지, 봉인을 향해 바로 갈지 고르자.',
+        'A goblin archer carved a fork in the road on a mine support. “Mining for routes today.” Stop to read the survey if you find it, or head straight for the seal.',
+      ],
+      crypt: [
+        '왕실 납골당에 오크 전사의 방패가 문을 떠받친다. 작은 발자국 여럿이 그 밑을 지나 밖으로 이어진다.',
+        'An orc warrior’s shield props open a door in the Royal Crypt. Several sets of tiny footprints lead out beneath it.',
+      ],
+      ruins: [
+        '잿더미 속 화염 정령의 쪽지. “마을의 마지막 불씨를 품고 왔어요. 나머지 재는 영주의 시험 포격이 남긴 겁니다.”',
+        'A fire elemental left a note in the ashes. “I brought our village’s last ember. The rest of this ash came from the lord’s test shot.”',
+      ],
+      channel: [
+        '수로 벽에 고블린 궁수가 붙인 화살깃이 젖어 있다. “수문을 열면 요새 옆으로 접근할 수 있어.”',
+        'A wet arrow feather marks the goblin archer’s note. “Open the sluice to approach the fort from the side.”',
+      ],
+      peaks: [
+        '산마루에 지하의 세 동맹이 모였다. 오크 전사는 피란길을 지키고, 고블린 궁수는 돌아갈 길을 찾고, 화염 정령은 마을의 불씨를 지킨다. 수문 요새와 산길 중 어디로 갈까?',
+        'Three allies meet on the ridge. The orc warrior guards the refugees, the goblin archer scouts a way home and the fire elemental tends the village ember. Fort or mountain pass?',
+      ],
+      fort: [
+        '수문 요새 병사들이 빛을 모으는 렌즈를 닦는다. 운송 상자마다 ‘시험 사격 후 영주에게 보고’라고 적혔다.',
+        'Soldiers at the sluice fort polish lenses that gather light. Every crate bears the order “Report to the lord after the test shot.”',
+      ],
+      pass: [
+        '산길 바위에 둥근 구멍이 뚫렸다. 녹아붙은 돌 사이에 ‘시험 사격’이라 적힌 팻말이 서 있다.',
+        'A round hole cuts through the mountain pass. Beside the melted rock stands a sign marked “Test firing range.”',
+      ],
+      castle: [
+        '영주의 포격도에 국경 마을이 표적으로 그려져 있다. 빛을 어디서 쏘려는지 영주를 쓰러뜨리고 확인하자.',
+        'The lord’s gunnery chart puts the border village in the crosshairs. Defeat him and find where the shot will come from.',
+      ],
+    },
+    finding: [
+      '쓰러진 영주 곁에 이송장이 떨어졌다. “마력원 본체, 인간 요새 심장부에 설치 완료.” 영주는 지하의 빛으로 국경을 포격하려 했다. 동맹에게 알리러 성을 빠져나가자.',
+      'A manifest falls beside the lord. “Power core installed at the heart of the human fortress.” He meant to shell the border with light stolen from below. Escape and warn your allies.',
+    ],
+    ending: [
+      '성 밖에서 봉화 일곱이 차례로 타오른다. 영주가 쓰러진 틈에 마왕이 보복군을 불러 모았다. 지상의 마을을 지키러 일곱 성채로 가자.',
+      'Outside the castle, seven beacons flare one by one. With the lord dead, the Demon King has summoned his lords for revenge. Reach the Seven Citadels before they burn the village above.',
+    ],
+  },
 };
 
 /** 장면별로 번역을 함께 보관한다. 문구가 없는 장소는 빈 제목도 표시하지 않는다. */

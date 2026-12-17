@@ -8,6 +8,7 @@ export const messages = {
   '새로운 모험': 'New adventure',
   '에피소드 선택': 'Episodes',
   '앞 이야기': 'Previously',
+  '4화 줄거리': 'Episode 4 recap',
   '5화 그 뒤': 'After Episode 5',
   '4·6화는 모험 전용입니다. 클래식은 네 화로 완주합니다.': 'Episodes 4 and 6 are Adventure only. Clear four episodes to finish Classic.',
   '1화부터 시작': 'Start from Episode 1',

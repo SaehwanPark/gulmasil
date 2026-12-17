@@ -21,7 +21,7 @@ export const chapters: Record<Language, Record<Episode, Chapter>> = {
     },
     seven_citadels: {
       title: '마왕의 일곱 성채', play: '일곱 군주 중 넷을 골라 인장 쟁취',
-      previously: '마력원을 훔친 왕실은 북부 영주에게 본체를 넘겼다. 영주의 이송장에는 인간 요새가 찍혀 있다. 영주가 쓰러지자 봉화 일곱이 켜졌다. 마왕의 보복군이 마을로 향한다.',
+      previously: '왕실이 빼앗은 마력원을 북부 영주가 인간 요새에 설치했다. 지하의 빛으로 국경을 포격하려던 영주가 쓰러지자 봉화 일곱이 켜졌다. 마왕의 보복군이 지상의 마을로 향한다.',
     },
     hell_stroll: {
       title: '지옥 마실', play: '열 전장을 누비는 기동전과 귀환',
@@ -44,7 +44,7 @@ export const chapters: Record<Language, Record<Episode, Chapter>> = {
     },
     seven_citadels: {
       title: 'Seven Citadels of the Demon King', play: 'Pick four of seven lords and take their seals',
-      previously: 'The crown gave the stolen core to the northern lord. His manifest traces it to a human fortress. When the lord fell, seven beacons flared. The Demon King’s army marches on the village in revenge.',
+      previously: 'The northern lord installed the stolen core in a human fortress to shell the border with light from below. When he fell, seven beacons flared. The Demon King’s army marches on the surface village in revenge.',
     },
     hell_stroll: {
       title: 'Hell Stroll', play: 'Race across ten battlefields and back',
