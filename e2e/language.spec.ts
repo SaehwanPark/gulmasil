@@ -114,6 +114,7 @@ test('한국어 모험을 영어로 이어도 원본 저장·기록과 한글 �
 });
 
 test('영문 전장에서 물약·조작·큰 지도·XP의 표시 이름에 원문이나 ID가 새지 않는다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.setViewportSize({ width: 800, height: 540 });
   await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-1&lang=en');
   const checkText = async () => {
@@ -124,6 +125,8 @@ test('영문 전장에서 물약·조작·큰 지도·XP의 표시 이름에 원
     expect(text).not.toMatch(/[가-힣]|[a-z]_[a-z]|\{\d+\}/);
   };
   await expect(page.getByRole('progressbar', { name: 'Level experience' })).toBeVisible();
+  // 지연 정지는 별도 시나리오에서 검사한다. 여기서는 같은 논리 시점의 영문 HUD를 비교한다.
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   await page.getByRole('button', { name: 'Help and settings' }).click();
   await expect(page.getByRole('dialog', { name: 'Help and settings' })).toBeVisible();
   await checkText();
