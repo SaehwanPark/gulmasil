@@ -421,7 +421,7 @@ function generateFloorAttempt(
   const eligibleEnemies = [...content.enemies.values()].filter(
     /** 지정 목록이 있으면 깊이 제한 대신 목록으로 출현 자격을 정한다. */
     (e) =>
-      poolSet ? poolSet.has(e.id) : e.minDepth <= depth,
+      !e.adventureForm && (poolSet ? poolSet.has(e.id) : e.minDepth <= depth),
   );
   const enemies: Actor[] = [];
   const maxEnemies = profile?.enemyBudget ?? Math.min(3 + depth, 6);

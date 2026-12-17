@@ -1,3 +1,4 @@
+import { forms } from '../engine/stature.ts';
 import { core, size, type Stature } from '../engine/stature.ts';
 import { obstruction, type Direct } from './direct.ts';
 import type { observeExperimentalClock } from './experimentalClock.ts';
@@ -53,20 +54,22 @@ export function projectilePath(view: View, intent: Direct) {
   const hits = bodies.flatMap(/** 광선과 겹치고 차폐보다 앞선 몸체의 충돌 거리와 핵 적중 여부를 구한다. */ enemy => {
     const x = enemy.pos.x - origin.x, y = enemy.pos.y - origin.y;
     const scale = 'scale' in enemy ? enemy.scale : enemyScale(enemy);
-    const radius = bodyRadius * scale + 0.12;
+    const body = enemy.form && forms[enemy.form];
+    const radius = (body?.radius ?? bodyRadius * scale) + 0.12;
+    const top = body?.height ?? 1.3 * scale;
     const along = dx * x + dy * y;
     const chord = radius ** 2 - (dy * x - dx * y) ** 2;
     if (chord < -1e-9 || along <= 0) return [];
     const half = Math.sqrt(Math.max(0, chord));
     let distance = Math.max(0, along - half);
     const foot = 'foot' in enemy ? enemy.foot : groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0);
-    if (view.ground && slope) {
+    if ((view.ground || body) && slope) {
       // 수평 원 안에 먼저 들어간 뒤 머리나 발을 통과할 수도 있다.
-      const entry = ((slope > 0 ? foot : foot + 1.3 * scale) - height) / slope;
+      const entry = ((slope > 0 ? foot : foot + top) - height) / slope;
       distance = Math.max(distance, entry);
     }
     const above = height + slope * distance - foot;
-    if (distance >= reach || distance > along + half || above < -1e-9 || above > 1.3 * scale + 1e-9) return [];
+    if (distance >= reach || distance > along + half || above < -1e-9 || above > top + 1e-9) return [];
     // 핵은 플레이어를 향한 흉갑 앞에 있다. 몸체 적중을 확인한 같은 광선으로만 검사한다.
     const d = Math.hypot(x, y);
     const front = Math.max(0, d - core.forward * scale);

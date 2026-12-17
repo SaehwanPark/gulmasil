@@ -18,7 +18,7 @@ import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
 import { enemyScale, eyeHeight } from '../application/projectile.ts';
 import { dangerTiles } from './threats.ts';
-import { ornaments, creature, prizeLight } from './ornaments.ts';
+import { hound, ornaments, creature, prizeLight } from './ornaments.ts';
 import { createRig } from './rig.ts';
 import { castLight, pose, type Strike, type Mix } from './feel.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
@@ -392,6 +392,12 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const { x, y: z } = outline.pos;
       const h = outline.foot - groundHeight(ground, outline.pos);
       const s = outline.scale;
+      if (outline.form === 'hound') {
+        box(x, h + .38, z, .48, .34, .65, 0x78432e);
+        box(x, h + .53, z, .31, .25, .39, 0x4f3032);
+        for (const side of [-1, 1]) box(x + side * .14, h + .13, z, .1, .26, .32, 0x473438);
+        continue;
+      }
       if (s >= size.gallery) {
         // 공개된 윤곽 크기만으로 멀리 있는 어깨와 투구를 그린다. HP·단계·공격 예고는 없다.
         actor.position.set(x, outline.foot, z);
@@ -433,13 +439,20 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         hit => hit.id === enemy.id) ? flinch * (braced ? .4 : 1) : 0;
       highlight = mix.off.includes('flash') || mix.level <= 0.35 ? 0 : Math.min(0.85, recoil * 4);
       const lean = recoil / Math.max(.1, Math.hypot(dx, dy));
-      const walk = enemy.stature ? undefined : walks.get(enemy.id);
+      const walk = enemy.form || enemy.stature ? undefined : walks.get(enemy.id);
       const pos = walk ? position(walk, now) : { ...enemy.pos, t: 1 };
       if (enemy.warning?.strike === 'sweep') {
         for (let i = -16; i <= 16; i++) {
           const a = enemy.warning.yaw + i * sweep.halfAngle / 16;
           box(pos.x + Math.sin(a) * sweep.reach, .08, pos.y - Math.cos(a) * sweep.reach,
             .12, i % 4 ? .09 : .45, .12, 0xff8f22, true);
+        }
+      }
+      if (enemy.warning && enemy.form) {
+        for (let d = .65; d <= 1.96; d += .2) {
+          const px = pos.x + Math.sin(enemy.warning.yaw) * d, py = pos.y - Math.cos(enemy.warning.yaw) * d;
+          if (!view.visible[Math.round(py)]?.[Math.round(px)] || view.tiles[Math.round(py)]?.[Math.round(px)] === 'wall') break;
+          box(px, .025, py, .115, .045, .115, 0xff9729, true);
         }
       }
       if (enemy.warning && enemy.rank) {
@@ -456,7 +469,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         }
       }
       const ranged = enemy.role === 'ranged';
-      const offset = enemy.stature ? 0 : lean - (ranged ? 0.035 : 0.14) * thrust / Math.max(.1, Math.hypot(dx, dy));
+      const offset = enemy.form || enemy.stature ? 0 : lean - (ranged ? 0.035 : 0.14) * thrust / Math.max(.1, Math.hypot(dx, dy));
       const x = pos.x + dx * offset, y = pos.y + dy * offset;
       const scale = enemyScale(enemy);
       // 표식보다 낮게 두어 경고선이 끊기지 않게 한다.
@@ -469,10 +482,14 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       actor.position.set(x, groundHeight(ground, pos) + (enemy.lift ?? 0) + (floating ? 0.13 : 0.045) * bounce * scale, y);
       // 모형은 로컬 +Z가 정면이며 논리 yaw는 북쪽(-Z)에서 시계 방향이다.
       const heading = enemy.facing === undefined ? Math.atan2(-dx, -dy) : Math.PI - enemy.facing;
-      if (enemy.stature) actor.rotation.set(0, heading, 0);
+      if (enemy.form || enemy.stature) actor.rotation.set(0, heading, 0);
       else actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         heading + (enemy.facing === undefined ? thrust * .24 : 0), recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
+      if (enemy.form === 'hound') {
+        hound(box, enemy, mix.level <= .35);
+        continue;
+      }
       if (enemy.stature === 'heart' || enemy.stature === 'shrine') {
         armor(box, enemy, time, mix.level <= .35);
         continue;
@@ -578,7 +595,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         /** 논리 보폭이나 보행 연출이 끝나지 않은 적이 있으면 위치를 다시 그린다. */
         enemy => {
           if (enemy.stepProgress !== undefined && enemy.stepProgress < 1) return true;
-          const walk = enemy.stature ? undefined : walks.get(enemy.id);
+          const walk = enemy.form || enemy.stature ? undefined : walks.get(enemy.id);
           return walk && now < walk.start + walk.duration;
         });
       const dynamic = reactions.size > 0 || Boolean(motion) || moving || animated || walking;

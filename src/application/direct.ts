@@ -1,3 +1,4 @@
+import { forms, type Form } from '../engine/stature.ts';
 import { exposed, groundHeight, type Ground } from '../engine/elevation.ts';
 import type { Coord } from '../engine/types.ts';
 import type { Stature } from '../engine/stature.ts';
@@ -44,7 +45,7 @@ export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: read
   return undefined;
 }
 
-interface Target { readonly stature?: Stature | undefined; readonly lift?: number; readonly pos: Coord; readonly id: string }
+interface Target { readonly form?: Form | undefined; readonly stature?: Stature | undefined; readonly lift?: number; readonly pos: Coord; readonly id: string }
 
 /** 근접 부채꼴과 원거리 선분에 몸체가 닿는 후보를 가까운 순으로 돌려준다. */
 export function contacts<T extends Target>(
@@ -55,12 +56,12 @@ export function contacts<T extends Target>(
   return candidates.flatMap(/** 공격 방향·도달 거리와 차폐를 통과한 대상에만 판정용 거리와 각도를 붙인다. */ target => {
     const dx = target.pos.x - origin.x, dy = target.pos.y - origin.y;
     const distance = Math.hypot(dx, dy);
-    const radius = reachRadius(target.stature);
+    const radius = reachRadius(target.stature, target.form);
     if (distance > shape.reach + radius + 1e-9) return [];
     if (ground) {
       const rise = (target.lift ?? 0) + groundHeight(ground, target.pos) - foot;
       if (shape.halfAngle && Math.hypot(distance, rise) > shape.reach + radius) return [];
-      if (!exposed(ground, origin, target.pos, 0.86 + (foot - groundHeight(ground, origin)), 1.29 + (target.lift ?? 0))) return [];
+      if (!exposed(ground, origin, target.pos, 0.86 + (foot - groundHeight(ground, origin)), (target.form ? forms[target.form].height : 1.29) + (target.lift ?? 0))) return [];
     }
     const along = dx * sin - dy * cos;
     const lateral = dx * cos + dy * sin;

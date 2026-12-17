@@ -275,6 +275,7 @@ export interface PendingSkillChoice {
 
 /** 액터 상태 */
 export interface Actor {
+  readonly form?: import('./stature.ts').Form | undefined;
   readonly stature?: import('./stature.ts').Stature | undefined;
   readonly company?: import('./company.ts').Company | undefined;
   readonly flight?: 'hover' | 'dive' | undefined;

@@ -1,6 +1,20 @@
 version: 6
 enemies:
   # 1구역: 잊힌 납골당 (1~4층)
+  - id: wild_hound
+    name: 야생견
+    adventureForm: hound
+    silhouette: beast
+    material: organic
+    maxHp: 10
+    attack: 4
+    defense: 0
+    fovRadius: 6
+    xpValue: 10
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
   - id: goblin
     silhouette: soldier
     name: 고블린

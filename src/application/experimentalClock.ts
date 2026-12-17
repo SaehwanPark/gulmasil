@@ -1,3 +1,5 @@
+import { introduce } from './encounterForms.ts';
+import { forms } from '../engine/stature.ts';
 import { usesFieldKit } from '../content/heroes.ts';
 import { bearing, directional, guardYaw, investigate, sampleMs, struck, watch, witnesses } from './sentry.ts';
 import { attackSound, makeSound, perceive, pursuing, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
@@ -79,6 +81,7 @@ const PLAYER_TICK_MS = 600;
 
 type Windup = { readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
+  readonly recoveryYaw?: number | undefined;
   readonly lastStrike?: Strike | undefined;
   readonly rallyAt?: number | undefined;
   readonly support?: { readonly pos: Coord; readonly until: number } | undefined;
@@ -181,6 +184,8 @@ export function turnView(state: ExperimentalClockState, yaw: number, pitch: numb
 /** 첫 입장과 층 이동에 맞춘 시선 각도를 라디안으로 구한다. 수호자 정보는 공개하지 않는다. */
 function entryGaze(game: GameState, first: boolean) {
   const floor = getCurrentFloorState(game);
+  const intro = first && floor.enemies.find(e => e.form && game.visible[e.pos.y]?.[e.pos.x]);
+  if (intro) return { yaw: Math.atan2(intro.pos.x - game.player.pos.x, game.player.pos.y - intro.pos.y), pitch: -.17 };
   const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
   const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
   // 첫 시선에는 수호자의 윤곽만 담는다. 이름과 단계는 실제로 관찰할 때 공개한다.
@@ -241,7 +246,7 @@ export function startAdventure(game: GameState, pack: ContentPack, rules: ClockR
     pulse: { kind: 'wave' as const, at: 500 } };
   if (course === 'court') return { ...createExperimentalClock(enterCourt(game, pack, rules >= 20, rules >= 22), rules), gripEnabled };
   if (course === 'ledge') return { ...createExperimentalClock(enterLedge(game), rules), gripEnabled };
-  return createExperimentalClock(rules >= 13 ? enterExpedition(startVillage(game, pack), pack, rules) : game, rules);
+  return createExperimentalClock(rules >= 13 ? introduce(enterExpedition(startVillage(game, pack), pack, rules), pack, rules) : game, rules);
 }
 
 type Observation = ReturnType<typeof projectObservation>;
@@ -309,8 +314,12 @@ export function playerCenter(state: ExperimentalClockState) {
 }
 
 /** 규칙 8은 다음 준비 중에도 직전 추격을 계속하고 효과 시점에 도착한다. */
-function enemyProgress(state: ExperimentalClockState, step: EnemySchedule) {
+function enemyProgress(state: ExperimentalClockState, step: EnemySchedule, actor: GameState['player']) {
   const elapsed = state.timeMs - step.at;
+  if (actor.form) {
+    if (step.recoveryYaw !== undefined) return Math.min(1, (elapsed + forms[actor.form].recovery) / 170);
+    return step.phase === 'ready' ? 1 + elapsed / 260 : 1;
+  }
   if (state.rules < 8) return Math.min(1, (elapsed + ENEMY_RECOVERY_MS) / LEGACY_STRIDE_MS);
   const remaining = step.phase === 'ready' ? ENEMY_WINDUP_MS : 0;
   if (step.windup?.duration) return Math.min(1, 1 + (elapsed + step.windup.duration - ENEMY_WINDUP_MS) / stepMs.enemy);
@@ -323,7 +332,7 @@ function enemyCenter(state: ExperimentalClockState, actor: GameState['player'], 
     /** 넘겨받은 일정이 다른 개체의 것이면 해당 적의 일정을 조회한다. */
     e => e.id === actor.id);
   const lift = liftOf(state, actor);
-  const pos = step?.from ? follow(state.game, step.from, actor.pos, enemyProgress(state, step), lift) : actor.pos;
+  const pos = step?.from ? follow(state.game, step.from, actor.pos, enemyProgress(state, step, actor), lift) : actor.pos;
   return circle(state, actor, pos, lift);
 }
 
@@ -348,7 +357,7 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
     if (enemy.hp <= 0 || known.has(enemy.id)) return [];
     const pos = enemyCenter(state, enemy);
     const foot = groundHeight(floor.map.ground, pos) + liftOf(state, enemy);
-    const outline = { pos, foot, scale: enemyScale(enemy) };
+    const outline = { pos, foot, ...(enemy.form && { form: enemy.form }), scale: enemyScale(enemy) };
     const samples = visibleSamples(floor.map, origin, gaze, outline, state.air?.foot);
     return samples.length ? [{ id: enemy.id, outline, samples }] : [];
   });
@@ -401,7 +410,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const seen = observation.visibleEnemies.filter(/** 칸 시야와 현재 눈높이에서 적 몸체까지의 차폐를 함께 검사한다. */ enemy => {
     const pos = enemyCenter(state, enemy);
     const tile = cell(pos);
-    const height = 1.29 * (enemy.stature ? enemyScale(enemy) : 1) + liftOf(state, enemy);
+    const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
     return observation.visible[tile.y]?.[tile.x] && exposed(observation.ground, origin, pos, eye, height);
   });
   const known = new Set(seen.map(/** 이미 식별한 적이 익명 윤곽으로도 보이지 않게 한다. */ e => e.id));
@@ -417,7 +426,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       if (!observation.ground) return directionBetween(state.game.player.pos, enemy.pos) !== null;
       const pos = enemyCenter(state, enemy);
       const yaw = Math.atan2(pos.x - origin.x, origin.y - pos.y);
-      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, stature: enemy.stature, lift: liftOf(state, enemy) }], observation.ground, state.air?.foot).length;
+      return contacts(observation.tiles, origin, yaw, arcs[style], [{ id: enemy.id, pos, form: enemy.form, stature: enemy.stature, lift: liftOf(state, enemy) }], observation.ground, state.air?.foot).length;
     }).map(/** 공개하고 조준 가능한 적만 근접 선택지에 넣는다. */ enemy => enemy.id)
     : [];
   const pending = state.pendingAction;
@@ -619,13 +628,17 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup) } : undefined;
         return {
           ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
+          ...(enemy.form && { form: enemy.form, recovering: schedule?.recoveryYaw !== undefined,
+            facing: windup?.yaw ?? schedule?.recoveryYaw ?? (schedule?.from
+              ? Math.atan2(enemy.pos.x - schedule.from.x, schedule.from.y - enemy.pos.y)
+              : Math.atan2(origin.x - center.x, center.y - origin.y)) }),
           ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
             recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike) }),
           ...(state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
           ...(enemy.flight && { flight: enemy.flight, lift: liftOf(state, enemy) }),
-          id, name, pos: center, stepProgress: schedule?.from ? enemyProgress(state, schedule) : undefined,
+          id, name, pos: center, stepProgress: schedule?.from ? enemyProgress(state, schedule, enemy) : undefined,
           hp, maxHp, tier, eliteTrait, isBoss, warning,
           role: definition?.role, material: definition?.material ?? 'organic', silhouette: definition?.silhouette,
           phase: enemy.bossPhase ?? 1, regeneration: queenRegeneration(enemy),
@@ -853,7 +866,8 @@ export function submitClockIntent(
   }
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
   // 높이가 있는 지도에서는 대상 ID 명령도 준비 시점에 방향을 확정한다.
-  if ('targetId' in intent && getCurrentFloorState(state.game).map.ground) {
+  if ('targetId' in intent && (getCurrentFloorState(state.game).map.ground ||
+    getCurrentFloorState(state.game).enemies.some(e => e.id === intent.targetId && e.form))) {
     const view = observeExperimentalClock(state, content).observation;
     const target = view.visibleEnemies.find(
       /** 높이 지도에서 ID로 지정한 적이 실제로 보일 때만 조준각을 고정한다. */
@@ -862,7 +876,7 @@ export function submitClockIntent(
     if (intent.kind === 'melee' && !view.meleeTargets.includes(target.id)) return { ok: false, reason: 'out_of_range' };
     const dx = target.pos.x - view.position.x, dy = target.pos.y - view.position.y;
     const rise = (target.lift ?? 0) + groundHeight(view.ground, target.pos) - (view.foot ?? groundHeight(view.ground, view.position));
-    const yaw = Math.atan2(dx, -dy), pitch = Math.atan2(rise, Math.hypot(dx, dy));
+    const yaw = Math.atan2(dx, -dy), pitch = Math.atan2(rise + (target.form ? forms[target.form].height / 2 - eyeHeight : 0), Math.hypot(dx, dy));
     return submitClockIntent(state, intent.kind === 'skill'
       ? { kind: 'aim', attack: 'skill', skillId: intent.skillId, yaw, pitch }
       : { kind: 'aim', attack: intent.kind, yaw, pitch }, content);
@@ -1504,7 +1518,7 @@ function observePrey(state: ExperimentalClockState, enemy: GameState['player'], 
   const { tiles, ground } = getCurrentFloorState(state.game).map;
   const lift = state.air ? state.air.foot - groundHeight(ground, player) : 0;
   const visible = Math.hypot(player.x - center.x, player.y - center.y) <= enemy.fovRadius &&
-    clearPath(tiles, center, player) && exposed(ground, center, player, eyeHeight + liftOf(state, enemy), 1.29 + lift);
+    clearPath(tiles, center, player) && exposed(ground, center, player, (enemy.form ? forms[enemy.form].height * .75 : eyeHeight) + liftOf(state, enemy), 1.29 + lift);
   return perceive(state, memory, player, center, enemy.fovRadius, visible);
 }
 
@@ -1520,6 +1534,10 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
   // 공격은 걸음이 끝나는 시점에 발동하므로 도착점에서의 방향을 미리 고정한다.
   const dx = player.x - enemy.pos.x, dy = player.y - enemy.pos.y;
   const distance = Math.hypot(dx, dy);
+  if (enemy.form) {
+    if (distance > 2.18 || !clearPath(floor.map.tiles, enemy.pos, player)) return null;
+    return { yaw: Math.atan2(dx, -dy), ranged: false, duration: forms[enemy.form].windup };
+  }
   if (giant(enemy)) return guardianAim(enemy, player, state.enemies.find(
     /** 같은 수호자 공격이 이어지지 않도록 직전 공격을 찾는다. */
     step => step.id === id)?.lastStrike);
@@ -1547,7 +1565,7 @@ function enemyConnects(state: ExperimentalClockState, enemy: GameState['player']
     const { tiles, ground } = getCurrentFloorState(state.game).map;
     return inBlast(tiles, aim.mark, volley.blast, playerCenter(state), ground);
   }
-  const shape = aim.ranged ? { reach: enemy.rangedRange ?? 0, halfAngle: 0 } : arcs.sword;
+  const shape = enemy.form ? { reach: 1.95, halfAngle: .18 } : aim.ranged ? { reach: enemy.rangedRange ?? 0, halfAngle: 0 } : arcs.sword;
   const { tiles, ground } = floor.map;
   const pos = playerCenter(state);
   const lift = state.air ? state.air.foot - groundHeight(ground, pos) : 0;
@@ -1590,9 +1608,19 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
       e => sameCoord(e.pos, to)) &&
       !bodies.some(
         /** 몸체 중심이 경유점이나 도착점에 두 반경보다 가까우면 진입을 막는다. */
-        point => Math.hypot(middle.x - point.x, middle.y - point.y) < 2 * bodyRadius ||
-          Math.hypot(to.x - point.x, to.y - point.y) < 2 * bodyRadius);
+        point => Math.hypot(middle.x - point.x, middle.y - point.y) < separation(undefined, actor.form) ||
+          Math.hypot(to.x - point.x, to.y - point.y) < separation(undefined, actor.form));
   };
+  // 열린 방에서만 측면 한 걸음. 거리가 줄어드는 후보가 없으면 정면 경로를 쓴다.
+  if (actor.form && visible) {
+    const dx = goal.x - actor.pos.x, dy = goal.y - actor.pos.y;
+    const d = Math.hypot(dx, dy);
+    const flank = DIRECTIONS.map(dir => offsetCoord(actor.pos, dir)).filter(p =>
+      Math.hypot(goal.x - p.x, goal.y - p.y) < d - .4 &&
+      Math.abs((p.x - actor.pos.x) * dy - (p.y - actor.pos.y) * dx) > d * .55 &&
+      clearPath(floor.map.tiles, actor.pos, p) && clearPath(floor.map.tiles, p, goal) && clear(p));
+    if (d > 2.18 && flank[0]) return flank[0];
+  }
   const to = path?.[0];
   if (to && clear(to)) return to;
   // 같은 인접 칸이라도 중심이 벽 쪽에 치우치면 거리가 길다. 실제로 가까워지는 옆 칸을 찾는다.
@@ -1626,6 +1654,11 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   const common = { id: schedule.id, sighting, ...(facing !== undefined && { facing }), ...(notice && { notice }), ...(sound && !joining && { sound }), ...(rallyAt !== undefined && { rallyAt }),
     ...(leader && { commander: leader.id }), ...(joining && { support, commander: schedule.commander }) };
   if (schedule.phase === 'impact') {
+    if (actor?.form) {
+      const recovery = forms[actor.form].recovery;
+      return { ...common, phase: 'ready', at: state.timeMs + (schedule.windup ? recovery : 260),
+        ...(schedule.windup && { recoveryYaw: schedule.windup.yaw }) };
+    }
     const lastStrike = schedule.windup?.strike ?? schedule.lastStrike;
     if (lastStrike && actor && giant(actor)) {
       const recovery = actor.bossPhase === 3 ? 1200 : 1450;
@@ -1635,7 +1668,7 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
     return { ...common, phase: 'ready', at: state.timeMs + delay };
   }
   let aim = state.rules >= 7 && !sees ? null : prepareEnemy(state, schedule.id, content);
-  if (aim?.strike && aim.duration) {
+  if ((aim?.strike || actor?.form) && aim?.duration) {
     return { ...common, phase: 'impact', at: state.timeMs + aim.duration, windup: aim };
   }
   const flank = leader?.phase === '포위';
@@ -1658,6 +1691,24 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   }
   return { ...common, phase: 'impact', at: aim ? at : state.timeMs + ENEMY_WINDUP_MS,
     ...(state.rules >= 8 && schedule.from ? { from: schedule.from } : {}), windup: aim };
+}
+
+/** 고정 방위 한 칸을 훑는다. 출발 뒤 남이 들어온 경우 제자리에서 물고 회복한다. */
+function lunge(state: ExperimentalClockState, actor: GameState['player'], yaw: number) {
+  const from = actor.pos;
+  const to = { x: from.x + Math.round(Math.sin(yaw)), y: from.y - Math.round(Math.cos(yaw)) };
+  const floor = getCurrentFloorState(state.game);
+  if (!waypoint(state.game, from, to, 0) || !clearPath(floor.map.tiles, from, to) ||
+    sameCoord(state.game.player.pos, to)) return undefined;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const blocked = (p: Coord, radius: number) => {
+    const t = Math.max(0, Math.min(1, ((p.x - from.x) * dx + (p.y - from.y) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(p.x - from.x - t * dx, p.y - from.y - t * dy) < radius;
+  };
+  const gap = separation(actor.stature, actor.form);
+  if (blocked(playerCenter(state), gap) || floor.enemies.some(e => e.id !== actor.id &&
+    (blocked(e.pos, gap) || blocked(enemyCenter(state, e), gap)))) return undefined;
+  return to;
 }
 
 /** 한 적의 행동을 공간 판정과 함께 확정하고 착지·회복·공개 사건과 효과 일정을 반영한다. 사라진 적은 건너뛴다. */
@@ -1719,9 +1770,12 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
       /** 발을 디딜 칸을 차지한 생존 적이 있는지 확인한다. */
       e => e.hp > 0 && sameCoord(pos, e.pos)) &&
     clearPath(tiles, actor.pos, pos) && exposed(ground, actor.pos, pos, 1.5 + eyeHeight, 0)));
-  const settled = settleEnemyConsequences(state.game, landing || diving ? {
+  const leap = actor.form && windup && !isActorStunned(actor, content)
+    ? lunge(state, actor, windup.yaw) : undefined;
+  const settled = settleEnemyConsequences(state.game, landing || diving || leap ? {
     ...result.state, enemies: result.state.enemies.map(/** 급강하한 개체만 착지 결과에 따라 위치와 재사용 대기를 바꾼다. */ e => {
       if (e.id !== id) return e;
+      if (leap) return { ...e, pos: leap };
       if (intended) return { ...e, pos: landing ?? e.pos,
         ...(diving && { cooldowns: { ...e.cooldowns, telegraph: landing ? 5 : 0 } }) };
       return e;
@@ -1736,11 +1790,11 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const recovery = state.rules >= 2 && (direct === 'miss' || result.events.some(
     /** 이 적이 직접 공격했을 때만 별도 반격 시간을 적용한다. */
     e => e.type === 'attacked' && e.attackerId === id))
-    ? actor.company ? 880 : content.scenarios.get(game.scenarioId)?.adventureAttackRecoveryMs : undefined;
+    ? actor.form ? forms[actor.form].recovery : actor.company ? 880 : content.scenarios.get(game.scenarioId)?.adventureAttackRecoveryMs : undefined;
   return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
     ...state,
     game,
-    enemies: walked ? state.enemies.map(
+    enemies: walked || leap ? state.enemies.map(
       /** 이번에 걸은 적의 이동 시작점을 남겨 몸체 중심을 보간한다. */
       e => e.id === id ? { ...e, from: actor.pos } : e)
       : recovery === undefined ? state.enemies
@@ -1805,7 +1859,7 @@ function touchingEnemy(state: ExperimentalClockState, enemies: readonly GameStat
     if (enemy.hp <= 0) return false;
     const step = walking.find(/** 적 배열 순서가 달라도 해당 개체의 보행 시작점을 찾는다. */ e => e.id === enemy.id);
     const body = step || enemy.flight ? enemyCenter(state, enemy, step) : enemy.pos;
-    const limit = separation(enemy.stature);
+    const limit = separation(enemy.stature, enemy.form);
     if (Math.abs(body.x - to.x) >= limit || Math.abs(body.y - to.y) >= limit) return false;
     const distance = Math.hypot(body.x - to.x, body.y - to.y);
     // 머리 위를 스치는 강하 중에는 기존 겹침에서 멀어지는 걸음을 허용한다.

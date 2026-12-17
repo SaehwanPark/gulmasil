@@ -1,4 +1,4 @@
-import { size, type Stature } from '../engine/stature.ts';
+import { forms, type Form, size, type Stature } from '../engine/stature.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { groundWaypoint, headroom } from './ground.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
@@ -11,14 +11,15 @@ export const motionMs = 10;
 export const bodyRadius = 0.25;
 
 /** 체형 배율을 반영한 접촉 반경을 칸 단위로 구한다. */
-export function reachRadius(stature?: Stature) {
+export function reachRadius(stature?: Stature, form?: Form) {
+  if (form) return forms[form].radius;
   return bodyRadius * (stature ? size[stature] : 1);
 }
 
 /** 거인의 발과 어깨 안으로 카메라가 파고들지 않게 한다. 단검도 정면에서 몸체에 닿는다. */
-export function separation(stature?: Stature) {
+export function separation(stature?: Stature, form?: Form) {
   const margin = stature === 'heart' ? .6 : stature === 'shrine' ? .25 : 0;
-  return bodyRadius + reachRadius(stature) + margin;
+  return bodyRadius + reachRadius(stature, form) + margin;
 }
 
 /** 연속 위치를 가장 가까운 칸 중심의 정수 좌표로 바꾼다. */
@@ -49,7 +50,7 @@ export function fits(game: GameState, point: Coord, foot?: number): boolean {
     /** 사망자와 공중 급강하 대기 개체를 빼고 몸체 간격을 검사한다. */
     e => e.hp > 0 && !(e.stature && e.flight === 'dive' && !e.cooldowns.telegraph) &&
     (sameCoord(e.pos, center) ||
-    Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < separation(e.stature)));
+    Math.hypot(point.x - e.pos.x, point.y - e.pos.y) < separation(e.stature, e.form)));
 }
 
 /** 축별로 벽을 따라 미끄러진다. 대각선 속도는 직선과 동일하다. */

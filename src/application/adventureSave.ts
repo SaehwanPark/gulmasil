@@ -1,3 +1,4 @@
+import { forms } from '../engine/stature.ts';
 import { noticeLimit, recoveryMs } from './awareness.ts';
 import { initialLoadout, loadoutSchema, restoreBelt, validLoadout } from './loadout.ts';
 import { clockRules } from './clockRules.ts';
@@ -33,6 +34,7 @@ const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
     support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
+    recoveryYaw: z.number().min(-Math.PI).max(Math.PI).optional(),
     lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
     sound: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     facing: z.number().finite().min(-Math.PI).max(Math.PI).optional(),
@@ -102,6 +104,9 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
   }
   for (const entry of clock.enemies) {
     const member = floor.enemies.find(/** 행동 기록의 병종과 수호자 자격을 개체 정의와 대조한다. */ actor => actor.id === entry.id);
+    if (entry.recoveryYaw !== undefined && (!member?.form || entry.phase !== 'ready' ||
+      entry.at > time + forms[member.form].recovery)) return false;
+    if (member?.form && entry.windup && (entry.windup.ranged || entry.windup.duration !== forms[member.form].windup)) return false;
     const unit = member?.company;
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
     if ((entry.lastStrike || entry.windup?.strike) && !guardian ||
@@ -112,7 +117,7 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
         e => e.id === entry.commander &&
           e.company?.rank === 'captain' && e.company.band === unit.band)) ||
       entry.shaken && (!unit || entry.phase !== 'ready') ||
-      entry.windup?.duration && !unit && !guardian || entry.windup?.mark && (!guardian && unit?.rank !== 'hex' ||
+      entry.windup?.duration && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
     if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
       entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
@@ -215,7 +220,9 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     /** 어느 층에든 지원하지 않는 특수 체형이 있는지 검사한다. */
     f => f.enemies.some(
       /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
-      e => e.stature && (parsed.data.rules < 25 || !companies ||
+      e => e.form !== content.enemies.get(e.kind)?.adventureForm ||
+        e.form && (parsed.data.rules < 39 || e.kind !== scenario?.adventureIntro || f.depth !== 1 || Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company)) ||
+        e.stature && (parsed.data.rules < 25 || !companies ||
         (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
         (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;
   if (game.floors.some(

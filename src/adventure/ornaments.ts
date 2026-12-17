@@ -217,3 +217,38 @@ export function creature(box: Block, shape: View['visibleEnemies'][number]['silh
       return false;
   }
 }
+
+/** 대각선 발을 한 쌍으로 움직인다. 동작 감소에서도 머리 높이와 벌어진 턱으로 단계를 읽는다. */
+export function hound(box: Block, enemy: View['visibleEnemies'][number], reduced: boolean) {
+  const t = enemy.stepProgress ?? 1;
+  const leap = enemy.recovering && t < 1;
+  const stride = reduced ? 0 : Math.sin(t * 2 * Math.PI);
+  const crouch = enemy.warning ? .15 : enemy.recovering && !leap ? .085 : 0;
+  const back = .4 - crouch * .45;
+  const head = .5 - crouch * 1.5 + (leap ? .06 : 0);
+  const fur = 0x91472c, mane = 0x4f3032, muzzle = 0xffc586;
+  const part = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, glow = false) =>
+    box(x, y, z, w, h, d, tint, glow, true);
+  part(0, back, -.05, .34, .29, .68, fur);
+  part(0, back + .02, .16, .4, .36, .24, mane);
+  part(0, back + .15, -.09, .21, .055, .46, mane);
+  part(0, back, -.45, .095, .13, .23, mane);
+  part(0, back + .07, -.58, .085, .11, .13, muzzle);
+  part(0, head, .33, .32, .27, .26, fur);
+  part(0, head - .035, .5, .19, .11, .2, muzzle);
+  part(0, head, .596, .14, .075, .065, 0x281f28);
+  part(0, head - (enemy.warning || leap ? .19 : .12), .49, .16, .055, .19, mane);
+  for (const side of [-1, 1]) {
+    part(side * .115, head + .155, .27, .085, enemy.warning ? .07 : .17, .1, mane);
+    part(side * .102, head + .045, .465, .064, .04, .04, enemy.warning ? 0xff401b : 0xffdc72, true);
+    part(side * .075, head - .11, .55, .035, .07, .04, 0xffefce);
+    for (const end of [-1, 1]) {
+      const phase = leap ? end : stride * side * end;
+      const z = end * .23 + .1 * phase;
+      const paw = .055 + (leap ? .1 : .07 * Math.max(0, phase));
+      part(side * .127, back - .09, z - .05 * phase, .13, .22, .15, fur);
+      part(side * .127, (back + paw - .11) / 2, z, .085, back - paw - .1, .095, mane);
+      part(side * .127, paw, z + .025, .106, .085, .14, muzzle);
+    }
+  }
+}
