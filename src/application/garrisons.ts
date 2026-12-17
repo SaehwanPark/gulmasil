@@ -78,11 +78,13 @@ function supplies(floor: FloorState, course: Course, pack: ContentPack, hero: st
   const weapon = { melee: 'battle_axe', ranged: 'composite_bow', spell: 'crimson_staff' };
   const armor = { melee: 'plate_armor', ranged: 'ranger_cloak', spell: 'scholar_robe' };
   const caches = course === 'shrine' ? [weapon[kind], 'greater_healing_potion'] : ['greater_healing_potion', armor[kind]];
-  return [...floor.groundItems, ...caches.map((id, i) => {
-    const def = pack.items.get(id);
-    if (!def) throw new Error(course + ' 보급 누락 ' + id);
-    return { pos: { x: i ? 13 : 5, y: 2 }, item: createBaseItemInstance(def, course + '-cache-' + i) };
-  })];
+  return [...floor.groundItems, ...caches.map(
+    /** 보급 개체의 위치와 ID를 순서로 결정하고 정의 누락 시 생성을 중단한다. */
+    (id, i) => {
+      const def = pack.items.get(id);
+      if (!def) throw new Error(course + ' 보급 누락 ' + id);
+      return { pos: { x: i ? 13 : 5, y: 2 }, item: createBaseItemInstance(def, course + '-cache-' + i) };
+    })];
 }
 
 /** 시드별 경비의 가로 위치를 보존하고, 목표·보급·출구를 점유한 배치나 중복 ID를 거부한다. */
@@ -92,7 +94,7 @@ export function garrison(floor: FloorState, course: Course, pack: ContentPack, h
   if (!home) return floor;
   const { map } = floor;
   const groundItems = supplies(floor, course, pack, hero);
-  const enemies = floor.enemies.map(e => {
+  const enemies = floor.enemies.map(/** 특수 체형을 보존하고 기존 일반 적에 전장과 규칙에 맞는 병종·부대를 적용한다. */ e => {
     if (e.stature) return e;
     const archer = e.kind === 'goblin_archer';
     const band = course === 'market' && !archer ? 'caravan' : home[0];
@@ -106,6 +108,7 @@ export function garrison(floor: FloorState, course: Course, pack: ContentPack, h
     }
   }
   const used = new Set<number>();
+  /** 후속 주둔 배치와 충돌하지 않게 이미 쓰인 칸을 표시한다. */
   const reserve = (pos: Coord) => used.add(pos.y * map.width + pos.x);
   reserve(map.startPos);
   if (map.exitPos) reserve(map.exitPos);

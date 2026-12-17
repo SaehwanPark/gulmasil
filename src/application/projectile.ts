@@ -16,7 +16,9 @@ export function enemyScale(enemy: { stature?: Stature | undefined; isBoss?: bool
 /** 수평 거리 단위로 공개 공간과 몸체 원기둥의 교차 구간을 구한다. 관통 한도에서 비행도 끝난다. */
 export function projectilePath(view: View, intent: Direct) {
   if (view.rules < 9 || intent.attack === 'melee' || (intent.attack === 'shoot' && !view.shootRange)) return undefined;
-  const skill = intent.attack === 'skill' ? view.skills.find(s => s.id === intent.skillId) : undefined;
+  const skill = intent.attack === 'skill' ? view.skills.find(
+    /** 지정 기술의 직선 판정 지원 여부와 관통 한도를 조회한다. */
+    s => s.id === intent.skillId) : undefined;
   if (intent.attack === 'skill' && !skill?.straight) return undefined;
   const limit = skill?.aoe?.shape === 'line_pierce' ? skill.aoe.maxTargets ?? Infinity
     : skill ? 1 : 1 + (view.weapon?.shootPierceCount ?? 0);
@@ -27,9 +29,13 @@ export function projectilePath(view: View, intent: Direct) {
   const height = (view.foot ?? groundHeight(view.ground, origin)) + eyeHeight;
   const length = Math.min(view.ground ? Infinity : plane, view.tiles.length + (view.tiles[0]?.length ?? 0));
   const end = { x: origin.x + length * dx, y: origin.y + length * dy };
-  const tiles = view.sight ? view.tiles.map(row => [...row]) : undefined;
-  const visible = view.sight ? view.visible.map(row => [...row]) : undefined;
-  const ground = view.sight && view.ground ? view.ground.map(row => [...row]) : undefined;
+  const tiles = view.sight ? view.tiles.map(/** 추가 사선 정보를 합치기 전 원본 타일 행을 복사한다. */ row => [...row]) : undefined;
+  const visible = view.sight ? view.visible.map(
+    /** 공개 사선으로 기존 가시성 격자를 변경하지 않도록 복사한다. */
+    row => [...row]) : undefined;
+  const ground = view.sight && view.ground ? view.ground.map(
+    /** 사선에 알려진 표면은 별도 높이 격자에 합친다. */
+    row => [...row]) : undefined;
   for (const point of view.sight ?? []) {
     const row = tiles?.[point.y], mask = visible?.[point.y], surfaces = ground?.[point.y];
     if (row && mask) {
@@ -41,8 +47,10 @@ export function projectilePath(view: View, intent: Direct) {
   const terrain = ground ?? view.ground;
   const hit = terrain && surfaceHit(terrain, origin, end, height, height + slope * length);
   const reach = length * Math.min(hit?.fraction ?? 1, obstruction(tiles ?? view.tiles, origin, end, visible ?? view.visible) ?? 1);
-  const bodies = [...view.visibleEnemies, ...(view.outlines ?? []).map((body, index) => ({ ...body, index }))];
-  const hits = bodies.flatMap(enemy => {
+  const bodies = [...view.visibleEnemies, ...(view.outlines ?? []).map(
+    /** 먼 윤곽의 입력 순서를 개별 몸체와 함께 보존한다. */
+    (body, index) => ({ ...body, index }))];
+  const hits = bodies.flatMap(/** 광선과 겹치고 차폐보다 앞선 몸체의 충돌 거리와 핵 적중 여부를 구한다. */ enemy => {
     const x = enemy.pos.x - origin.x, y = enemy.pos.y - origin.y;
     const scale = 'scale' in enemy ? enemy.scale : enemyScale(enemy);
     const radius = bodyRadius * scale + 0.12;
@@ -66,8 +74,14 @@ export function projectilePath(view: View, intent: Direct) {
     const coreHit = 'id' in enemy && enemy.stature === 'heart' && enemy.phase === 3 && coreDepth < reach &&
       Math.hypot((dy * x - dx * y) * front / d, height + coreDepth * slope - foot - core.height * scale) <= core.radius * scale;
     return [{ enemy, distance, coreHit }];
-  }).sort((a, b) => a.distance - b.distance || ('id' in a.enemy && 'id' in b.enemy ? (a.enemy.id < b.enemy.id ? -1 : 1) : 0)).slice(0, limit);
-  return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, impacts: hits.map(h => h.enemy),
-    coreId: hits.flatMap(h => h.coreHit && 'id' in h.enemy ? [h.enemy.id] : [])[0],
-    targets: hits.flatMap(h => 'id' in h.enemy ? [h.enemy] : []) };
+  }).sort(
+    /** 앞쪽 충돌부터 관통 한도를 적용하고 식별 가능한 동점은 ID로 정한다. */
+    (a, b) => a.distance - b.distance || ('id' in a.enemy && 'id' in b.enemy ? (a.enemy.id < b.enemy.id ? -1 : 1) : 0)).slice(0, limit);
+  return { origin, height, dx, dy, slope, distance: hits[limit - 1]?.distance ?? reach, impacts: hits.map(
+    /** 익명 몸체도 포함한 전체 충돌 순서를 제공한다. */
+    h => h.enemy),
+    coreId: hits.flatMap(
+      /** 식별 가능한 핵 적중 중 첫 개체를 고를 ID만 남긴다. */
+      h => h.coreHit && 'id' in h.enemy ? [h.enemy.id] : [])[0],
+    targets: hits.flatMap(/** 신원이 공개된 충돌 대상만 개체 목록에 남긴다. */ h => 'id' in h.enemy ? [h.enemy] : []) };
 }

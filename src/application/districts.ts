@@ -15,6 +15,7 @@ type Station = (column: number, row: number) => Coord;
 
 /** 안쪽 회랑과 바깥 성벽. 사방에 하나씩은 연결하고 나머지 다리와 끊어진 구간을 시드로 정한다. */
 function districts(station: Station, roll: Roll, pave: Pave, course: District) {
+  /** 전장 종류에 따라 고정하거나 추첨한 폭으로 두 기준점 사이를 포장한다. */
   function road(a: Coord, b: Coord) {
     const width = course === 'market' || course === 'prison' ? 1 : course === 'bridge' ? roll(2, 3) : roll(1, 2);
     for (let x = Math.min(a.x, b.x) - width; x <= Math.max(a.x, b.x) + width; x++) {
@@ -23,6 +24,7 @@ function districts(station: Station, roll: Roll, pave: Pave, course: District) {
   }
   for (const side of [-1, 1]) {
     for (const vertical of [false, true]) {
+      /** 같은 회랑 배치를 가로·세로와 양쪽 방향에 맞춰 좌표로 바꾼다. */
       const point = (i: number, r: number) => vertical ? station(side * r, i) : station(i, side * r);
       const gap = vertical ? roll(-1, 0) : roll(-2, 1);
       for (let i = -2; i < 2; i++) {
@@ -61,17 +63,22 @@ function districts(station: Station, roll: Roll, pave: Pave, course: District) {
 
 /** 입구와 명소를 한 조각으로 옮긴다. 이동 중인 부대와 소진된 물건에는 다시 적용하지 않는다. */
 function moveField(base: FloorState, origin: Coord, tiles: TileKind[][], ground: Surface[][]): FloorState {
+  /** 원본 전장 좌표에 외곽 지도의 시작 오프셋을 더한다. */
   const place = (p: Coord) => ({ x: p.x + origin.x, y: p.y + origin.y });
   const { startPos, exitPos } = base.map;
   return {
     ...base, map: { width: tiles[0]?.length ?? 0, height: tiles.length, tiles, ground,
       startPos: place(startPos), ...(exitPos && { exitPos: place(exitPos) }) },
-    explored: tiles.map(row => row.map(() => false)),
+    explored: tiles.map(
+      /** 확장된 지도의 크기에 맞춰 탐색 기록을 새로 만든다. */
+      row => row.map(
+        /** 이전 좌표의 탐색 여부를 새 칸으로 옮기지 않는다. */
+        () => false)),
     relicPos: base.relicPos && place(base.relicPos),
-    enemies: base.enemies.map(e => ({ ...e, pos: place(e.pos),
+    enemies: base.enemies.map(/** 현재 적과 소속 부대의 주둔지를 동일하게 평행 이동한다. */ e => ({ ...e, pos: place(e.pos),
       ...(e.company && { company: { ...e.company, home: place(e.company.home) } }) })),
-    encounters: base.encounters.map(e => ({ ...e, pos: place(e.pos) })),
-    groundItems: base.groundItems.map(e => ({ ...e, pos: place(e.pos) })),
+    encounters: base.encounters.map(/** 조우의 진행 상태는 유지하고 위치만 옮긴다. */ e => ({ ...e, pos: place(e.pos) })),
+    groundItems: base.groundItems.map(/** 바닥 물품 개체를 보존한 채 위치를 새 지도에 맞춘다. */ e => ({ ...e, pos: place(e.pos) })),
   };
 }
 
@@ -120,42 +127,64 @@ export function openedField(field: FloorState, pack: ContentPack, course: Distri
 
 /** 생성 난수는 전투와 분리한다. 전편의 층 번호 대신 연습과 공통인 전장 이름을 쓴다. */
 export function expandField(base: FloorState, pack: ContentPack, seed: string, course: District, hero: string, rules: number = currentClockRules) {
-  return generateField(seed, course, attempt => {
-    let rng = createRng(course + ':district:' + attempt + ':' + seed);
-    const roll: Roll = (low, high) => {
-      const draw = nextInt(rng, low, high);
-      rng = draw.next;
-      return draw.value;
-    };
-    const court = course === 'court';
-    const width = court ? 96 : 78, height = court ? 100 : 78;
-    const center = court ? { x: roll(47, 48), y: roll(48, 51) } : { x: roll(38, 39), y: roll(38, 39) };
-    const origin = { x: center.x - Math.floor(base.map.width / 2), y: center.y - Math.floor(base.map.height / 2) };
-    const span = court ? 20 : 15;
-    const station: Station = (x, y) => ({ x: center.x + span * x, y: center.y + span * y });
-    const tiles = Array.from({ length: height }, () => Array<TileKind>(width).fill('wall'));
-    const ground = tiles.map((row, y) => row.map((_, x) => outskirts(course, x - origin.x, y - origin.y)));
-    const pave: Pave = (x, y, tile = 'floor', surface) => {
-      const row = tiles[y], levels = ground[y];
-      if (!row || !levels || x <= 0 || x >= width - 1 || y <= 0 || y >= height - 1) throw new Error('외곽 범위 초과');
-      row[x] = tile;
-      if (surface) levels[x] = surface;
-    };
-    districts(station, roll, pave, course);
-    base.map.tiles.forEach((row, y) => row.forEach((tile, x) =>
-      pave(origin.x + x, origin.y + y, tile, base.map.ground?.[y]?.[x])));
-    const vaults = passages(course, center, origin.y, base.map.startPos.y, roll, pave, rules);
-    const roofs = vaults.flatMap(vault => carveVault(vault, tiles, ground));
-    const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, rules);
-    const field = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults, rules) : defended;
-    const opened = openedField(field, pack, course);
-    const keeper = field.enemies.find(e => e.id === field.gateBossId);
-    const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(e => e.pos);
-    if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
-    const lock = course === 'market' ? undefined : course === 'heart' ? opened.relicPos : opened.map.exitPos;
-    if (course === 'heart' && !lock) throw new Error('심장의 마력원 누락');
-    validateField(field, opened, goals, lock, roofs);
-    if (course === 'mine') validateField(field, openHall(field, 'crystal'), goals, opened.map.exitPos, roofs);
-    return field;
-  });
+  return generateField(seed, course,
+    /** 재시도마다 전장과 시드에서 독립 난수열을 만들어 외곽을 배치하고 개방 전후 경로를 검사한다. */
+    attempt => {
+      let rng = createRng(course + ':district:' + attempt + ':' + seed);
+      /** 닫힌 정수 구간에서 하나를 뽑고 이 생성 시도의 난수 상태만 갱신한다. */
+      const roll: Roll = (low, high) => {
+        const draw = nextInt(rng, low, high);
+        rng = draw.next;
+        return draw.value;
+      };
+      const court = course === 'court';
+      const width = court ? 96 : 78, height = court ? 100 : 78;
+      const center = court ? { x: roll(47, 48), y: roll(48, 51) } : { x: roll(38, 39), y: roll(38, 39) };
+      const origin = { x: center.x - Math.floor(base.map.width / 2), y: center.y - Math.floor(base.map.height / 2) };
+      const span = court ? 20 : 15;
+      /** 회랑 기준점 사이의 간격을 적용해 전역 좌표를 구한다. */
+      const station: Station = (x, y) => ({ x: center.x + span * x, y: center.y + span * y });
+      const tiles = Array.from({ length: height },
+        /** 각 행을 독립된 벽 배열로 시작한다. */
+        () => Array<TileKind>(width).fill('wall'));
+      const ground = tiles.map(
+        /** 확장 지형에 맞춰 높이 행을 나란히 배치한다. */
+        (row, y) => row.map(
+          /** 원본 기준 상대 좌표로 외곽의 표면을 계산한다. */
+          (_, x) => outskirts(course, x - origin.x, y - origin.y)));
+      /**
+       * 로컬 타일과 선택한 높이를 함께 쓴다.
+       * @throws 외벽 또는 지도 밖을 수정하려 한 경우.
+       */
+      const pave: Pave = (x, y, tile = 'floor', surface) => {
+        const row = tiles[y], levels = ground[y];
+        if (!row || !levels || x <= 0 || x >= width - 1 || y <= 0 || y >= height - 1) throw new Error('외곽 범위 초과');
+        row[x] = tile;
+        if (surface) levels[x] = surface;
+      };
+      districts(station, roll, pave, course);
+      base.map.tiles.forEach(
+        /** 확장 지도 중앙으로 원본 지형을 행 단위로 옮긴다. */
+        (row, y) => row.forEach(
+          /** 기존 타일과 표면을 같은 위치에 덮어쓴다. */
+          (tile, x) =>
+            pave(origin.x + x, origin.y + y, tile, base.map.ground?.[y]?.[x])));
+      const vaults = passages(course, center, origin.y, base.map.startPos.y, roll, pave, rules);
+      const roofs = vaults.flatMap(
+        /** 지하 통로별 굴착 결과에서 착지 가능한 지붕 후보를 모은다. */
+        vault => carveVault(vault, tiles, ground));
+      const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, rules);
+      const field = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults, rules) : defended;
+      const opened = openedField(field, pack, course);
+      const keeper = field.enemies.find(/** 보스가 관문을 지키는 전장의 필수 도달 지점을 찾는다. */ e => e.id === field.gateBossId);
+      const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(
+        /** 유물과 문지기가 없을 때는 조우 위치를 도달 목표로 삼는다. */
+        e => e.pos);
+      if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
+      const lock = course === 'market' ? undefined : course === 'heart' ? opened.relicPos : opened.map.exitPos;
+      if (course === 'heart' && !lock) throw new Error('심장의 마력원 누락');
+      validateField(field, opened, goals, lock, roofs);
+      if (course === 'mine') validateField(field, openHall(field, 'crystal'), goals, opened.map.exitPos, roofs);
+      return field;
+    });
 }

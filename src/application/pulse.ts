@@ -12,6 +12,7 @@ export const launch = { wave: 500, orb: 3500, flame: 6500 };
 const speed = .004;
 const radius = .15;
 
+/** 마지막 이동 틱의 위치와 높이, 플레이어의 현재 행에 닿을 예상 시각을 밀리초 단위로 구한다. */
 export function pulseView(pulse: Pulse, player: Coord) {
   const { kind, at } = pulse;
   const start = launch[kind];
@@ -21,6 +22,7 @@ export function pulseView(pulse: Pulse, player: Coord) {
   return { kind, x: 5, y, height, start, arrives };
 }
 
+/** 방어 후 최소 1의 피해를 주고 체력이 0이면 패배·사인을 반영한 상태와 신규 사건을 반환한다. */
 export function rangedImpact(game: GameState, attackerId: string, attackerName: string, power: number, content: ContentPack, isRanged = true) {
   const actor = game.player;
   const damage = Math.max(1, power - effectiveDefense(actor, content));

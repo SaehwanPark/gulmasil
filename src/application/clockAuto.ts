@@ -40,7 +40,7 @@ export function decideAuto(obs: PlayerObservation, plan: AutoPlan, distant?: {
   const destination = findKnownPath(obs, target)?.[0];
   const dir = destination && directionBetween(obs.player.pos, destination);
   if (!destination || !dir) return { stop: '경로 차단' };
-  if (distant?.outlines.some(({ pos }) =>
+  if (distant?.outlines.some(/** 공개된 먼 적의 윤곽에 더 가까워지면서 상세 반경에 들어가는 자동 이동을 멈춘다. */ ({ pos }) =>
     Math.hypot(pos.x - destination.x, pos.y - destination.y) <= distant.detailRadius &&
     Math.hypot(pos.x - destination.x, pos.y - destination.y) < Math.hypot(pos.x - obs.player.pos.x, pos.y - obs.player.pos.y))) {
     return { stop: '먼 적 접근' };

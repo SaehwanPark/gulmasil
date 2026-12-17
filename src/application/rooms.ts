@@ -37,12 +37,15 @@ export function unreachable(map: DungeonMap) {
     }
   }
   for (const [y, row] of map.tiles.entries()) {
-    const x = row.findIndex((tile, x) => tile !== 'wall' && !seen.has(y * map.width + x));
+    const x = row.findIndex(
+      /** 걷기 탐색에서 빠진 첫 비벽 칸을 찾아 단절 위치를 알린다. */
+      (tile, x) => tile !== 'wall' && !seen.has(y * map.width + x));
     if (x >= 0) return { x, y };
   }
   return undefined;
 }
 
+/** 두 지형 조각을 변형 비트에 따라 각각 회전·반사해 하나의 영지 지도로 잇는다. */
 function layout(pair: Pair, variant: number): DungeonMap {
   const tiles: TileKind[][] = [];
   const ground: Surface[][] = [];
@@ -85,8 +88,12 @@ export function assemble(pair: Pair, seed: string) {
 /** 공통 생성기가 정한 물량과 ID를 유지하고 입구, 상호작용, 전투 위치를 분리한다. */
 export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing = false, courtyard = false): FloorState {
   const map = assemble(pair, seed);
-  const tiles = map.tiles.map(row => [...row]);
+  const tiles = map.tiles.map(/** 원본 타일에 관문이나 함정을 덮어쓰지 않도록 행을 복사한다. */ row => [...row]);
   const taken = new Set<number>();
+  /**
+   * 한 칸을 특정 배치용으로 확보하고 타일을 갱신한다.
+   * @throws 일반 바닥이 아니거나 이미 예약된 경우.
+   */
   function reserve(pos: Coord, tile: TileKind = 'floor') {
     const key = pos.y * width + pos.x;
     const row = tiles[pos.y];
@@ -97,11 +104,13 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
   }
   reserve(map.startPos);
   if (courtyard) reserve({ x: 4, y: 12 });
-  const sentry = courtyard && floor.enemies.find(e => !e.isBoss && e.rangedRange);
+  const sentry = courtyard && floor.enemies.find(
+    /** 안마당 초소용으로 보스가 아닌 첫 원거리 적을 고른다. */
+    e => !e.isBoss && e.rangedRange);
   const post = sentry && reserve({ x: 8, y: 19 });
   const gates = [{ x: 10, y: 2 }, { x: 3, y: 2 }, { x: 17, y: 2 }, { x: 3, y: 19 }, { x: 17, y: 19 }];
   if (floor.portals?.length === 6) gates.splice(3, 0, { x: 10, y: 18 });
-  const portals = floor.portals?.map(portal => {
+  const portals = floor.portals?.map(/** 귀환 관문은 후보 뒤에서, 전진 관문은 앞에서 가져오며 자리가 없으면 중단한다. */ portal => {
     const back = floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up';
     const pos = back ? gates.pop() : gates.shift();
     if (!pos) throw new Error('관문 수 초과: ' + floor.nodeId);
@@ -113,13 +122,27 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
   // 첫 지역 사건은 남쪽 진입로에서 보고 지나칠 수 있게 둔다.
   const first = floor.encounters.length ? reserve({ x: 9, y: 19 }) : undefined;
   if (crossing) reserve({ x: 10, y: 17 }, 'spike_trap');
-  const ground = crossing ? map.ground?.map((row, y) => row.map((s, x) =>
-    (y === 17 || y === 18) && x === 10 ? { ...s, crossing: true as const } : s)) : map.ground;
+  const ground = crossing ? map.ground?.map(
+    /** 기존 높이 정보에 횡단 표시를 더할 행을 만든다. */
+    (row, y) => row.map(
+      /** 지정된 남쪽 두 칸에만 부력 장비가 작동하는 횡단 구간을 표시한다. */
+      (s, x) =>
+        (y === 17 || y === 18) && x === 10 ? { ...s, crossing: true as const } : s)) : map.ground;
   const second = floor.encounters.length > 1 ? reserve({ x: 11, y: 19 }) : undefined;
-  const guard = floor.enemies.some(e => e.isBoss) && reserve({ x: 10, y: pair[1] === 'camp' ? 13 : 9 });
-  const free = tiles.flatMap((row, y) => row.flatMap((tile, x) =>
-    tile === 'floor' && y >= 3 && y <= 17 && y !== 10 && y !== 11 && !taken.has(y * width + x) ? [{ x, y }] : []));
+  const guard = floor.enemies.some(
+    /** 보스가 있는 지역만 전용 칸을 예약한다. */
+    e => e.isBoss) && reserve({ x: 10, y: pair[1] === 'camp' ? 13 : 9 });
+  const free = tiles.flatMap(
+    /** 행 순서로 무작위 배치 후보를 수집해 시드 재현성을 유지한다. */
+    (row, y) => row.flatMap(
+      /** 접합부와 예약 위치를 피하고 허용된 구간의 바닥만 남긴다. */
+      (tile, x) =>
+        tile === 'floor' && y >= 3 && y <= 17 && y !== 10 && y !== 11 && !taken.has(y * width + x) ? [{ x, y }] : []));
   let rng = createRng(seed + '/contents');
+  /**
+   * 배치 전용 난수를 한 번 소비해 빈칸을 중복 없이 예약한다.
+   * @throws 후보가 소진된 경우.
+   */
   function place(tile: TileKind = 'floor') {
     const roll = nextInt(rng, 0, free.length - 1);
     rng = roll.next;
@@ -127,9 +150,13 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
     if (!pos) throw new Error('지역 배치 공간 부족: ' + floor.nodeId);
     return reserve(pos, tile);
   }
-  const encounters = floor.encounters.map((entry, i) => ({ ...entry, pos: i === 0 && first ? first : i === 1 && second ? second : place() }));
-  const enemies = floor.enemies.map(enemy => ({ ...enemy, pos: enemy.isBoss && guard ? guard : enemy === sentry && post ? post : place() }));
-  const groundItems = floor.groundItems.map(item => ({ ...item, pos: place() }));
+  const encounters = floor.encounters.map(
+    /** 처음 두 조우를 진입로에 고정한 뒤 나머지는 추첨한다. */
+    (entry, i) => ({ ...entry, pos: i === 0 && first ? first : i === 1 && second ? second : place() }));
+  const enemies = floor.enemies.map(
+    /** 보스와 초소 담당자 외에는 남은 칸에서 위치를 뽑는다. */
+    enemy => ({ ...enemy, pos: enemy.isBoss && guard ? guard : enemy === sentry && post ? post : place() }));
+  const groundItems = floor.groundItems.map(/** 바닥 물품마다 별도 칸을 배정한다. */ item => ({ ...item, pos: place() }));
   for (const row of floor.map.tiles) for (const tile of row) {
     if (tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap') place(tile);
   }
@@ -141,8 +168,16 @@ export function placeRooms(floor: FloorState, pair: Pair, seed: string, crossing
 export function lowerStairs(floor: FloorState): FloorState {
   const { ground, tiles } = floor.map;
   if (!ground) throw new Error('작업장 보행면 누락');
-  const steps = ground.map((row, y) => row.map((s, x) => x === 10 && y >= 3 && y <= 8
-    ? { ...s, level: 1 + Math.min(y - 2, 9 - y) / 4 } : s));
-  const open = tiles.map((row, y) => row.map((tile, x) => x === 10 && y >= 3 && y <= 8 && tile === 'wall' ? 'floor' : tile));
+  const steps = ground.map(
+    /** 내려온 계단의 높이를 반영할 지면 행을 만든다. */
+    (row, y) => row.map(
+      /** 북쪽 중앙 계단 구간에만 단차를 다시 계산한다. */
+      (s, x) => x === 10 && y >= 3 && y <= 8
+        ? { ...s, level: 1 + Math.min(y - 2, 9 - y) / 4 } : s));
+  const open = tiles.map(
+    /** 계단을 내린 뒤 바뀐 통로를 타일에 반영한다. */
+    (row, y) => row.map(
+    /** 중앙 계단의 벽만 바닥으로 바꾸고 다른 지형은 보존한다. */
+    (tile, x) => x === 10 && y >= 3 && y <= 8 && tile === 'wall' ? 'floor' : tile));
   return { ...floor, map: { ...floor.map, ground: steps, tiles: open } };
 }

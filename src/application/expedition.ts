@@ -58,39 +58,52 @@ function buildField(floor: FloorState, bend?: number, ledge = false): FloorState
     tiles.push(row);
     ground.push(surfaces);
   }
+  /** 빈 바닥을 특수 타일로 바꾸고 겹치는 배치를 거부한다. */
   const put = (pos: Coord, tile: TileKind) => {
     const row = tiles[pos.y];
     if (!row || row[pos.x] !== 'floor') throw new Error('성소 배치 충돌');
     row[pos.x] = tile;
   };
-  const portals = floor.portals?.map(portal => {
+  const portals = floor.portals?.map(/** 귀환 관문은 입구에, 전진 관문은 목적지 쪽에 옮긴다. */ portal => {
     const back = floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up';
     const pos = back ? startPos : gate;
     put(pos, back ? 'stairs_up' : 'stairs_down');
     return { ...portal, pos, ...(outside && !back && { landmark: 'keep' as const }) };
   });
+  /**
+   * 이전 좌표에서 위치를 결정하고 사용한 후보를 제거한다.
+   * @throws 성소에 더 배치할 공간이 없는 경우.
+   */
   const place = (old: Coord) => {
     const index = (old.y * width + old.x) % free.length;
     const [pos] = free.splice(index, 1);
     if (!pos) throw new Error('성소 배치 공간 부족');
     return pos;
   };
-  const sentry = outside && floor.enemies.find(e => e.rangedRange);
-  const enemies = floor.enemies.map(e => ({
+  const sentry = outside && floor.enemies.find(/** 야외 고정 초소를 맡을 첫 원거리 적을 고른다. */ e => e.rangedRange);
+  const enemies = floor.enemies.map(/** 보스와 초소 적은 지정 위치에 두고 나머지는 빈칸으로 옮긴다. */ e => ({
     ...e, pos: e.isBoss ? throne : e === sentry ? { x: 14, y: 16 } : place(e.pos),
   }));
-  const groundItems = floor.groundItems.map(item => ({ ...item, pos: place(item.pos) }));
-  const encounters = floor.encounters.map(enc => ({ ...enc, pos: place(enc.pos) }));
-  floor.map.tiles.forEach((row, y) => row.forEach((tile, x) => {
-    if (tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap') put(place({ x, y }), tile);
-  }));
+  const groundItems = floor.groundItems.map(
+    /** 바닥 물품은 원래 좌표에 따라 새 칸을 예약한다. */
+    item => ({ ...item, pos: place(item.pos) }));
+  const encounters = floor.encounters.map(/** 조우 내용을 보존하며 위치 중복을 막는다. */ enc => ({ ...enc, pos: place(enc.pos) }));
+  floor.map.tiles.forEach(
+    /** 원본 지도의 위험 지형을 행 순서대로 읽는다. */
+    (row, y) => row.forEach(
+      /** 화염·독·가시 함정만 새 지형의 빈칸으로 옮긴다. */
+      (tile, x) => {
+        if (tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap') put(place({ x, y }), tile);
+      }));
   return { ...floor, portals, enemies, groundItems, encounters, map: { width, height, startPos, tiles, ground } };
 }
 
 /** 그래프가 방문 순서를 확정한 뒤, 새 전장의 입구에서 시야를 다시 계산한다. */
 export function enterExpedition(game: GameState, content: ContentPack, rules: number, from?: string): GameState {
   const floor = getCurrentFloorState(game);
-  const node = content.scenarios.get(game.scenarioId)?.graph?.nodes.find(n => n.id === floor.nodeId);
+  const node = content.scenarios.get(game.scenarioId)?.graph?.nodes.find(
+    /** 도착한 층 ID로 원정용 지형과 진입 규칙을 찾는다. */
+    n => n.id === floor.nodeId);
   const layout = node?.adventureLayout;
   if (floor.map.ground || layout === 'village' || layout === 'pass' && rules < 12) return game;
   if (node?.rooms) {
@@ -98,25 +111,35 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
     const layoutRules = rules >= 21 ? 20 : rules;
     const next = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, layoutRules, node.id]), node.crossing, Boolean(node.sideEntry));
     const clues = content.scenarios.get(game.scenarioId)?.graph?.clues;
-    const side = node.sideEntry && clues && journal(game, clues).some(f => f.destination === node.sideEntry && f.status === 'solved');
-    const approach = content.scenarios.get(game.scenarioId)?.graph?.edges.find(e =>
-      e.fromNodeId === from && e.toNodeId === node.id)?.entrySide;
+    const side = node.sideEntry && clues && journal(game, clues).some(
+      /** 연결된 단서를 해결했을 때만 측면 진입을 허용한다. */
+      f => f.destination === node.sideEntry && f.status === 'solved');
+    const approach = content.scenarios.get(game.scenarioId)?.graph?.edges.find(
+      /** 지나온 간선에 지정된 동서 진입 방향을 찾는다. */
+      e =>
+        e.fromNodeId === from && e.toNodeId === node.id)?.entrySide;
     const entry = approach ? { x: approach === 'east' ? 17 : 3, y: 19 } : next.map.startPos;
     const player = { ...game.player, pos: side ? { x: 4, y: 12 } : entry };
     const visible = computeFov(next.map, player.pos, player.fovRadius);
-    return { ...game, player, visible, floors: game.floors.map(f => f === floor ? { ...next, explored: visible } : f) };
+    return { ...game, player, visible, floors: game.floors.map(
+      /** 새 방과 첫 시야를 지금 들어온 층에만 반영한다. */
+      f => f === floor ? { ...next, explored: visible } : f) };
   }
   if (!layout) return game;
   const bend = layout === 'pass' ? nextInt(createRng(game.seed + '::pass'), -1, 1).value : undefined;
   const kind = rules >= 14 && node.adventureFlight;
   const field = buildField(floor, bend, Boolean(kind));
-  const first = kind && field.enemies.find(e => e.kind === kind);
-  const next = first ? { ...field, enemies: field.enemies.map(e => {
-    if (e.kind !== kind) return e;
-    const flight = e === first ? 'dive' as const : 'hover' as const;
-    return { ...e, flight, name: (e === first ? '급강하 ' : '부유 ') + e.name };
-  }) } : field;
+  const first = kind && field.enemies.find(/** 비행 대상 중 먼저 등장한 한 명을 급강하 개체로 정한다. */ e => e.kind === kind);
+  const next = first ? { ...field, enemies: field.enemies.map(
+    /** 해당 종류의 나머지 적은 부유시키고 다른 종류의 이동 방식은 보존한다. */
+    e => {
+      if (e.kind !== kind) return e;
+      const flight = e === first ? 'dive' as const : 'hover' as const;
+      return { ...e, flight, name: (e === first ? '급강하 ' : '부유 ') + e.name };
+    }) } : field;
   const player = { ...game.player, pos: next.map.startPos };
   const visible = computeFov(next.map, player.pos, player.fovRadius);
-  return { ...game, player, visible, floors: game.floors.map(f => f === floor ? { ...next, explored: visible } : f) };
+  return { ...game, player, visible, floors: game.floors.map(
+    /** 성소·고갯길 입구에서 보이는 구역만 초기 탐색 기록에 넣는다. */
+    f => f === floor ? { ...next, explored: visible } : f) };
 }

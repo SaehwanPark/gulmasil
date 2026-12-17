@@ -19,7 +19,9 @@ export function compatibleAdventurePack(from: string, to: string, id: string, ru
       compatibleAdventurePack(from, '1.1.6.3.6.1', id, rules);
   }
   if (from === to) return true;
-  const probes = Array.from({ length: 10 }, /** 과거 실험 팩의 발표 순서를 비교하도록 1부터 10까지의 버전 문자열을 만든다. */ (_, index) => '1.1.6.3.6.1-probe.' + (index + 1));
+  const probes = Array.from({ length: 10 },
+    /** 과거 실험 팩의 발표 순서를 비교하도록 1부터 10까지의 버전 문자열을 만든다. */
+    (_, index) => '1.1.6.3.6.1-probe.' + (index + 1));
   const prior = probes.indexOf(from);
   if (prior >= 0 && probes.indexOf(to) > prior) {
     return prior >= 8 && id === 'hell_stroll' || prior >= 7 && id === 'stroll_depths' || prior >= 6 && id === 'stroll_route' || prior >= 5 && (id === 'broken_gate' || id === 'ash_market') ||

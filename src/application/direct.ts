@@ -26,6 +26,7 @@ export function obstruction(tiles: Tiles, from: Coord, to: Coord, visible?: read
   const sx = Math.sign(dx), sy = Math.sign(dy);
   let tx = dx ? (x + sx / 2 - from.x) / dx : Infinity;
   let ty = dy ? (y + sy / 2 - from.y) / dy : Infinity;
+  /** 통과한 칸을 방문자에게 알리고 지도 밖·미확인·벽·시야 밖을 차단한다. */
   const blocked = (i: number, j: number) => {
     visit?.(i, j);
     const tile = tiles[j]?.[i];
@@ -51,7 +52,7 @@ export function contacts<T extends Target>(
   candidates: readonly T[], ground?: Ground, foot = groundHeight(ground, origin),
 ) {
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
-  return candidates.flatMap(target => {
+  return candidates.flatMap(/** 공격 방향·도달 거리와 차폐를 통과한 대상에만 판정용 거리와 각도를 붙인다. */ target => {
     const dx = target.pos.x - origin.x, dy = target.pos.y - origin.y;
     const distance = Math.hypot(dx, dy);
     const radius = reachRadius(target.stature);
@@ -74,8 +75,10 @@ export function contacts<T extends Target>(
     const point = { x: origin.x + nearest * Math.sin(bearing), y: origin.y - nearest * Math.cos(bearing) };
     if (!clearPath(tiles, origin, point)) return [];
     return [{ target, distance, angle }];
-  }).sort((a, b) => a.distance - b.distance || a.angle - b.angle ||
-    (a.target.id < b.target.id ? -1 : a.target.id > b.target.id ? 1 : 0)).map(entry => entry.target);
+  }).sort(/** 가까운 대상부터 정렬하고 동점이면 각도와 ID로 확정한다. */ (a, b) => a.distance - b.distance || a.angle - b.angle ||
+    (a.target.id < b.target.id ? -1 : a.target.id > b.target.id ? 1 : 0)).map(
+      /** 공간 판정 순서를 유지하되 계산 중간값은 제거한다. */
+      entry => entry.target);
 }
 
 /** 원형 효과는 몸체 가장자리까지 포함하고, 중심과 몸체 사이의 벽을 검사한다. */

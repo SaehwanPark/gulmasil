@@ -13,6 +13,7 @@ export const strikes = {
 } as const;
 export type Strike = keyof typeof strikes;
 
+/** 심장과 성소의 수호자에게만 거대 공격 판정을 적용한다. */
 export function giant(actor: Actor) {
   return actor.stature === 'heart' || actor.stature === 'shrine';
 }
@@ -28,6 +29,7 @@ export function guardianAim(actor: Actor, player: Coord, last?: Strike) {
     ...(strike !== 'sweep' && { mark: player }) };
 }
 
+/** 휩쓸기는 예고한 방향, 다른 타격은 표시한 중심과 반경으로 현재 위치의 피격을 검사한다. */
 export function guardianContact(game: GameState, actor: Actor, player: Coord, strike: Strike, yaw: number, mark?: Coord) {
   const { tiles, ground } = getCurrentFloorState(game).map;
   return strike === 'sweep'
@@ -39,20 +41,24 @@ export function guardianContact(game: GameState, actor: Actor, player: Coord, st
 export function fracture(game: GameState, pack: ContentPack) {
   const floor = getCurrentFloorState(game);
   if (!floor.gateBossId) return game;
-  const keeper = floor.enemies.find(e => e.stature === 'heart');
+  const keeper = floor.enemies.find(/** 균열 단계를 바꿀 심장 수호자를 찾는다. */ e => e.stature === 'heart');
   if (!keeper || keeper.hp <= 0) return game;
   const before = keeper.bossPhase ?? 1;
   const phase = keeper.hp * 100 <= keeper.maxHp * 35 ? 3 : keeper.hp * 100 <= keeper.maxHp * 70 ? 2 : 1;
   if (phase <= before) return game;
-  const enemies = floor.enemies.map(enemy => enemy === keeper ? { ...enemy, bossPhase: phase } : enemy);
+  const enemies = floor.enemies.map(
+    /** 다른 적은 그대로 두고 수호자의 단계만 갱신한다. */
+    enemy => enemy === keeper ? { ...enemy, bossPhase: phase } : enemy);
   if (before === 1) {
     const at = anchor(floor.map, { x: 9, y: 19 });
     for (const [column, row] of [[5, 8], [13, 8], [9, 7]] as const) {
       const { x, y } = at(column, row);
       if (floor.map.tiles[y]?.[x] !== 'floor' || Math.hypot(x - game.player.pos.x, y - game.player.pos.y) < 2 ||
-        enemies.some(e => e.pos.x === x && e.pos.y === y)) continue;
+        enemies.some(/** 증원 위치가 기존 적과 겹치면 건너뛴다. */ e => e.pos.x === x && e.pos.y === y)) continue;
       enemies.push({ ...sentry(pack, 'scout', { x, y }, 'breach-' + column, 'breach'), isSummoned: true, fovRadius: 9 });
     }
   }
-  return { ...game, floors: game.floors.map(f => f === floor ? { ...floor, enemies } : f) };
+  return { ...game, floors: game.floors.map(
+    /** 현재 층에만 단계와 증원 결과를 반영한다. */
+    f => f === floor ? { ...floor, enemies } : f) };
 }

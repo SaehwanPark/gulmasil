@@ -40,6 +40,7 @@ export function sneaking(state: ExperimentalClockState) {
     state.timeMs >= (state.revealedUntil ?? 0));
 }
 
+/** 직접 목격을 잃기 전만 추격으로 보고 피격 지점 기억은 수색으로 구분한다. */
 export function pursuing(sighting: Sighting | undefined) {
   return sighting !== undefined && !sighting.impact && sighting.lostAt === undefined;
 }
@@ -52,6 +53,7 @@ export function alertLevel(notice: Awareness['notice']) {
   return '경계';
 }
 
+/** 목격·유효한 소리·경계 순으로 현재 논리 시각에 표시할 반응을 구한다. */
 export function reaction(memory: Awareness | undefined, timeMs: number) {
   if (memory?.sighting) return pursuing(memory.sighting) ? '추격' : '수색';
   if (memory?.sound && timeMs - memory.sound.at < soundMs) return '조사';
@@ -62,10 +64,13 @@ export function reaction(memory: Awareness | undefined, timeMs: number) {
 function audible(map: DungeonMap, from: Coord, to: Coord, radius: number) {
   const dx = Math.abs(from.x - to.x), dy = Math.abs(from.y - to.y);
   if (Math.hypot(dx, dy) > radius) return false;
+  /** 벽과 지면 차폐를 함께 통과하는 소리 경로인지 확인한다. */
   const open = (a: Coord, b: Coord) => clearPath(map.tiles, a, b) && exposed(map.ground, a, b);
   if (open(from, to)) return true;
   if (dx + dy + 1 > radius) return false;
-  return [{ x: from.x, y: to.y }, { x: to.x, y: from.y }].some(turn => open(from, turn) && open(turn, to));
+  return [{ x: from.x, y: to.y }, { x: to.x, y: from.y }].some(
+    /** 모서리 전후의 두 선분이 모두 열려야 소리가 돌아간다. */
+    turn => open(from, turn) && open(turn, to));
 }
 
 /** 한 번 들은 위치만 조사한다. 목격·원거리 피격·지원 명령을 발소리로 덮어쓰지 않는다. */
@@ -74,10 +79,10 @@ export function makeSound(state: ExperimentalClockState, origin: Coord, kind: So
   if (state.rules < 29) return state;
   const floor = getCurrentFloorState(state.game);
   const sound = { at: state.timeMs, pos: cell(origin) };
-  const enemies = state.enemies.map(entry => {
+  const enemies = state.enemies.map(/** 추격·지원·준비나 기존 소리 조사가 진행 중인 적은 새 소리로 덮지 않는다. */ entry => {
     if (entry.sighting || entry.support || entry.shaken || entry.windup ||
       entry.sound && state.timeMs - entry.sound.at < soundMs) return entry;
-    const actor = floor.enemies.find(enemy => enemy.id === entry.id);
+    const actor = floor.enemies.find(/** 청취자의 실제 위치를 행동 일정의 ID로 찾는다. */ enemy => enemy.id === entry.id);
     if (!actor || !audible(floor.map, origin, center(state, actor), radii[kind])) return entry;
     return { ...entry, sound };
   });

@@ -16,7 +16,9 @@ const replayRules = {
 export const clockSave = z.strictObject({
   schema: z.literal(1),
   mode: z.literal('adventure'),
-  version: z.custom<keyof typeof replayRules>(value => typeof value === 'string' && Object.hasOwn(replayRules, value)),
+  version: z.custom<keyof typeof replayRules>(
+    /** 재생 규칙 표에 직접 등록된 버전 문자열만 받는다. */
+    value => typeof value === 'string' && Object.hasOwn(replayRules, value)),
   contentVersion: z.string(),
   seed: z.string().min(1).max(256),
   scenarioId: z.string(),
@@ -32,14 +34,19 @@ export interface ClockSession {
   readonly inputChars: number;
 }
 
+/** 입력별 JSON 길이와 구분자를 더해 저장 크기 한도를 점검할 문자 수를 구한다. */
 function inputChars(inputs: Save['inputs']) {
-  return inputs.reduce((total, input) => total + JSON.stringify(input).length + 1, 0);
+  return inputs.reduce(
+    /** 개별 입력에 구분자 한 글자를 포함해 누적한다. */
+    (total, input) => total + JSON.stringify(input).length + 1, 0);
 }
 
 /** 입력과 진행 시각을 함께 기록해 정지와 같은 시각에 남은 사건도 순서대로 복원한다. */
 export function runClockBatch(session: ClockSession, inputs: Save['inputs'], target: number, content: ContentPack) {
   if (session.save.inputs.length + inputs.length + 1 > replayLimit.entries - 1 || target > replayLimit.timeMs ||
-    inputs.some((input) => input.at > target)) return { ok: false, reason: 'trace_limit' } as const;
+    inputs.some(
+      /** 진행 목표 시각 이후로 예약된 입력이 있으면 묶음을 거부한다. */
+      (input) => input.at > target)) return { ok: false, reason: 'trace_limit' } as const;
   const chars = session.inputChars + inputChars(inputs);
   // 종료 시각과 복원용 pause, 이번 advance의 공간을 남긴다.
   const header = JSON.stringify({ ...session.save, inputs: [], timeMs: replayLimit.timeMs });
@@ -56,6 +63,7 @@ export function runClockBatch(session: ClockSession, inputs: Save['inputs'], tar
   return { ok: true, session: { state, inputChars: chars + inputChars([end]), save: { ...session.save, inputs: history, timeMs: state.timeMs } } } as const;
 }
 
+/** 기록한 규칙으로 입력을 재생하고 복원 요청 시 정지까지 기록한다. 호환·시각·크기 검사에 실패하면 undefined를 반환한다. */
 export function openClockSession(raw: unknown, content: ContentPack, restore: boolean): ClockSession | undefined {
   const parsed = clockSave.safeParse(raw);
   if (!parsed.success) return undefined;
@@ -63,7 +71,7 @@ export function openClockSession(raw: unknown, content: ContentPack, restore: bo
   const record = parsed.data;
   if (!compatibleAdventurePack(record.contentVersion, content.version, record.scenarioId, replayRules[record.version]) ||
     !heroFor(content, record.scenarioId, record.classId) || !supportsMode(content.scenarios.get(record.scenarioId), 'adventure') ||
-    record.inputs.some(input => input.at > record.timeMs)) return undefined;
+    record.inputs.some(/** 저장 시각 뒤의 명령을 미리 적용하지 못하게 한다. */ input => input.at > record.timeMs)) return undefined;
   const save: Save = { ...record, contentVersion: content.version,
     version: record.version === '2.8.5' ? '2.9.0' : record.version };
   if (JSON.stringify(save).length > replayLimit.saveChars) return undefined;
