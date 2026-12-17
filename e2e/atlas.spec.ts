@@ -73,3 +73,22 @@ test('감옥에서 발견한 칸만 핀으로 고르고 작은 창에서도 확�
   await page.keyboard.press('Escape');
   await expect(page.locator('.mini svg')).not.toHaveAccessibleName(/목적지/);
 });
+
+test('첫 전장 도약의 출발점과 공중 경로가 남고 화면 밖 입구도 같은 곳을 가리킨다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=hell_stroll&hero=orc&seed=full-1');
+  const mini = page.locator('.mini svg');
+  await expect(mini).toHaveAccessibleName(/지도 39, 48/);
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  await page.keyboard.down('d');
+  await page.keyboard.press('Space');
+  for (const duration of [200, 400, 200]) await page.clock.fastForward(duration);
+  await expect(mini).toHaveAccessibleName(/지도 42, 48/);
+  for (const x of [39, 40, 41, 42]) await expect(mini.locator(`rect[x="${x}"][y="48"]`)).toBeVisible();
+  for (const duration of [400, 400, 400, 100]) await page.clock.fastForward(duration);
+  await page.keyboard.up('d');
+  await expect(mini).toHaveAccessibleName(/입구 서쪽/);
+  await page.keyboard.press('m');
+  await expect(page.getByRole('dialog').getByRole('img')).toHaveAccessibleName(/방문 8칸/);
+});

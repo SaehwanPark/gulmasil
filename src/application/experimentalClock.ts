@@ -1713,13 +1713,17 @@ export function advanceExperimentalClock(
     }
     // 즉발 사격은 입력 시점에도 가능해 firePrimary에서 직접 기록한다.
     if (next.priority !== 9) state = recordStep(before, state, content);
-    if (!state.air && (wasAirborne || previousGame.currentFloor !== state.game.currentFloor || !sameCoord(previousGame.player.pos, state.game.player.pos))) {
+    const moved = previousGame.currentFloor !== state.game.currentFloor || !sameCoord(previousGame.player.pos, state.game.player.pos);
+    if (!state.air && (wasAirborne || moved)) {
       if (state.rules >= 29 && previousGame.currentFloor === state.game.currentFloor) {
         state = makeSound(state, playerCenter(state), wasAirborne ? 'landing' : sneaking(state) ? 'quiet' : 'run', enemyCenter);
       }
       if (state.rules >= 10 && state.game.status === 'playing' && !state.game.pendingBossReward) {
         state = collectOnEntry(state, content);
       }
+    }
+    // 충돌 판정 후 실제로 바뀐 칸만 기억한다. 착지는 같은 칸에서도 지상 효과를 낸다.
+    if (moved) {
       const trail = state.trail ?? [{ depth: previousGame.currentFloor, ...previousGame.player.pos }];
       const depth = state.game.currentFloor;
       if (!trail.some(p => p.depth === depth && sameCoord(p, state.game.player.pos))) {
