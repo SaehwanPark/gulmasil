@@ -104,3 +104,16 @@ test('첫 전장 도약의 출발점과 공중 경로가 남고 화면 밖 입�
     await page.keyboard.press('m');
     await expect(page.getByRole('dialog').getByRole('img')).toHaveAccessibleName(/방문 8칸/);
   });
+
+test('정규 모험에서 달리다 큰 지도를 여닫아도 초점이 사라지는 정지 버튼에 남지 않는다',
+  /** 정규 화의 재개 버튼은 전장 지도 앞에 놓이므로 복귀 대상은 시점이어야 한다. */
+  async ({ page }) => {
+    await page.goto('/?mode=adventure&scenario=hell_stroll&hero=warrior&seed=field-1');
+    await page.getByText('탐험 시작').click();
+    const canvas = page.locator('canvas');
+    await expect(canvas).toBeFocused();
+    await page.keyboard.press('m');
+    await expect(page.getByRole('dialog', { name: '큰 전장 지도' })).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(canvas).toBeFocused();
+  });

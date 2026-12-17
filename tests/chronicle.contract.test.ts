@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { itinerary, parseChronicle, recordVisit, type Chronicle } from '../src/application/chronicle.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { sceneLine } from '../src/i18n/scenes.ts';
 
 const pack = getNodeContentPack();
 const blank: Chronicle = { lastClass: null, victories: [], discoveries: [] };
@@ -32,4 +33,31 @@ it('잘못된 연대기 직업·화·장소와 모드 밖 기록은 거부한다
     { ...blank, discoveries: [['deep_campaign', 'area', '13']] },
     { ...blank, discoveries: [['forgotten_kingdom', 'area', 'sc_hub']] },
   ]) expect(parseChronicle(data, pack, 'classic')).toBeUndefined();
+});
+
+it('보고의 다섯 구역과 보물왕 뒤 금고는 장비와 무관하게 기록된다', /** 실제 구역 경계에서 두 언어의 발견을 확인한다. */ () => {
+  const id = 'golden_abyss';
+  const zones = pack.scenarios.get(id)?.zones ?? [];
+  expect(zones).toHaveLength(5);
+  const view = { ...win, classId: 'warrior', status: 'playing', relicCollected: false } as const;
+  for (const mode of ['classic', 'adventure'] as const) {
+    let book = blank;
+    for (const zone of zones) {
+      const currentFloor = zone.floorRange[0];
+      book = recordVisit(book, pack, mode, id, { ...view, currentFloor });
+      expect(book.discoveries).toContainEqual([id, 'area', String(currentFloor)]);
+    }
+    const last = { ...view, currentFloor: 20 };
+    const sealed = recordVisit(book, pack, mode, id, { ...last, gateSealed: true });
+    expect(sealed.discoveries).not.toContainEqual([id, 'finding', '']);
+    const safe = recordVisit(sealed, pack, mode, id, last);
+    expect(safe.discoveries).toContainEqual([id, 'finding', '']);
+    expect(safe.victories).toEqual([]);
+    const escaped = recordVisit(safe, pack, mode, id, { ...last, status: 'victory' });
+    expect(escaped.discoveries).toContainEqual([id, 'ending', '']);
+    for (const entry of escaped.discoveries) {
+      expect(sceneLine(entry, 'ko')).toBeTruthy();
+      expect(sceneLine(entry, 'en')).toBeTruthy();
+    }
+  }
 });

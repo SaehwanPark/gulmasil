@@ -25,12 +25,16 @@ export interface Trial {
   policy: PolicyName;
   delay: number;
   rules: Exclude<ExperimentalClockState['rules'], 3 | 4 | 5>;
+  /** 선택 장비를 생략하고 동선상 자동 착용을 유지하거나 시작 장비로 되돌린다. */
+  gearPolicy?: 'incidental' | 'initial';
   overlap?: boolean;
   pace?: z.infer<typeof pace>;
 }
 
 interface Memory {
   readonly movement: Movement;
+  readonly skipOptionalGear: boolean;
+  readonly initialItems: readonly string[];
   plan: AutoPlan;
   corner?: { enemyId: string; from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
 }
@@ -93,7 +97,7 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
     },
     /** 앞서 선택한 행동이 없을 때만 한 차례의 휴식을 제안한다. */
     rest() { action ??= { type: 'rest_turn' }; },
-  }, { movement: memory.movement });
+  }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear });
   return action;
 }
 
@@ -105,13 +109,24 @@ function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory
         /** 보상 공간이 모자라면 소모품보다 장비를 먼저 교환 대상으로 잡는다. */
         item => item.kind !== 'consumable') ?? obs.player.inventory[0] : undefined;
     const choice = choose({ ...obs, unlimitedInventory: true }, policy, memory);
+    if (choice?.type === 'claim_boss_reward_shards') return [{ at, command: 'manage', action: choice }];
     const index = choice?.type === 'claim_boss_reward'
       ? obs.pendingBossReward.choices.findIndex(
         /** 정책이 고른 개체를 보상 목록의 0부터 시작하는 번호로 바꾼다. */
         item => item.id === choice.itemId) : -1;
     return [{ at, command: 'claim', index, dropId: drop?.id }];
   }
-  const action = choose(obs, policy, memory);
+  // 진입 시 자동 장착은 엔진에 맡기고 원래 장비가 가방에 들어오면 공개 입력으로 다시 입는다.
+  const original = obs.player.inventory.find(
+    /** 시작할 때 착용했던 개체만 되찾는다. */ item => memory.initialItems.includes(item.id));
+  if (original) return [{ at, command: 'submit', intent: { kind: 'field', action: { type: 'equip_item', itemId: original.id } } }];
+  // 장비를 찾아 곁방에 들어가지 않되 소모품과 필수 유물은 계속 보인다.
+  const action = choose(memory.skipOptionalGear ? {
+    ...obs,
+    itemsHere: obs.itemsHere.filter(/** 발밑의 소모품만 줍는다. */ item => item.kind === 'consumable'),
+    visibleGroundItems: obs.visibleGroundItems.filter(/** 공개된 보급품만 자동 탐색 목적지에 넣는다. */
+      entry => entry.item.kind === 'consumable'),
+  } : obs, policy, memory);
   if (!action) return [];
   /** 즉시 요청할 모험 행동에 이번 결정 시각을 붙인다. */
   const submit = (intent: Extract<Input, { command: 'submit' }>['intent']): Input[] =>
@@ -267,7 +282,12 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   if (trial.pace && trial.rules < 6 || sneak && trial.rules < 29) throw new Error('해당 규칙에서 지원하지 않는 이동 방식입니다.');
   if (!content.scenarios.get(scenario)?.adventure || !heroFor(content, scenario, hero)) throw new Error('지원하지 않는 설정');
   let state: ExperimentalClockState = startAdventure(createNewRun(seed, content, undefined, scenario, hero), content, trial.rules);
-  const memory: Memory = { movement: clockMovement(trial.rules), plan: { mode: 'explore', steps: 0 } };
+  const { equippedWeapon, equippedArmor } = policyObservation(state, content).player;
+  const memory: Memory = {
+    movement: clockMovement(trial.rules), skipOptionalGear: Boolean(trial.gearPolicy), plan: { mode: 'explore', steps: 0 },
+    initialItems: trial.gearPolicy === 'initial' ? [equippedWeapon, equippedArmor].flatMap(
+      /** 비어 있던 슬롯에는 되돌릴 장비가 없다. */ item => item ? [item.id] : []) : [],
+  };
   const inputs: Input[] = [];
   let idle = 0;
   let blocked = 0;
