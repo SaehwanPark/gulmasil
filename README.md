@@ -14,8 +14,10 @@
 
 |방식|플레이와 지원 범위|
 |---|---|
-|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 기본 12층, 단기 2종과 장기 캠페인 4종을 모두 플레이할 수 있습니다. [지옥 마실](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1)도 같은 다섯 직업으로 진행합니다. 빠르게 시작하려면 [전사로 짧은 시련 열기](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
-|클래식|탑다운 턴제. 기본 12층, 단기 2종과 황금의 심연·잊힌 왕국·마왕의 일곱 성채를 지원합니다. 방향키로 이동하고 M으로 메뉴와 저장을 열며 ?로 도움말을 봅니다. Shift+H로 규칙별 탐험 기록을 확인합니다.|
+|모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 여섯 화를 자유롭게 선택합니다. [지옥 마실](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1)도 같은 다섯 직업으로 진행합니다. 빠르게 시작하려면 [전사로 1화 시작](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
+|클래식|탑다운 턴제. 1·2·3·5화를 지원합니다. 4·6화는 모험 전용입니다. 방향키로 이동하고 M으로 메뉴와 저장을 열며 ?로 도움말을 봅니다. Shift+H로 규칙별 탐험 기록을 확인합니다.|
+
+첫 화면의 **설정 → 테스트 모드**를 켜면 두 모드에서 심연의 납골당과 [심연의 시련](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=deep_gauntlet&seed=travel-1&lang=ko)을 선택하고 이전 단기 저장을 열 수 있습니다. 기본값은 꺼짐이며 설정은 이 브라우저에 남습니다. 전장 연습은 언제든 지옥 마실에서 선택하세요. 전편과 연습은 별도 저장합니다. CLI·MCP는 설정과 무관하게 명시한 시나리오와 시드를 사용합니다.
 
 ### 모험 조작
 

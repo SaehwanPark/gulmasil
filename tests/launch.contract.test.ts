@@ -19,9 +19,9 @@ it('두 모드의 주소와 모험 세션이 다섯 직업에 같은 시나리�
         const seed = 'choice';
         const query = new URLSearchParams({ mode: 'classic', scenario, hero, seed });
         const run = { classId: hero, scenarioId: scenario, seed };
-        expect(parseLaunch(query, content)).toEqual(!classic ? undefined : { mode: 'classic', ...run });
+        expect(parseLaunch(query, content, true)).toEqual(!classic ? undefined : { mode: 'classic', ...run });
         query.set('mode', 'adventure');
-        expect(parseLaunch(query, content)).toEqual({ mode: 'adventure', ...run });
+        expect(parseLaunch(query, content, true)).toEqual({ mode: 'adventure', ...run });
         const session = openClockSession({
           schema: 1, mode: 'adventure', version: ENGINE_VERSION, contentVersion: content.version,
           inputs: [], timeMs: 0, ...run,

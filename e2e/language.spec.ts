@@ -1,7 +1,10 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { deserializeSave } from '../src/engine/save.ts';
 import { decodeAdventure } from '../src/application/adventureSave.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { expect, test } from '@playwright/test';
+
+test.beforeEach(allowShortScenarios);
 
 for (const mode of ['adventure', 'classic']) {
   test(`${mode} 언어 변경 중 포커스·입력을 유지하고 선택한 설정으로 진입한다`,

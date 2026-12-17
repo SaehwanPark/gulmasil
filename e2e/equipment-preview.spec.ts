@@ -1,3 +1,4 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import {
@@ -8,6 +9,8 @@ import {
   type GameState,
   type ItemInstance,
 } from '../src/engine/index.ts';
+
+test.beforeEach(allowShortScenarios);
 
 const content = getNodeContentPack();
 

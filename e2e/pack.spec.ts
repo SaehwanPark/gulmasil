@@ -1,8 +1,11 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test } from '@playwright/test';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
 import { createExperimentalClock } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createBaseItemInstance, createNewRun } from '../src/engine/index.ts';
+
+test.beforeEach(allowShortScenarios);
 
 test('모험 가방에서 정지하고 물약을 예약해 재개 후 한 번만 사용한다',
   /** 가방에서 정지한 채 물약 사용을 예약하고 재개해 한 병만 쓰는지 확인한다. */

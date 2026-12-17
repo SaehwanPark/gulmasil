@@ -14,8 +14,10 @@ Choose [English](https://saehwanpark.github.io/gulmasil/?lang=en) or [한국어]
 
 |Mode|Play and available scenarios|
 |---|---|
-|Adventure (모험)|First-person real-time play with WebGL 2. All five classes can play the original seven scenarios, including four extended campaigns. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1) supports the same five classes. [Start a short warrior run](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure).|
-|Classic (클래식)|Top-down turn-based play. Choose the 12-floor campaign, either short scenario or any of the three extended campaigns. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
+|Adventure (모험)|First-person real-time play with WebGL 2. Play all six episodes with any of five classes. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1) supports the same five classes. [Start Episode 1 as a Shield Warrior](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure).|
+|Classic (클래식)|Top-down turn-based play. Play Episodes 1, 2, 3 and 5. Episodes 4 and 6 are exclusive to Adventure. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
+
+Enable **Settings → Test mode** on the start screen to play Abyssal Crypt or [Abyssal Gauntlet](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=deep_gauntlet&seed=travel-1) in either mode and reopen old short runs. This browser setting defaults to off. Hell Stroll practice is always available with a separate save. CLI and MCP still accept explicit scenario IDs and seeds.
 
 ### Adventure controls
 

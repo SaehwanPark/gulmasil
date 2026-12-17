@@ -30,3 +30,6 @@
 .adventure-history li { text-align: left; margin: 8px 0; }
 .start .language { display: flex; align-items: baseline; justify-content: end; gap: .6em; }
 .start .language select { width: auto; margin: 0; padding: .35em; }
+.launch-settings { margin-bottom: 12px; color: #c7d9ea; font-size: 15px; }
+.launch-settings summary, .launch-settings label { cursor: pointer; padding: 6px 0; }
+.launch-settings label { display: flex; gap: 8px; align-items: center; }

@@ -1,3 +1,7 @@
+import { isTestScenario } from './application/episodes.ts';
+import { adventureSlot } from './platform/adventureStorage.ts';
+import { saveInfo } from './platform/saveInfo.ts';
+import { testMode } from './platform/testMode.ts';
 import { initialLanguage, labelDocument } from './i18n/language.ts';
 import { message } from './i18n/messages.ts';
 import { StrictMode, lazy, Suspense } from 'react';
@@ -17,7 +21,10 @@ const query = new URLSearchParams(location.search);
 const language = initialLanguage(query);
 labelDocument(language);
 const content = getBrowserContentPack();
-const launch = parseLaunch(query, content);
+const tests = testMode();
+const hiddenSave = !tests && query.get('mode') === 'adventure' && query.get('resume') === '1' &&
+  isTestScenario(saveInfo(adventureSlot(), 'adventure')?.scenarioId);
+const launch = hiddenSave ? undefined : parseLaunch(query, content, tests);
 const rootEl = document.getElementById('root');
 if (!rootEl) {
   throw new Error('Root element #root not found');

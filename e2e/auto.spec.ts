@@ -1,10 +1,13 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test } from '@playwright/test';
+
+test.beforeEach(allowShortScenarios);
 
 test('자동 탐색은 수동 시점 입력으로 해제되고 새 적 발견 즉시 정지한다',
   /** 가상 시계로 지도 방향·위치를 따라가며 수동 전환과 위협 발견 후 자동 진행이 멈추는지 본다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1');
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
