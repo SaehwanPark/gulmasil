@@ -3,9 +3,10 @@ import { supportsMode } from '../application/scenarioAccess.ts';
 import { trapDialogTab } from './dialogFocus.ts';
 import { message } from '../i18n/messages.ts';
 import { allowSave, saveInfo } from '../platform/saveInfo.ts';
-import { VisitLog } from './Chronicle.tsx';
+import { StoryPanel, useReading } from './Story.tsx';
+import { VisitLog, episodeTitle } from './Chronicle.tsx';
 import { testMode } from '../platform/testMode.ts';
-import { isTestScenario } from '../application/episodes.ts';
+import { episode, isTestScenario } from '../application/episodes.ts';
 import type { Launch } from '../application/launch.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -133,6 +134,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
       sc => supportsMode(sc, 'classic') && (tests || !isTestScenario(sc.id))),
     [contentPack, tests],
   );
+  const reading = useReading('classic');
   const ownSlot = useRef(original);
   const [savedTurn, setSavedTurn] = useState(original ? session.observe().turn : null);
   const sessionRef = useRef(session);
@@ -769,6 +771,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
       setRunSeq(/** 불러오기 전의 장면과 복원된 장면을 구별하도록 실행 번호를 올린다. */ (s) => s + 1);
       transitionMode({ kind: 'play' });
       setObservation(res.observation);
+      reading.restart();
       ownSlot.current = raw;
       setSavedTurn(res.observation.turn);
       setSeedInput(res.observation.seed);
@@ -797,6 +800,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
       setLastEvents([]);
       setTransitionSeq(0);
       setRunSeq(/** 같은 시드로 다시 시작해도 렌더러가 새 탐험임을 알게 한다. */ (s) => s + 1);
+      reading.restart();
       ownSlot.current = null;
       setSavedTurn(null);
       setSeedInput(cleanSeed);
@@ -1354,6 +1358,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
     (observation.player.hp / observation.player.maxHp) * 100,
   );
 
+  const chapter = episode(observation.scenarioId);
   return (
     <div className="app-shell">
       <VisitLog mode="classic" scenario={observation.scenarioId} view={observation}/>
@@ -1376,7 +1381,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
               ? observation.relicCollected
                 ? tr('{0} 회수 완료 → 탈출', observation.relicName)
                 : tr('{0} 회수 → 탈출', observation.relicName)
-              : localText(observation.scenarioName)}
+              : chapter ? episodeTitle(chapter, inEnglish ? 'en' : 'ko') : localText(observation.scenarioName)}
           </span>
         </div>
         <div className="top-actions">
@@ -1408,6 +1413,12 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
           </button>
         </div>
       </header>
+      {observation.status === 'playing' && <StoryPanel scenario={observation.scenarioId} view={observation} reading={reading}>
+        {observation.scenarioId === 'deep_campaign' && observation.skills[0] && <small>
+          {message(inEnglish ? 'en' : 'ko', '방향키로 이동하고 적 쪽으로 걸어 공격합니다. 1로 {0}, G로 줍기, Enter로 계단을 이용하세요.', localText(observation.skills[0].name))}
+          {' '}{message(inEnglish ? 'en' : 'ko', '복도로 물러나 한 명씩 상대하고 I로 가방을 열어 물약을 쓰세요.')}
+        </small>}
+      </StoryPanel>}
 
       <main
         ref={gameLayoutRef}
@@ -2109,6 +2120,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
 
       {mode.kind === 'run_history' && (
         <RunHistoryModal
+          reading={reading}
           observation={observation}
           historyStore={historyStore}
           historyError={historyError}
@@ -2201,7 +2213,9 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
                 </li>
               ))}
               <li>
-                <strong>{tr('목표:')}</strong> {tr('지하 깊은 곳의 목표 유물(노란 다이아몬드)을 회수한 뒤 탈출 계단(&gt;)으로 생환하세요.')}
+                <strong>{tr('목표:')}</strong> {observation.relicRequired
+                  ? tr('지하 깊은 곳의 목표 유물(노란 다이아몬드)을 회수한 뒤 탈출 계단(&gt;)으로 생환하세요.')
+                  : message(inEnglish ? 'en' : 'ko', '관문을 지키는 보스를 쓰러뜨리고 탈출 계단으로 생환하세요.')}
               </li>
               <li>
                 <strong>{tr('전술 팁:')}</strong> {tr('방패 밀치기 등으로 적을 화염/독/가시 함정에 밀어넣으면 큰 이점을 얻을 수 있습니다.')}

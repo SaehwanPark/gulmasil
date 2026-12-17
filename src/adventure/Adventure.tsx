@@ -1,4 +1,8 @@
-import { JourneyLinks, VisitLog } from '../ui/Chronicle.tsx';
+import { message } from '../i18n/messages.ts';
+import { SceneCue, StoryPanel, useReading } from '../ui/Story.tsx';
+import { combatKeys } from './options.ts';
+import { episode } from '../application/episodes.ts';
+import { JourneyLinks, VisitLog, episodeTitle } from '../ui/Chronicle.tsx';
 import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
@@ -180,6 +184,8 @@ const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'Ke
 
 /** 시작 설정이나 검증된 저장으로 모험 화면을 연다. WebGL 2와 복원 실패는 해당 화면에서 알린다. */
 export default function Adventure({ launch }: { launch: Launch }) {
+  const reading = useReading('adventure');
+  const lang = inEnglish ? 'en' : 'ko';
   const query = new URLSearchParams(location.search);
   const training = query.get('resume') === 'practice';
   const resume = training || query.get('resume') === '1';
@@ -195,6 +201,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const game = saved?.state.game;
   const scenario = game?.scenarioId ?? launch.scenarioId;
   const practice = practiceStage(scenario);
+  const chapter = episode(scenario);
   const retry = game ? '?' + new URLSearchParams({ mode: 'adventure', hero: game.classId, scenario: game.scenarioId, seed: game.seed, lang: inEnglish ? 'en' : 'ko' }) : location.search;
   const canvas = useRef<HTMLCanvasElement>(null);
   const driver = useRef<ReturnType<typeof connect> | null>(null);
@@ -214,6 +221,8 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const key = (action: Action) => hud ? keyName(hud.settings, action) : '';
   const view = hud?.view;
   const player = view?.player;
+  const primary = combatKeys[view?.bindings.indexOf('primary') ?? -1];
+  const intro = scenario === 'deep_campaign' && view?.currentFloor === 1 && !lab && !hud?.fixture;
   const goal = view && objective(view, view.rules >= 26 && (Boolean(practice) || scenario === 'hell_stroll'));
   const tip = view?.loot.some(
     /** 감정할 수 있는 장비가 보여야 지도 비교 힌트를 띄운다. */
@@ -222,6 +231,20 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const encounter = view?.encounterHere;
   const portal = view?.portalHere;
   const biome = view?.court ? tr('종탑의 중정') : view && {crypt: tr('납골당'), fungal_cavern: tr('포자 동굴'), obsidian_sanctum: tr('흑요석 성소')}[view.biome];
+  const shortcuts = view && hud?.paused && <dl className="shortcuts">
+    {[
+      [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), tr('이동')], [tr('방향키'), tr('시점 조절')],
+      [key('KeyF'), tr('근접 공격')], [key('KeyT'), tr('활 사격')],
+      ['1~4', tr('물약 사용')], [key('KeyQ') + ' / ' + key('KeyG'), tr('좌 / 우클릭 기술')],
+      [key('KeyZ') + key('KeyX') + key('KeyC') + key('KeyV'), tr('단축 기술')], ['Tab', tr('조준 중 지도')],
+      [key('KeyE'), view.reforgeShards === null ? tr('장치 / 줍기 / 계단') : tr('장치 / 줍기 / 이동 / 대장간')], [key('KeyO'), tr('자동 탐색·줍기')],
+      [key('KeyR'), tr('휴식')], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), tr('정지')],
+      ...(view.rules >= 29 ? [[hud.settings.sneak.replace(/^Key/, ''), tr('잠행')]] : []),
+      ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), tr('점프')]] : []),
+    ].map(
+      /** 현재 키 설정과 언어에 맞춰 단축키 표의 항목을 만든다. */
+      ([code, action]) => <div key={action}><dt>{code}</dt><dd>{localText(action)}</dd></div>)}
+  </dl>;
   return <main className="crypt">
     <canvas ref={canvas} tabIndex={hud?.paused ? -1 : 0} aria-label={tr('납골당 시점')}/>
     {error && <section>{tr('WebGL 2를 사용할 수 없습니다.')} <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>}
@@ -275,11 +298,18 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </div>}
       <strong aria-hidden="true" className={hud.flash ? "hit" : ""}>＋</strong>
       {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.lootChoice || view.pendingBossReward || hud.packOpen) && driver.current
-        ? <Pack key={view.lootChoice?.id ?? String(hud.packOpen)} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && tr('연습 ·') + ' '}{view.status === 'victory' ? tr('탈출 성공') : tr('탐험 종료')}</h2><p>{localText(hud.note)}</p><JourneyLinks mode="adventure" scenario={scenario} view={view}/><a href={retry}>{practice ? tr('다시 연습') : tr('다시 탐험')}</a>　<a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>
+        ? <Pack key={view.lootChoice?.id ?? String(hud.packOpen)} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && tr('연습 ·') + ' '}{view.status === 'victory' ? tr('탈출 성공') : tr('탐험 종료')}</h2><p>{localText(hud.note)}</p><JourneyLinks reading={reading} mode="adventure" scenario={scenario} view={view}/><a href={retry}>{practice ? tr('다시 연습') : tr('다시 탐험')}</a>　<a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>
       : hud.paused ? <section className="pause" role="dialog" aria-modal="true" aria-label={tr('탐험 정지')}>
         <b>{tr('G U L M A S I L · 3D 모험')}</b>
         <h1>{localText(view.zoneName ?? biome)}</h1>
+        {!hud.fixture && <StoryPanel scenario={scenario} view={view} reading={reading}>
+          {intro && <small>
+            {message(lang, '{0} 이동 · {1} 공격 · {2} 줍기와 계단',
+              key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), key(primary ?? 'KeyF'), key('KeyE'))}<br/>
+            {message(lang, '모퉁이 뒤로 물러나 시야를 끊고 1~4로 물약을 쓰세요.')}
+          </small>}
+        </StoryPanel>}
         <Warning {...hud}/>
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>{tr('성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐')}</div>}
@@ -294,22 +324,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
           () => driver.current?.command('KeyM')}
           mark={/** 선택한 알려진 위치를 목적지로 표시하거나 해제한다. */ point => driver.current?.markDestination(point)}/>}
         {expanded(view.court ? 'court' : view.street ?? view.hall, view.rules) && <FieldMap {...hud}/>}
-        <dl className="shortcuts">
-          {[
-            [key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD'), tr('이동')], [tr('방향키'), tr('시점 조절')],
-            [key('KeyF'), tr('근접 공격')], [key('KeyT'), tr('활 사격')],
-            ['1~4', tr('물약 사용')], [key('KeyQ') + ' / ' + key('KeyG'), tr('좌 / 우클릭 기술')],
-            [key('KeyZ') + key('KeyX') + key('KeyC') + key('KeyV'), tr('단축 기술')], ['Tab', tr('조준 중 지도')],
-            [key('KeyE'), view.reforgeShards === null ? tr('장치 / 줍기 / 계단') : tr('장치 / 줍기 / 이동 / 대장간')], [key('KeyO'), tr('자동 탐색·줍기')],
-            [key('KeyR'), tr('휴식')], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), tr('정지')],
-            ...(view.rules >= 29 ? [[hud.settings.sneak.replace(/^Key/, ''), tr('잠행')]] : []),
-            ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), tr('점프')]] : []),
-          ].map(
-            /** 현재 키 설정과 언어에 맞춰 단축키 표의 항목을 만든다. */
-            ([code, action]) => <div key={action}><dt>{code}</dt><dd>{localText(action)}</dd></div>)}
-        </dl>
+        {intro ? <details className="key-guide">
+          <summary>{message(lang, '단축키 보기')}</summary>
+          {shortcuts}
+        </details> : shortcuts}
         <p>{tr('화면 클릭으로 마우스 잠금 · Esc로 해제')}</p>
-        <p>{localText(view.scenarioName)} · {view.currentNodeId ? tr('방문') + ' ' + tr('{0}곳', view.visitedNodeIds.length) : view.currentFloor + '/' + view.totalFloors + tr('층')} {tr('· 시드')} {view.seed}<br/>{localText(goal)}</p>
+        <p>{chapter ? episodeTitle(chapter, lang) : localText(view.scenarioName)} · {view.currentNodeId ? tr('방문') + ' ' + tr('{0}곳', view.visitedNodeIds.length) : view.currentFloor + '/' + view.totalFloors + tr('층')} {tr('· 시드')} {view.seed}<br/>{localText(goal)}</p>
         {hud.timeMs > 0 && <div>{view.skills.map(
           /** 범위 기술에만 정지 중 조준을 시작할 버튼을 제공한다. */
           (skill, index) => skill.aoe &&
@@ -342,6 +362,9 @@ export default function Adventure({ launch }: { launch: Launch }) {
           {(hud.timeMs === 0 || hud.saved) && <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>}
         </div>
       </section> : <footer>
+        {!hud.fixture && <SceneCue key={[view.currentFloor, view.currentNodeId, view.gateSealed, view.relicCollected].join('/')}
+          scenario={scenario} view={view} reading={reading} timeMs={hud.timeMs}
+          quiet={!hud.choosing && !hud.tactical && !view.visibleEnemies.length && !view.visibleTelegraphs.length && !view.pulse}/>}
         <Warning {...hud}/>
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>{tr('성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐')}</div>}

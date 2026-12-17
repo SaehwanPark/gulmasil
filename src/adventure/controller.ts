@@ -763,7 +763,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (view.pendingBossReward || (packOpen && code !== 'KeyI' && code !== 'KeyK')) return;
       if (event.target instanceof HTMLInputElement && (event.target.type !== 'checkbox' || code !== 'KeyP') ||
         event.target instanceof HTMLSelectElement && code !== 'KeyI' && code !== 'KeyK') return;
-      if (event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLButtonElement && (event.code === 'Space' || code === 'Space')) return;
+      if (event.altKey || event.metaKey || event.ctrlKey ||
+        (event.target instanceof HTMLButtonElement || event.target instanceof HTMLElement && event.target.tagName === 'SUMMARY') &&
+        (event.code === 'Space' || code === 'Space')) return;
       const modifier = settings.sneak === 'Shift' ? event.code === 'ShiftLeft' || event.code === 'ShiftRight'
         : event.code === settings.sneak;
       if (view.rules >= 29 && modifier && !state.paused && !tactical && !auto && !choosing) {

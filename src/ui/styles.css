@@ -1072,3 +1072,15 @@ button.highlight-btn {
 .journey-links a { padding: .5em .8em; border-radius: 5px; color: #ffe2a9; background: #312b25; border: 1px solid #91734e; text-decoration: none; }
 .journey-links a:hover, .journey-links a:focus-visible { background: #544333; outline: 2px solid #9ad9fb; }
 .book-warning { position: fixed; top: 5px; left: 5px; z-index: 100; padding: 6px; background: #421c1c; color: white; }
+
+.story { margin: .5rem 0 .8rem; border-left: 3px solid #d4a869; background: #24202a; padding: .65rem 1rem; text-align: left; color: #f1e7d1; font-size: .94rem; line-height: 1.5; overflow-wrap: anywhere; }
+.story p, .crypt .story p { margin: .35rem 0; text-wrap: pretty; }
+.story button, .crypt section .story button { margin: 0; padding: .18rem 0; color: #ffdb9f; border: 0; background: none; box-shadow: none; font-size: .88rem; text-decoration: underline; text-underline-offset: 3px; }
+.story button:focus-visible { outline: 2px solid #8ed4ff; }
+.story small, .crypt .story small { display: block; margin: .3rem 0 0; color: #b9dce3; font-size: .85rem; }
+.app-shell > .story { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 1rem; }
+.app-shell > .story small { grid-column: 2; }
+@media (max-width: 760px) {
+  .app-shell > .story { display: block; }
+  .story { font-size: .87rem; }
+}

@@ -1,5 +1,7 @@
-import { JourneyLinks } from './Chronicle.tsx';
-import { tr, label as localText } from '../i18n/presentation.ts';
+import type { Reading } from './Story.tsx';
+import { episode } from '../application/episodes.ts';
+import { JourneyLinks, episodeTitle } from './Chronicle.tsx';
+import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerObservation } from '../application/session.ts';
 import {
@@ -11,6 +13,7 @@ import { formatPlayerEvent } from './messageLog.ts';
 import type { RunHistoryView } from './runHistoryView.ts';
 
 interface RunHistoryModalProps {
+  readonly reading: Reading;
   readonly observation: PlayerObservation;
   readonly historyStore: RunHistoryStore;
   readonly historyError: string | null;
@@ -34,6 +37,7 @@ function outcomeBadge(outcome: RunRecord['outcome']): string {
 
 /** 시나리오와 규칙이 같은 탐험의 순위, 최근 포기 및 선택한 탐험의 상세 기록을 보여 준다. */
 export function RunHistoryModal({
+  reading,
   observation,
   historyStore,
   historyError,
@@ -47,6 +51,7 @@ export function RunHistoryModal({
   onClearHistory,
   onClose,
 }: RunHistoryModalProps) {
+  const chapter = episode(observation.scenarioId);
   const modalCardRef = useRef<HTMLDivElement | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmNewRun, setConfirmNewRun] = useState(false);
@@ -97,7 +102,7 @@ export function RunHistoryModal({
           <h2 id="run-history-title">
             {showDetail && activeRecord
               ? tr('상세 탐험 기록 (Morgue) · {0}', activeRecord.className)
-              : tr('탐험 기록 · {0} TOP 10', observation.scenarioName)}
+              : tr('탐험 기록 · {0} TOP 10', chapter ? episodeTitle(chapter, inEnglish ? 'en' : 'ko') : observation.scenarioName)}
           </h2>
           <div style={{ display: 'flex', gap: 6 }}>
             {activeRecord && (
@@ -114,7 +119,7 @@ export function RunHistoryModal({
           </div>
         </div>
 
-        <JourneyLinks mode="classic" scenario={observation.scenarioId} view={observation}/>
+        <JourneyLinks reading={reading} mode="classic" scenario={observation.scenarioId} view={observation}/>
         {historyError && (
           <div className="history-error-banner" role="alert">
             {localText(historyError)}
