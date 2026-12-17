@@ -1,5 +1,5 @@
 import { tr } from '../i18n/presentation.ts';
-import { findKnownPath, findNearestExplorationTarget } from '../application/session.ts';
+import { clockMovement, findKnownPath, findNearestExplorationTarget } from '../application/session.ts';
 import { sameCoord, type Coord } from '../engine/types.ts';
 import type { View } from './crypt.ts';
 
@@ -15,6 +15,7 @@ export function lockReason(view: View, portal: Portal) {
 /** 공개된 목적지까지만 안내한다. 목표가 아직 안 보이면 자동 탐색과 같은 경계를 가리킨다. */
 export function guidance(view: View, pin: string | undefined) {
   if (view.isHub || view.status !== 'playing' || view.visibleEnemies.length || view.visibleTelegraphs.length) return;
+  const movement = clockMovement(view.rules);
   const obs = {
     tiles: view.tiles, mapWidth: view.tiles[0]?.length ?? 0, mapHeight: view.tiles.length,
     ...(view.ground && { ground: view.ground }), visibleEnemies: view.visibleEnemies,
@@ -22,7 +23,7 @@ export function guidance(view: View, pin: string | undefined) {
   };
   /** 이미 아는 안전 경로의 첫 걸음과 목적지 이름만 안내한다. */
   function toward(pos: Coord, label: string) {
-    const step = findKnownPath(obs, pos)?.[0];
+    const step = findKnownPath(obs, pos, movement)?.[0];
     if (step) return { step, label };
   }
   const chosen = view.visiblePortals.find(
@@ -48,7 +49,7 @@ export function guidance(view: View, pin: string | undefined) {
   const portal = onward.length === 1 ? onward[0] : cleared && !onward.length && open.length === 1 ? open[0] : undefined;
   if (portal && !view.isExitNode && !view.sealPending) return toward(portal.pos, portal.label);
   if (onward.length > 1) return { step: undefined, label: tr('지역 연결도에서 선택') };
-  const edge = findNearestExplorationTarget(obs);
+  const edge = findNearestExplorationTarget(obs, movement);
   if (edge) return toward(edge, tr('탐색'));
 }
 

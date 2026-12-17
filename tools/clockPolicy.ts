@@ -10,7 +10,7 @@ import type { Coord } from '../src/engine/types.ts';
 import { directionBetween } from '../src/engine/pathfinding.ts';
 import { createNewRun, formatDeathCause, offsetCoord, sameCoord, type GameAction } from '../src/engine/index.ts';
 import type { ContentPack } from '../src/content/schema.ts';
-import { findKnownPath, projectObservation, type PlayerObservation } from '../src/application/session.ts';
+import { clockMovement, findKnownPath, projectObservation, type Movement, type PlayerObservation } from '../src/application/session.ts';
 import { advanceExperimentalClock, startAdventure, observeExperimentalClock, stepMs, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { decideAuto, type AutoPlan } from '../src/application/clockAuto.ts';
@@ -30,6 +30,7 @@ export interface Trial {
 }
 
 interface Memory {
+  readonly movement: Movement;
   plan: AutoPlan;
   corner?: { enemyId: string; from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
 }
@@ -44,7 +45,7 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): In
   const via = offsetCoord(from, input.intent.dir);
   let approach: Memory['corner'];
   for (const enemy of obs.visibleEnemies) {
-    const path = findKnownPath(obs, enemy.pos);
+    const path = findKnownPath(obs, enemy.pos, memory.movement);
     if (path?.[0] && sameCoord(path[0], via) && path[1]) {
       approach = { enemyId: enemy.id, from, via, remaining: path.slice(1), floor: obs.currentFloor };
       break;
@@ -59,7 +60,7 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): In
     const dir = next && directionBetween(from, next);
     if (next && dir && !obs.visibleEnemies.some(
       /** 기억한 접근 경로의 다음 칸에 현재 보이는 적이 있는지 확인한다. */
-      enemy => sameCoord(enemy.pos, next)) && findKnownPath(obs, next)?.length === 1) {
+      enemy => sameCoord(enemy.pos, next)) && findKnownPath(obs, next, memory.movement)?.length === 1) {
       if (remaining.length) memory.corner = { ...corner, from, via: next, remaining };
       memory.plan = { mode: 'explore', steps: 0 };
       return [{ ...input, intent: { kind: 'move', dir } }];
@@ -82,7 +83,7 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
     },
     /** 기존 탐색 계획에서 한 단계만 골라 다음 판단을 위한 계획과 희망 행동을 저장한다. */
     autoExplore() {
-      const step = decideAuto(obs, previous);
+      const step = decideAuto(obs, previous, undefined, memory.movement);
       if ('stop' in step) return { stepsTaken: 0 };
       memory.plan = step.plan;
       const { intent } = step;
@@ -92,7 +93,7 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
     },
     /** 앞서 선택한 행동이 없을 때만 한 차례의 휴식을 제안한다. */
     rest() { action ??= { type: 'rest_turn' }; },
-  });
+  }, { movement: memory.movement });
   return action;
 }
 
@@ -151,7 +152,7 @@ function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory
 
 /** 칸 단위 경로 정책에도 모험 화면에 보이는 적의 현재 칸만 전달한다. */
 function policyObservation(state: ExperimentalClockState, content: ContentPack): PlayerObservation {
-  const base = projectObservation(state.game, content);
+  const base = projectObservation(state.game, content, undefined, clockMovement(state.rules));
   if (state.rules < 6) return base;
   // 규칙 28부터 학습은 위험이 사라질 때까지 보류한다. 신청을 반복하면 교전이 진행되지 않는다.
   const learning = state.rules >= 28 && base.pendingSkillChoices.length > 0;
@@ -183,14 +184,14 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   if (input?.command !== 'submit') return batch;
   if (input.intent.kind === 'move' && state.rules >= 14) {
     const goal = offsetCoord(obs.player.pos, input.intent.dir);
-    if (groundWaypoint(obs.tiles, obs.ground, obs.player.pos, goal)) return batch;
+    if (groundWaypoint(obs.tiles, obs.ground, obs.player.pos, goal, 0, obs.player.equippedArmor?.buoyant)) return batch;
     const view = observeExperimentalClock(state, content).observation;
     const target = view.visibleEnemies.find(
       /** 직접 이동할 수 없는 지형에서는 닿는 적을 먼저 찾는다. */
       e => view.meleeTargets.includes(e.id));
     if (target) return [{ ...input, intent: { kind: 'aim', attack: 'melee',
       yaw: Math.atan2(target.pos.x - view.position.x, view.position.y - target.pos.y) } }];
-    const next = findKnownPath(obs, goal)?.[0];
+    const next = findKnownPath(obs, goal, 'body')?.[0];
     const dir = next && directionBetween(obs.player.pos, next);
     if (dir) return [{ ...input, intent: { kind: 'move', dir } }];
   }
@@ -234,7 +235,7 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   // 적이 벽 너머에서 기다리는 경우 같은 벽을 향해 계속 걷지 않는다.
   if (view.ground || state.rules >= 7 && !clearPath(view.tiles, view.position, enemy.pos)) {
     const goal = cell(enemy.pos);
-    const next = findKnownPath(obs, goal)?.[0];
+    const next = findKnownPath(obs, goal, 'body')?.[0];
     const dir = next && !sameCoord(next, goal) && directionBetween(obs.player.pos, next);
     if (dir) return [{ ...input, intent: { kind: 'move', dir } }];
   }
@@ -266,7 +267,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   if (trial.pace && trial.rules < 6 || sneak && trial.rules < 29) throw new Error('해당 규칙에서 지원하지 않는 이동 방식입니다.');
   if (!content.scenarios.get(scenario)?.adventure || !heroFor(content, scenario, hero)) throw new Error('지원하지 않는 설정');
   let state: ExperimentalClockState = startAdventure(createNewRun(seed, content, undefined, scenario, hero), content, trial.rules);
-  const memory: Memory = { plan: { mode: 'explore', steps: 0 } };
+  const memory: Memory = { movement: clockMovement(trial.rules), plan: { mode: 'explore', steps: 0 } };
   const inputs: Input[] = [];
   let idle = 0;
   let blocked = 0;

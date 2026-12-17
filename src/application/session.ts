@@ -352,6 +352,7 @@ export function projectObservation(
   state: GameState,
   content: ContentPack,
   recentEventLimit = 14,
+  movement: Movement = 'grid',
 ): PlayerObservation {
   const floor = getCurrentFloorState(state);
   // 미탐색 행이 많은 큰 전장에서는 값과 표면을 읽지 않고 같은 크기의 가림 행만 만든다.
@@ -560,7 +561,8 @@ export function projectObservation(
       const tile = tiles[dest.y]?.[dest.x];
       if (!tile || tile === 'unknown' || tile === 'wall') continue;
 
-      if (ground && !groundWaypoint(tiles, ground, state.player.pos, dest, 0, state.player.equippedArmor?.buoyant)) continue;
+      if ((movement === 'body' || ground) &&
+        !groundWaypoint(tiles, ground, state.player.pos, dest, 0, state.player.equippedArmor?.buoyant)) continue;
       const enemy = visibleEnemies.find(
         /** 이동 방향의 가시 적을 찾아 공격 가능한 행동을 안내한다. */
         (e) => sameCoord(e.pos, dest));
@@ -863,6 +865,14 @@ export function isKnownHazardTile(tile: PlayerObservation['tiles'][number][numbe
   return tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap';
 }
 
+/** 규칙 6부터 모험에서는 높이 정보가 없는 평지에서도 몸체가 벽 모서리를 통과해야 한다. */
+export type Movement = 'grid' | 'body';
+
+/** 저장한 규칙에 맞게 한 걸음 판정과 같은 이동 방식을 고른다. */
+export function clockMovement(rules: number): Movement {
+  return rules >= 6 ? 'body' : 'grid';
+}
+
 /** 모험은 높이와 엄폐까지 반영한 시야만 전달한다. */
 type Navigation = Pick<PlayerObservation, 'tiles' | 'ground' | 'mapWidth' | 'mapHeight'> & {
   readonly player: Pick<Actor, 'pos' | 'equippedArmor'>;
@@ -873,6 +883,7 @@ type Navigation = Pick<PlayerObservation, 'tiles' | 'ground' | 'mapWidth' | 'map
 export function findKnownPath(
   obs: Navigation,
   goal: Coord,
+  movement: Movement = 'grid',
 ): Coord[] | null {
   return findPath(
     obs.player.pos,
@@ -889,7 +900,7 @@ export function findKnownPath(
       if (sameCoord(c, goal)) return true;
       return !obs.visibleEnemies.some(/** 목표까지 가는 중간 경로는 가시 적을 통과하지 않는다. */ (e) => sameCoord(e.pos, c));
     },
-    obs.ground
+    movement === 'body' || obs.ground
       ? /** 관찰된 지형과 장화의 부유 효과로 두 칸 사이를 걸을 수 있는지 판정한다. */
         (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant))
       : undefined,
@@ -910,14 +921,14 @@ function isCurrentlyVisible(obs: PlayerObservation, pos: Coord): boolean {
 }
 
 /** 가방에 여유가 있으면 눈앞의 물품 중 안전한 경로가 가장 짧은 위치를 반환한다. 없으면 null이다. */
-export function findNearestVisiblePickupTarget(obs: PlayerObservation): Coord | null {
+export function findNearestVisiblePickupTarget(obs: PlayerObservation, movement: Movement = 'grid'): Coord | null {
   if (!hasInventoryCapacity(obs)) return null;
 
   const candidates: { readonly pos: Coord; readonly pathLength: number }[] = [];
   for (const ground of obs.visibleGroundItems) {
     // 관찰 목록에는 탐험 기억도 있으므로, 자동 행동은 현재 FOV가 확인한 아이템만 따른다.
     if (!isCurrentlyVisible(obs, ground.pos)) continue;
-    const path = findKnownPath(obs, ground.pos);
+    const path = findKnownPath(obs, ground.pos, movement);
     if (path) candidates.push({ pos: ground.pos, pathLength: path.length });
   }
 
@@ -932,7 +943,7 @@ export function findNearestVisiblePickupTarget(obs: PlayerObservation): Coord | 
 }
 
 /** 공개 지형에서 미확인 칸과 맞닿은 가장 가까운 다른 칸을 찾는다. 더 갈 곳이 없으면 null이다. */
-export function findNearestExplorationTarget(obs: Navigation): Coord | null {
+export function findNearestExplorationTarget(obs: Navigation, movement: Movement = 'grid'): Coord | null {
   const visited = new Set<string>([`${obs.player.pos.x},${obs.player.pos.y}`]);
   const queue: Coord[] = [obs.player.pos];
 
@@ -974,7 +985,7 @@ export function findNearestExplorationTarget(obs: Navigation): Coord | null {
       if (obs.visibleEnemies.some(/** 적이 보이는 칸을 우회하며 탐색 경계를 찾는다. */ (e) => e.pos.x === nx && e.pos.y === ny)) {
         continue;
       }
-      if (obs.ground && !groundWaypoint(obs.tiles, obs.ground, current, { x: nx, y: ny }, 0, obs.player.equippedArmor?.buoyant)) continue;
+      if ((movement === 'body' || obs.ground) && !groundWaypoint(obs.tiles, obs.ground, current, { x: nx, y: ny }, 0, obs.player.equippedArmor?.buoyant)) continue;
       visited.add(key);
       queue.push({ x: nx, y: ny });
     }

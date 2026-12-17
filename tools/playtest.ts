@@ -1,5 +1,6 @@
 import {
   findKnownPath,
+  type Movement,
   GameSession,
   type PlayerObservation,
 } from '../src/application/session.ts';
@@ -15,6 +16,7 @@ import {
   offsetCoord,
   resolveSkillAreaAndTargets,
 } from '../src/engine/index.ts';
+import { groundWaypoint } from '../src/application/ground.ts';
 import { isKnownHazardTile } from '../src/application/session.ts';
 import type { GameAction, GameEvent, ItemInstance } from '../src/engine/types.ts';
 
@@ -31,6 +33,7 @@ export interface PlaytestRunOptions {
 }
 
 interface PolicyOptions extends PlaytestRunOptions {
+  readonly movement?: Movement;
   readonly visitedForges?: ReadonlySet<string>;
 }
 
@@ -757,6 +760,7 @@ function findUnvisitedCitadelForwardPortal(
 /** 현재 칸을 제외한 탐색 경계까지 알려진 안전 칸으로 너비 우선 탐색한다. 갈 곳이 없으면 null이다. */
 function findKnownExplorationPath(
   observation: PlayerObservation,
+  movement: Movement = 'grid',
 ): PlayerObservation['player']['pos'][] | null {
   const start = observation.player.pos;
   const queue: Array<{
@@ -794,6 +798,8 @@ function findKnownExplorationPath(
       if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile)) {
         continue;
       }
+      if (movement === 'body' && !groundWaypoint(observation.tiles, observation.ground, current.position, next, 0,
+        observation.player.equippedArmor?.buoyant)) continue;
       if (observation.visibleEnemies.some(
         /** 경로가 현재 보이는 적의 칸을 통과하지 않게 한다. */
         (enemy) => enemy.pos.x === next.x && enemy.pos.y === next.y)) {
@@ -819,6 +825,8 @@ export function chooseActionForPolicy(
   options: PolicyOptions = {},
 ): 'done' | 'auto_explore' | 'rest' | 'acted' {
   if (obs.status !== 'playing') return 'done';
+  /** 선택한 모드에서 실제로 이동할 수 있는 공개 경로만 요청한다. */
+  const route = (goal: PlayerObservation['player']['pos']) => findKnownPath(obs, goal, options.movement);
 
   // 공통: 주요 보상(보스/보물함) 후보가 있으면 직업 적합도 기준으로 선택 (가방 만석 시 가방의 첫 장비를 우선 버리기)
   if (obs.pendingBossReward) {
@@ -952,7 +960,7 @@ export function chooseActionForPolicy(
     (obs.unlimitedInventory ||
       obs.player.inventory.length < MAX_INVENTORY_SIZE)
   ) {
-    const path = findKnownPath(obs, obs.visibleShop.pos);
+    const path = route(obs.visibleShop.pos);
     const next = path?.[0];
     if (next) {
       const dir = directionBetween(obs.player.pos, next);
@@ -971,7 +979,7 @@ export function chooseActionForPolicy(
   ) {
     const forgeKey = `${obs.currentNodeId ?? 'linear'}:${obs.currentFloor}:${obs.visibleForge.id}`;
     if (!options.visitedForges?.has(forgeKey)) {
-      const next = findKnownPath(obs, obs.visibleForge.pos)?.[0];
+      const next = route(obs.visibleForge.pos)?.[0];
       const dir = next && directionBetween(obs.player.pos, next);
       if (dir && session.act({ type: 'move', dir }).ok) return 'acted';
     }
@@ -1179,7 +1187,7 @@ export function chooseActionForPolicy(
       return 'acted';
     }
 
-    const path = findKnownPath(obs, nearest.pos);
+    const path = route(nearest.pos);
     const next = path?.[0];
     if (next) {
       const dir = directionBetween(obs.player.pos, next);
@@ -1190,7 +1198,7 @@ export function chooseActionForPolicy(
     }
 
     // 적이 시야에 있어도 아직 드러나지 않은 복도가 유일한 접근로일 수 있다.
-    const frontier = findKnownExplorationPath(obs)?.[0];
+    const frontier = findKnownExplorationPath(obs, options.movement)?.[0];
     if (frontier) {
       const dir = directionBetween(obs.player.pos, frontier);
       if (dir && session.act({ type: 'move', dir }).ok) return 'acted';
@@ -1199,7 +1207,7 @@ export function chooseActionForPolicy(
 
   // 3층이고 유물이 보이면 유물로 이동
   if (obs.visibleRelicPos) {
-    const path = findKnownPath(obs, obs.visibleRelicPos);
+    const path = route(obs.visibleRelicPos);
     const next = path?.[0];
     if (next) {
       const dir = directionBetween(obs.player.pos, next);
@@ -1226,13 +1234,13 @@ export function chooseActionForPolicy(
         });
         if (travel.ok) return 'acted';
       }
-      const next = findKnownPath(obs, firstPortal.pos)?.[0];
+      const next = route(firstPortal.pos)?.[0];
       const dir = next && directionBetween(obs.player.pos, next);
       if (dir && session.act({ type: 'move', dir }).ok) return 'acted';
     }
     // 평가 경로의 반대편 출구를 먼저 발견해도 같은 시작 분기를 유지한다.
     if (session.autoExplore(15).stepsTaken > 0) return 'auto_explore';
-    const frontier = findKnownExplorationPath(obs)?.[0];
+    const frontier = findKnownExplorationPath(obs, options.movement)?.[0];
     const dir = frontier && directionBetween(obs.player.pos, frontier);
     if (dir && session.act({ type: 'move', dir }).ok) return 'acted';
     session.act({ type: 'wait' });
@@ -1276,7 +1284,7 @@ export function chooseActionForPolicy(
       (portal) => portal.targetNodeId === 'sc_hub',
     );
     if (hubPortal && obs.portalHere?.id !== hubPortal.id) {
-      const path = findKnownPath(obs, hubPortal.pos);
+      const path = route(hubPortal.pos);
       const next = path?.[0];
       if (next) {
         const dir = directionBetween(obs.player.pos, next);
@@ -1299,7 +1307,7 @@ export function chooseActionForPolicy(
       });
       return 'acted';
     }
-    const path = findKnownPath(obs, lordPortal.pos);
+    const path = route(lordPortal.pos);
     const next = path?.[0];
     if (next) {
       const dir = directionBetween(obs.player.pos, next);
@@ -1344,7 +1352,7 @@ export function chooseActionForPolicy(
         hasUnvisitedCitadelLordStage(obs) ||
         obs.currentNodeId === 'sc_demon_gate')
     ) {
-      const path = findKnownExplorationPath(obs);
+      const path = findKnownExplorationPath(obs, options.movement);
       const next = path?.[0];
       if (next) {
         const dir = directionBetween(obs.player.pos, next);
@@ -1371,7 +1379,7 @@ export function chooseActionForPolicy(
     const forward = obs.visiblePortals.find(/** 잊힌 왕국에서 다녀온 곁길보다 새로운 목적지를 우선한다. */ (portal) =>
       !obs.visitedNodeIds.includes(portal.targetNodeId),
     );
-    const next = forward && findKnownPath(obs, forward.pos)?.[0];
+    const next = forward && route(forward.pos)?.[0];
     const dir = next && directionBetween(obs.player.pos, next);
     if (dir && session.act({ type: 'move', dir }).ok) return 'acted';
   }
@@ -1392,7 +1400,7 @@ export function chooseActionForPolicy(
           ) {
             continue;
           }
-          const path = findKnownPath(obs, { x, y });
+          const path = route({ x, y });
           const next = path?.[0];
           if (next) {
             const dir = directionBetween(obs.player.pos, next);
@@ -1421,7 +1429,7 @@ export function chooseActionForPolicy(
     if (back && obs.portalHere?.id === back.id) {
       if (session.act({ type: 'travel_portal', portalId: back.id }).ok) return 'acted';
     } else if (back) {
-      const next = findKnownPath(obs, back.pos)?.[0];
+      const next = route(back.pos)?.[0];
       const dir = next && directionBetween(obs.player.pos, next);
       if (dir && session.act({ type: 'move', dir }).ok) return 'acted';
     }
