@@ -184,7 +184,7 @@ export const ItemDefinitionSchema = z.object({
   aoeRadiusBonus: z.number().int().min(1).max(2).optional(),
   minDepth: z.number().int().min(1),
   description: z.string().min(1),
-}).superRefine((item, ctx) => {
+}).superRefine(/** 대장간 전용 표시가 고유 무기·방어구 이외에 붙으면 해당 필드에 오류를 남긴다. */ (item, ctx) => {
   if (item.forgeOnly && (!item.isUnique || item.kind === 'consumable')) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -230,7 +230,7 @@ export const EncounterDefinitionSchema = z
     rewardCategory: z.string().min(1).optional(),
     choices: z.array(EncounterChoiceSchema).min(1),
   })
-  .superRefine((enc, ctx) => {
+  .superRefine(/** 배치할 층 조건이 없거나 시작과 끝이 뒤집힌 조우를 거부한다. */ (enc, ctx) => {
     if (enc.targetFloor === undefined && enc.floorRange === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -423,6 +423,7 @@ export class ContentValidationError extends Error {
   public readonly sourceFile: string;
   public readonly fieldPath: string;
 
+  /** 잘못된 정의를 바로 찾도록 파일명과 필드 경로를 오류에 기록한다. */
   constructor(sourceFile: string, fieldPath: string, message: string) {
     super(`[${sourceFile} :: ${fieldPath}] ${message}`);
     this.name = 'ContentValidationError';
@@ -431,6 +432,10 @@ export class ContentValidationError extends Error {
   }
 }
 
+/**
+ * 보상별 참조와 진행 단계에서 생성 가능한 장비·접사 조합을 검증한다.
+ * @throws 생성할 수 없는 후보의 파일과 필드를 담은 ContentValidationError.
+ */
 function validateMajorRewardOptions(
   sourceFile: string,
   fieldPath: string,
@@ -491,16 +496,18 @@ function validateMajorRewardOptions(
     }
     if (option.rarity === 'magic' || option.rarity === 'rare') {
       const eligibleAffixes = [...affixes.values()].filter(
+        /** 최초 보상 단계의 장비 종류와 무기 유형에 허용된 접사만 모은다. */
         (affix) =>
           affix.minDepth <= option.minStage &&
           affix.appliesTo.includes(equipmentKind) &&
           (!affix.weaponTypes ||
             (item.weaponType && affix.weaponTypes.includes(item.weaponType))),
       );
-      const prefixes = eligibleAffixes.filter((affix) => affix.slot === 'prefix');
-      const suffixes = eligibleAffixes.filter((affix) => affix.slot === 'suffix');
-      const hasRarePair = prefixes.every((prefix) =>
+      const prefixes = eligibleAffixes.filter(/** 희귀 조합 검사에 쓸 접두사 후보를 모은다. */ (affix) => affix.slot === 'prefix');
+      const suffixes = eligibleAffixes.filter(/** 함께 붙일 수 있는 접미사를 별도로 모은다. */ (affix) => affix.slot === 'suffix');
+      const hasRarePair = prefixes.every(/** 어떤 접두사가 뽑혀도 조합 가능한 접미사가 있어야 한다. */ (prefix) =>
         suffixes.some(
+          /** 서로 같은 배타 그룹에 속하는 접미사를 조합에서 제외한다. */
           (suffix) =>
             !prefix.exclusiveGroup ||
             suffix.exclusiveGroup !== prefix.exclusiveGroup,
@@ -521,6 +528,10 @@ function validateMajorRewardOptions(
   }
 }
 
+/**
+ * YAML을 해석한 뒤 스키마를 통과한 데이터만 반환한다.
+ * @throws 구문 또는 첫 구조 오류에 파일·필드 경로를 붙인 ContentValidationError.
+ */
 function parseYamlFile<T>(
   sourceFile: string,
   rawYaml: string,
@@ -549,6 +560,10 @@ function parseYamlFile<T>(
   return result.data;
 }
 
+/**
+ * 입력 순서를 보존해 정의 ID로 색인한다.
+ * @throws 중복 ID로 앞선 정의를 덮어쓸 수 있는 경우.
+ */
 function indexById<T extends { id: string }>(
   sourceFile: string,
   listName: string,
@@ -570,7 +585,8 @@ function indexById<T extends { id: string }>(
 }
 
 /**
- * 원시 YAML 문자열 묶음을 파싱, 스키마 검증 및 참조 무결성 검증하여 ContentPack을 생성합니다.
+ * 원시 YAML에서 구조·상호 참조·도달 가능성을 검사해 엔진이 공유할 팩을 만든다.
+ * @throws ContentValidationError 원인 파일과 필드를 식별할 수 있는 구문·정의·진행 오류가 있을 때.
  */
 export function buildContentPack(raw: RawContentFiles): ContentPack {
   const statusesDoc = parseYamlFile(
@@ -923,21 +939,25 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
         }
         if (node.adventureLayout === 'village' && (!node.isHub || !node.placeShop || !node.placeForge ||
           node.id !== sc.graph.startNodeId || node.mapHeight < 19 ||
-          sc.graph.edges.filter(e => e.fromNodeId === node.id).length !== 8)) {
+          sc.graph.edges.filter(/** 시작 광장이 내보내는 관문이 여덟 개인지 센다. */ e => e.fromNodeId === node.id).length !== 8)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '광장은 높이 19 이상, 상점·대장간과 관문 8개가 있는 시작 거점이어야 합니다.');
         }
         if (node.adventureLayout === 'pass' && (node.mapWidth < 21 || node.mapHeight < 28 ||
           node.isHub || node.isExit || node.bossEnemyId || node.placeShop || node.placeForge ||
-          sc.graph.edges.filter(e => e.fromNodeId === node.id).length !== 1 ||
-          sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
+          sc.graph.edges.filter(/** 고개에서 전진하는 간선 수를 검사한다. */ e => e.fromNodeId === node.id).length !== 1 ||
+          sc.graph.edges.filter(
+            /** 고개로 들어와 되돌아갈 수 있는 입구 수를 확인한다. */
+            e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '고개는 21×28 이상, 양방향 입구와 전진 관문 하나씩이 필요합니다.');
         }
         if (node.adventureLayout === 'sanctuary' && (node.mapWidth < 21 || node.mapHeight < 22 ||
           !node.bossEnemyId || node.isHub || node.isExit || node.placeShop || node.placeForge ||
-          sc.graph.edges.filter(e => e.fromNodeId === node.id).length !== 1 ||
-          sc.graph.edges.filter(e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
+          sc.graph.edges.filter(/** 성소에서 나가는 관문이 하나인지 확인한다. */ e => e.fromNodeId === node.id).length !== 1 ||
+          sc.graph.edges.filter(
+            /** 성소로 돌아올 수 있는 양방향 입구를 센다. */
+            e => e.toNodeId === node.id && e.bidirectional).length !== 1)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].adventureLayout`,
             '성소는 21×22 이상, 군주와 귀환로 및 양방향 입구 하나씩이 필요합니다.');
         }
@@ -946,7 +966,11 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
             '정예는 2단계 이상 조합형 전장의 적 예산이 필요합니다.');
         }
         if (node.stairsChoice && (node.rooms?.[0] !== 'workshop' ||
-          !node.encounterIds?.some(id => encounters.get(id)?.choices.some(c => c.id === node.stairsChoice)))) {
+          !node.encounterIds?.some(
+            /** 작업장에 실제 배정된 조우에서만 계단 제어 선택지를 찾는다. */
+            id => encounters.get(id)?.choices.some(
+            /** 선택 ID가 노드의 계단 개방 조건과 일치해야 한다. */
+            c => c.id === node.stairsChoice)))) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].stairsChoice`,
             '작업장 계단을 여는 조우 선택이 필요합니다.');
         }
@@ -959,12 +983,16 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].settlement`,
             '정착지는 적과 위험이 없는 조합형 일반 지역이어야 합니다.');
         }
-        if (node.sideEntry && (!node.rooms || !sc.graph.clues?.sites.some(site => site.destination === node.sideEntry))) {
+        if (node.sideEntry && (!node.rooms || !sc.graph.clues?.sites.some(
+          /** 측면 입구가 해결할 수 있는 곁길로 등록됐는지 검사한다. */
+          site => site.destination === node.sideEntry))) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].sideEntry`,
             '옆길은 해결 조건이 있는 곁길과 조합형 지역을 지정해야 합니다.');
         }
         if (node.rooms && (node.adventureLayout || sc.classic !== false ||
-          sc.graph.edges.filter(e => e.fromNodeId === node.id || e.bidirectional && e.toNodeId === node.id).length > 6)) {
+          sc.graph.edges.filter(
+            /** 조합형 방의 관문 한도를 셀 때 역방향 통행이 가능한 입구도 포함한다. */
+            e => e.fromNodeId === node.id || e.bidirectional && e.toNodeId === node.id).length > 6)) {
           throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].graph.nodes[${nIdx}].rooms`,
             '조합형 지역은 모험 전용이며 전용 배치 없이 관문 여섯 개까지 허용합니다.');
         }
@@ -1093,7 +1121,9 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
           }
           if (
             nextEdge.requiredBossIds &&
-            nextEdge.requiredBossIds.some((b) => !cur.bosses.includes(b))
+            nextEdge.requiredBossIds.some(
+              /** 도달성 탐색에서 아직 처치하지 않은 필수 보스가 있으면 간선을 막는다. */
+              (b) => !cur.bosses.includes(b))
           ) {
             continue;
           }

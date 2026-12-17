@@ -6,10 +6,12 @@ export function hasStrollHeroes(id: string | undefined) {
   return id === 'hell_stroll' || id === 'stroll_depths' || id === 'stroll_route' || id === 'bell_court' || id === 'broken_gate' || id === 'ash_market';
 }
 
+/** 연습과 정식 전편에서는 전장 전용 직업만 허용하고 이전 실험 팩은 호환한다. */
 export function onlyStrollHeroes(pack: ContentPack, id: string | undefined) {
   return Boolean(practiceStage(id)) || id === 'hell_stroll' && !pack.version.includes('-probe.');
 }
 
+/** 시나리오에서 허용되는 직업 정의만 조회한다. 공용과 전용을 함께 쓰는 경우 공용이 먼저다. */
 export function heroFor(pack: ContentPack, scenarioId: string | undefined, id: string) {
   if (onlyStrollHeroes(pack, scenarioId)) return pack.courtHeroes?.get(id);
   return pack.classes.get(id) ?? (hasStrollHeroes(scenarioId) ? pack.courtHeroes?.get(id) : undefined);
@@ -18,10 +20,16 @@ export function heroFor(pack: ContentPack, scenarioId: string | undefined, id: s
 /** 기존 장비·기술 ID를 검증한 뒤 시작 능력치와 성장표를 공유한다. */
 export function courtHeroes(pack: ContentPack) {
   const heroes = new Map<string, ClassDefinition>();
+  /**
+   * 기존 직업의 성장표에 전장용 장비와 기술을 연결해 목록에 등록한다.
+   * @throws 원본·장비·기술 누락 또는 직업 ID 충돌 시.
+   */
   function add(base: string, id: string, name: string, description: string, skillIds: string[]) {
     const parent = pack.classes.get(base);
     if (!parent || pack.classes.has(id) || heroes.has(id)) throw new Error('중정 캐릭터 정의 오류 ' + id);
-    const startingItemIds = parent.startingItemIds.map(item => item === 'short_sword' ? 'iron_mace' : item);
+    const startingItemIds = parent.startingItemIds.map(
+      /** 원본의 짧은 검만 철퇴로 대체하고 다른 시작 물품은 보존한다. */
+      item => item === 'short_sword' ? 'iron_mace' : item);
     for (const skill of skillIds) if (!pack.skills.has(skill)) throw new Error(id + ' 기술 누락 ' + skill);
     for (const item of startingItemIds) if (!pack.items.has(item)) throw new Error(id + ' 장비 누락 ' + item);
     heroes.set(id, ClassDefinitionSchema.parse({ ...parent, id, name, description, skillIds, startingItemIds }));

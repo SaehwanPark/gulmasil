@@ -10,7 +10,7 @@ import {
 const SAVE_KEY = `${storagePrefix}:save:v1`;
 const HISTORY_KEY = `${storagePrefix}:history:v1`;
 
-/** 브라우저 localStorage에 직렬화된 게임 상태를 저장합니다. */
+/** 클래식 이어하기 슬롯에 직렬화한 상태를 쓴다. 용량 또는 접근 오류는 false로 알린다. */
 export function saveRunToBrowser(serialized: string): boolean {
   try {
     window.localStorage.setItem(SAVE_KEY, serialized);
@@ -20,7 +20,7 @@ export function saveRunToBrowser(serialized: string): boolean {
   }
 }
 
-/** 브라우저 localStorage에서 저장된 게임 상태를 읽어옵니다. */
+/** 클래식 저장 원문을 읽는다. 비어 있거나 브라우저가 저장소 읽기를 거부하면 null이다. */
 export function loadRunFromBrowser(): string | null {
   try {
     return window.localStorage.getItem(SAVE_KEY);
@@ -29,7 +29,7 @@ export function loadRunFromBrowser(): string | null {
   }
 }
 
-/** 저장된 게임 데이터를 삭제합니다. */
+/** 클래식 이어하기만 지운다. 삭제 실패는 무시하고 종료 기록은 남긴다. */
 export function clearSavedRun(): void {
   try {
     window.localStorage.removeItem(SAVE_KEY);
@@ -38,7 +38,7 @@ export function clearSavedRun(): void {
   }
 }
 
-/** 브라우저 localStorage에서 탐험 기록 저장소를 불러옵니다. */
+/** 기록이 비어 있으면 새 이력을 제공하고 손상·접근 오류는 실패로 구분한다. */
 export function loadHistoryFromBrowser(): LoadHistoryResult {
   try {
     const raw = window.localStorage.getItem(HISTORY_KEY);
@@ -54,7 +54,7 @@ export function loadHistoryFromBrowser(): LoadHistoryResult {
   }
 }
 
-/** 브라우저 localStorage에 탐험 기록 저장소를 저장합니다. */
+/** 클래식 종료 이력을 한 번에 직렬화해 저장한다. 쓰기 실패는 표시할 메시지와 함께 반환한다. */
 export function saveHistoryToBrowser(
   store: RunHistoryStore,
 ): { readonly ok: true } | { readonly ok: false; readonly message: string } {
@@ -69,7 +69,7 @@ export function saveHistoryToBrowser(
   }
 }
 
-/** 브라우저 localStorage의 탐험 기록을 초기화합니다. */
+/** 진행 중인 실행은 보존하고 클래식 이력만 지운다. 삭제할 수 없으면 실패 사유를 돌려준다. */
 export function clearHistoryInBrowser():
   | { readonly ok: true }
   | { readonly ok: false; readonly message: string } {

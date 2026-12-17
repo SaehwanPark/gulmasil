@@ -18,8 +18,11 @@ export const full = [
   { course: 'heart', name: '심연의 심장', goal: '마력원' },
 ] as const;
 
-export const practices = full.map((stage, i) => ({ ...stage, id: 'practice_' + String(i + 1).padStart(2, '0') }));
+export const practices = full.map(
+  /** 전편 순서에 맞춰 1부터 두 자리 연습 시나리오 ID를 부여한다. */
+  (stage, i) => ({ ...stage, id: 'practice_' + String(i + 1).padStart(2, '0') }));
 
+/** 전장 하나만 플레이할 연습 정의를 조회한다. 미지정·미등록 ID는 undefined다. */
 export function practiceStage(id: string | undefined) {
-  return practices.find(stage => stage.id === id);
+  return practices.find(/** 전편의 전장 이름이 아닌 연습용 시나리오 ID로 비교한다. */ stage => stage.id === id);
 }

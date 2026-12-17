@@ -26,3 +26,8 @@ TypeScript 언어 서비스의 getQuickInfoAtPosition으로 선언과 변수 위
 |---|---:|---:|---:|---|
 |[engine](../../src/engine/README.md)|409|236|0|층 생성 재시도와 난수 소비, 시야·보상 공개, 처치 및 상태 처리 순서, 직전 저장 이관|
 |[application](../../src/application/README.md)|796|548|0|클래식 세션, 동결한 층과 구 규칙 복원, 시야·목격, 지형 생성과 충돌, 동일 시각의 예약 처리|
+|[main.tsx](../../src/main.tsx)|3|3|0|모드별 지연 로드와 내보내기 방식|
+|[content](../../src/content/README.md)|45|27|0|정의 참조와 실제 배치, 단서·통행·희귀 보상 조건|
+|[i18n](../../src/i18n/README.md)|25|12|0|저장된 문장과 치환 인수, 시드 보존|
+|[platform](../../src/platform/README.md)|31|12|0|저장 실패와 슬롯 분리, 음소거와 효과음 우선순위|
+|[renderer](../../src/renderer/README.md)|40|25|0|화면 좌표, 장면 초기화와 해제, 전환 번호와 완료 통지|

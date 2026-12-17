@@ -20,10 +20,12 @@ export function withStroll(base: ContentPack): ContentPack {
     encounters.set(id, EncounterDefinitionSchema.parse({ id, name, description, targetFloor,
       choices: [{ id, label, hpCost: id === 'mine_crystal' ? 2 : 0, staminaCost: 0, xpReward: 0 }] }));
   }
-  const training = practices.map(stage => ScenarioDefinitionSchema.parse({
-    ...stroll, id: stage.id, name: '연습 · ' + stage.name, description: stage.goal + ' · 기본 장비로 연습합니다.',
-    totalFloors: 1, relicName: stage.goal,
-  }));
+  const training = practices.map(
+    /** 전편의 공통 설정으로 각 연습 전장을 만들고 단일 전장 시나리오로 검증한다. */
+    stage => ScenarioDefinitionSchema.parse({
+      ...stroll, id: stage.id, name: '연습 · ' + stage.name, description: stage.goal + ' · 기본 장비로 연습합니다.',
+      totalFloors: 1, relicName: stage.goal,
+    }));
   const scenarios = new Map(base.scenarios);
   for (const entry of [stroll, ...training]) {
     if (scenarios.has(entry.id)) throw new Error('전장 ID 중복');
