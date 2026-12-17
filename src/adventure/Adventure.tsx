@@ -245,6 +245,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
       /** 현재 키 설정과 언어에 맞춰 단축키 표의 항목을 만든다. */
       ([code, action]) => <div key={action}><dt>{code}</dt><dd>{localText(action)}</dd></div>)}
   </dl>;
+  // 정규 화는 이야기와 목표 곁에 시작 버튼을 둔다. 단기·연습의 가방부터 시작하는 탭 순서는 유지한다.
+  const withStory = chapter && !hud?.fixture;
+  // 달리다 바로 큰 지도를 열면 그 아래의 버튼이 대화상자 복귀 초점을 가로채지 않는다.
+  const resumeButton = hud && <button autoFocus={!hud.atlasOpen} onClick={
+    /** 시계를 재개하는 명령을 컨트롤러에 전달한다. */
+    () => driver.current?.command('KeyP')}>{hud.timeMs ? tr('탐험 계속') : tr('탐험 시작')}</button>;
   return <main className="crypt">
     <canvas ref={canvas} tabIndex={hud?.paused ? -1 : 0} aria-label={tr('납골당 시점')}/>
     {error && <section>{tr('WebGL 2를 사용할 수 없습니다.')} <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>}
@@ -316,9 +322,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{localText(hud.note)}</p>
         {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {localText(prompt)}</p>}
         <p>{chapter ? episodeTitle(chapter, lang) : localText(view.scenarioName)} · {view.currentNodeId ? tr('방문') + ' ' + tr('{0}곳', view.visitedNodeIds.length) : view.currentFloor + '/' + view.totalFloors + tr('층')} {tr('· 시드')} {view.seed}<br/>{localText(goal)}</p>
-        <button autoFocus onClick={
-          /** 시계를 재개하는 명령을 컨트롤러에 전달한다. */
-          () => driver.current?.command('KeyP')}>{hud.timeMs ? tr('탐험 계속') : tr('탐험 시작')}</button>
+        {withStory && resumeButton}
         {view.grip && <p>{tr('재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.')}</p>}
         {hud.fieldSigns && <button onClick={
           /** 정지 화면에서도 같은 지도 명령으로 큰 지도를 연다. */
@@ -328,7 +332,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
           () => driver.current?.command('KeyM')}
           mark={/** 선택한 알려진 위치를 목적지로 표시하거나 해제한다. */ point => driver.current?.markDestination(point)}/>}
         {expanded(view.court ? 'court' : view.street ?? view.hall, view.rules) && <FieldMap {...hud}/>}
-        {chapter && !hud.fixture ? <details className="key-guide">
+        {withStory ? <details className="key-guide">
           <summary>{message(lang, '단축키 보기')}</summary>
           {shortcuts}
         </details> : shortcuts}
@@ -359,6 +363,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
           {!hud.fixture && <button onClick={
             /** 정지 화면에서 현재 모험의 저장을 요청한다. */
             () => driver.current?.save()}>{practice ? tr('연습 저장') : tr('모험 저장')}</button>}
+          {!withStory && resumeButton}
           {(hud.timeMs === 0 || hud.saved) && <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>}
         </div>
       </section> : <footer>
