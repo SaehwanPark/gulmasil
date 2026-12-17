@@ -105,10 +105,13 @@ test('첫 전장 도약의 출발점과 공중 경로가 남고 화면 밖 입�
     await expect(page.getByRole('dialog').getByRole('img')).toHaveAccessibleName(/방문 8칸/);
   });
 
-test('정규 모험에서 달리다 큰 지도를 여닫아도 초점이 사라지는 정지 버튼에 남지 않는다',
+test('정규 모험에서 큰 지도를 바로 닫으면 시점에 초점을 돌려주고 마우스 잠금도 복원한다',
   /** 정규 화의 재개 버튼은 전장 지도 앞에 놓이므로 복귀 대상은 시점이어야 한다. */
   async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await page.goto('/?mode=adventure&scenario=hell_stroll&hero=warrior&seed=field-1');
+    await page.getByText('탐험 시작').waitFor();
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.getByText('탐험 시작').click();
     const canvas = page.locator('canvas');
     await expect(canvas).toBeFocused();
@@ -116,4 +119,17 @@ test('정규 모험에서 달리다 큰 지도를 여닫아도 초점이 사라�
     await expect(page.getByRole('dialog', { name: '큰 전장 지도' })).toBeVisible();
     await page.keyboard.press('m');
     await expect(canvas).toBeFocused();
+    /** 실제 잠금과 맞물릴 때만 늦게 도착하는 해제 알림도 확인한다. */
+    const locked = () => canvas.evaluate(/** 현재 시점이 포인터를 소유하고 있는지 확인한다. */
+      element => document.pointerLockElement === element);
+    await canvas.click();
+    await expect.poll(locked).toBe(true);
+    await page.keyboard.press('m');
+    await page.keyboard.press('m');
+    await expect.poll(locked).toBe(true);
+    await expect(canvas).toBeFocused();
+    await page.clock.fastForward(200);
+    await expect(page.locator('header')).toContainText('0.2 s');
+    await page.evaluate(/** 이후의 직접 해제는 정상적으로 정지해야 한다. */ () => document.exitPointerLock());
+    await expect(page.getByText('마우스 잠금 해제')).toBeVisible();
   });
