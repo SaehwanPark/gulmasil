@@ -112,3 +112,16 @@ test('이전 종족 승리와 단기 이력을 구분하고 손상된 모드 기
       () => [localStorage.getItem('gulmasil:chronicle:classic:v1'), localStorage.getItem('gulmasil:adventure:history:v1')]))
       .toEqual(['bad', records]);
   });
+
+test('좁은 화면의 2화 도입과 현재 위치는 금광에서 시작한다',
+  /** 자동 포커스가 의뢰문을 위로 밀어내거나 배경 지형을 목적지로 오인하게 하지 않는다. */
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.goto('/?mode=adventure&scenario=golden_abyss&lang=en');
+    await expect(page.getByRole('button', { name: 'Start Adventure' })).toBeFocused();
+    await expect(page.locator('.story')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.location header')).toContainText('Gold Mine');
+    await expect(page.locator('.story')).not.toContainText('Haeul');
+    await page.reload();
+    await expect(page.locator('.story button')).toHaveAttribute('aria-expanded', 'false');
+  });

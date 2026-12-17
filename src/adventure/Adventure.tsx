@@ -280,7 +280,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <ThreatHud {...hud}/>
       </div>
       <div className="location">
-        <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? localText(view.zoneName) : biome + '　' + view.currentFloor + tr('층')}
+        <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? localText(view.zoneName) : localText(view.zoneName ?? biome) + '　' + view.currentFloor + tr('층')}
           {view.requiredSeals && tr(' · 인장 {0}/{1}', view.collectedSeals.length, view.requiredSeals)} · {localText(compass[hud.facing])}<br/>
           <small>{localText(view.campaign?.weather && view.campaign.weather + ' · ')}{(hud.timeMs / 1000).toFixed(1)} s
             {view.pulse && <><br/>{view.pulse.kind === 'wave' ? tr('지면 충격파 · 점프') : view.pulse.kind === 'flame' ? tr('높은 불기둥 · 옆으로') : tr('마력구 · 옆으로')}
@@ -315,6 +315,10 @@ export default function Adventure({ launch }: { launch: Launch }) {
           <div>{tr('성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐')}</div>}
         <p>{localText(hud.note)}</p>
         {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {localText(prompt)}</p>}
+        <p>{chapter ? episodeTitle(chapter, lang) : localText(view.scenarioName)} · {view.currentNodeId ? tr('방문') + ' ' + tr('{0}곳', view.visitedNodeIds.length) : view.currentFloor + '/' + view.totalFloors + tr('층')} {tr('· 시드')} {view.seed}<br/>{localText(goal)}</p>
+        <button autoFocus onClick={
+          /** 시계를 재개하는 명령을 컨트롤러에 전달한다. */
+          () => driver.current?.command('KeyP')}>{hud.timeMs ? tr('탐험 계속') : tr('탐험 시작')}</button>
         {view.grip && <p>{tr('재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.')}</p>}
         {hud.fieldSigns && <button onClick={
           /** 정지 화면에서도 같은 지도 명령으로 큰 지도를 연다. */
@@ -324,12 +328,11 @@ export default function Adventure({ launch }: { launch: Launch }) {
           () => driver.current?.command('KeyM')}
           mark={/** 선택한 알려진 위치를 목적지로 표시하거나 해제한다. */ point => driver.current?.markDestination(point)}/>}
         {expanded(view.court ? 'court' : view.street ?? view.hall, view.rules) && <FieldMap {...hud}/>}
-        {intro ? <details className="key-guide">
+        {chapter && !hud.fixture ? <details className="key-guide">
           <summary>{message(lang, '단축키 보기')}</summary>
           {shortcuts}
         </details> : shortcuts}
         <p>{tr('화면 클릭으로 마우스 잠금 · Esc로 해제')}</p>
-        <p>{chapter ? episodeTitle(chapter, lang) : localText(view.scenarioName)} · {view.currentNodeId ? tr('방문') + ' ' + tr('{0}곳', view.visitedNodeIds.length) : view.currentFloor + '/' + view.totalFloors + tr('층')} {tr('· 시드')} {view.seed}<br/>{localText(goal)}</p>
         {hud.timeMs > 0 && <div>{view.skills.map(
           /** 범위 기술에만 정지 중 조준을 시작할 버튼을 제공한다. */
           (skill, index) => skill.aoe &&
@@ -356,9 +359,6 @@ export default function Adventure({ launch }: { launch: Launch }) {
           {!hud.fixture && <button onClick={
             /** 정지 화면에서 현재 모험의 저장을 요청한다. */
             () => driver.current?.save()}>{practice ? tr('연습 저장') : tr('모험 저장')}</button>}
-          <button autoFocus onClick={
-            /** 시계를 재개하는 명령을 컨트롤러에 전달한다. */
-            () => driver.current?.command('KeyP')}>{hud.timeMs ? tr('탐험 계속') : tr('탐험 시작')}</button>
           {(hud.timeMs === 0 || hud.saved) && <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>}
         </div>
       </section> : <footer>
