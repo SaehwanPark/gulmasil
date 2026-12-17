@@ -135,7 +135,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     throw new Interrupted('stalled', '경로 정체 ' + JSON.stringify({ x, y, at }));
   }
   /** 결투 제어기의 입력과 결과를 합치고 관문이 열리면 정해진 출구 방향으로 돌아온다. */
-  function fight(y: number) {
+  function fight(y: number, entry: View['player']['pos']) {
     const result = challenge(state, pack, aim === 'core', sneak);
     duels.push(result.summary);
     inputs.push(...result.inputs);
@@ -145,8 +145,6 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     const { timeMs: at, observation: v } = observe();
     if (v.gateSealed) throw new Interrupted('timeout', '수호자 제한 시간 초과');
     restControls();
-    const entry = initial.game.floors[v.currentFloor - 1]?.map.startPos;
-    if (!entry) throw new Error('수호자 전장 누락');
     return advance(Math.max(0, observe().playerReadyAt - at)) &&
       walk(entry.x, v.position.y) && walk(entry.x, entry.y + y - 19);
   }
@@ -167,18 +165,15 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   }
   type Step = [number, number, boolean?] | 'pickup' | 'train' | 'weapon' | 'armor' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
   /** 경로표 한 단계를 입구 기준의 이동이나 보상·결투 입력으로 변환한다. 지원 밖 배치나 정체는 중단 사유로 남긴다. */
-  function perform(step: Step) {
+  function perform(step: Step, entry: View['player']['pos']) {
+    const { timeMs: at, observation: v } = observe();
     if (typeof step !== 'string') {
-      const index = state.game.currentFloor - 1;
-      const entry = initial.game.floors[index]?.map.startPos;
-      if (!entry) throw new Error('전장 입구 누락');
-      const course = floors[index]?.course;
+      const course = floors[v.currentFloor - 1]?.course;
       const court = course === 'court';
       const startY = court ? 24 : course === 'bridge' || course === 'market' ? 20 : 19;
       return walk(entry.x + step[0] - (court ? 12 : 9), entry.y + step[1] - startY, step[2]);
     }
-    const { timeMs: at, observation: v } = observe();
-    if (step === 'guard' || step === 'heart') return fight(step === 'guard' ? 2 : 4);
+    if (step === 'guard' || step === 'heart') return fight(step === 'guard' ? 2 : 4, entry);
     if (step === 'weapon' || step === 'armor') {
       const field = initial.game.floors[v.currentFloor - 1];
       const course = floors[v.currentFloor - 1]?.course;
@@ -187,7 +182,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
         /** 보관소 진단에서 초기 배치를 읽어 요청한 종류의 희귀 장비 위치를 찾는다. */
         e => e.item.kind === kind && e.item.rarity === 'rare');
       if (!field || !prize || !course) throw new Interrupted('unsupported', '보관소 위치 없음');
-      const plan = raidInputs(at, field.map.startPos, prize.pos, course);
+      const plan = raidInputs(at, entry, prize.pos, course);
       command(...plan.inputs);
       const after = observe().observation;
       damage += Math.max(0, v.player.hp - after.player.hp);
@@ -240,7 +235,9 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   try {
     for (const { course } of floors) {
       stages.push(checkpoint());
-      if (!plan[course].every(perform)) break;
+      const entry = observe().observation.player.pos;
+      if (!plan[course].every(/** 입장 때 본 내 위치를 기준으로 고정 경로를 걷는다. */
+        step => perform(step, entry))) break;
       departures.push(checkpoint());
       const { timeMs: at, observation: v } = observe();
       command({ command: 'submit', at, intent: { kind: v.currentFloor === v.totalFloors ? 'use_exit' : 'descend' } });

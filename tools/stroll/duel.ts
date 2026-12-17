@@ -55,7 +55,7 @@ function duel(frame: Frame, entry: Frame['observation']['position'], precise: bo
 /** 120초 안의 적중·처치는 공개 사건 시각으로, 단계는 첫 관찰 시각으로 집계한다. */
 export function challenge(initial: ExperimentalClockState, pack: ContentPack, precise = false, sneak = false) {
   let state = initial;
-  const entry = initial.game.player.pos;
+  const entry = observeExperimentalClock(initial, pack).observation.player.pos;
   const inputs: Input[] = [];
   const phases: { phase: number; at: number }[] = [];
   const hits: { at: number; damage: number }[] = [];

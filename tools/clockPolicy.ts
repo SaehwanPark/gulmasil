@@ -30,6 +30,8 @@ export interface Trial {
   citadelOrder?: readonly string[];
   /** 선택 장비를 생략하고 동선상 자동 착용을 유지하거나 시작 장비로 되돌린다. */
   gearPolicy?: 'incidental' | 'initial';
+  /** 조우·곁길 보상만 생략하고 일반 장비 선택을 유지한다. */
+  skipSideRewards?: boolean;
   overlap?: boolean;
   pace?: z.infer<typeof pace>;
 }
@@ -37,6 +39,7 @@ export interface Trial {
 interface Memory {
   readonly movement: Movement;
   readonly skipOptionalGear: boolean;
+  readonly skipSideRewards: boolean;
   readonly initialItems: readonly string[];
   readonly citadelOrder: Trial['citadelOrder'];
   plan: AutoPlan;
@@ -103,7 +106,8 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
     },
     /** 앞서 선택한 행동이 없을 때만 한 차례의 휴식을 제안한다. */
     rest() { action ??= { type: 'rest_turn' }; },
-  }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear, citadelOrder: memory.citadelOrder });
+  }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear,
+    skipSideRewards: memory.skipSideRewards, citadelOrder: memory.citadelOrder });
   return action;
 }
 
@@ -217,6 +221,11 @@ function spatialCommands(
   if (state.rules < 6) return batch;
   const input = batch[0];
   if (input?.command !== 'submit') return batch;
+  if (input.intent.kind === 'field' && input.intent.action.type === 'rest_turn' && state.rules >= 17) {
+    // 원거리 교전 중에는 휴식이 막힌다. 수색이 끝나거나 200ms가 지나면 새 위협부터 다시 확인한다.
+    const { searchUntil } = observeExperimentalClock(state, content).observation;
+    if (searchUntil) return [{ command: 'advance', at: Math.min(input.at + 200, searchUntil) }];
+  }
   if (input.intent.kind === 'move' && state.rules >= 14) {
     const goal = offsetCoord(obs.player.pos, input.intent.dir);
     if (groundWaypoint(obs.tiles, obs.ground, obs.player.pos, goal, 0, obs.player.equippedArmor?.buoyant)) return batch;
@@ -324,7 +333,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   const { equippedWeapon, equippedArmor } = policyObservation(state, content).player;
   const memory: Memory = {
     movement: clockMovement(trial.rules), skipOptionalGear: Boolean(trial.gearPolicy), plan: { mode: 'explore', steps: 0 },
-    citadelOrder: trial.citadelOrder,
+    citadelOrder: trial.citadelOrder, skipSideRewards: Boolean(trial.skipSideRewards),
     initialItems: trial.gearPolicy === 'initial' ? [equippedWeapon, equippedArmor].flatMap(
       /** 비어 있던 슬롯에는 되돌릴 장비가 없다. */ item => item ? [item.id] : []) : [],
   };

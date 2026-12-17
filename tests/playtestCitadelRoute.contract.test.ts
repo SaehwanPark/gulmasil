@@ -89,3 +89,11 @@ describe('헤드리스 일곱 성채 경로', /** 일곱 성채에서 봉인 해
       expect(run.visitedNodeIds.slice(-2)).toEqual(['sc_demon_gate', 'sc_demon_throne']);
     });
 });
+
+it('적을 놓친 클래식 정책이 상점과 계단 쪽으로만 되돌아가지 않는다',
+  /** 황금의 심연 2층에서 방패병과 상점 사이의 무한 왕복을 재현한다. */
+  () => {
+    const result = simulateRun('detour-17', 'paladin', 'aggressive', 1200, 'golden_abyss', undefined,
+      { skipSideRewards: true });
+    expect(result.maxFloorReached).toBeGreaterThan(2);
+  });
