@@ -1,3 +1,4 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { defaults } from '../src/adventure/options.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
@@ -5,6 +6,8 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
+
+test.beforeEach(allowShortScenarios);
 
 const pack = getNodeContentPack();
 const saveKey = 'gulmasil:adventure:save:v1';

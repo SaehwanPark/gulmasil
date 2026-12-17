@@ -1,8 +1,11 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test } from '@playwright/test';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
 import { createExperimentalClock } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov, createNewRun, getCurrentFloorState, mergeExplored } from '../src/engine/index.ts';
+
+test.beforeEach(allowShortScenarios);
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
   test(`모험 계단 왕복 중 시점과 도착층 시계 · ${reducedMotion}`,

@@ -1,6 +1,9 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { test, expect } from '@playwright/test';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
 import { corridor, pass } from '../tests/fixtures/pass.ts';
+
+test.beforeEach(allowShortScenarios);
 
 for (const [label, x, indoor] of [['복도', 3, true], ['실내', 10, true], ['고개', 10, false], ['골짜기', 5, false]] as const) {
   test('원경 비교 · ' + label,

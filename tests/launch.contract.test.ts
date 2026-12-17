@@ -19,9 +19,9 @@ it('두 모드의 주소와 모험 세션이 다섯 직업에 같은 시나리�
         const seed = 'choice';
         const query = new URLSearchParams({ mode: 'classic', scenario, hero, seed });
         const run = { classId: hero, scenarioId: scenario, seed };
-        expect(parseLaunch(query, content)).toEqual(!classic ? undefined : { mode: 'classic', ...run });
+        expect(parseLaunch(query, content, true)).toEqual(!classic ? undefined : { mode: 'classic', ...run });
         query.set('mode', 'adventure');
-        expect(parseLaunch(query, content)).toEqual({ mode: 'adventure', ...run });
+        expect(parseLaunch(query, content, true)).toEqual({ mode: 'adventure', ...run });
         const session = openClockSession({
           schema: 1, mode: 'adventure', version: ENGINE_VERSION, contentVersion: content.version,
           inputs: [], timeMs: 0, ...run,
@@ -116,5 +116,18 @@ it('전편과 연습은 모험의 다섯 직업과 이전 종족의 직접 진�
           expect(decodeAdventure(encodeAdventure(session.state), other)).toBeUndefined();
         }
       }
+    }
+  });
+
+it.each(['classic', 'adventure'])('%s의 기본 주소는 1화이며 단기 주소는 설정 동의가 필요하다',
+  /** 명시적 시나리오와 플레이어가 지정한 직업·시드를 단기 설정과 함께 확인한다. */
+  mode => {
+    const query = new URLSearchParams({ mode, hero: 'ranger', seed: 'crypt-1728' });
+    expect(parseLaunch(query, content)).toEqual({ mode, classId: 'ranger', scenarioId: 'deep_campaign', seed: 'crypt-1728' });
+    for (const scenarioId of ['crypt_relic', 'deep_gauntlet']) {
+      query.set('scenario', scenarioId);
+      query.set('test', '1');
+      expect(parseLaunch(query, content)).toBeUndefined();
+      expect(parseLaunch(query, content, true)).toEqual({ mode, classId: 'ranger', scenarioId, seed: 'crypt-1728' });
     }
   });

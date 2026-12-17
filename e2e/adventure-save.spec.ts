@@ -1,10 +1,13 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test } from '@playwright/test';
+
+test.beforeEach(allowShortScenarios);
 
 test('이동 중 저장을 첫 화면에서 정지 복원하고 기존 클래식 데이터는 유지한다',
   /** 이동 도중 저장한 모험을 첫 화면에서 다시 열어 정지 상태와 클래식 슬롯 보존을 확인한다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1');
     await page.getByText('탐험 시작').waitFor();
     await page.evaluate(/** 모험 저장 전에 클래식 게임과 기록에 구별할 값을 넣는다. */ () => {
       localStorage.setItem('gulmasil:save:v1', 'classic');

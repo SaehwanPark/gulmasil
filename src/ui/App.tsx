@@ -1,6 +1,10 @@
 import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { trapDialogTab } from './dialogFocus.ts';
+import { message } from '../i18n/messages.ts';
+import { saveInfo } from '../platform/saveInfo.ts';
+import { testMode } from '../platform/testMode.ts';
+import { isTestScenario } from '../application/episodes.ts';
 import type { Launch } from '../application/launch.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -103,12 +107,13 @@ export function App({ launch }: { launch: Launch }) {
     () => [...contentPack.classes.values()],
     [contentPack],
   );
+  const [tests] = useState(testMode);
   const scenarioList = useMemo(
     /** 콘텐츠 변경 시 클래식 시작 메뉴의 시나리오 목록을 다시 만든다. */
     () => [...contentPack.scenarios.values()].filter(
       /** 모험 전용 시나리오를 클래식 메뉴에서 제외한다. */
-      sc => supportsMode(sc, 'classic')),
-    [contentPack],
+      sc => supportsMode(sc, 'classic') && (tests || !isTestScenario(sc.id))),
+    [contentPack, tests],
   );
   const [seedInput, setSeedInput] = useState(launch.seed);
   const [selectedClassId, setSelectedClassId] = useState(launch.classId);
@@ -723,6 +728,10 @@ export function App({ launch }: { launch: Launch }) {
         setStatusMessage(tr('저장된 게임 데이터가 없습니다.'));
         return;
       }
+      if (!tests && isTestScenario(saveInfo(raw, 'classic')?.scenarioId)) {
+        setStatusMessage(message(inEnglish ? 'en' : 'ko', '단기 모험과 이전 저장은 설정에서 테스트 모드를 켜면 열 수 있습니다.'));
+        return;
+      }
       const res = sessionRef.current.loadSave(raw);
       if (!res.ok) {
         setStatusMessage(localText(res.message));
@@ -743,7 +752,7 @@ export function App({ launch }: { launch: Launch }) {
         { id: nextLogIdRef.current++, turn: res.observation.turn, tone: 'system', text: loadMsg },
       ]);
       setStatusMessage(loadMsg);
-    }, [cancelAutoAction]);
+    }, [cancelAutoAction, tests]);
 
   const handleNewRun = useCallback(
     /** 시드·직업·시나리오로 새 탐험을 열고 이전 탐험의 입력·연출·로그를 정리한다. */

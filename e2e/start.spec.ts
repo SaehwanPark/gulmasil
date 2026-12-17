@@ -15,6 +15,8 @@ test('모드 선택 전에는 렌더러를 불러오지 않고 모험에 직업�
     await page.getByText('모험', { exact: true }).click();
     await expect(page.getByLabel('시나리오')).toHaveValue('golden_abyss');
     await expect(page.locator('option:disabled')).toHaveCount(0);
+    await page.getByText('설정', { exact: true }).click();
+    await page.getByLabel('테스트 모드').check();
     await page.getByLabel('시나리오').selectOption('crypt_relic');
     await page.getByText('성기사', { exact: true }).click();
     await page.getByLabel('시드').fill('choice');
@@ -87,4 +89,34 @@ test('영지는 일반 모험에서 다섯 직업으로 선택하고 클래식�
     await expect(page.locator('section')).toContainText('안개 너머의 영지');
     await page.goto('/?mode=classic&scenario=mist_march');
     await expect(page.getByRole('alert')).toBeVisible();
+  });
+
+test('단기 주소는 설정 전에는 열리지 않고 테스트 모드를 끄면 1화와 이전 저장 안내로 돌아온다',
+  /** 두 모드 목록, 새로고침, 기존 저장 보존과 정규 기본 주소를 대조한다. */
+  async ({ page }) => {
+    const short = '/?mode=adventure&scenario=deep_gauntlet&seed=travel-1';
+    await page.goto(short);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await page.getByText('설정', { exact: true }).click();
+    await page.getByLabel('테스트 모드').check();
+    await page.reload();
+    await page.getByText('모험 저장', { exact: true }).click();
+    await page.getByText('시작 화면').click();
+    await page.getByText('클래식', { exact: true }).click();
+    const select = page.getByLabel('시나리오');
+    await expect(select.locator('optgroup option')).toHaveCount(2);
+    await select.selectOption('crypt_relic');
+    await page.getByText('설정', { exact: true }).click();
+    await page.getByLabel('테스트 모드').uncheck();
+    await expect(select).toHaveValue('deep_campaign');
+    await expect(select.locator('option')).toHaveCount(4);
+    await page.goto('/?mode=adventure&resume=1&lang=en');
+    await expect(page.getByText(/Turn on Test mode/)).toBeVisible();
+    await page.getByText('Settings', { exact: true }).click();
+    await page.getByLabel('Test mode').check();
+    await page.getByRole('link', { name: 'Resume Adventure' }).click();
+    await expect(page.locator('.pause')).toContainText('travel-1');
+    await page.goto('/?mode=adventure&lang=ko');
+    await expect(page.locator('.pause')).toContainText('1/12층');
   });

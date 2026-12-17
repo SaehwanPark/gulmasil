@@ -1,8 +1,11 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
 import { createExperimentalClock } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov, createNewRun, mergeExplored, type Coord, type GameState } from '../src/engine/index.ts';
+
+test.beforeEach(allowShortScenarios);
 
 // 상호작용 위치에 배치하며 전투와 무관한 선택·취소를 확인한다.
 /**

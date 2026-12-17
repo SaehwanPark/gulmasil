@@ -1,8 +1,11 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test } from '@playwright/test';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { awardXp, createNewRun } from '../src/engine/step.ts';
+
+test.beforeEach(allowShortScenarios);
 
 test('작은 화면에서 긴 장비명과 상태 효과가 있어도 승급 전후 경험치가 보인다',
   /** 좁은 창에서 긴 장비명과 효과가 겹쳐도 승급 전후 경험치가 화면 안에 남아야 한다. */

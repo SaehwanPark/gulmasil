@@ -1,9 +1,12 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 import { defaults, rebind } from '../src/adventure/options.ts';
+
+test.beforeEach(allowShortScenarios);
 
 test.use({ channel: 'chromium' });
 const pack = getNodeContentPack();

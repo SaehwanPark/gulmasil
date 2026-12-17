@@ -1,12 +1,15 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { readFileSync } from 'node:fs';
 import { clockTrace } from '../src/application/clockReplay.ts';
 import { expect, test } from '@playwright/test';
+
+test.beforeEach(allowShortScenarios);
 
 test('모험 시계 정지 및 시점 기준 이동과 안전 정지',
   /** 가상 시계에서 시점 회전과 이동, 초점 상실 정지 및 재개 위치를 비교한다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1');
     const map = page.getByRole('img');
     await expect(map).toHaveAccessibleName('지도 20, 8 · 북서쪽');
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
@@ -39,7 +42,7 @@ for (const language of ['ko', 'en']) test('travel-1 ' + language + ' 키 입력�
     test.setTimeout(120000);
     await page.setViewportSize({ width: 800, height: 540 });
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&lang=' + language);
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1&lang=' + language);
     const en = language === 'en';
     await page.getByText(en ? 'Start Adventure' : '탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
@@ -97,7 +100,7 @@ for (const hero of ['ranger', 'pyromancer']) {
     /** 영웅별로 시점을 바꿔도 준비·효과·회복 시각에 맞게 HUD가 바뀌는지 본다. */
     async ({ page }) => {
       await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-      await page.goto('/?mode=adventure&hero=' + hero);
+      await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=' + hero);
       await page.getByText('탐험 시작').waitFor();
       await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
       await page.keyboard.press('p');
@@ -122,7 +125,7 @@ for (const hero of ['ranger', 'pyromancer']) {
 test('Combat Feel Lab 효과를 끄고 다시 재생해도 같은 시점에 같은 피해가 발생한다',
   /** 전투 실험실을 효과 없이 다시 실행해 피해 시점과 양을 대조한다. */
   async ({ page }) => {
-    await page.goto('/?mode=adventure&lab=1');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1&lab=1');
     const capture = page.getByText('명중 +55ms');
     await capture.click();
     const lab = page.locator('.feel-lab');
@@ -139,7 +142,7 @@ test('crypt-1728 무대응 화염술사의 사망 후에는 입력으로 시계�
   /** 무대응 사망 후 재개 입력을 차단하고 기록에 시드가 남는지 본다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&hero=pyromancer');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=pyromancer');
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
@@ -158,7 +161,7 @@ test('화염 작렬의 조준 취소, 지도 정지 예약 및 효과 시 비용
   /** 화염 작렬을 취소한 뒤 지도에서 예약하고 실제 효과 시점에 비용과 피해를 확인한다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&hero=pyromancer');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=pyromancer');
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
@@ -190,7 +193,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
       await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-      await page.goto('/?mode=adventure&hero=ranger');
+      await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=ranger');
       await page.getByText('탐험 시작').waitFor();
       await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
       await page.keyboard.press('p');
@@ -207,7 +210,7 @@ test('crypt-1728 사격 예고 뒤 횡이동으로 사선을 벗어난다',
   /** 궁수의 사격 예고를 보고 옆으로 이동한 뒤 체력이 온전해야 한다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&hero=ranger');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=ranger');
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
@@ -226,7 +229,7 @@ test('철벽 방어가 확정되면 강화 이름과 잔여 틱을 표시한다'
   /** 철벽 방어 발동 후 강화 정보와 남은 횟수에 맞게 방어 수치가 바뀌는지 본다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure');
+    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1');
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
@@ -248,7 +251,7 @@ for (const hero of ['ranger', 'pyromancer']) {
     /** 일곱 칸 앞에서 발사한 뒤 시점을 옮겨도 피해가 표시돼야 한다. */
     async ({ page }) => {
       await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-      await page.goto('/?mode=adventure&seed=arrow-46&hero=' + hero);
+      await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=arrow-46&hero=' + hero);
       await page.getByText('탐험 시작').waitFor();
       await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
       await page.keyboard.press('p');

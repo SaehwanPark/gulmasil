@@ -1,4 +1,7 @@
+import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(allowShortScenarios);
 
 // Chromium headless shell은 실제 잠금 요청을 WrongDocumentError로 거부한다.
 test.use({ channel: 'chromium' });
@@ -25,7 +28,7 @@ async function lockPointer(page: Page) {
 test('실제 포인터 잠금을 풀면 명시적으로 재개할 때까지 정지한다',
   /** 잠금 해제 직후부터 명시적 재개까지 게임 시간이 멈춰야 한다. */
   async ({ page }) => {
-    await openAdventure(page, '/?mode=adventure');
+    await openAdventure(page, '/?mode=adventure&scenario=deep_gauntlet&seed=travel-1');
     await page.getByText('탐험 시작').click();
     await lockPointer(page);
     await page.clock.fastForward(200);
@@ -42,7 +45,7 @@ test('실제 포인터 잠금을 풀면 명시적으로 재개할 때까지 정�
 test('crypt-1728 이동 중 휠을 돌려도 우클릭 배정과 확정한 시전을 유지',
   /** 이동 중 휠을 돌려도 우클릭 배정과 확정된 기술 판정을 유지해야 한다. */
   async ({ page }) => {
-    await openAdventure(page, '/?mode=adventure&hero=pyromancer');
+    await openAdventure(page, '/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=pyromancer');
     await page.keyboard.press('p');
     await lockPointer(page);
     const current = page.getByRole('group', { name: '마우스 기술' }).getByRole('button').nth(1);
@@ -71,7 +74,7 @@ test('crypt-1728 이동 중 휠을 돌려도 우클릭 배정과 확정한 시�
 test('잠금 후 좌클릭을 유지하면 즉시 발사하고 휠 입력 후 반복하지 않는다',
   /** 잠금 뒤 첫 좌클릭의 즉발 사격과 휠 전환 뒤 반복 중단을 확인한다. */
   async ({ page }) => {
-    await openAdventure(page, '/?mode=adventure&hero=ranger');
+    await openAdventure(page, '/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=ranger');
     await page.keyboard.press('p');
     await lockPointer(page);
     const recovery = page.getByText('회복 중', { exact: true });
