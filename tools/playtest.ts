@@ -27,6 +27,8 @@ export type PolicyName =
   | 'exploration_focused';
 
 export interface PlaytestRunOptions {
+  /** 일반 장비와 필수 관문 보상은 쓰되 건너뛸 수 있는 조우와 왕국의 곁길 두 곳은 생략한다. */
+  readonly skipSideRewards?: boolean;
   /** 선택 장비를 생략할 때는 구입·교체·재련하지 않고 보상을 조각으로 전환한다. */
   readonly skipOptionalGear?: boolean;
   readonly majorRewardRepeatWeighting?: 'normal' | 'uniform' | undefined;
@@ -974,6 +976,19 @@ export function chooseActionForPolicy(
       }
     }
   }
+  // 같은 접근을 되풀이하고 새 위협이 없을 때만 상점·계단·자동 탐색보다 먼저 마지막으로 본 적에게 한 칸 다가간다.
+  const last = options.pursuit?.last;
+  if (last && last.attempts >= 3 && options.pursuit && obs.turn === last.turn + 1 &&
+    !obs.visibleEnemies.length && !obs.visibleTelegraphs.length &&
+    last.floor === obs.currentFloor && sameCoord(last.via, obs.player.pos)) {
+    const next = route(last.goal)?.[0];
+    const dir = next && directionBetween(obs.player.pos, next);
+    if (dir && next && session.act({ type: 'move', dir }).ok) {
+      options.pursuit.last = { ...last, from: obs.player.pos, via: next, turn: obs.turn };
+      return 'acted';
+    }
+    delete options.pursuit.last;
+  }
   if (
     obs.visibleShop &&
     !obs.shopHere &&
@@ -1009,7 +1024,8 @@ export function chooseActionForPolicy(
   }
 
   // 공통: 조우 타일 위면 정책에 따라 선택 (aggressive는 위험 감수, 그 외는 안전 선택 우선)
-  if (obs.encounterHere && obs.encounterChoicesHere.length > 0) {
+  const firstEncounter = obs.encounterChoicesHere[0];
+  if (obs.encounterHere && firstEncounter) {
     const safeChoice = obs.encounterChoicesHere.find(
       /** 체력 대가나 상태 이상·추가 적이 없는 적극적 선택을 찾는다. */
       (c) => c.id !== 'ignore' && c.hpCost === 0 && !c.inflictStatusId && !c.spawnEnemyIds?.length,
@@ -1020,10 +1036,8 @@ export function chooseActionForPolicy(
     const ignoreChoice = obs.encounterChoicesHere.find(
       /** 다른 정책에 안전한 선택이 없을 때 조우를 넘기는 대안을 찾는다. */
       (c) => c.id === 'ignore');
-    const chosen =
-      policy === 'aggressive'
-        ? (riskyChoice ?? obs.encounterChoicesHere[0]!)
-        : (safeChoice ?? ignoreChoice ?? obs.encounterChoicesHere[0]!);
+    const preferred = policy === 'aggressive' ? riskyChoice : safeChoice ?? ignoreChoice;
+    const chosen = options.skipSideRewards && ignoreChoice ? ignoreChoice : preferred ?? firstEncounter;
     session.act({ type: 'interact', choiceId: chosen.id });
     return 'acted';
   }
@@ -1355,13 +1369,16 @@ export function chooseActionForPolicy(
     }
   }
 
+  /** 왕국의 왕복 곁길은 관문에 올라섰을 때와 미리 보고 접근할 때 같은 조건으로 생략한다. */
+  const skipPortal = (id: string) => options.skipSideRewards && (id === 'fk_sunken_temple' || id === 'fk_secret_vault');
+
   // 포탈 위이고 관문 미봉인 시 이동 (방금 도착한 귀환 포탈로 즉시 되돌아가지 않도록 미방문 목적지 우선)
   if (obs.portalHere && !obs.gateSealed) {
     const p = obs.portalHere;
     const sealOk =
       p.requiredSealCount === undefined ||
       obs.collectedSeals.length >= p.requiredSealCount;
-    const isUnvisitedForward = !obs.visitedNodeIds.includes(p.targetNodeId);
+    const isUnvisitedForward = !skipPortal(p.targetNodeId) && !obs.visitedNodeIds.includes(p.targetNodeId);
     const hasUnexploredTiles = obs.tiles.some(/** 각 행을 확인해 현재 구역에서 더 탐색할 곳이 남았는지 판단한다. */ (row) =>
       row.some(/** 미확인 칸을 탐색 여지로 간주한다. */ (t) => t === 'unknown'),
     );
@@ -1414,7 +1431,7 @@ export function chooseActionForPolicy(
   // 이미 돌아온 곁길 입구를 일반 하행 계단처럼 다시 밟지 않는다.
   if (obs.scenarioId === 'forgotten_kingdom' && !obs.gateSealed) {
     const forward = obs.visiblePortals.find(/** 잊힌 왕국에서 다녀온 곁길보다 새로운 목적지를 우선한다. */ (portal) =>
-      !obs.visitedNodeIds.includes(portal.targetNodeId),
+      !skipPortal(portal.targetNodeId) && !obs.visitedNodeIds.includes(portal.targetNodeId),
     );
     const next = forward && route(forward.pos)?.[0];
     const dir = next && directionBetween(obs.player.pos, next);
@@ -1451,19 +1468,6 @@ export function chooseActionForPolicy(
     }
   }
 
-  // 같은 접근을 되풀이하고 새 위협이 없을 때만 자동 탐색 대신 마지막으로 본 적에게 한 칸 다가간다.
-  const last = options.pursuit?.last;
-  if (last && last.attempts >= 3 && options.pursuit && obs.turn === last.turn + 1 &&
-    !obs.visibleEnemies.length && !obs.visibleTelegraphs.length &&
-    last.floor === obs.currentFloor && sameCoord(last.via, obs.player.pos)) {
-    const next = route(last.goal)?.[0];
-    const dir = next && directionBetween(obs.player.pos, next);
-    if (dir && next && session.act({ type: 'move', dir }).ok) {
-      options.pursuit.last = { ...last, from: obs.player.pos, via: next, turn: obs.turn };
-      return 'acted';
-    }
-    delete options.pursuit.last;
-  }
   const exp = session.autoExplore(15);
   if (exp.stepsTaken > 0) return 'auto_explore';
   // 왕복 곁길은 막다른 구역이다. 탐색을 마쳤으면 알려진 귀환로로 돌아간다.

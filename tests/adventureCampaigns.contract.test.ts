@@ -166,3 +166,12 @@ it('사냥꾼이 16층에서 보이는 적과 투사체가 닿는 적을 구별�
     expect(metrics.status).toBe('victory');
     expect(metrics.shots).toBeGreaterThan(0);
   });
+
+it('시야 밖의 적을 맞힌 뒤 휴식이 잠겼을 때 공개 수색 시각을 확인하며 진행한다',
+  { timeout: 20_000 },
+  /** 6층에서 보이는 적이 없어도 원거리 교전으로 휴식이 12번 연속 거부됐던 시드다. */
+  () => {
+    const { metrics } = simulateAdventure({ scenario: 'deep_campaign', seed: 'journey-13', hero: 'rogue',
+      policy: 'defensive', gearPolicy: 'incidental', rules: 38, delay: 0 }, content, 1800);
+    expect(metrics.floor).toBeGreaterThan(6);
+  });
