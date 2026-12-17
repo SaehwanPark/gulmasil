@@ -4,6 +4,10 @@ import { advanceExperimentalClock, observeExperimentalClock, startAdventure, typ
 import { replayClock } from '../../src/application/clockReplay.ts';
 import { decide, settings, type Memory, type Trial } from './policy.ts';
 
+/**
+ * 정책 표본의 목표 시각(ms)까지 진행한다.
+ * @throws Error - 모험 시계가 시간 진행을 거부한 경우.
+ */
 function advance(state: ExperimentalClockState, at: number, pack: ContentPack) {
   const result = advanceExperimentalClock(state, at, pack);
   if (!result.ok) throw new Error(result.reason);
@@ -51,9 +55,11 @@ export function run(spec: Trial, pack: ContentPack, timeoutMs?: number) {
     if (spec.policy !== 'wait' && timeMs - progress >= config.stallMs) { stop = 'stalled'; break; }
     const decision = decide(frame, memory, config);
     memory = decision.memory;
-    const bodies = decision.targets.map(t => ({
-      pos: t.pos, id: t.enemy?.id, role: t.enemy?.role, hp: t.enemy?.hp, threat: t.enemy?.warning,
-    }));
+    const bodies = decision.targets.map(
+      /** 정책이 인식한 좌표를 기록하되 식별되지 않은 몸체에는 적 정보를 덧붙이지 않는다. */
+      t => ({
+        pos: t.pos, id: t.enemy?.id, role: t.enemy?.role, hp: t.enemy?.hp, threat: t.enemy?.warning,
+      }));
     samples.push({ timeMs, pos: v.position, hp: v.player.hp, bodies, warnings: v.visibleTelegraphs,
       readyAt: frame.playerReadyAt, objective: memory.objective, collected: v.relicCollected });
     const before = state.publicEvents.length;
@@ -67,8 +73,10 @@ export function run(spec: Trial, pack: ContentPack, timeoutMs?: number) {
     }
     inputs.push(...decision.inputs);
     state = advance(next.state, timeMs + config.sampleMs, pack);
-    if (state.publicEvents.slice(before).some(e => e.type === 'attacked' &&
-      e.attackerId === v.player.id && e.damage > 0)) progress = state.timeMs;
+    if (state.publicEvents.slice(before).some(
+      /** 플레이어가 실제 피해를 준 공개 사건을 진행 정체 시간의 갱신 근거로 삼는다. */
+      e => e.type === 'attacked' &&
+        e.attackerId === v.player.id && e.damage > 0)) progress = state.timeMs;
   }
   for (const row of state.combat ?? []) if (!recorded.has(row)) timeline.push(row);
   const summary = { ...spec, stop, timeMs: state.timeMs, hp: state.game.player.hp, collectedAt, rejection };

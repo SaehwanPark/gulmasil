@@ -25,7 +25,11 @@ const seeds = values.seed ? [values.seed] : ['audit-0', 'audit-1', 'audit-2'];
 const roster = onlyStrollHeroes(content, values.scenario) ? content.courtHeroes : content.classes;
 if (!roster?.size) throw new Error('시나리오의 캐릭터가 없습니다.');
 const heroes = values.hero ? [values.hero] : Array.from(roster.keys());
-const scenarios = values.scenario ? [values.scenario] : Array.from(content.scenarios.values()).filter(s => s.adventure && !s.adventureCourse).map(s => s.id);
+const scenarios = values.scenario ? [values.scenario] : Array.from(content.scenarios.values()).filter(
+  /** 시나리오를 생략한 기본 감사에서는 전용 코스를 제외한 모험만 고른다. */
+  s => s.adventure && !s.adventureCourse).map(
+  /** 감사 조합의 시나리오 ID를 콘텐츠 순서대로 모은다. */
+  s => s.id);
 for (const seed of seeds) for (const scenario of scenarios) for (const hero of heroes) {
   for (const policy of values.policy ? [z.enum(policies).parse(values.policy)] : policies) {
     for (const delay of values.delay ? [z.coerce.number().int().min(0).max(800).parse(values.delay)] : delays) {

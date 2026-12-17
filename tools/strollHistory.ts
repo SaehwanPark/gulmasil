@@ -24,8 +24,11 @@ const fixture = z.strictObject({
   })).nonempty(),
 });
 
-const maps = (game: GameState) => game.floors.map(f => f.map);
+/** 모든 층의 지도를 생성 순서대로 모아 버전 간 동일성을 확인한다. */
+const maps = (game: GameState) => game.floors.map(/** 전체 층 상태에서 비교 대상인 지도만 남긴다. */ f => f.map);
+/** 게임 기록과 분리해 전 층의 지도 JSON만 SHA-256으로 식별한다. */
 const digest = (game: GameState) => createHash('sha256').update(JSON.stringify(maps(game))).digest('hex');
+/** 저장 전후 비교를 위해 JSON 왕복으로 직렬화 가능한 값만 남긴다. */
 const json = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 /** 재생한 엔진의 표시 버전만 제외한다. 공개 규칙·관찰과 전체 사건 순서는 원본과 같아야 한다. */
@@ -62,6 +65,10 @@ function capture() {
   return fixture.parse({ record, split, saved: encodeAdventure(final.state), result: outcome(state), other });
 }
 
+/**
+ * 구버전 전편의 전체 재생과 10층 저장 복원을 원본 승리 결과와 대조하고 다른 시나리오의 지도도 비교한다.
+ * @throws Error - 검증·복원·재생이 실패하거나 결과가 기준과 다른 경우.
+ */
 function check(raw: unknown) {
   const { record, saved, result, split, other } = fixture.parse(raw);
   const replay = openClockSession(record, pack, false);

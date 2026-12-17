@@ -16,6 +16,7 @@ export function raidInputs(start: number, entry: Coord, prize: Coord, course: ty
   const approach = prize.y + 2;
   const inputs: Input[] = [];
   let at = start;
+  /** 지정한 라디안 방향으로 주어진 밀리초만큼 이동하고 도약한 구간은 끝날 때 점프 입력도 해제한다. */
   function walk(yaw: number, ms: number, jump = false) {
     if (!ms) return;
     inputs.push({ command: 'look', at, yaw, pitch: 0 }, { command: 'steer', at, yaw });
@@ -63,6 +64,10 @@ export function raidInputs(start: number, entry: Coord, prize: Coord, course: ty
       { command: 'steer', at: landed, yaw: Math.PI });
   }
   const shift = landed + offset * 300 - exit;
-  retreat.push(...inputs.filter(i => i.at >= exit).map(i => ({ ...i, at: i.at + shift })));
+  retreat.push(...inputs.filter(
+    /** 기존 동선 중 출구 시각부터의 귀환 입력만 추린다. */
+    i => i.at >= exit).map(
+    /** 착지와 우회 시간 차이만큼 귀환 명령의 시각을 일괄 이동한다. */
+    i => ({ ...i, at: i.at + shift })));
   return { inputs, launch, second, edge, pickup, end: at, retreat };
 }

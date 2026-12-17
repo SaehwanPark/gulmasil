@@ -24,7 +24,9 @@ const schema = z.object({
   target: z.string().min(1).optional(),
   claim: z.coerce.number().int().min(0).optional(),
   before: z.coerce.number().int().min(0).max(60_000).default(0),
-}).refine((options) => !(options.move && options.target) && options.before <= options.advance, {
+}).refine(
+  /** 이동과 공격을 동시에 예약하거나 입력 시각이 종료 시각(ms)을 넘는 요청을 거른다. */
+  (options) => !(options.move && options.target) && options.before <= options.advance, {
   message: '이동과 공격은 동시에 예약할 수 없으며 시작 시각은 종료 시각 이하여야 합니다',
 });
 const args = process.argv.slice(2);

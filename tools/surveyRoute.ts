@@ -11,7 +11,12 @@ export function surveyRoute(seed: string, read: boolean, forestFirst: boolean, r
   let state = startAdventure(createNewRun(seed, pack, undefined, 'mist_march'), pack, rules);
   const checkpoints: (typeof state)[] = [];
   const inputs: z.infer<typeof clockInput>[] = [];
+  /** 조사 시점의 관문과 선택지를 플레이어 관찰에서 읽는다. */
   const view = () => observeExperimentalClock(state, pack).observation;
+  /**
+   * 현장 행동은 650ms, 그 밖은 350ms 진행해 명령과 경과 입력을 함께 기록한다.
+   * @throws Error - 재생이 거부되면 지역·위치·명령과 원인을 알린다.
+   */
   function submit(intent: ClockIntent) {
     const at = state.timeMs;
     const input = { command: 'submit', at, intent } as const;
@@ -21,15 +26,21 @@ export function surveyRoute(seed: string, read: boolean, forestFirst: boolean, r
     inputs.push(input, advance);
     state = result.state;
   }
+  /** 미리 정한 동선의 한 구간을 같은 방향의 개별 입력으로 재생한다. */
   function walk(dir: Direction, count: number) {
     for (let i = 0; i < count; i++) submit({ kind: 'move', dir });
   }
+  /**
+   * 발밑 관문의 연결과 이동 후 실제 지역을 모두 확인한다.
+   * @throws Error - 관문이 없거나 다른 지역으로 전환한 경우.
+   */
   function travel(target: string) {
     const portal = view().portalHere;
     if (portal?.targetNodeId !== target) throw new Error('관문 누락 ' + target + JSON.stringify(view().player.pos));
     submit({ kind: 'portal', action: { type: 'travel_portal', portalId: portal.id } });
     if (view().currentNodeId !== target) throw new Error('지역 전환 실패 ' + target);
   }
+  /** 서쪽 조사 칸의 선택 직전에 복원 지점을 남기고 첫 선택을 실행한다. */
   function investigate() {
     walk('w', 1);
     checkpoints.push(state);
@@ -38,6 +49,7 @@ export function surveyRoute(seed: string, read: boolean, forestFirst: boolean, r
     submit({ kind: 'field', action: { type: 'interact', choiceId: option.id } });
     walk('e', 1);
   }
+  /** 마을을 거쳐 은광에 방문하고 지정한 경우에만 측량도를 읽은 뒤 출발지로 돌아온다. */
   function mine() {
     travel('road');
     walk('n', 17);
@@ -60,6 +72,7 @@ export function surveyRoute(seed: string, read: boolean, forestFirst: boolean, r
     walk('e', 7);
     travel('border');
   }
+  /** 숲과 수로의 조사 동선을 완료하고 다음 비교를 위해 국경으로 돌아온다. */
   function forest() {
     travel('forest');
     walk('n', 17);

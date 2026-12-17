@@ -8,6 +8,7 @@ import {
 } from '../src/engine/index.ts';
 import { renderPlayerAsciiMap } from './player-ascii-map.ts';
 
+/** 방향 약칭과 명령 별칭을 클래식 행동으로 읽는다. 해석하지 못한 토큰은 null로 돌려준다. */
 function parseCommandToken(token: string): GameAction | null {
   const t = token.trim().toLowerCase();
   const dirAliases: Record<string, Direction> = {
@@ -42,6 +43,7 @@ function parseCommandToken(token: string): GameAction | null {
   return null;
 }
 
+/** 클래식에서 지원하는 시나리오로 세션을 열고 거부 내역과 최종 관찰을 JSON 또는 문자 지도로 출력한다. */
 function main(): void {
   const args = process.argv.slice(2);
   let seed = 'abyss-0';
@@ -83,7 +85,9 @@ function main(): void {
     classId,
   );
   const tokens = commandsRaw
-    ? commandsRaw.split(',').map((s) => s.trim()).filter(Boolean)
+    ? commandsRaw.split(',').map(
+      /** 쉼표로 분리한 명령마다 양끝 공백을 제거해 빈 항목을 걸러낼 수 있게 한다. */
+      (s) => s.trim()).filter(Boolean)
     : [];
 
   const rejections: Array<{ token: string; reason: string; message: string }> = [];

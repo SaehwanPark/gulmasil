@@ -12,6 +12,7 @@ import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { isPlayerTrailEvent } from '../src/engine/index.ts';
 import { renderPlayerAsciiMap } from './player-ascii-map.ts';
 
+/** 클래식의 플레이어 관찰에서 진행·장비·가시 대상과 문자 지도를 추려 MCP 응답을 구성한다. */
 function compactObservation(obs: ReturnType<GameSession['observe']>) {
   return {
     version: obs.version,
@@ -69,10 +70,12 @@ function compactObservation(obs: ReturnType<GameSession['observe']>) {
   };
 }
 
+/** 구조화된 모험 결과를 JSON 텍스트로 보내고 도구 실패 여부를 별도로 전달한다. */
 function clockReply(value: unknown, isError = false) {
   return { isError, content: [{ type: 'text' as const, text: JSON.stringify(value) }] };
 }
 
+/** 서버별로 독립된 클래식 세션과 모험 시계를 유지하며 시작·명령·저장·조회 도구를 등록한다. */
 export function createGulmasilMcpServer(): McpServer {
   const sessions = new Map<string, GameSession>();
   const clocks = new Map<string, ClockSession>();
@@ -92,6 +95,7 @@ export function createGulmasilMcpServer(): McpServer {
       scenarioId: z.string().min(1).default('deep_campaign'),
       classId: z.string().min(1).default('warrior'),
     },
+    /** 시나리오와 직업·모드 조합을 검증하고 새 세션 ID와 최초 관찰을 반환한다. */
     async ({ seed, scenarioId, classId, mode }) => {
       if (!heroFor(pack, scenarioId, classId) || !supportsMode(pack.scenarios.get(scenarioId), mode)) return clockReply({ reason: 'invalid_run' }, true);
       const sessionId = `session-${nextSessionCounter}`;
@@ -128,7 +132,7 @@ export function createGulmasilMcpServer(): McpServer {
 
   server.tool('advance_time', '모험 세션의 시각별 명령을 순서대로 적용하고 지정한 절대 ms까지 진행합니다.', {
     sessionId: z.string().min(1), targetMs: z.number().int().nonnegative(), inputs: clockTrace.default([]),
-  }, async ({ sessionId, targetMs, inputs }) => {
+  }, /** 모험 입력 묶음을 목표 밀리초까지 적용하고 성공한 세션만 기존 ID에 반영한다. */ async ({ sessionId, targetMs, inputs }) => {
     const clock = clocks.get(sessionId);
     if (!clock) return clockReply({ reason: 'no_clock' }, true);
     const result = runClockBatch(clock, inputs, targetMs, pack);
@@ -139,14 +143,14 @@ export function createGulmasilMcpServer(): McpServer {
 
   server.tool('export_replay', '모험 세션의 저장용 입력 기록을 반환합니다.', {
     sessionId: z.string().min(1),
-  }, async ({ sessionId }) => {
+  }, /** 모험의 저장용 입력 이력을 돌려주며 시계가 없는 ID는 거부한다. */ async ({ sessionId }) => {
     const clock = clocks.get(sessionId);
     return clock ? clockReply(clock.save) : clockReply({ reason: 'no_clock' }, true);
   });
 
   server.tool('restore_replay', '기록을 검증하고 별도 모험 세션에 정지 상태로 복원합니다.', {
     save: z.string().min(1).max(replayLimit.saveChars),
-  }, async ({ save }) => {
+  }, /** 저장 JSON을 검증하고 성공하면 기존 세션을 보존한 채 새 ID로 정지 상태를 복원한다. */ async ({ save }) => {
     let raw: unknown;
     try {
       raw = JSON.parse(save);
@@ -166,6 +170,7 @@ export function createGulmasilMcpServer(): McpServer {
     {
       sessionId: z.string().min(1),
     },
+    /** 시간을 전진시키지 않고 해당 모드의 플레이어 관찰을 반환한다. */
     async ({ sessionId }) => {
       const clock = clocks.get(sessionId);
       if (clock) return clockReply(observeExperimentalClock(clock.state, pack));
@@ -193,6 +198,7 @@ export function createGulmasilMcpServer(): McpServer {
     {
       sessionId: z.string().min(1),
     },
+    /** 현재 관찰에 공개된 모드별 허용 행동을 조회한다. */
     async ({ sessionId }) => {
       const clock = clocks.get(sessionId);
       if (clock) return clockReply(observeExperimentalClock(clock.state, pack).observation.legalActions);
@@ -221,6 +227,7 @@ export function createGulmasilMcpServer(): McpServer {
       sessionId: z.string().min(1),
       action: GameActionSchema,
     },
+    /** 클래식 한 명령의 공개 사건이나 거부 사유를 돌려주고 모험은 시각 입력 도구로 안내한다. */
     async ({ sessionId, action }) => {
       const clock = clocks.get(sessionId);
       if (clock) return clockReply({ reason: 'use_advance_time' }, true);
@@ -260,6 +267,7 @@ export function createGulmasilMcpServer(): McpServer {
       sessionId: z.string().min(1),
       cursor: z.number().int().min(0).default(0),
     },
+    /** 주어진 커서부터 조회할 수 있는 사건과 다음 조회 위치를 돌려준다. */
     async ({ sessionId, cursor }) => {
       const clock = clocks.get(sessionId);
       if (clock) return clockReply({ events: clock.state.publicEvents.slice(cursor), nextCursor: clock.state.publicEvents.length });
@@ -287,6 +295,7 @@ export function createGulmasilMcpServer(): McpServer {
     {
       sessionId: z.string().min(1),
     },
+    /** 메모리에 유지한 세션을 제거하고 해당 ID의 존재 여부를 알린다. */
     async ({ sessionId }) => {
       const deleted = clocks.delete(sessionId) || sessions.delete(sessionId);
       return {
@@ -303,6 +312,7 @@ export function createGulmasilMcpServer(): McpServer {
   return server;
 }
 
+/** 이 프로세스의 MCP 도구를 표준 입출력 전송에 연결한다. */
 async function main(): Promise<void> {
   const server = createGulmasilMcpServer();
   const transport = new StdioServerTransport();
@@ -314,7 +324,7 @@ const isEntryPoint =
   process.argv[1]?.endsWith('mcp-server.ts');
 
 if (isEntryPoint) {
-  main().catch((err: unknown) => {
+  main().catch(/** 서버 시작 실패를 표준 오류에 남기고 코드 1로 종료한다. */ (err: unknown) => {
     process.stderr.write(`MCP 서버 오류: ${String(err)}\n`);
     process.exit(1);
   });

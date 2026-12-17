@@ -52,10 +52,14 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): In
   }
   // 모퉁이 양쪽에서 서로 다른 적이 보이면 새 접근 경로도 직전 칸을 가리킬 수 있다.
   if (corner && corner.floor === obs.currentFloor && sameCoord(from, corner.via) && sameCoord(via, corner.from) &&
-    (!obs.visibleEnemies.length || approach) && !obs.visibleEnemies.some(enemy => enemy.id === corner.enemyId)) {
+    (!obs.visibleEnemies.length || approach) && !obs.visibleEnemies.some(
+      /** 모퉁이에서 직전에 쫓던 적의 시야 이탈을 판별한다. */
+      enemy => enemy.id === corner.enemyId)) {
     const [next, ...remaining] = corner.remaining;
     const dir = next && directionBetween(from, next);
-    if (next && dir && !obs.visibleEnemies.some(enemy => sameCoord(enemy.pos, next)) && findKnownPath(obs, next)?.length === 1) {
+    if (next && dir && !obs.visibleEnemies.some(
+      /** 기억한 접근 경로의 다음 칸에 현재 보이는 적이 있는지 확인한다. */
+      enemy => sameCoord(enemy.pos, next)) && findKnownPath(obs, next)?.length === 1) {
       if (remaining.length) memory.corner = { ...corner, from, via: next, remaining };
       memory.plan = { mode: 'explore', steps: 0 };
       return [{ ...input, intent: { kind: 'move', dir } }];
@@ -71,10 +75,12 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
   const previous = memory.plan;
   memory.plan = { mode: 'explore', steps: 0 };
   chooseActionForPolicy(obs, policy, {
+    /** 정책이 제안한 첫 명령만 기록하고 실제 처리는 모험 시계에 맡긴다. */
     act(next) {
       action ??= next;
       return { ok: true };
     },
+    /** 기존 탐색 계획에서 한 단계만 골라 다음 판단을 위한 계획과 희망 행동을 저장한다. */
     autoExplore() {
       const step = decideAuto(obs, previous);
       if ('stop' in step) return { stepsTaken: 0 };
@@ -84,22 +90,29 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
         ? { type: 'move', dir: intent.dir } : { type: 'pickup' };
       return { stepsTaken: 1 };
     },
+    /** 앞서 선택한 행동이 없을 때만 한 차례의 휴식을 제안한다. */
     rest() { action ??= { type: 'rest_turn' }; },
   });
   return action;
 }
 
+/** 정책의 선택을 지정 시각(ms)의 입력으로 바꾼다. 관리 명령은 같은 시각에 정지와 재개로 감싸고 선택할 수 없으면 빈 목록을 돌려준다. */
 function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory: Memory): Input[] {
   if (obs.pendingBossReward) {
     const drop = !obs.unlimitedInventory && obs.player.inventory.length >= 12
-      ? obs.player.inventory.find(item => item.kind !== 'consumable') ?? obs.player.inventory[0] : undefined;
+      ? obs.player.inventory.find(
+        /** 보상 공간이 모자라면 소모품보다 장비를 먼저 교환 대상으로 잡는다. */
+        item => item.kind !== 'consumable') ?? obs.player.inventory[0] : undefined;
     const choice = choose({ ...obs, unlimitedInventory: true }, policy, memory);
     const index = choice?.type === 'claim_boss_reward'
-      ? obs.pendingBossReward.choices.findIndex(item => item.id === choice.itemId) : -1;
+      ? obs.pendingBossReward.choices.findIndex(
+        /** 정책이 고른 개체를 보상 목록의 0부터 시작하는 번호로 바꾼다. */
+        item => item.id === choice.itemId) : -1;
     return [{ at, command: 'claim', index, dropId: drop?.id }];
   }
   const action = choose(obs, policy, memory);
   if (!action) return [];
+  /** 즉시 요청할 모험 행동에 이번 결정 시각을 붙인다. */
   const submit = (intent: Extract<Input, { command: 'submit' }>['intent']): Input[] =>
     [{ at, command: 'submit', intent }];
   switch (action.type) {
@@ -116,16 +129,20 @@ function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory
       return submit({ kind: action.type });
     case 'move': {
       const tile = offsetCoord(obs.player.pos, action.dir);
-      const enemy = obs.visibleEnemies.find(e => sameCoord(e.pos, tile));
+      const enemy = obs.visibleEnemies.find(/** 이동할 칸에 공개된 적이 있으면 근접 요청으로 바꾼다. */ e => sameCoord(e.pos, tile));
       return enemy ? submit({ kind: 'melee', targetId: enemy.id }) : submit({ kind: 'move', dir: action.dir });
     }
     case 'use_skill': case 'shoot': {
       const target = action.target;
-      const enemy = target && obs.visibleEnemies.find(e => sameCoord(e.pos, target));
+      const enemy = target && obs.visibleEnemies.find(
+        /** 칸 단위 사격이나 기술의 목표를 현재 보이는 적과 연결한다. */
+        e => sameCoord(e.pos, target));
       if (action.type === 'shoot') return enemy ? submit({ kind: 'shoot', targetId: enemy.id }) : [];
       const skillId = action.skillId;
       if (!target) return submit({ kind: 'self', skillId });
-      if (obs.skills.find(sk => sk.id === skillId)?.aoe) return submit({ kind: 'cast', skillId, target });
+      if (obs.skills.find(
+        /** 지점을 지정할 범위 기술인지 장착 정보에서 찾는다. */
+        sk => sk.id === skillId)?.aoe) return submit({ kind: 'cast', skillId, target });
       return enemy ? submit({ kind: 'skill', skillId, targetId: enemy.id }) : [];
     }
     default: return [];
@@ -142,11 +159,13 @@ function policyObservation(state: ExperimentalClockState, content: ContentPack):
   const obs = { ...base, visibleShop: base.shopHere,
     pendingSkillChoices: learning && view?.skillLock ? [] : base.pendingSkillChoices };
   if (!view || !base.visibleEnemies.length) return obs;
-  const visibleEnemies = base.visibleEnemies.flatMap(enemy => {
-    const seen = view.visibleEnemies.find(candidate => candidate.id === enemy.id);
+  const visibleEnemies = base.visibleEnemies.flatMap(/** 실시간 관찰에서도 보이는 적만 현재 몸체가 있는 칸에 놓는다. */ enemy => {
+    const seen = view.visibleEnemies.find(/** 같은 ID의 적을 실시간 목록에서 다시 찾는다. */ candidate => candidate.id === enemy.id);
     return seen ? [{ ...enemy, pos: cell(seen.pos) }] : [];
   });
-  const legalActions = base.legalActions.filter(entry => entry.kind !== 'shoot' && entry.kind !== 'attack' && entry.kind !== 'use_skill');
+  const legalActions = base.legalActions.filter(
+    /** 격자 전투 판정은 제거한 뒤 모험 관찰로 사격 후보를 다시 만든다. */
+    entry => entry.kind !== 'shoot' && entry.kind !== 'attack' && entry.kind !== 'use_skill');
   if (view.shootRange) {
     for (const enemy of visibleEnemies) {
       if (Math.hypot(enemy.pos.x - view.position.x, enemy.pos.y - view.position.y) <= view.shootRange + view.bodyRadius) {
@@ -166,7 +185,9 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
     const goal = offsetCoord(obs.player.pos, input.intent.dir);
     if (groundWaypoint(obs.tiles, obs.ground, obs.player.pos, goal)) return batch;
     const view = observeExperimentalClock(state, content).observation;
-    const target = view.visibleEnemies.find(e => view.meleeTargets.includes(e.id));
+    const target = view.visibleEnemies.find(
+      /** 직접 이동할 수 없는 지형에서는 닿는 적을 먼저 찾는다. */
+      e => view.meleeTargets.includes(e.id));
     if (target) return [{ ...input, intent: { kind: 'aim', attack: 'melee',
       yaw: Math.atan2(target.pos.x - view.position.x, view.position.y - target.pos.y) } }];
     const next = findKnownPath(obs, goal)?.[0];
@@ -176,13 +197,17 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   if (!('targetId' in input.intent || input.intent.kind === 'cast')) return batch;
   const intent = input.intent;
   const view = observeExperimentalClock(state, content).observation;
-  const enemy = view.visibleEnemies.find(e => intent.kind === 'cast'
-    ? sameCoord(cell(e.pos), intent.target) : e.id === intent.targetId);
+  const enemy = view.visibleEnemies.find(
+    /** 지점 기술은 목표 칸, 직접 공격은 목표 ID로 공개된 몸체를 찾는다. */
+    e => intent.kind === 'cast'
+      ? sameCoord(cell(e.pos), intent.target) : e.id === intent.targetId);
   if (!enemy) return [];
   const dx = enemy.pos.x - view.position.x;
   const dy = enemy.pos.y - view.position.y;
   const yaw = Math.atan2(dx, -dy);
-  const skill = 'skillId' in intent ? view.skills.find(s => s.id === intent.skillId) : undefined;
+  const skill = 'skillId' in intent ? view.skills.find(
+    /** 조준할 기술의 사거리와 범위 정보를 읽는다. */
+    s => s.id === intent.skillId) : undefined;
   if (intent.kind === 'cast' && skill) {
     // 대각선의 적 중심이 사거리 밖이면 같은 방향의 가까운 바닥을 조준한다.
     const scale = Math.min(1, (skill.range - 1e-9) / Math.hypot(dx, dy));
@@ -191,6 +216,7 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   }
   const reach = skill?.range ?? view.shootRange;
   const shape = intent.kind === 'melee' ? view.meleeArc : { reach: reach ?? 0, halfAngle: 0 };
+  /** 라디안 단위 방향과 판정 범위에서 공개된 몸체에 닿는지 지형까지 고려한다. */
   const hit = (angle: number, arc: typeof shape) =>
     contacts(view.tiles, view.position, angle, arc, view.visibleEnemies, view.ground).length > 0;
   if (intent.kind !== 'cast' && hit(yaw, shape)) {
@@ -203,7 +229,7 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   }
   // 모서리에서 보이는 몸체 끝에 닿는지 검사하고, 사거리 밖이라면 접근한 뒤 다시 관찰한다.
   const angle = [yaw, yaw - view.meleeArc.halfAngle - 0.1, yaw + view.meleeArc.halfAngle + 0.1]
-    .find(candidate => hit(candidate, view.meleeArc));
+    .find(/** 중앙과 양옆 후보 중 근접 판정이 닿는 첫 각을 택한다. */ candidate => hit(candidate, view.meleeArc));
   if (angle !== undefined) return [{ ...input, intent: { kind: 'aim', attack: 'melee', yaw: angle } }];
   // 적이 벽 너머에서 기다리는 경우 같은 벽을 향해 계속 걷지 않는다.
   if (view.ground || state.rules >= 7 && !clearPath(view.tiles, view.position, enemy.pos)) {
@@ -213,7 +239,9 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
     if (dir) return [{ ...input, intent: { kind: 'move', dir } }];
   }
   if (view.ground && view.meleeTargets.length) {
-    const target = view.visibleEnemies.find(e => view.meleeTargets.includes(e.id));
+    const target = view.visibleEnemies.find(
+      /** 우회로를 찾지 못하면 현재 근접 가능한 적을 다시 확인한다. */
+      e => view.meleeTargets.includes(e.id));
     if (target) return [{ ...input, intent: { kind: 'aim', attack: 'melee',
       yaw: Math.atan2(target.pos.x - view.position.x, view.position.y - target.pos.y) } }];
   }
@@ -243,11 +271,13 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   let idle = 0;
   let blocked = 0;
   let sawEnemy = false;
+  /** 목표 시각(ms)까지 모험을 진행하며 시계가 거부하면 사유와 함께 중단한다. */
   function advance(target: number) {
     const result = advanceExperimentalClock(state, target, content);
     if (!result.ok) throw new Error(result.reason);
     state = result.state;
   }
+  /** 방향 입력 하나를 재생하고 성공한 입력만 감사 기록에 남긴다. */
   function steer(input: Extract<Input, { command: 'steer' }>) {
     const result = replayClock(state, [input], content);
     if (!result.ok) throw new Error(result.reason);
@@ -302,23 +332,40 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   }
   const game = state.game;
   const events = game.eventLog;
-  const count = (type: typeof events[number]['type']) => events.filter(e => e.type === type).length;
-  const damage = events.reduce((n, e) => e.type === 'attacked' && e.targetId === game.player.id ? n + e.damage : n, 0);
-  const attacks = inputs.flatMap(input => input.command === 'submit' ? [input.intent.kind === 'aim' ? input.intent.attack : input.intent.kind] : []);
-  const warningHits = events.filter((e, index) => {
+  /** 실행이 끝난 뒤 내부 사건 이력에서 종류별 발생 횟수를 집계한다. */
+  const count = (type: typeof events[number]['type']) => events.filter(
+    /** 지정한 사건 종류만 남겨 횟수를 센다. */
+    e => e.type === type).length;
+  const damage = events.reduce(
+    /** 플레이어가 직접 공격으로 입은 피해를 누적한다. */
+    (n, e) => e.type === 'attacked' && e.targetId === game.player.id ? n + e.damage : n, 0);
+  const attacks = inputs.flatMap(
+    /** 제출된 명령의 종류를 추출하되 방향 조준은 실제 공격 종류로 분류한다. */
+    input => input.command === 'submit' ? [input.intent.kind === 'aim' ? input.intent.attack : input.intent.kind] : []);
+  const warningHits = events.filter(/** 예고 실행 직후 같은 적이 플레이어를 때린 경우만 예고 피격으로 센다. */ (e, index) => {
     const next = events[index + 1];
     return e.type === 'telegraph_executed' && next?.type === 'attacked' &&
       next.attackerId === e.actorId && next.targetId === game.player.id;
   }).length;
-  const dot = events.reduce((n, e) => e.type === 'status_ticked' && e.targetId === game.player.id ? n + e.damage : n, 0);
+  const dot = events.reduce(
+    /** 플레이어의 상태 효과 피해를 직접 피격과 별도로 누적한다. */
+    (n, e) => e.type === 'status_ticked' && e.targetId === game.player.id ? n + e.damage : n, 0);
   const metrics = {
     warningHits, dot, idle, ...(trial.pace && { blocked }),
     ...trial, status: game.status, floor: game.currentFloor, ms: state.timeMs, actions: game.turn,
     cause: game.deathCause ? formatDeathCause(game.deathCause) : '', damage,
     hp: game.player.hp, mana: game.player.mana, stamina: game.player.stamina, level: game.player.level,
-    strides: inputs.filter(input => input.command === 'steer' && input.yaw !== null).length,
-    melee: attacks.filter(a => a === 'melee').length, shots: attacks.filter(a => a === 'shoot').length,
-    skills: count('skill_used'), potions: count('item_used'), rests: count('rested'), moves: attacks.filter(a => a === 'move').length,
+    strides: inputs.filter(
+      /** 방향 해제를 빼고 이동 방향을 보낸 횟수만 센다. */
+      input => input.command === 'steer' && input.yaw !== null).length,
+    melee: attacks.filter(
+      /** 명중 여부와 별개로 요청한 근접 공격을 센다. */
+      a => a === 'melee').length, shots: attacks.filter(
+      /** 제출 기록에서 기본 사격 시도를 구분한다. */
+      a => a === 'shoot').length,
+    skills: count('skill_used'), potions: count('item_used'), rests: count('rested'), moves: attacks.filter(
+      /** 방향 유지와 별개로 칸 이동 요청만 집계한다. */
+      a => a === 'move').length,
     rewards: count('boss_reward_claimed'), gear: count('item_equipped'), learned: count('skill_learned'),
     warnings: count('telegraph_started'), executed: count('telegraph_executed'),
   };

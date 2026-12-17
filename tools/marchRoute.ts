@@ -16,13 +16,20 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
   let repeat = 0, empty = 0, longest = 0, report = '', decision = 0;
   const discoveries: number[] = [];
   const checkpoints: (typeof state)[] = [];
+  /** 현재 영지의 시각과 행동 가능 시점까지 담은 공개 응답을 읽는다. */
   const observe = () => observeExperimentalClock(state, pack);
+  /** 정해진 경로의 다음 행동을 고를 때 플레이어 관찰만 꺼낸다. */
   const view = () => observe().observation;
+  /**
+   * 경로가 끊어진 시점의 위치·체력·적과 직전 입력 단서를 오류로 남긴다.
+   * @throws Error - 감사 중단 사유와 공개 상황을 JSON으로 함께 기록한다.
+   */
   function fail(reason: string): never {
     const v = view();
     throw new Error(JSON.stringify([reason, v.status, v.currentNodeId, v.player.pos, v.player.hp,
-      v.visibleEnemies.map(e => [e.name, e.hp, e.pos]), inputs.at(-2)]));
+      v.visibleEnemies.map(/** 실패 당시 보이던 적의 이름·체력·좌표를 묶는다. */ e => [e.name, e.hp, e.pos]), inputs.at(-2)]));
   }
+  /** 한 입력을 적용해 실제 도달 시각과 함께 남기고 예산 초과나 판정 실패 시 경로 감사를 중단한다. */
   function run(input: Input) {
     if (inputs.length > 3200) fail('budget');
     const result = input.command === 'advance' ? advanceExperimentalClock(state, input.at, pack)
@@ -31,6 +38,7 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     inputs.push({ ...input, at: result.state.timeMs });
     state = result.state;
   }
+  /** 행동 후 보상과 정지를 처리하고 다음 조작 시점까지 진행한 뒤 재방문과 발견 간격을 기록한다. */
   function submit(intent: ClockIntent) {
     run({ command: 'submit', intent, at: state.timeMs });
     while (view().status === 'playing') {
@@ -39,7 +47,9 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
       else if (obs.observation.lootChoice) run({ command: 'loot', at: obs.timeMs });
       else if (obs.paused) run({ command: 'resume', at: obs.timeMs });
       else if (obs.playerReadyAt > obs.timeMs) run({ command: 'advance', at: obs.playerReadyAt });
-      else if (obs.observation.player.statuses.some(s => s.statusId === 'stunned')) {
+      else if (obs.observation.player.statuses.some(
+        /** 기절로 행동할 수 없으면 100ms씩 더 진행한다. */
+        s => s.statusId === 'stunned')) {
         run({ command: 'advance', at: obs.timeMs + 100 });
       } else break;
     }
@@ -54,13 +64,14 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     if (intent.kind === 'portal' || intent.kind === 'field' && intent.action.type === 'interact') discoveries.push(state.timeMs);
     if (current.status === 'defeat') fail('defeat');
   }
+  /** 회복과 교전을 우선하며 지정된 경유점까지 가로축부터 맞춘다. */
   function go(x: number, y: number) {
     for (;;) {
       const v = view();
       const p = v.player.pos;
-      const target = v.visibleEnemies.find(e => v.meleeTargets.includes(e.id));
-      const foe = target ?? v.visibleEnemies.find(e => e.isBoss);
-      const potion = v.inventory.find(item => item.defId === 'healing_potion');
+      const target = v.visibleEnemies.find(/** 현재 닿는 적 중 공개 목록의 첫 대상을 고른다. */ e => v.meleeTargets.includes(e.id));
+      const foe = target ?? v.visibleEnemies.find(/** 근접 상대가 없을 때 원거리에서 상대할 보스를 찾는다. */ e => e.isBoss);
+      const potion = v.inventory.find(/** 체력 12 이하에서 먼저 쓸 회복 물약을 찾는다. */ item => item.defId === 'healing_potion');
       if (v.player.hp <= 12 && potion) {
         submit({ kind: 'field', action: { type: 'use_item', itemId: potion.id } });
       } else if (foe && p.x === 10 && v.wielded === 'bow') {
@@ -75,12 +86,17 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
       else break;
     }
   }
+  /** 진입 방향과 상단 우회 조건에 맞춰 중앙 통로를 가로지른다. */
   function cross(lower = false, upper = false) {
     if (lower) go(view().player.pos.x > 10 ? 16 : 4, 12);
     go(10, 9);
     if (upper) go(4, 2);
     go(10, 2);
   }
+  /**
+   * 관문 직전의 복원 지점을 남기고 목적지에 맞는 전환을 검증한다.
+   * @throws Error - 출발 관문 또는 실제 도착지가 계획과 다를 때.
+   */
   function enter(id: string) {
     const portal = view().portalHere;
     if (!portal || portal.targetNodeId !== id) return fail('누락 ' + id);
@@ -88,6 +104,7 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     submit({ kind: 'portal', action: { type: 'travel_portal', portalId: portal.id, confirmOneWay: !portal.bidirectional } });
     if (view().currentNodeId !== id) fail(id);
   }
+  /** 조사 칸에서 첫 선택지를 실행하고 중앙 경로로 복귀한다. */
   function investigate() {
     go(9, 19);
     const choice = view().encounterChoicesHere[0];
@@ -95,11 +112,13 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     submit({ kind: 'field', action: { type: 'interact', choiceId: choice.id } });
     go(10, 19);
   }
+  /** 현재 공개된 안전 이동 경로가 있을 때만 지정한 지역으로 귀환한다. */
   function returnTo(id: string) {
-    const route = view().campaign?.returns.find(r => r.destination === id);
+    const route = view().campaign?.returns.find(/** 귀환 후보 중 목적 지역이 일치하는 항목을 찾는다. */ r => r.destination === id);
     if (!route) return fail('안전 이동 불가');
     submit({ kind: 'portal', action: { type: 'travel_portal', portalId: route.id } });
   }
+  /** 정해 둔 우회 지점을 거쳐 남동쪽 출구로 돌아간다. */
   function leave() {
     go(4, 2);
     go(4, 9);
@@ -108,6 +127,7 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     go(16, 19);
     go(17, 19);
   }
+  /** 숲·구릉의 갈림길을 거쳐 각각의 곁가지 지역으로 진입한다. */
   function branch(id: 'forest' | 'hills', side: string) {
     go(id === 'forest' ? 3 : 17, 2);
     enter(id);
@@ -141,6 +161,7 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     go(17, 19);
     enter('border');
   }
+  /** 측량도 정보와 조사 방침에 따라 선택 지역을 거쳐 은광으로 복귀한다. */
   function detour() {
     go(17, 19);
     enter('village');
@@ -164,6 +185,7 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     cross(false, true);
     enter('silver');
   }
+  /** 첫 봉인과 북부의 지정 경로를 따르며 결정 시각과 측량도에서 읽은 목적지를 남긴다. */
   function travel() {
     cross();
     if (first === 'silver') {
@@ -188,7 +210,11 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     decision = state.timeMs;
     if (first === 'silver' && policy !== 'skip') {
       investigate();
-      report = view().journal?.find(f => f.sources.some(s => s.source === '은광의 측량도'))?.destination ?? '';
+      report = view().journal?.find(
+        /** 은광에서 얻은 정보가 포함된 첫 일지 항목을 찾는다. */
+        f => f.sources.some(
+          /** 주민 제보와 은광의 측량도를 출처로 구별한다. */
+          s => s.source === '은광의 측량도'))?.destination ?? '';
       if (report === 'channel' || policy === 'all') detour();
     }
     cross(true, first !== 'ruins');

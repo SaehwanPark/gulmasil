@@ -14,6 +14,7 @@ export function renderPlayerAsciiMap(
         continue;
       }
       const enemy = obs.visibleEnemies.find(
+        /** 현재 칸의 공개된 적을 바닥 물품보다 먼저 표시한다. */
         (e) => e.pos.x === x && e.pos.y === y,
       );
       if (enemy) {
@@ -21,6 +22,7 @@ export function renderPlayerAsciiMap(
         continue;
       }
       const item = obs.visibleGroundItems.find(
+        /** 플레이어와 적이 없는 칸에서 알려진 첫 물품을 찾는다. */
         (g) => g.pos.x === x && g.pos.y === y,
       );
       if (item) {

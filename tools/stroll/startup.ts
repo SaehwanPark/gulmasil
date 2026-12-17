@@ -29,14 +29,24 @@ function sample(scene: 'practice_02' | 'hell_stroll', i: number) {
     observe: (observed - decoded) / 30, scenery: (performance.now() - observed) / 10, count };
 }
 
-const results = (['practice_02', 'hell_stroll'] as const).map(scene => {
-  const rows = Array.from({ length: 18 }, (_, i) => sample(scene, i)).slice(3);
-  const times = ['generate', 'save', 'restore', 'observe', 'scenery'] as const;
-  const medianMs = Object.fromEntries(times.map(key => {
-    const middle = rows.map(row => row[key]).sort((a, b) => a - b)[7];
-    if (middle === undefined) throw new Error('측정 표본 누락');
-    return [key, Math.round(middle * 1000) / 1000];
-  }));
-  return { scene, version: ENGINE_VERSION, medianMs, count: rows.reduce((sum, r) => sum + r.count, 0) };
-});
+const results = (['practice_02', 'hell_stroll'] as const).map(
+  /** 연습과 전편을 따로 측정하고 처음 세 번의 준비 실행을 버린다. */
+  scene => {
+    const rows = Array.from({ length: 18 },
+      /** 서로 다른 순번의 고정 시드로 시작 비용을 한 번씩 잰다. */
+      (_, i) => sample(scene, i)).slice(3);
+    const times = ['generate', 'save', 'restore', 'observe', 'scenery'] as const;
+    const medianMs = Object.fromEntries(times.map(/** 남은 15회에서 항목별 중앙값을 골라 밀리초 소수 셋째 자리까지 남긴다. */ key => {
+      const middle = rows.map(
+        /** 비교할 처리 단계 하나의 소요 시간만 추출한다. */
+        row => row[key]).sort(
+        /** 여덟 번째 값이 중앙에 오도록 수치 순으로 정렬한다. */
+        (a, b) => a - b)[7];
+      if (middle === undefined) throw new Error('측정 표본 누락');
+      return [key, Math.round(middle * 1000) / 1000];
+    }));
+    return { scene, version: ENGINE_VERSION, medianMs, count: rows.reduce(
+      /** 측정 중 실제 관찰된 적과 원경 표본의 수를 누적한다. */
+      (sum, r) => sum + r.count, 0) };
+  });
 document.body.textContent = JSON.stringify(results);

@@ -10,7 +10,10 @@ const metadata = z.object({
 });
 const manifest = z.object({ scripts: z.record(z.string(), z.string()) });
 
-// Only inline local links and npm run examples in the repository's agent guides.
+/**
+ * 저장소 지침의 인라인 로컬 링크와 제목, npm 실행 예시가 실제로 존재하는지 확인한다.
+ * @throws Error - 파일·제목·스크립트 참조가 깨진 경우.
+ */
 function checkReferences(file: string, body: string, scripts: ReadonlySet<string>): void {
   for (const [, target] of body.matchAll(/\]\(([^\s)]+)\)/g)) {
     if (!target || /^https?:\/\//.test(target)) continue;
@@ -20,8 +23,10 @@ function checkReferences(file: string, body: string, scripts: ReadonlySet<string
     if (!anchor) continue;
     // The linked sections use plain ATX headings without duplicate titles.
     const headings = readFileSync(destination, 'utf8').match(/^#+ .+$/gm) ?? [];
-    const ids = headings.map(line => line.replace(/^#+ /, '').toLowerCase()
-      .replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-'));
+    const ids = headings.map(
+      /** 단순 Markdown 제목을 링크에서 쓰는 소문자 앵커로 정규화한다. */
+      line => line.replace(/^#+ /, '').toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-'));
     if (!ids.includes(decodeURIComponent(anchor))) throw new Error(`${file}: missing heading ${target}`);
   }
   for (const [, script] of body.matchAll(/\bnpm run ([\w:.-]+)/g)) {
@@ -31,12 +36,17 @@ function checkReferences(file: string, body: string, scripts: ReadonlySet<string
 
 /** Check the installed skill index against the working tree without executing examples. */
 export function checkAgents(root: string): void {
+  /** 검사 대상 저장소의 루트를 기준으로 지침과 설정 원문을 읽는다. */
   const read = (path: string) => readFileSync(join(root, path), 'utf8');
   const scripts = new Set(Object.keys(manifest.parse(JSON.parse(read('package.json'))).scripts));
   const guide = read('AGENTS.md');
   checkReferences(join(root, 'AGENTS.md'), guide, scripts);
   const directories = readdirSync(join(root, '.agents/skills'), { withFileTypes: true })
-    .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+    .filter(
+      /** 스킬 디렉터리만 등록 여부 검사에 포함한다. */
+      entry => entry.isDirectory()).map(
+      /** 실제 폴더 이름과 선언된 스킬 이름을 대조할 목록을 만든다. */
+      entry => entry.name).sort();
   if (!directories.length) throw new Error('No repository skills found');
   for (const name of directories) {
     const path = `.agents/skills/${name}/SKILL.md`;
