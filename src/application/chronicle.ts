@@ -1,6 +1,7 @@
 import type { GameStatus } from '../engine/types.ts';
 import { z } from 'zod';
 import type { ContentPack } from '../content/schema.ts';
+import { full } from '../content/stroll.ts';
 import { heroFor } from '../content/heroes.ts';
 import type { Launch } from './launch.ts';
 import { episode, episodes, type Episode } from './episodes.ts';
@@ -15,7 +16,7 @@ export function itinerary(pack: ContentPack, mode: Mode) {
 
 const episodeId = z.enum(episodes);
 const credit = z.tuple([episodeId, z.string().min(1)]);
-const entry = z.tuple([episodeId, z.enum(['opening', 'finding', 'return', 'ending', 'area']), z.string()]);
+const entry = z.tuple([episodeId, z.enum(['opening', 'finding', 'bell', 'return', 'ending', 'area']), z.string()]);
 const schema = z.strictObject({
   lastClass: z.string().nullable(),
   victories: z.array(credit).max(48),
@@ -40,7 +41,7 @@ export function parseChronicle(raw: unknown, pack: ContentPack, mode: Mode): Chr
   for (const [id, scene, place] of data.discoveries) {
     if (!ids.includes(id)) return;
     if (scene === 'ending' && !data.victories.some(/** 결말에는 실제 완주 기록이 필요하다. */ ([won]) => won === id)) return;
-    if (scene === 'return' && id !== 'hell_stroll') return;
+    if ((scene === 'return' || scene === 'bell') && id !== 'hell_stroll') return;
     if (scene !== 'area') {
       if (place !== '') return;
       continue;
@@ -83,6 +84,10 @@ export function sceneAt(pack: ContentPack, id: Episode, view: JourneyView): Disc
     /** 현재 도착한 지역이 출구 지역인지 확인한다. */
     node => node.id === view.currentNodeId && node.isExit) : view.currentFloor === sc?.totalFloors;
   if (view.status === 'victory') return [id, 'ending', ''];
+  // 전장마다 다른 장치에 같은 회수 표시를 쓴다. 종탑에서만 종을 울린 기록을 연다.
+  if (id === 'hell_stroll' && full[view.currentFloor - 1]?.course === 'court' && view.relicCollected) {
+    return [id, 'bell', ''];
+  }
   if (last && !view.gateSealed) {
     if (id === 'hell_stroll' && view.relicCollected) return [id, 'return', ''];
     return [id, 'finding', ''];

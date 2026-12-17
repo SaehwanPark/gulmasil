@@ -8,12 +8,13 @@ interface Script {
   readonly opening: Line;
   readonly area: Readonly<Record<string, Line>>;
   readonly finding: Line;
+  readonly bell?: Line;
   readonly return?: Line;
   readonly ending: Line;
 }
 
 /** 층 번호 또는 그래프의 현재 노드에서만 읽는다. 공개 기록에 없는 방과 경로는 추론하지 않는다. */
-const scripts: Partial<Record<Episode, Script>> = {
+const scripts: Record<Episode, Script> = {
   deep_campaign: {
     opening: [
       '「공동묘지에서 죽은 이들이 걸어 나옵니다. 사례금은 적지만 굴에서 찾은 건 다 가지셔도 좋습니다.」 납골당에서 성소까지 세 수호자를 뚫고 원인을 찾아오자.',
@@ -266,11 +267,75 @@ const scripts: Partial<Record<Episode, Script>> = {
       'The war is over. As the victory bell rings above, the last lamp in the village below goes out. The core in the human fortress is still draining the light. It’s time to return the sun to our allies.',
     ],
   },
+  hell_stroll: {
+    opening: [
+      '이번엔 굴에서 나오는 쪽이다. 승전의 종이 울리자 지하의 마지막 불이 꺼졌다. 세 동맹과 인간 요새의 열 전장을 뚫고 지하 마을의 태양을 되찾자.',
+      'This time, you’re coming out of the caves. The victory bell rang and the last light below went out. Cross ten battlefields with three allies and bring the village sun home from the human fortress.',
+    ],
+    area: {
+      1: [
+        '마지막 피란민을 안전한 곳까지 데려다준 오크 전사가 돌아섰다. “나도 간다. 도개교부터 내리자.”',
+        'The orc warrior sees the last refugee to safety and turns back. “I’m coming too. Let’s lower that bridge.”',
+      ],
+      2: [
+        '고블린 궁수가 종탑을 가리킨다. “저 종소리는 지하까지 닿아. 올라가서 우리가 가고 있다고 알려 줘.”',
+        'The goblin archer points up at the bell tower. “They can hear that bell all the way down. Climb up and let them know we’re coming.”',
+      ],
+      3: [
+        '빗장 너머에서 종소리를 흉내 내는 휘파람이 들린다. 세 갈래 감옥에서 빗장 둘을 풀어 길을 열자.',
+        'From behind the bolts someone whistles the tune of the bell. Unbar two cells to open a way through the prison.',
+      ],
+      4: [
+        '잿빛 시장의 빈 좌판에 지하산 광석 값이 아직 적혀 있다. 북쪽에서 상단의 인장을 찾아 이 문으로 돌아오자.',
+        'An empty stall still lists prices for ore from below. Find the merchants’ seal in the north and bring it back to this gate.',
+      ],
+      5: [
+        '광차에 그을린 등잔이 가득하다. 서쪽 손잡이나 중앙 결정으로 운반로를 열자.',
+        'The carts are full of blackened lamps. Open the haul road with the western winch or the central crystal.',
+      ],
+      6: [
+        '화염 정령이 품에서 작은 불씨를 꺼냈다. “마을의 마지막 화덕에서 옮겨 왔어. 문을 열어 줘. 이건 내가 지킬게.”',
+        'The fire elemental cups a tiny ember. “I took this from the last hearth in the village. You open the doors. I’ll keep it alive.”',
+      ],
+      7: [
+        '성소가 가라앉으며 지하의 지붕들이 보인다. 아무 집에도 불이 없다. 수호자를 넘어 북문으로 가자.',
+        'As the sanctuary sinks, rooftops appear below. Not one window is lit. Get past the guardian to the north gate.',
+      ],
+      8: [
+        '회랑 천장에 날개 그림자가 돈다. 고블린 궁수가 뒤를 살핀다. “올 때도 쓸 길이야. 내가 기억해 둘게.”',
+        'A winged shadow circles overhead. The goblin archer looks back. “We’ll need this passage on the way home. I’ll remember the turns.”',
+      ],
+      9: [
+        '뒤집힌 요새의 남문 너머로 익숙한 아침빛이 샌다. 양쪽 장치를 켜 중앙 계단을 올리자.',
+        'Familiar morning light leaks past the south gate of the inverted fortress. Activate both mechanisms to raise the central stairs.',
+      ],
+      10: [
+        '요새의 심장이 뛸 때마다 지하의 빛이 이곳으로 빨려 든다. 마지막 수호자를 쓰러뜨리자. 등 뒤 남쪽 문이 돌아갈 길이다.',
+        'Every beat of the fortress heart draws more light from below. Defeat the last guardian. The south gate behind you is the way home.',
+      ],
+    },
+    bell: [
+      '직접 종을 울렸다. 한때 승전을 알린 소리가 오늘은 진격의 종이 됐다. 광장에서 오크의 함성이 답한다. 열린 북문으로 가자!',
+      'You ring the bell. This time it sounds the advance. An orc’s shout answers from the square. Through the open north gate!',
+    ],
+    finding: [
+      '수호자가 무너졌다. 북쪽 마력원에 첫 굴의 빈 받침대와 같은 홈이 있다. 마력원을 집어 들자.',
+      'The guardian falls. A groove in the power core to the north matches the empty plinth in the first cave. Pick up the core.',
+    ],
+    return: [
+      '마력원이 두 손 안에서 뛴다. “남쪽이야!” 궁수의 목소리다. 불길을 피해 처음 들어온 남쪽 문으로 돌아가 탈출하자.',
+      'The core beats in your hands. “South!” calls the archer. Dodge the flames and escape through the south gate where you came in.',
+    ],
+    ending: [
+      '지하에 아침이 찾아왔다. 정령의 불씨로 화덕을 피우고 오크와 궁수가 첫 빵을 나눈다. 며칠 뒤 마을 게시판에 의뢰가 붙었다. 「지하 마을까지 물건을 배달해 주실 분을 찾습니다.」 사례금은 여전히 적었다. 그래도 오랜만에 굴마실이나 다녀올까.',
+      'Morning comes to the village below. The elemental lights the oven with the ember. The orc and the archer share the first loaf. Days later a notice goes up in the village square. “Courier wanted for a delivery to the village below.” The pay is still small. Time for another stroll through the caves.',
+    ],
+  },
 };
 
 /** 장면별로 번역을 함께 보관한다. 문구가 없는 장소는 빈 제목도 표시하지 않는다. */
 export function sceneLine([id, kind, place]: Discovery, language: Language) {
   const script = scripts[id];
-  const line = kind === 'area' ? script?.area[place] : script?.[kind];
+  const line = kind === 'area' ? script.area[place] : script[kind];
   return line?.[language === 'ko' ? 0 : 1];
 }
