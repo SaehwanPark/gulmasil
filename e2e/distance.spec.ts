@@ -8,6 +8,10 @@ import { corridor } from '../tests/fixtures/pass.ts';
 
 declare const distanceProbe: typeof import('./drawDistance.ts');
 
+/**
+ * 진단용 렌더러를 메모리에서 빌드해 빈 브라우저 페이지에만 설치한다.
+ * @throws 실행 가능한 번들이 없으면 중단한다.
+ */
 async function installRenderer(page: Page) {
   // 진단 전용 진입점은 배포 번들과 파일 시스템에 남기지 않는다.
   const output = await build({ configFile: false, logLevel: 'error', build: {
@@ -15,45 +19,56 @@ async function installRenderer(page: Page) {
   } });
   const result = Array.isArray(output) ? output[0] : output;
   if (!result || !('output' in result)) throw new Error('검증 번들 없음');
-  const chunk = result.output.find(file => file.type === 'chunk');
+  const chunk = result.output.find(/** 빌드 결과에서 페이지에 삽입할 코드 청크를 찾는다. */ file => file.type === 'chunk');
   if (!chunk) throw new Error('렌더러 없음');
   await page.setViewportSize({ width: 960, height: 540 });
   await page.setContent('<body style="margin:0"></body>');
   await page.addScriptTag({ content: chunk.code });
 }
 
-test('지옥 마실에서 지형을 전부 드러내도 중정과 감옥의 그리기 버퍼를 넘지 않는다', async ({ page }) => {
-  await installRenderer(page);
-  const pack = getNodeContentPack();
-  for (const [id, seed] of [['practice_02', 'field-1'], ['practice_03', 'field-102']] as const) {
-    const state = startAdventure(createNewRun(seed, pack, undefined, id, 'orc'), pack);
-    const { map } = getCurrentFloorState(state.game);
-    if (!map.ground) throw new Error(id + ' 전장 바닥 누락');
-    const view = observeExperimentalClock(state, pack).observation;
-    // 정상 게임에서 보이지 않을 벽 내부까지 넣는 상한 진단이다. 플레이어 관찰은 손대지 않는다.
-    const result = await page.evaluate(input => distanceProbe.fullField(input),
-      { ...view, tiles: map.tiles, ground: map.ground });
-    expect(result, id).toBe(true);
-  }
-});
+test('지옥 마실에서 지형을 전부 드러내도 중정과 감옥의 그리기 버퍼를 넘지 않는다',
+  /** 중정과 감옥 전체를 공개한 화면을 그려 WebGL 오류가 없는지 확인한다. */
+  async ({ page }) => {
+    await installRenderer(page);
+    const pack = getNodeContentPack();
+    for (const [id, seed] of [['practice_02', 'field-1'], ['practice_03', 'field-102']] as const) {
+      const state = startAdventure(createNewRun(seed, pack, undefined, id, 'orc'), pack);
+      const { map } = getCurrentFloorState(state.game);
+      if (!map.ground) throw new Error(id + ' 전장 바닥 누락');
+      const view = observeExperimentalClock(state, pack).observation;
+      // 정상 게임에서 보이지 않을 벽 내부까지 넣는 상한 진단이다. 플레이어 관찰은 손대지 않는다.
+      const result = await page.evaluate(
+        /** 브라우저에서 모든 칸이 보이는 표본을 한 번 렌더링한다. */
+        input => distanceProbe.fullField(input),
+        { ...view, tiles: map.tiles, ground: map.ground });
+      expect(result, id).toBe(true);
+    }
+  });
 
-test('원경의 문 전환과 폭풍 고개 후퇴·회전을 같은 렌더러로 측정한다', async ({ page, browser }) => {
-  test.setTimeout(120_000);
-  const pack = getNodeContentPack();
-  const sample = (state: ExperimentalClockState) => {
-    const { map, explored } = getCurrentFloorState(state.game);
-    return { view: observeExperimentalClock(state, pack).observation, floor: { map, explored } };
-  };
-  const closed = sample(corridor(true)), open = sample(corridor());
-  expect(closed.floor.explored).toEqual(open.floor.explored);
-  expect(closed.view.tiles).toEqual(open.view.tiles);
-  const start = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack);
-  const storm = sample(visit(start, 'sc_storm_1'));
-  await installRenderer(page);
-  const report = await page.evaluate(({ closed, open, storm }) => distanceProbe.measure(closed, open, storm),
-    { closed, open, storm });
-  console.log('원경 프레임 ms', process.platform, browser.version(), JSON.stringify(report.timings));
-  expect(report.lamps).toEqual(Array.from({ length: 2 }, () => [true, true, true, true]));
-  expect(report.changed).toBe(true);
-  expect(report.restored).toBe(true);
-});
+test('원경의 문 전환과 폭풍 고개 후퇴·회전을 같은 렌더러로 측정한다',
+  /** 문 개폐와 고개 이동을 그려 표본 변화·복구와 조명, 프레임 간격을 측정한다. */
+  async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const pack = getNodeContentPack();
+    /** 관찰과 원경 진단용 실제 지도·기억을 분리해 전달한다. */
+    const sample = (state: ExperimentalClockState) => {
+      const { map, explored } = getCurrentFloorState(state.game);
+      return { view: observeExperimentalClock(state, pack).observation, floor: { map, explored } };
+    };
+    const closed = sample(corridor(true)), open = sample(corridor());
+    expect(closed.floor.explored).toEqual(open.floor.explored);
+    expect(closed.view.tiles).toEqual(open.view.tiles);
+    const start = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack);
+    const storm = sample(visit(start, 'sc_storm_1'));
+    await installRenderer(page);
+    const report = await page.evaluate(
+      /** 같은 페이지 문맥에서 두 복도와 폭풍 고개의 측정값을 수집한다. */
+      ({ closed, open, storm }) => distanceProbe.measure(closed, open, storm),
+      { closed, open, storm });
+    console.log('원경 프레임 ms', process.platform, browser.version(), JSON.stringify(report.timings));
+    expect(report.lamps).toEqual(Array.from({ length: 2 },
+      /** 두 바이옴 각각 네 조건에서 등불이 보여야 한다. */
+      () => [true, true, true, true]));
+    expect(report.changed).toBe(true);
+    expect(report.restored).toBe(true);
+  });
