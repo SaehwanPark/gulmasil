@@ -1,5 +1,7 @@
 # 지옥 마실 · 3D 모험 전용 캠페인 설계
 
+> [연대기 설계](../CHRONICLE.md)가 화 순서와 진입·기록에 우선한다. 세 종족 구성과 비교는 초기 출시 및 호환 재현 기준이다. 6화 신규 원정과 연습은 다섯 직업을 사용한다. 출시 여부는 [변경 이력](../../CHANGELOG.md)에서 확인한다.
+
 2026-12-13 · v2.51.0 모험 전용 공개 · [후보 검증과 한계](../audit/stroll-candidate.md) · [총괄 #278과 실행 순서](https://github.com/SaehwanPark/gulmasil/issues/278) · [모험 설계](../v2/README.md) · [전장 저작](ENCOUNTERS.md) · [검증과 공개](VALIDATION.md)
 
 전투의 지속 개선은 [경험 평가 기준](EXPERIENCE.md), [자율 테스트 절차](EXPERIMENTS.md), [구현 계획](IMPROVEMENT_PLAN.md)을 따른다. [둠 시리즈와 게임·문헌 참조](../reference/COMBAT_EXPERIENCE.md)는 설계 질문의 근거이며 공통 품질 기준을 대체하지 않는다.
