@@ -82,7 +82,7 @@ src/engine/step.ts	non-null-assertion	pickedDef	gearDefs[Math.floor(idxRoll.valu
 src/engine/step.ts	non-null-assertion	pos	cluster[k]!
 src/engine/step.ts	non-null-assertion	spec	portalSpecs[pIdx]!
 src/engine/step.ts	non-null-assertion	startNode	scenario.graph!
-src/engine/step.ts	non-null-assertion	startNode	scenario.graph.nodes.find( (n) => n.id === scenario.graph!.startNodeId, )!
+src/engine/step.ts	non-null-assertion	startNode	scenario.graph.nodes.find( /** 시나리오가 지정한 시작 지점을 먼저 생성한다. */ (n) => n.id === scenario.graph!.startNodeId, )!
 src/engine/step.ts	non-null-assertion	target	enemies[enemyIdx]!
 src/engine/step.ts	non-null-assertion	targetFloor	state.floors[existingIdx]!
 src/engine/step.ts	non-null-assertion	tmp	nextEquipped[action.slotIndex]!

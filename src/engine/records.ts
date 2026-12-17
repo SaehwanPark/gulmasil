@@ -112,6 +112,7 @@ const RunHistoryStoreSchema = z.object({
   records: z.array(RunRecordSchema),
 });
 
+/** 함정과 독 구름을 사인에 쓸 지형명으로 바꾼다. */
 function terrainLabel(
   terrain: 'fire_trap' | 'poison_cloud' | 'spike_trap',
 ): string {
@@ -120,6 +121,7 @@ function terrainLabel(
   return '가시 함정';
 }
 
+/** 지속 피해에 기록된 원인을 출처 유형에 맞게 설명한다. */
 function formatStatusSource(source: StatusSource): string {
   switch (source.kind) {
     case 'actor':
@@ -159,6 +161,7 @@ export function formatDeathCause(cause: DeathCause | undefined): string {
   }
 }
 
+/** 기록에 남길 장비 식별자와 표시 수치만 추리고 빈 슬롯은 유지한다. */
 function summarizeEquipment(item: ItemInstance | null): EquipmentSummary | null {
   if (!item) return null;
   return {
@@ -169,6 +172,7 @@ function summarizeEquipment(item: ItemInstance | null): EquipmentSummary | null 
   };
 }
 
+/** 이벤트 순서대로 성장·진행·조우·보스 처치의 이정표를 추출한다. */
 function extractMilestones(state: GameState): readonly string[] {
   const milestones: string[] = [];
   for (const ev of state.eventLog) {
@@ -221,7 +225,7 @@ export function buildRunRecord(
 ): RunRecord | null {
   if (state.status === 'playing') return null;
 
-  const finalSkills: SkillSummary[] = state.player.skills.map((id) => ({
+  const finalSkills: SkillSummary[] = state.player.skills.map(/** 습득한 기술의 정의가 사라졌을 때도 ID를 표시한다. */ (id) => ({
     id,
     name: content.skills.get(id)?.name ?? id,
   }));
@@ -230,7 +234,7 @@ export function buildRunRecord(
   const totalSealNodes =
     content.scenarios
       .get(state.scenarioId)
-      ?.graph?.nodes.filter((n) => Boolean(n.grantsSealId)).length ?? 0;
+      ?.graph?.nodes.filter(/** 봉인을 주는 지점만 진행도 산정에 넣는다. */ (n) => Boolean(n.grantsSealId)).length ?? 0;
   const conquestTier =
     state.status !== 'victory'
       ? undefined
@@ -272,6 +276,7 @@ export function buildRunRecord(
   };
 }
 
+/** 관찰한 보스의 잃은 체력 비율을 0에서 1로 제한하고 비교 불가 시 0으로 본다. */
 function bossProgressScore(record: RunRecord): number {
   if (!record.observedBoss || record.observedBoss.maxHp <= 0) {
     return 0;
@@ -327,11 +332,12 @@ export function getTopTenForGroup(
   options?: RankingOptions,
 ): readonly RunRecord[] {
   return records
-    .filter((r) => r.rankingGroup === rankingGroup && r.outcome !== 'abandoned')
-    .sort((a, b) => compareRunRecords(a, b, options))
+    .filter(/** 같은 순위 그룹에서 포기한 탐험을 제외한다. */ (r) => r.rankingGroup === rankingGroup && r.outcome !== 'abandoned')
+    .sort(/** 선택한 기준에 따라 상위 기록부터 정렬한다. */ (a, b) => compareRunRecords(a, b, options))
     .slice(0, 10);
 }
 
+/** 처음 저장할 때 현재 스키마로 빈 탐험 이력을 연다. */
 export function createEmptyHistoryStore(): RunHistoryStore {
   return {
     schemaVersion: HISTORY_SCHEMA_VERSION,
@@ -348,7 +354,7 @@ export function upsertRunRecord(
   record: RunRecord,
   maxRecords = MAX_HISTORY_RECORDS,
 ): RunHistoryStore {
-  if (store.records.some((r) => r.runId === record.runId)) {
+  if (store.records.some(/** 이미 저장한 실행인지 고유 ID로 확인한다. */ (r) => r.runId === record.runId)) {
     return store;
   }
 
@@ -361,14 +367,14 @@ export function upsertRunRecord(
   }
 
   const keepIds = new Set<string>();
-  const groups = new Set(combined.map((r) => r.rankingGroup));
+  const groups = new Set(combined.map(/** 그룹마다 상위 기록을 보존할 수 있게 그룹 키를 추린다. */ (r) => r.rankingGroup));
   for (const group of groups) {
     for (const top of getTopTenForGroup(combined, group)) {
       keepIds.add(top.runId);
     }
   }
 
-  const sortedRecent = [...combined].sort((a, b) => {
+  const sortedRecent = [...combined].sort(/** 최신 종료 시각부터 보존하고 동점은 실행 ID 역순으로 확정한다. */ (a, b) => {
     const t = b.endedAt.localeCompare(a.endedAt);
     return t !== 0 ? t : b.runId.localeCompare(a.runId);
   });
@@ -380,10 +386,11 @@ export function upsertRunRecord(
 
   return {
     schemaVersion: HISTORY_SCHEMA_VERSION,
-    records: combined.filter((r) => keepIds.has(r.runId)),
+    records: combined.filter(/** 보존 대상에 든 실행만 원래 순서로 남긴다. */ (r) => keepIds.has(r.runId)),
   };
 }
 
+/** 저장소에 쓸 이력 전체를 버전과 함께 JSON으로 인코딩한다. */
 export function serializeRunHistory(store: RunHistoryStore): string {
   return JSON.stringify(store);
 }
@@ -392,6 +399,7 @@ export type LoadHistoryResult =
   | { readonly ok: true; readonly store: RunHistoryStore }
   | { readonly ok: false; readonly message: string };
 
+/** 구문·구조·버전 오류를 구분해 실패 메시지를 반환하고 유효한 이력만 복원한다. */
 export function deserializeRunHistory(raw: string): LoadHistoryResult {
   let parsedJson: unknown;
   try {

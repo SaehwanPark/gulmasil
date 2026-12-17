@@ -43,6 +43,7 @@ interface Room {
   readonly center: Coord;
 }
 
+/** 방 경계 사이에 최소 padding칸을 둘 수 없으면 충돌로 본다. */
 function roomsOverlap(a: Room, b: Room, padding: number): boolean {
   return (
     a.x - padding < b.x + b.w &&
@@ -52,6 +53,7 @@ function roomsOverlap(a: Room, b: Room, padding: number): boolean {
   );
 }
 
+/** 새 층의 타일 배열에 직사각형 방의 바닥을 직접 판다. */
 function carveRoom(tiles: TileKind[][], room: Room): void {
   for (let y = room.y; y < room.y + room.h; y += 1) {
     const row = tiles[y];
@@ -62,6 +64,7 @@ function carveRoom(tiles: TileKind[][], room: Room): void {
   }
 }
 
+/** 양 끝 열을 포함해 같은 행에 가로 통로를 판다. */
 function carveHorizontal(
   tiles: TileKind[][],
   x1: number,
@@ -77,6 +80,7 @@ function carveHorizontal(
   }
 }
 
+/** 양 끝 행을 포함해 같은 열에 세로 통로를 판다. */
 function carveVertical(
   tiles: TileKind[][],
   y1: number,
@@ -93,6 +97,7 @@ function carveVertical(
   }
 }
 
+/** 벽을 제외한 이웃을 너비 우선으로 방문해 시작점에서의 최소 이동 횟수를 기록한다. */
 function computeReachableDistances(
   tiles: readonly (readonly TileKind[])[],
   start: Coord,
@@ -157,6 +162,7 @@ export interface FloorGenProfile {
 }
 
 export class MapGenerationError extends Error {
+  /** 생성을 재현할 시드와 깊이, 마지막 검증 실패 원인을 오류에 남긴다. */
   constructor(seed: string, depth: number, reason: string) {
     super(`맵 생성 실패 (seed=${seed}, depth=${depth}): ${reason}`);
     this.name = 'MapGenerationError';
@@ -170,7 +176,8 @@ const HAZARD_TILES: readonly TileKind[] = [
 ];
 
 /**
- * 시드 기반 RNG와 검증된 ContentPack을 사용하여 지정된 깊이(depth)의 던전 층을 생성합니다.
+ * 검증된 콘텐츠에서 한 층을 생성한다. 검증에 실패한 후보가 소비한 난수를 되돌리지 않는다.
+ * @throws MapGenerationError 여덟 번의 시도에서 모두 도달성 또는 배치 검증에 실패한 경우.
  */
 export function generateFloor(
   initialRng: RngState,
@@ -218,6 +225,7 @@ export function generateFloor(
   throw new MapGenerationError(initialRng.seed, depth, lastReason);
 }
 
+/** 시작점에서 목표와 필수 배치에 도달할 수 있는지 검사해 첫 실패 사유 또는 null을 돌려준다. */
 function validateGeneratedFloor(
   floor: GeneratedFloor,
   placeRelic: boolean,
@@ -261,8 +269,8 @@ function validateGeneratedFloor(
     const forgeKey = `${forge.pos.x},${forge.pos.y}`;
     if (!reachable.has(forgeKey)) return '대장간 위치에 도달할 수 없습니다.';
     if (
-      floor.enemies.some((enemy) => sameCoord(enemy.pos, forge.pos)) ||
-      floor.encounters.some((encounter) => sameCoord(encounter.pos, forge.pos)) ||
+      floor.enemies.some(/** 대장간에 적이 겹치면 층을 다시 생성한다. */ (enemy) => sameCoord(enemy.pos, forge.pos)) ||
+      floor.encounters.some(/** 대장간과 조우를 같은 칸에서 발동시키지 않는다. */ (encounter) => sameCoord(encounter.pos, forge.pos)) ||
       (floor.shop && sameCoord(floor.shop.pos, forge.pos)) ||
       floor.map.tiles[forge.pos.y]?.[forge.pos.x] !== 'floor'
     ) {
@@ -275,6 +283,7 @@ function validateGeneratedFloor(
   return null;
 }
 
+/** 한 후보 층을 만들고 재시도에 이어 쓸 난수 상태를 함께 돌려준다. 도달성은 호출자가 검증한다. */
 function generateFloorAttempt(
   initialRng: RngState,
   content: ContentPack,
@@ -288,8 +297,8 @@ function generateFloorAttempt(
   profile?: FloorGenProfile,
 ): GeneratedFloor {
   let rng = initialRng;
-  const tiles: TileKind[][] = Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => 'wall' as TileKind),
+  const tiles: TileKind[][] = Array.from({ length: height }, /** 다른 행의 굴착 영향을 받지 않도록 행마다 새 배열을 만든다. */ () =>
+    Array.from({ length: width }, /** 굴착 전에는 모든 칸이 벽이다. */ () => 'wall' as TileKind),
   );
 
   const rooms: Room[] = [];
@@ -324,7 +333,7 @@ function generateFloorAttempt(
       },
     };
 
-    if (rooms.some((r) => roomsOverlap(r, candidate, 1))) {
+    if (rooms.some(/** 기존 방과 한 칸 간격이 안 나오는 후보를 버린다. */ (r) => roomsOverlap(r, candidate, 1))) {
       continue;
     }
 
@@ -407,7 +416,7 @@ function generateFloorAttempt(
 
   // 적 스폰 (ContentPack의 enemies 풀에서 깊이에 맞는 적 무리 배치)
   const poolSet = profile?.enemyPool ? new Set(profile.enemyPool) : null;
-  const eligibleEnemies = [...content.enemies.values()].filter((e) =>
+  const eligibleEnemies = [...content.enemies.values()].filter(/** 지정 목록이 있으면 깊이 제한 대신 목록으로 출현 자격을 정한다. */ (e) =>
     poolSet ? poolSet.has(e.id) : e.minDepth <= depth,
   );
   const enemies: Actor[] = [];
@@ -437,7 +446,7 @@ function generateFloorAttempt(
           tiles[y]?.[x] === 'floor' &&
           !sameCoord(pos, startPos) &&
           !sameCoord(pos, targetPos) &&
-          !enemies.some((e) => sameCoord(e.pos, pos))
+          !enemies.some(/** 앞서 배치한 적의 칸을 무리의 후보에서 제외한다. */ (e) => sameCoord(e.pos, pos))
         ) {
           roomTiles.push(pos);
         }
@@ -465,10 +474,10 @@ function generateFloorAttempt(
       const tilePick = pick(rng, roomTiles);
       rng = tilePick.next;
       const spawnPos = tilePick.value;
-      const removeIdx = roomTiles.findIndex((t) => sameCoord(t, spawnPos));
+      const removeIdx = roomTiles.findIndex(/** 뽑힌 칸을 다음 개체가 다시 쓰지 못하도록 제거할 위치를 찾는다. */ (t) => sameCoord(t, spawnPos));
       if (removeIdx !== -1) roomTiles.splice(removeIdx, 1);
 
-      const nonRangedPool = eligibleEnemies.filter((e) => e.rangedRange === 0);
+      const nonRangedPool = eligibleEnemies.filter(/** 무리의 원거리 적이 둘이면 우선할 근접 후보를 모은다. */ (e) => e.rangedRange === 0);
       const pickPool =
         rangedInPack >= 2 && nonRangedPool.length > 0
           ? nonRangedPool
@@ -557,7 +566,7 @@ function generateFloorAttempt(
     if (
       sameCoord(pos, startPos) ||
       sameCoord(pos, targetPos) ||
-      enemies.some((e) => sameCoord(e.pos, pos))
+      enemies.some(/** 기존 적과 겹치는 함정은 추첨을 건너뛴다. */ (e) => sameCoord(e.pos, pos))
     ) {
       continue;
     }
@@ -572,6 +581,7 @@ function generateFloorAttempt(
   // 아이템 스폰
   const equipmentStage = profile?.equipmentStage ?? depth;
   const eligibleItems = [...content.items.values()].filter(
+    /** 이번 장비 단계에서 해금된 비고유 아이템만 바닥에 놓는다. */
     (item) => !item.isUnique && item.minDepth <= equipmentStage,
   );
   const groundItems: GroundItem[] = [];
@@ -588,7 +598,7 @@ function generateFloorAttempt(
     if (
       sameCoord(pos, startPos) ||
       sameCoord(pos, targetPos) ||
-      enemies.some((e) => sameCoord(e.pos, pos))
+      enemies.some(/** 방 모서리에 적이 있으면 해당 아이템 배치를 건너뛴다. */ (e) => sameCoord(e.pos, pos))
     ) {
       continue;
     }
@@ -643,10 +653,11 @@ function generateFloorAttempt(
         { x: bossRoom.x + bossRoom.w - 2, y: bossRoom.y + bossRoom.h - 2 },
       ];
       const bossPos = candidates.find(
+        /** 보스 방의 지정 순서로 입구와 적을 피한 첫 바닥을 고른다. */
         (c) =>
           tiles[c.y]?.[c.x] === 'floor' &&
           !sameCoord(c, startPos) &&
-          !enemies.some((e) => sameCoord(e.pos, c)),
+          !enemies.some(/** 일반 적이 차지한 보스 후보 칸을 거른다. */ (e) => sameCoord(e.pos, c)),
       );
       if (bossPos) {
         bossActorId = `f${depth}-boss-${bossDef.id}`;
@@ -689,8 +700,8 @@ function generateFloorAttempt(
   // 선택적 조우 배치 (고정 targetFloor 호환 + 구간/가중치/최대 횟수/역할 기반 가변 배치)
   const encounters: FloorEncounter[] = [];
   const eligibleEncDefs = encounterIds
-    .map((id) => content.encounters.get(id))
-    .filter((e): e is NonNullable<typeof e> => {
+    .map(/** 시나리오 지정 순서로 조우 정의를 조회한다. */ (id) => content.encounters.get(id))
+    .filter(/** 층·지역·누적 출현 한도에 맞는 유효한 조우만 남긴다. */ (e): e is NonNullable<typeof e> => {
       if (!e) return false;
       const matchesFloor =
         e.targetFloor !== undefined
@@ -713,12 +724,12 @@ function generateFloorAttempt(
 
   let selectedEncDefs = eligibleEncDefs;
   if (profile?.encounterBudget !== undefined) {
-    const fixedDefs = eligibleEncDefs.filter((e) => e.targetFloor === depth);
-    const poolDefs = eligibleEncDefs.filter((e) => e.targetFloor !== depth);
+    const fixedDefs = eligibleEncDefs.filter(/** 현재 층에 고정된 조우부터 예산을 배정한다. */ (e) => e.targetFloor === depth);
+    const poolDefs = eligibleEncDefs.filter(/** 고정 조우를 제외한 후보만 가중 추첨에 넣는다. */ (e) => e.targetFloor !== depth);
     const chosen: typeof eligibleEncDefs = [...fixedDefs.slice(0, profile.encounterBudget)];
     const remainingPool = [...poolDefs];
     while (chosen.length < profile.encounterBudget && remainingPool.length > 0) {
-      const totalWeight = remainingPool.reduce((sum, d) => sum + d.weight, 0);
+      const totalWeight = remainingPool.reduce(/** 매 추첨 직전 남은 조우의 가중치를 다시 합산한다. */ (sum, d) => sum + d.weight, 0);
       const roll = nextInt(rng, 0, Math.max(0, Math.round(totalWeight * 1000) - 1));
       rng = roll.next;
       let acc = 0;
@@ -735,12 +746,13 @@ function generateFloorAttempt(
     selectedEncDefs = chosen;
   }
 
+  /** 시작점과 목표, 유물, 다른 조우 및 서비스 방 내부를 피해 바닥을 고른다. */
   const isFreeEncounterTile = (c: Coord): boolean => {
     const row = tiles[c.y];
     if (!row || row[c.x] !== 'floor') return false;
     if (sameCoord(c, startPos) || sameCoord(c, targetPos)) return false;
     if (relicPos && sameCoord(c, relicPos)) return false;
-    if (encounters.some((e) => sameCoord(e.pos, c))) return false;
+    if (encounters.some(/** 같은 칸에 조우가 중복되지 않게 한다. */ (e) => sameCoord(e.pos, c))) return false;
     if (
       serviceRoom &&
       c.x > serviceRoom.x &&
@@ -755,10 +767,11 @@ function generateFloorAttempt(
 
   for (let idx = 0; idx < selectedEncDefs.length; idx += 1) {
     const def = selectedEncDefs[idx]!;
-    const nonStartRooms = rooms.filter((r) => r !== startRoom);
+    const nonStartRooms = rooms.filter(/** 시작 방 밖에서 조우를 배치할 후보를 모은다. */ (r) => r !== startRoom);
     const candidateRooms =
       def.roomRole === 'open'
         ? [...(nonStartRooms.length > 0 ? nonStartRooms : rooms)].sort(
+            /** 개방형 조우는 면적이 큰 방부터 시도한다. */
             (a, b) => b.w * b.h - a.w * a.h,
           )
         : def.roomRole === 'alcove' || def.roomRole === 'side'
@@ -809,12 +822,13 @@ function generateFloorAttempt(
       shopRoom.center,
     ];
     const shopPos = candidates.find(
+      /** 정해진 상점 후보 중 진행 지점과 조우를 침범하지 않는 첫 바닥을 고른다. */
       (c) =>
         tiles[c.y]?.[c.x] === 'floor' &&
         !sameCoord(c, startPos) &&
         !sameCoord(c, targetPos) &&
         !(relicPos && sameCoord(c, relicPos)) &&
-        !encounters.some((e) => sameCoord(e.pos, c)),
+        !encounters.some(/** 조우 위에서 거래가 열리지 않게 한다. */ (e) => sameCoord(e.pos, c)),
     );
     if (shopPos) {
       const stock: ShopStockEntry[] = [];
@@ -831,18 +845,21 @@ function generateFloorAttempt(
         stock.push({ item, price: getItemBuyPrice(item), sold: false });
       }
       const nonUniqueGear = [...content.items.values()].filter(
+        /** 장비 단계에 맞는 일반 무기와 방어구만 상점 재고로 허용한다. */
         (i) =>
           (i.kind === 'weapon' || i.kind === 'armor') &&
           !i.isUnique &&
           i.minDepth <= equipmentStage,
       );
       const meleePool = nonUniqueGear.filter(
+        /** 근접 무기군에는 단검과 분류 없는 무기도 포함한다. */
         (i) => i.kind === 'weapon' && (i.weaponType === 'melee' || i.weaponType === 'dagger' || !i.weaponType),
       );
-      const bowPool = nonUniqueGear.filter((i) => i.kind === 'weapon' && i.weaponType === 'bow');
-      const staffPool = nonUniqueGear.filter((i) => i.kind === 'weapon' && i.weaponType === 'staff');
-      const armorPool = nonUniqueGear.filter((i) => i.kind === 'armor');
+      const bowPool = nonUniqueGear.filter(/** 활 재고를 다른 무기와 독립적으로 추첨한다. */ (i) => i.kind === 'weapon' && i.weaponType === 'bow');
+      const staffPool = nonUniqueGear.filter(/** 지팡이 재고에 사용할 무기만 모은다. */ (i) => i.kind === 'weapon' && i.weaponType === 'staff');
+      const armorPool = nonUniqueGear.filter(/** 방어구를 별도 상품군으로 분리한다. */ (i) => i.kind === 'armor');
       const shopPools = [meleePool, bowPool, staffPool, armorPool].filter(
+        /** 비어 있는 상품군은 난수를 쓰지 않고 건너뛴다. */
         (pool) => pool.length > 0,
       );
       let gearIdx = 0;
@@ -882,14 +899,15 @@ function generateFloorAttempt(
       { x: serviceRoom.x + 1, y: serviceRoom.y + serviceRoom.h - 2 },
       serviceRoom.center,
     ].filter(
+      /** 진행에 필요한 칸과 상점 등을 제외해 대장간의 독립 추첨 후보를 정한다. */
       (c) =>
         tiles[c.y]?.[c.x] === 'floor' &&
         !sameCoord(c, startPos) &&
         !sameCoord(c, targetPos) &&
         !(relicPos && sameCoord(c, relicPos)) &&
         (!shop || !sameCoord(c, shop.pos)) &&
-        !enemies.some((enemy) => sameCoord(enemy.pos, c)) &&
-        !encounters.some((encounter) => sameCoord(encounter.pos, c)),
+        !enemies.some(/** 적이 선 칸에는 대장간을 놓지 않는다. */ (enemy) => sameCoord(enemy.pos, c)) &&
+        !encounters.some(/** 미리 배치한 조우와 대장간의 상호작용을 분리한다. */ (encounter) => sameCoord(encounter.pos, c)),
     );
     if (candidates.length > 0) {
       const pos = pick(

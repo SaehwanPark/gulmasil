@@ -37,6 +37,7 @@ const SOURCE_REPEAT_STRENGTH: Record<MajorRewardSource, number> = {
   boss: 1.2,
 };
 
+/** 새 런의 획득·제시·거절 이력을 서로 독립된 빈 목록으로 시작한다. */
 export function createEmptyMajorRewardHistory(): MajorRewardHistory {
   return { acquired: [], presentedSignatures: [], declinedSignatures: [] };
 }
@@ -77,8 +78,9 @@ export function itemPerformanceSignature(item: ItemInstance): string {
   ]);
 }
 
+/** 같은 값을 최신 위치로 옮기고 보존 한도 밖의 오래된 항목을 버린다. */
 function appendDistinctRecent<T>(items: readonly T[], item: T): readonly T[] {
-  return [...items.filter((existing) => existing !== item), item].slice(
+  return [...items.filter(/** 다시 들어온 이력은 예전 위치에서 먼저 제거한다. */ (existing) => existing !== item), item].slice(
     -MAX_MAJOR_REWARD_HISTORY_ENTRIES,
   );
 }
@@ -93,6 +95,7 @@ export function recordMajorRewardClaim(
   const signature = itemPerformanceSignature(chosen);
   const isUnique = chosen.rarity === 'unique';
   const acquired = presentedHistory.acquired.filter(
+    /** 선택한 장비와 같은 성능의 이전 획득 기록을 최신 기록으로 대체한다. */
     (entry) => entry.signature !== signature,
   );
   acquired.push({ defId: chosen.defId, signature, isUnique });
@@ -136,7 +139,7 @@ export function recordEquipmentAcquisition(
   item: ItemInstance,
 ): MajorRewardHistory {
   const signature = itemPerformanceSignature(item);
-  const acquired = history.acquired.filter((entry) => entry.signature !== signature);
+  const acquired = history.acquired.filter(/** 제작 등으로 다시 얻은 장비의 성능 서명을 한 번만 남긴다. */ (entry) => entry.signature !== signature);
   acquired.push({
     defId: item.defId,
     signature,
@@ -222,6 +225,7 @@ export function createBaseItemInstance(
   };
 }
 
+/** 접사 가중치의 누적 구간에서 하나를 뽑는다. 후보나 양의 가중치가 없으면 난수 상태를 보존한다. */
 function pickWeightedAffix(
   initialRng: RngState,
   candidates: readonly AffixDefinition[],
@@ -229,7 +233,7 @@ function pickWeightedAffix(
   if (candidates.length === 0) {
     return { affix: null, nextRng: initialRng };
   }
-  const totalWeight = candidates.reduce((acc, a) => acc + a.weight, 0);
+  const totalWeight = candidates.reduce(/** 추첨할 정수 구간의 상한을 구한다. */ (acc, a) => acc + a.weight, 0);
   if (totalWeight <= 0) {
     return { affix: null, nextRng: initialRng };
   }
@@ -244,6 +248,7 @@ function pickWeightedAffix(
   return { affix: candidates[candidates.length - 1]!, nextRng: roll.next };
 }
 
+/** 범위가 지정된 경우에만 난수 한 개를 쓰며 고정값과 기본 0은 상태를 유지한다. */
 function rollRangeOrFlat(
   initialRng: RngState,
   flat: number | undefined,
@@ -262,6 +267,7 @@ interface WeaponPowerContributions {
   readonly spell: number;
 }
 
+/** 기존 공격 보너스를 해당 무기의 주 공격 유형에만 적용해 세 종류의 위력으로 나눈다. */
 function weaponPowerContributions(
   item:
     | Pick<
@@ -291,6 +297,7 @@ function weaponPowerContributions(
   };
 }
 
+/** 활은 원거리, 지팡이는 주문, 그 외에는 근접 위력으로 대표값을 고른다. */
 function primaryWeaponPower(item: ItemInstance | null): number {
   const powers = weaponPowerContributions(item);
   if (item?.weaponType === 'bow') return powers.ranged;
@@ -298,6 +305,7 @@ function primaryWeaponPower(item: ItemInstance | null): number {
   return powers.melee;
 }
 
+/** 장비의 실제 수치와 발동 효과를 설명에 반영하고 상태 ID를 이름으로 해석한다. */
 function formatItemDescription(
   item: Omit<ItemInstance, 'description'>,
   content: ContentPack,
@@ -372,13 +380,14 @@ export function rollEquipmentInstance(
   }
 
   const compatible = [...content.affixes.values()].filter(
+    /** 진행 깊이와 장비 종류·무기 유형에 허용된 접사만 남긴다. */
     (a) =>
       a.minDepth <= depth &&
       a.appliesTo.includes(kind) &&
       (!a.weaponTypes || (def.weaponType && a.weaponTypes.includes(def.weaponType))),
   );
-  const prefixes = compatible.filter((a) => a.slot === 'prefix');
-  const suffixes = compatible.filter((a) => a.slot === 'suffix');
+  const prefixes = compatible.filter(/** 앞쪽 접사 추첨에 쓸 후보를 모은다. */ (a) => a.slot === 'prefix');
+  const suffixes = compatible.filter(/** 뒤쪽 접사는 별도 풀로 뽑는다. */ (a) => a.slot === 'suffix');
 
   const chosen: AffixDefinition[] = [];
   if (rarity === 'magic') {
@@ -399,6 +408,7 @@ export function rollEquipmentInstance(
     if (pickedPrefix.affix) chosen.push(pickedPrefix.affix);
 
     const eligibleSuffixes = suffixes.filter(
+      /** 먼저 고른 앞쪽 접사와 같은 배타 그룹은 조합하지 않는다. */
       (s) =>
         !pickedPrefix.affix?.exclusiveGroup ||
         s.exclusiveGroup !== pickedPrefix.affix.exclusiveGroup,
@@ -483,8 +493,8 @@ export function rollEquipmentInstance(
     else meleePowerBonus += affixLegacyPowerBonus;
   }
 
-  const prefixName = chosen.find((a) => a.slot === 'prefix')?.name;
-  const suffixName = chosen.find((a) => a.slot === 'suffix')?.name;
+  const prefixName = chosen.find(/** 이름 앞에 붙일 접사를 추첨 결과에서 찾는다. */ (a) => a.slot === 'prefix')?.name;
+  const suffixName = chosen.find(/** 이름 뒤에 표시할 접사를 선택한다. */ (a) => a.slot === 'suffix')?.name;
   let displayName = def.name;
   if (prefixName) displayName = `${prefixName} ${displayName}`;
   if (suffixName) displayName = `${displayName} (${suffixName})`;
@@ -499,7 +509,7 @@ export function rollEquipmentInstance(
     armorWeight: def.armorWeight,
     range: def.range,
     rarity,
-    affixIds: chosen.map((a) => a.id),
+    affixIds: chosen.map(/** 구성된 장비가 참조할 접사 ID를 추첨 순서대로 보존한다. */ (a) => a.id),
     attackBonus: attackBonus > 0 ? attackBonus : undefined,
     meleePowerBonus: meleePowerBonus > 0 ? meleePowerBonus : undefined,
     rangedPowerBonus: rangedPowerBonus > 0 ? rangedPowerBonus : undefined,
@@ -529,11 +539,13 @@ export function rollEquipmentInstance(
   };
 }
 
+/** 근접 위력에 힘 보너스 두 점당 한 점을 더한 비교값을 구한다. */
 function itemMeleeContrib(item: ItemInstance | null): number {
   if (!item) return 0;
   return weaponPowerContributions(item).melee + Math.floor((item.strBonus ?? 0) / 2);
 }
 
+/** 민첩 기여분과 중갑 감점을 반영한 원거리 장비 비교값을 구한다. */
 function itemRangedContrib(item: ItemInstance | null): number {
   if (!item) return 0;
   const heavyPenalty = item.armorWeight === 'heavy' ? 2 : 0;
@@ -544,6 +556,7 @@ function itemRangedContrib(item: ItemInstance | null): number {
   );
 }
 
+/** 지능 기여분과 중갑 감점을 반영한 주문 장비 비교값을 구한다. */
 function itemSpellContrib(item: ItemInstance | null): number {
   if (!item) return 0;
   const heavyPenalty = item.armorWeight === 'heavy' ? 2 : 0;
@@ -697,6 +710,7 @@ export function isClassPreferredItem(def: Pick<ContentItemDefinition, 'kind' | '
   return false;
 }
 
+/** 기술·사격·특수 효과가 동등할 때에만 교체 후 수치가 엄격하게 열세인지 비교한다. */
 function isStrictlyInferiorEquipment(
   candidate: EquipmentItemInstance,
   alternative: EquipmentItemInstance,
@@ -746,11 +760,12 @@ function isStrictlyInferiorEquipment(
     alternativeAfter.maxStamina,
   ];
   return (
-    candidateValues.every((value, idx) => value <= alternativeValues[idx]!) &&
-    candidateValues.some((value, idx) => value < alternativeValues[idx]!)
+    candidateValues.every(/** 한 항목이라도 후보가 앞서면 열세로 분류하지 않는다. */ (value, idx) => value <= alternativeValues[idx]!) &&
+    candidateValues.some(/** 수치까지 전부 같으면 엄격한 열세에서 제외한다. */ (value, idx) => value < alternativeValues[idx]!)
   );
 }
 
+/** 소지·획득·거절 이력과 장착 효과를 반영해 공급처별 추첨 가중치를 구한다. 난수는 소비하지 않는다. */
 export function getMajorRewardCandidateWeight(params: {
   readonly candidate: ItemInstance;
   readonly player: Actor;
@@ -772,29 +787,33 @@ export function getMajorRewardCandidateWeight(params: {
     player.equippedWeapon,
     player.equippedArmor,
     ...player.inventory,
-  ].filter((item): item is ItemInstance => item !== null);
+  ].filter(/** 비어 있는 장비 슬롯은 소지품 비교에서 제외한다. */ (item): item is ItemInstance => item !== null);
   const candidateIsUnique =
     candidate.rarity === 'unique' ||
     content.items.get(candidate.defId)?.isUnique === true;
   const sameUniqueWasAcquired =
     candidateIsUnique &&
     rewardHistory.acquired.some(
+      /** 지금은 버렸더라도 과거에 얻은 같은 고유 장비를 찾는다. */
       (entry) => entry.isUnique && entry.defId === candidate.defId,
     );
   const sameUniqueIsOwned =
     candidateIsUnique &&
     owned.some(
+      /** 장착 중이거나 가방에 있는 동일한 고유 장비를 찾는다. */
       (item) =>
         item.defId === candidate.defId &&
         (item.rarity === 'unique' || content.items.get(item.defId)?.isUnique === true),
     );
 
   const sameSignatureIsOwned = owned.some(
+    /** 이름과 인스턴스 ID가 달라도 같은 성능이면 반복 후보로 센다. */
     (item) => itemPerformanceSignature(item) === signature,
   );
   const isStrictlyInferiorToOwned =
     isEquipmentItemInstance(candidate) &&
     owned.some(
+      /** 이미 소지한 장비에 비해 확실히 손해인 선택지를 찾는다. */
       (item) =>
         isEquipmentItemInstance(item) &&
         isStrictlyInferiorEquipment(candidate, item, player, content),
@@ -829,12 +848,14 @@ export function getMajorRewardCandidateWeight(params: {
   return Math.pow(baseWeight, SOURCE_REPEAT_STRENGTH[source]);
 }
 
+/** 이미 뽑은 장비와 다른 역할의 보상을 우선할 때 쓸 분류 키를 구한다. */
 function rewardRole(item: ItemInstance): string {
   if (item.kind === 'weapon') return `weapon:${item.weaponType ?? 'unknown'}`;
   if (item.kind === 'armor') return `armor:${item.armorWeight ?? 'unknown'}`;
   return 'consumable';
 }
 
+/** 후보가 있으면 난수 한 개로 가중 추첨하고 다음 상태를 돌려준다. 빈 풀에서는 선택하지 않는다. */
 function pickWeightedCandidate<T>(
   rng: RngState,
   candidates: readonly T[],
@@ -842,7 +863,7 @@ function pickWeightedCandidate<T>(
 ): { readonly candidate: T; readonly nextRng: RngState } | undefined {
   if (candidates.length === 0) return undefined;
   const weights = candidates.map(weightOf);
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const totalWeight = weights.reduce(/** 실수 난수를 누적 가중치 구간에 맞춰 늘릴 총합이다. */ (sum, weight) => sum + weight, 0);
   const roll = nextFloat(rng);
   let cursor = roll.value * totalWeight;
   for (let idx = 0; idx < candidates.length; idx += 1) {
@@ -903,7 +924,7 @@ export function selectMajorRewardCandidates(params: {
     readonly rarity: ItemRarity;
   }> = params.majorRewardOptions
     ? params.majorRewardOptions
-        .flatMap((option) => {
+        .flatMap(/** 명시된 공급 단계와 일반 장비의 최소 깊이를 만족하는 정의만 후보로 바꾼다. */ (option) => {
           const def = params.content.items.get(option.itemId);
           if (
             option.minStage > params.progressionStage ||
@@ -915,14 +936,15 @@ export function selectMajorRewardCandidates(params: {
           return [{ def, rarity: option.rarity }];
         })
     : (params.poolIds ?? [])
-        .flatMap((id) => {
+        .flatMap(/** 이전 형식의 풀은 존재하는 정의만 고유·일반으로 구분해 읽는다. */ (id) => {
           const def = params.content.items.get(id);
           if (!def) return [];
           return [{ def, rarity: def.isUnique ? 'unique' as const : 'common' as const }];
         });
   const uniqueCandidates = candidates.filter(
+    /** 같은 정의는 가장 먼저 지정된 후보만 유지한다. */
     (candidate, idx) =>
-      candidates.findIndex((other) => other.def.id === candidate.def.id) === idx,
+      candidates.findIndex(/** 같은 원본 ID의 최초 위치를 찾아 제시 순서를 지킨다. */ (other) => other.def.id === candidate.def.id) === idx,
   );
   if (uniqueCandidates.length === 0) {
     return { choices: [], nextRng };
@@ -941,6 +963,7 @@ export function selectMajorRewardCandidates(params: {
     nextRng = reward.nextRng;
     if (
       preparedCandidates.some(
+        /** 접사를 확정한 뒤 성능까지 같은 보상은 다시 제시하지 않는다. */
         (item) => itemPerformanceSignature(item) === itemPerformanceSignature(reward.item),
       )
     ) {
@@ -950,7 +973,7 @@ export function selectMajorRewardCandidates(params: {
   }
 
   const weights = new Map(
-    preparedCandidates.map((item) => [
+    preparedCandidates.map(/** 추첨 전의 소지품과 이력으로 모든 후보의 가중치를 한 번만 평가한다. */ (item) => [
       item,
       getMajorRewardCandidateWeight({
         candidate: item,
@@ -964,13 +987,14 @@ export function selectMajorRewardCandidates(params: {
   );
   const remaining = [...preparedCandidates];
   const selected: ItemInstance[] = [];
-  const preferred = remaining.filter((item) => {
+  const preferred = remaining.filter(/** 첫 선택에서 우선할 직업 선호 장비를 모은다. */ (item) => {
     const def = params.content.items.get(item.defId);
     return Boolean(def && isClassPreferredItem(def, params.classId));
   });
   const firstPick = pickWeightedCandidate(
     nextRng,
     preferred.length > 0 ? preferred : remaining,
+    /** 첫 후보도 반복 감점을 적용하고 가중치가 없을 때만 기본값을 쓴다. */
     (item) => weights.get(item) ?? 1,
   );
   if (firstPick && params.count > 0) {
@@ -981,10 +1005,11 @@ export function selectMajorRewardCandidates(params: {
 
   while (selected.length < params.count && remaining.length > 0) {
     const roles = new Set(selected.map(rewardRole));
-    const diverse = remaining.filter((item) => !roles.has(rewardRole(item)));
+    const diverse = remaining.filter(/** 이미 고른 장비와 역할이 겹치지 않는 후보를 먼저 시도한다. */ (item) => !roles.has(rewardRole(item)));
     const nextPick = pickWeightedCandidate(
       nextRng,
       diverse.length > 0 ? diverse : remaining,
+      /** 남은 후보는 최초 계산한 가중치를 재사용한다. */
       (item) => weights.get(item) ?? 1,
     );
     if (!nextPick) break;

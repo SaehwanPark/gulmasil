@@ -7,10 +7,12 @@ interface PathNode {
   readonly f: number;
 }
 
+/** 경로 탐색 중 같은 격자점을 다시 식별할 키를 만든다. */
 function coordKey(c: Coord): string {
   return `${c.x},${c.y}`;
 }
 
+/** 대각 이동 한 번도 한 칸으로 세는 체비쇼프 거리로 남은 비용을 추정한다. */
 function heuristic(a: Coord, b: Coord): number {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
@@ -48,7 +50,7 @@ export function findPath(
 
   while (open.length > 0) {
     // f가 최소인 노드 선택 (동률 시 좌표 사전순 y, x로 결정적 선택)
-    open.sort((a, b) => {
+    open.sort(/** 예상 총비용이 같으면 행과 열 순으로 골라 동점 경로를 재현한다. */ (a, b) => {
       if (a.f !== b.f) return a.f - b.f;
       if (a.pos.y !== b.pos.y) return a.pos.y - b.pos.y;
       return a.pos.x - b.pos.x;
