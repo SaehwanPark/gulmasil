@@ -1196,7 +1196,11 @@ function applyPlayerTick(state: ExperimentalClockState, content: ContentPack): E
 function syncEnemyTimers(before: ExperimentalClockState, after: ExperimentalClockState): ExperimentalClockState {
   const events = after.game.eventLog.slice(before.game.eventLog.length);
   const oldEnemies = getCurrentFloorState(before.game).enemies;
-  const enemyTimers = getCurrentFloorState(after.game).enemies.filter(
+  const current = getCurrentFloorState(after.game).enemies;
+  // 정렬과 재적용까지 변화가 없다면 기존 시계 순서를 그대로 쓸 수 있다.
+  if (!events.length && current.length === before.enemyTimers.length &&
+    current.every((e, i) => e.hp > 0 && oldEnemies[i] === e && before.enemyTimers[i]?.id === e.id)) return after;
+  const enemyTimers = current.filter(
     /** 살아 있는 적에 한해 효과 시계를 유지한다. */
     (enemy) => enemy.hp > 0).map(
     /** 개체가 유지되면 기존 일정을 공유하고 새 효과·재적용만 현재 시각을 기준으로 시작한다. */
@@ -1307,7 +1311,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
     /** 재계산한 일정에서 신규 등장분만 가져온다. */
     t =>
       spawned.some(/** 신규 개체 집합에 속하는 시계인지 대조한다. */ e => e.id === t.id)) : [];
-  return syncEnemySchedules(syncPlayerTimers(state, {
+  return syncEnemySchedules(state, syncPlayerTimers(state, {
     ...state, game, enemyTimers: [...enemyTimers.filter(
       /** 남아 있는 적의 예약만 새 시계와 합친다. */
       t => living.some(
@@ -1318,11 +1322,12 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
 }
 
 /** 층의 적에 맞춰 행동 일정을 동기화한다. 증원에는 종소리 위치만 전달하며 사라진 대장의 명령을 해제한다. */
-function syncEnemySchedules(state: ExperimentalClockState, bell?: Coord): ExperimentalClockState {
+function syncEnemySchedules(before: ExperimentalClockState, state: ExperimentalClockState, bell?: Coord): ExperimentalClockState {
   const alive = getCurrentFloorState(state.game).enemies;
-  if (alive.length === state.enemies.length && alive.every(
-    /** 개체 순서가 그대로이면 기존 시간표를 유지할 수 있다. */
-    (enemy, i) => state.enemies[i]?.id === enemy.id)) {
+  const previous = getCurrentFloorState(before.game).enemies;
+  // 층의 개체는 ID 순으로 정렬되지만 시계는 합류 순서를 유지한다. 같은 목록의 전후를 비교한다.
+  if (alive.length === state.enemies.length && alive.length === previous.length &&
+    alive.every((enemy, i) => previous[i]?.id === enemy.id)) {
     return state.rules >= 24 ? { ...state, enemies: releaseOrders(state, state.enemies) } : state;
   }
   const ids = new Set(alive.map(/** 층에 남은 적 ID로 폐기할 일정을 구분한다. */ e => e.id));
@@ -1561,7 +1566,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
     game = { ...openSanctum(fracture(settled.state, content)), eventLog: [...game.eventLog, ...settled.events] };
   }
-  return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
+  return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' || directional(state) && pending.kind === 'melee' ? alertWitnesses(cleared, result.events) : cleared),
     ...(ring && state.trail && { trail: state.trail.filter(
       /** 종이 울리며 탐색 기록이 무효화된 칸의 흔적을 현재 층에서만 제거한다. */
@@ -1962,17 +1967,16 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
       return e;
     }),
   } : result.state);
-  const game = {
-    ...openSanctum(fracture(settled.state, content)),
-    eventLog: [...state.game.eventLog, ...result.events, ...settled.events],
-  };
+  const settledGame = openSanctum(fracture(settled.state, content));
+  const events = [...result.events, ...settled.events];
+  const game = events.length ? { ...settledGame, eventLog: [...state.game.eventLog, ...events] } : settledGame;
   const interrupted = game.status !== 'playing' || isActorStunned(game.player, content);
   // 직접 공격 뒤에만 반격할 시간을 준다. 추격과 예고·상태 틱은 기존 일정을 지킨다.
   const recovery = state.rules >= 2 && (direct === 'miss' || result.events.some(
     /** 이 적이 직접 공격했을 때만 별도 반격 시간을 적용한다. */
     e => e.type === 'attacked' && e.attackerId === id))
     ? actor.form ? forms[actor.form].recovery : actor.company ? 880 : content.scenarios.get(game.scenarioId)?.adventureAttackRecoveryMs : undefined;
-  return syncEnemySchedules(syncEnemyTimers(state, syncPlayerTimers(state, {
+  return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...state,
     game,
     enemies: walked || leap ? state.enemies.map(
@@ -1982,9 +1986,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
         : state.enemies.map(
           /** 공격 후 회복 간격이 있는 적의 다음 준비 시각만 늦춘다. */
           e => e.id === id ? { ...e, at: state.timeMs + recovery } : e),
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(
-      state.game, game, game.eventLog.slice(state.game.eventLog.length),
-    )],
+    publicEvents: events.length ? [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] : state.publicEvents,
     pendingAction: interrupted ? undefined : state.pendingAction,
     lastRangedOutcome: interrupted && state.pendingAction?.kind === 'ranged'
       ? { outcome: 'interrupted', timeMs: state.timeMs } : state.lastRangedOutcome,
@@ -2007,7 +2009,7 @@ function applyRespawnTick(state: ExperimentalClockState, content: ContentPack): 
       /** 재등장 처리가 끝난 활성 층만 바꾸고 다른 층은 동결한 채 둔다. */
       (floor, index) => index === state.game.currentFloor - 1 ? result.floor : floor),
   };
-  return syncEnemySchedules(syncEnemyTimers(state, {
+  return syncEnemySchedules(state, syncEnemyTimers(state, {
     ...state, game, respawnTickAt: state.timeMs + PLAYER_TICK_MS,
   }));
 }
