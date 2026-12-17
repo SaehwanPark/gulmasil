@@ -28,7 +28,8 @@ describe('일곱 성채 D0 거점·대표 성채·인장 관문 계약 (#82)',
         expect(inBoneA.state.floors[1]!.equipmentStage).toBe(1);
 
         // 미완 상태로 거점 귀환
-        const backFromBone = inBoneA.state.floors[1]!.portals!.find(/** 미완 상태로 빠져나갈 귀환로를 찾는다. */ (p) => p.targetNodeId === 'd0_hub')!;
+        const backFromBone = inBoneA.state.floors[1]!.portals!.find(/** 미완 상태로 빠져나갈 귀환로를 찾는다. */
+          (p) => p.targetNodeId === 'd0_hub')!;
         const hubAgain = stepGame(
           { ...inBoneA.state, player: { ...inBoneA.state.player, pos: { ...backFromBone.pos } } },
           { type: 'travel_portal', portalId: backFromBone.id },
@@ -48,7 +49,8 @@ describe('일곱 성채 D0 거점·대표 성채·인장 관문 계약 (#82)',
         // 2. 순서 B: 강철의 성채 먼저 진입 -> citadelStages['d0_steel'] === 1
         const sessionB = new GameSession('d0-order-b', pack, undefined, SEVEN_CITADELS_D0_SCENARIO_ID, 'pyromancer');
         const obsB0 = sessionB.observe();
-        const pSteelB = obsB0.visiblePortals.find(/** 다른 세션의 첫 관찰에서 강철의 성채를 고른다. */ (p) => p.targetNodeId === 'd0_steel')!;
+        const pSteelB = obsB0.visiblePortals.find(/** 다른 세션의 첫 관찰에서 강철의 성채를 고른다. */
+          (p) => p.targetNodeId === 'd0_steel')!;
         const enterSteelB = sessionB.act({ type: 'travel_portal', portalId: pSteelB.id });
         expect(enterSteelB.ok).toBe(true);
         if (!enterSteelB.ok) throw new Error(enterSteelB.message);
@@ -60,7 +62,8 @@ describe('일곱 성채 D0 거점·대표 성채·인장 관문 계약 (#82)',
         expect(loaded.ok).toBe(true);
         if (!loaded.ok) throw new Error(loaded.message);
 
-        const pDemon = loaded.state.floors[0]!.portals!.find(/** 복원한 거점에서 인장 수를 검사할 마왕성 입구를 찾는다. */ (p) => p.targetNodeId === 'd0_demon_castle')!;
+        const pDemon = loaded.state.floors[0]!.portals!.find(/** 복원한 거점에서 인장 수를 검사할 마왕성 입구를 찾는다. */
+          (p) => p.targetNodeId === 'd0_demon_castle')!;
         const atHubWith1Seal = { ...loaded.state, currentFloor: 1 };
         const blocked = stepGame(atHubWith1Seal, { type: 'travel_portal', portalId: pDemon.id }, pack);
         expect(blocked.ok).toBe(false);

@@ -139,7 +139,9 @@ export function recordEquipmentAcquisition(
   item: ItemInstance,
 ): MajorRewardHistory {
   const signature = itemPerformanceSignature(item);
-  const acquired = history.acquired.filter(/** 제작 등으로 다시 얻은 장비의 성능 서명을 한 번만 남긴다. */ (entry) => entry.signature !== signature);
+  const acquired = history.acquired.filter(
+    /** 제작 등으로 다시 얻은 장비의 성능 서명을 한 번만 남긴다. */
+    (entry) => entry.signature !== signature);
   acquired.push({
     defId: item.defId,
     signature,
@@ -760,7 +762,9 @@ function isStrictlyInferiorEquipment(
     alternativeAfter.maxStamina,
   ];
   return (
-    candidateValues.every(/** 한 항목이라도 후보가 앞서면 열세로 분류하지 않는다. */ (value, idx) => value <= alternativeValues[idx]!) &&
+    candidateValues.every(
+      /** 한 항목이라도 후보가 앞서면 열세로 분류하지 않는다. */
+      (value, idx) => value <= alternativeValues[idx]!) &&
     candidateValues.some(/** 수치까지 전부 같으면 엄격한 열세에서 제외한다. */ (value, idx) => value < alternativeValues[idx]!)
   );
 }
@@ -944,7 +948,9 @@ export function selectMajorRewardCandidates(params: {
   const uniqueCandidates = candidates.filter(
     /** 같은 정의는 가장 먼저 지정된 후보만 유지한다. */
     (candidate, idx) =>
-      candidates.findIndex(/** 같은 원본 ID의 최초 위치를 찾아 제시 순서를 지킨다. */ (other) => other.def.id === candidate.def.id) === idx,
+      candidates.findIndex(
+        /** 같은 원본 ID의 최초 위치를 찾아 제시 순서를 지킨다. */
+        (other) => other.def.id === candidate.def.id) === idx,
   );
   if (uniqueCandidates.length === 0) {
     return { choices: [], nextRng };
@@ -1005,7 +1011,9 @@ export function selectMajorRewardCandidates(params: {
 
   while (selected.length < params.count && remaining.length > 0) {
     const roles = new Set(selected.map(rewardRole));
-    const diverse = remaining.filter(/** 이미 고른 장비와 역할이 겹치지 않는 후보를 먼저 시도한다. */ (item) => !roles.has(rewardRole(item)));
+    const diverse = remaining.filter(
+      /** 이미 고른 장비와 역할이 겹치지 않는 후보를 먼저 시도한다. */
+      (item) => !roles.has(rewardRole(item)));
     const nextPick = pickWeightedCandidate(
       nextRng,
       diverse.length > 0 ? diverse : remaining,

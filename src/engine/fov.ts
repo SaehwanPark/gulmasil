@@ -71,8 +71,10 @@ export function computeFov(
   origin: Coord,
   radius: number,
 ): boolean[][] {
-  const visible: boolean[][] = Array.from({ length: map.height }, /** 각 행에 독립 배열을 할당해 발견 표시가 다른 행으로 번지지 않게 한다. */ () =>
-    Array<boolean>(map.width).fill(false),
+  const visible: boolean[][] = Array.from({ length: map.height },
+    /** 각 행에 독립 배열을 할당해 발견 표시가 다른 행으로 번지지 않게 한다. */
+    () =>
+      Array<boolean>(map.width).fill(false),
   );
 
   const minX = Math.max(0, origin.x - radius);

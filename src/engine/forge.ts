@@ -101,7 +101,9 @@ function selectForgeDefinitions(
     (def) => def.kind === 'weapon' && def.weaponType !== preferredWeaponType,
   );
   const groups = [
-    preferredWeapons.length > 0 ? preferredWeapons : pool.filter(/** 선호 유형을 고를 수 없을 때 전체 무기 중에서 뽑는다. */ (def) => def.kind === 'weapon'),
+    preferredWeapons.length > 0 ? preferredWeapons : pool.filter(
+      /** 선호 유형을 고를 수 없을 때 전체 무기 중에서 뽑는다. */
+      (def) => def.kind === 'weapon'),
     armor,
     otherWeapons,
   ];

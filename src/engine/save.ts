@@ -252,16 +252,20 @@ function compactGrid<T extends string | boolean | Surface>(grid: readonly (reado
   if (grid.length > 100 || grid.some(/** 100칸을 넘는 행이 있으면 압축 형식을 쓰지 않는다. */ row => row.length > 100)) return grid;
   const values: T[] = [];
   const indices = new Map<string | number | boolean, number>();
-  const rows = grid.map(/** 격자의 행 경계를 유지한 채 색인 문자열로 바꾼다. */ row => row.map(/** 처음 만난 값에만 사전 번호를 부여하고 같은 값은 기존 코드를 쓴다. */ cell => {
-    const key = gridKey(cell);
-    let index = indices.get(key);
-    if (index === undefined) {
-      index = values.length;
-      indices.set(key, index);
-      values.push(cell);
-    }
-    return alphabet[index];
-  }).join(''));
+  const rows = grid.map(
+    /** 격자의 행 경계를 유지한 채 색인 문자열로 바꾼다. */
+    row => row.map(
+      /** 처음 만난 값에만 사전 번호를 부여하고 같은 값은 기존 코드를 쓴다. */
+      cell => {
+        const key = gridKey(cell);
+        let index = indices.get(key);
+        if (index === undefined) {
+          index = values.length;
+          indices.set(key, index);
+          values.push(cell);
+        }
+        return alphabet[index];
+      }).join(''));
   return values.length > alphabet.length ? grid : { values, rows };
 }
 
@@ -361,9 +365,11 @@ export type LoadSaveResult =
 /** 기본은 원래 격자를 유지한 JSON이다. compact를 켜면 지도·탐색·시야 격자에 사전 압축을 시도한다. */
 export function serializeSave(state: GameState, compact = false): string {
   if (!compact) return JSON.stringify(state);
-  const floors = state.floors.map(/** 층별 탐색 기록과 지도 격자를 저장용으로 복사·압축한다. */ f => ({ ...f, explored: compactGrid(f.explored),
-    map: { ...f.map, tiles: compactGrid(f.map.tiles), ground: f.map.ground && compactGrid(f.map.ground) },
-  }));
+  const floors = state.floors.map(
+    /** 층별 탐색 기록과 지도 격자를 저장용으로 복사·압축한다. */
+    f => ({ ...f, explored: compactGrid(f.explored),
+      map: { ...f.map, tiles: compactGrid(f.map.tiles), ground: f.map.ground && compactGrid(f.map.ground) },
+    }));
   return JSON.stringify({ ...state, floors, visible: compactGrid(state.visible) });
 }
 

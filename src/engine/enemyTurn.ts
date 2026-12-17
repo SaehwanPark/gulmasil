@@ -5,7 +5,9 @@ import type { Actor, GameEvent } from './types.ts';
 /** 균사 여왕의 재생은 상태 피해가 처리된 뒤 화상과 중독을 검사한다. */
 export function queenRegeneration(actor: Actor) {
   if (actor.kind !== 'fungal_queen' || (actor.bossPhase ?? 1) < 2 || actor.hp <= 0) return undefined;
-  return actor.statuses.some(/** 화상과 중독은 하나만 남아도 재생을 억제한다. */ (status) => status.statusId === 'burning' || status.statusId === 'poisoned')
+  return actor.statuses.some(
+    /** 화상과 중독은 하나만 남아도 재생을 억제한다. */
+    (status) => status.statusId === 'burning' || status.statusId === 'poisoned')
     ? 'suppressed' as const : 'active' as const;
 }
 

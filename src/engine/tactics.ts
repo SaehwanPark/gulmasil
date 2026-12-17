@@ -235,7 +235,9 @@ export function effectiveFireResist(actor: Actor): number {
 export function inferSkillDelivery(skill: SkillDefinition): AttackDelivery {
   if (skill.delivery) return skill.delivery;
   if (skill.target === 'adjacent_enemy') return 'melee';
-  const dmgEffect = skill.effects.find(/** 여러 효과 중 처음 주는 피해의 속성으로 주문 여부를 판단한다. */ (e) => e.type === 'damage');
+  const dmgEffect = skill.effects.find(
+    /** 여러 효과 중 처음 주는 피해의 속성으로 주문 여부를 판단한다. */
+    (e) => e.type === 'damage');
   if (dmgEffect && dmgEffect.type === 'damage' && dmgEffect.damageType === 'fire') {
     return 'spell';
   }
