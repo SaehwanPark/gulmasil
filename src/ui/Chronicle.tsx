@@ -3,6 +3,7 @@ import { itinerary, type Chronicle, type JourneyView, type Mode } from '../appli
 import { episode, episodes, type Episode } from '../application/episodes.ts';
 import { getBrowserContentPack } from '../content/browserPack.ts';
 import { chapters } from '../i18n/chapters.ts';
+import { StoryArchive, StoryPanel, type Reading } from './Story.tsx';
 import { EpisodeArt } from './EpisodeArt.tsx';
 import { heroes, localized } from '../i18n/launch.ts';
 import type { Language } from '../i18n/language.ts';
@@ -31,7 +32,7 @@ export function episodeTitle(id: Episode, language: Language) {
 }
 
 /** 전투 상태는 보내지 않고 다음 새 원정의 설정 화면으로 안내한다. */
-export function JourneyLinks({ mode, scenario, view }: Visit) {
+export function JourneyLinks({ mode, scenario, view, reading }: Visit & { reading: Reading }) {
   const id = episode(scenario);
   if (!id || view.status === 'playing') return null;
   const pack = getBrowserContentPack();
@@ -45,13 +46,16 @@ export function JourneyLinks({ mode, scenario, view }: Visit) {
     if (pack.classes.has(view.classId)) query.set('hero', view.classId);
     return '?' + query;
   }
-  return <nav className="journey-links">
-    {mode === 'classic' && id === 'seven_citadels' && view.status === 'victory' &&
-      <details><summary>{t('5화 그 뒤')}</summary><p>{chapters[lang].hell_stroll.previously}</p></details>}
-    {view.status === 'victory' && next && <a href={choose(next)}>{t('다음 화로')} · {episodeTitle(next, lang)}</a>}
-    <a href={choose(id)}>{t('직업을 골라 재도전')}</a>
-    <a href={'?lang=' + lang + '&play=' + mode + '#chronicle'}>{t('연대기')}</a>
-  </nav>;
+  return <>
+    <StoryPanel scenario={scenario} view={view} reading={reading}/>
+    <nav className="journey-links">
+      {mode === 'classic' && id === 'seven_citadels' && view.status === 'victory' &&
+        <details><summary>{t('5화 그 뒤')}</summary><p>{chapters[lang].hell_stroll.previously}</p></details>}
+      {view.status === 'victory' && next && <a href={choose(next)}>{t('다음 화로')} · {episodeTitle(next, lang)}</a>}
+      <a href={choose(id)}>{t('직업을 골라 재도전')}</a>
+      <a href={'?lang=' + lang + '&play=' + mode + '#chronicle'}>{t('연대기')}</a>
+    </nav>
+  </>;
 }
 
 interface Directory {
@@ -86,6 +90,7 @@ export function ChronicleTable({ language, mode, book, current, choose }: Direct
           <span><b>{episodeTitle(id, language)}</b><small>{chapters[language][id].play}</small>
           {book && <strong>{winners.length ? t('완주') + ' · ' + winners.join(', ') : visited ? t('도전 중') : t('미방문')}</strong>}</span>
         </button>
+        {book && <StoryArchive id={id} language={language} discoveries={book.discoveries}/>}
       </li>;
     })}</ol>
     {mode === 'classic' && cleared.has('seven_citadels') &&

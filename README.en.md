@@ -19,6 +19,8 @@ Choose [English](https://saehwanpark.github.io/gulmasil/?lang=en) or [한국어]
 
 Select **New adventure** to start at Episode 1 or pick any entry under **Episodes**. From Episode 2 onward, expand **Previously** for an optional recap. In Classic, Episode 5 recaps Episode 4. Clear Episode 5 to read **After Episode 5**. Save to enable **Resume** on the start screen. Replacing another expedition’s save requires confirmation.
 
+In [Episode 1, Call of the Abyss](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=en), search side rooms for supplies or head for the stairs. Defeat the guardians on floors 4, 8 and 12 and escape. **Skip story** folds the current expedition’s scenes. On your next attempt, previously discovered scenes start folded. Open **Discovered stories** on the start screen to read them again.
+
 The **Chronicle** tracks clears by class for six Adventure episodes and four Classic episodes. Continue to the next episode or choose a class and retry. Each expedition starts with fresh equipment and stats. Resume a save to keep that run’s progress. Short scenarios and practice do not count toward completion.
 
 Enable **Settings → Test mode** on the start screen to play Abyssal Crypt or [Abyssal Gauntlet](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=deep_gauntlet&seed=travel-1) in either mode and reopen old short runs. This browser setting defaults to off. Hell Stroll practice is always available with a separate save. CLI and MCP still accept explicit scenario IDs and seeds.

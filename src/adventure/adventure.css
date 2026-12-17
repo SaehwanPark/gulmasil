@@ -289,3 +289,5 @@
 @media (min-width: 750px) {
   .atlas .survey-detail:has(.survey-prize) { grid-template-columns: 1fr min(30vw, 22em); align-items: stretch; }
 }
+.key-guide summary { color: #addaf1; cursor: pointer; }
+.crypt footer .scene-cue { color: #ffdf9d; max-width: min(92vw, 44em); text-wrap: balance; pointer-events: none; font-size: .92em; }

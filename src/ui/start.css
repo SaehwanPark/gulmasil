@@ -113,3 +113,7 @@
   .start fieldset small { font-size: 12px; }
   .start fieldset p, #launch > p { font-size: 13px; margin: 4px 0 9px; }
 }
+.story-archive { margin: 6px 0 6px 12px; line-height: 1.5; }
+.story-archive dl { margin: .5em 0; }
+.story-archive dt { color: #ffda9c; }
+.story-archive dd { margin: 0 0 .6em; color: #e0e4f0; }
