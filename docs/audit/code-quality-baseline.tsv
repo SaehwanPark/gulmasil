@@ -106,7 +106,7 @@ src/ui/inputMode.ts	non-null-assertion	cycleTargetCursor	candidates[candidates.l
 src/ui/inputMode.ts	non-null-assertion	cycleTargetCursor	candidates[nextIdx]!
 src/ui/inputMode.ts	non-null-assertion	getInitialTargetCursor	candidates[0]!
 src/ui/messageLog.ts	non-null-assertion	first	visibleItems[0]!
-tests/aoeCombat.contract.test.ts	non-null-assertion	nova	obs.skills.find((s) => s.id === 'flame_nova')!
+tests/aoeCombat.contract.test.ts	non-null-assertion	nova	obs.skills.find(/** 커서 유효성 검사에 쓸 화염 작렬의 관찰값을 찾는다. */ (s) => s.id === 'flame_nova')!
 tests/aoeCombat.contract.test.ts	non-null-assertion	skillDef	content.skills.get('piercing_shot')!
 tests/bossRoleHud.contract.test.ts	non-null-assertion	boss	floor.enemies[0]!
 tests/bossRoleHud.contract.test.ts	non-null-assertion	boss	floor.enemies[0]!
@@ -244,10 +244,10 @@ tests/forgeEconomy.contract.test.ts	non-null-assertion	chosen	offer.choices[0]!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	chosen	offer.choices[0]!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	filler	content.items.get('healing_potion')!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	floor	state.floors[floorIndex]!
-tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find((entry) => entry.tier === 'magic')!
-tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find((entry) => entry.tier === 'magic')!
-tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find((entry) => entry.tier === 'rare')!
-tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find((entry) => entry.tier === 'unique')!
+tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find(/** 가진 조각으로 정확히 한 번 살 수 있는 마법 등급 제안을 찾는다. */ (entry) => entry.tier === 'magic')!
+tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find(/** 제작비와 환급액을 비교할 마법 등급을 고른다. */ (entry) => entry.tier === 'magic')!
+tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find(/** 실패 조건만 바꾸기 위해 같은 희귀 장비 제안을 사용한다. */ (entry) => entry.tier === 'rare')!
+tests/forgeEconomy.contract.test.ts	non-null-assertion	offer	forge.offers.find(/** 중복 획득 이력을 재현할 고유 등급 제안을 찾는다. */ (entry) => entry.tier === 'unique')!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	세션 경계는 재련 명령의 입력을 검증하고 미발견 대장간 후보는 관찰에 섞지 않는다	explored[forge.pos.y]!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	세션 경계는 재련 명령의 입력을 검증하고 미발견 대장간 후보는 관찰에 섞지 않는다	forge.offers[0]!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	세션 경계는 재련 명령의 입력을 검증하고 미발견 대장간 후보는 관찰에 섞지 않는다	forge.offers[0]!.choices[0]!
@@ -306,7 +306,7 @@ tests/lootAffix.contract.test.ts	non-null-assertion	armorDef	content.items.get('
 tests/lootAffix.contract.test.ts	non-null-assertion	floor	base.floors[0]!
 tests/lootAffix.contract.test.ts	non-null-assertion	floor	base.floors[0]!
 tests/lootAffix.contract.test.ts	non-null-assertion	hitEnemy	hitRes.state.floors[0]!
-tests/lootAffix.contract.test.ts	non-null-assertion	hitEnemy	hitRes.state.floors[0]!.enemies.find( (e) => e.id === 'tough-orc', )!
+tests/lootAffix.contract.test.ts	non-null-assertion	hitEnemy	hitRes.state.floors[0]!.enemies.find( /** 명중을 견딘 오크를 찾아 적용된 상태를 읽는다. */ (e) => e.id === 'tough-orc', )!
 tests/lootAffix.contract.test.ts	non-null-assertion	killRes	rigged.floors[0]!
 tests/lootAffix.contract.test.ts	non-null-assertion	swordDef	content.items.get('iron_sword')!
 tests/lootAffix.contract.test.ts	non-null-assertion	swordDef	content.items.get('iron_sword')!
@@ -320,7 +320,7 @@ tests/majorRewardSelection.contract.test.ts	non-null-assertion	bow	content.items
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	clearedState	loaded.state.floors[0]!
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	currentRewardItem	content.items.get('iron_sword')!
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	def	content.items.get('iron_sword')!
-tests/majorRewardSelection.contract.test.ts	non-null-assertion	encounter	floor.encounters.find( (entry) => entry.defId === riskEncounter.id, )!
+tests/majorRewardSelection.contract.test.ts	non-null-assertion	encounter	floor.encounters.find( /** 실제 층에 놓인 위험 조우를 정의 ID로 찾는다. */ (entry) => entry.defId === riskEncounter.id, )!
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	floor	base.floors[0]!
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	floor	base.floors[0]!
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	owned	content.items.get('hunting_bow')!
