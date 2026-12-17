@@ -35,6 +35,7 @@ export function ThreatHud({ view, facing, fieldSigns, sightings }: Hud) {
   // 등 뒤의 대장 상태는 갱신하지 않는다. 급강하 방향과 임박한 공격 예고는 기존 감각 단서다.
   const marked = markedEnemies(view, fieldSigns ? sightings : undefined);
   return <div className="elites">
+    {view.webbed && <div>{tr('거미줄 · 이동 감속')}</div>}
     {marked.filter(
       /** 대장 표시는 허용된 표식 중 대장 계급에 한정한다. */
       e => e.rank === 'captain').map(

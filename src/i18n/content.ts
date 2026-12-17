@@ -68,6 +68,8 @@ export const contentCopy: readonly (readonly [string, string, string])[] = [
   ["skills.deadeye_shot.description", "치명적인 정밀 사격으로 단일 적에게 막대한 피해를 입힙니다.", "Devastate a single enemy with a precise shot."],
   ["skills.ember.name", "불씨", "Ember"],
   ["skills.ember.description", "마나 없이 조준한 곳에 작은 불씨를 날립니다.", "Fire a small ember at your aim point for no mana."],
+  ["enemies.crypt_weaver.name", "실거미", "Silk weaver"],
+  ["enemies.iron_beetle.name", "철갑충", "Iron beetle"],
   ["enemies.wild_hound.name", "야생견", "Wild hound"],
   ["enemies.goblin.name", "고블린", "Goblin"],
   ["enemies.goblin_archer.name", "고블린 궁수", "Goblin Archer"],

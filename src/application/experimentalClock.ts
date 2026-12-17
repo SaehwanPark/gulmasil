@@ -1,3 +1,4 @@
+import { advanceTo, silk, webbed, type Web } from './web.ts';
 import { introduce } from './encounterForms.ts';
 import { forms } from '../engine/stature.ts';
 import { usesFieldKit } from '../content/heroes.ts';
@@ -79,7 +80,7 @@ function meleeProfile(style: keyof typeof meleeTimes) {
 
 const PLAYER_TICK_MS = 600;
 
-type Windup = { readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
+type Windup = { readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
   readonly recoveryYaw?: number | undefined;
   readonly lastStrike?: Strike | undefined;
@@ -123,7 +124,7 @@ type PendingAction =
   | { readonly kind: 'field'; readonly action: FieldAction; readonly impactAt: number }
   | { readonly kind: 'ranged'; readonly intent: RangedIntent | CastIntent | Direct; readonly start: number; readonly impactAt: number }
   | { readonly kind: 'travel'; readonly action: Travel | Portal; readonly impactAt: number }
-  | { readonly kind: 'move'; readonly dir: Direction; readonly impactAt: number }
+  | { readonly kind: 'move'; readonly dir: Direction; readonly slowed?: true | undefined; readonly impactAt: number }
   | { readonly kind: 'melee'; readonly targetId: string; readonly impactAt: number };
 type AttackOutcome = { readonly outcome: 'resolved' | 'hit' | 'miss' | 'interrupted'; readonly timeMs: number };
 type MoveRejection = RejectionReason | 'unavailable' | 'busy' | 'blocked' | 'unsupported';
@@ -145,6 +146,7 @@ export interface ExperimentalClockState {
   readonly trail?: readonly { depth: number; x: number; y: number }[] | undefined;
   readonly air?: Air | undefined;
   readonly gripEnabled?: boolean | undefined;
+  readonly webs?: readonly Web[] | undefined;
   readonly bolts?: readonly Bolt[] | undefined;
   readonly pulse?: Pulse | undefined;
   readonly primaryHeld?: boolean | undefined;
@@ -310,13 +312,14 @@ export function playerCenter(state: ExperimentalClockState) {
   const move = state.pendingAction;
   if (state.rules < 6 || move?.kind !== 'move') return from;
   return follow(state.game, from, offsetCoord(state.game.player.pos, move.dir),
-    1 - (move.impactAt - state.timeMs) / MOVE_IMPACT_MS);
+    1 - (move.impactAt - state.timeMs) / (move.slowed ? 167 : MOVE_IMPACT_MS));
 }
 
 /** 규칙 8은 다음 준비 중에도 직전 추격을 계속하고 효과 시점에 도착한다. */
 function enemyProgress(state: ExperimentalClockState, step: EnemySchedule, actor: GameState['player']) {
   const elapsed = state.timeMs - step.at;
   if (actor.form) {
+    if (step.windup?.rush) return Math.min(1, 1 + elapsed / 160);
     if (step.recoveryYaw !== undefined) return Math.min(1, (elapsed + forms[actor.form].recovery) / 170);
     return step.phase === 'ready' ? 1 + elapsed / 260 : 1;
   }
@@ -478,6 +481,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       } : {}),
       ...(course === 'bridge' || course === 'market'
         ? { street: course } : {}),
+      ...(state.webs && { webbed: webbed(state, origin), webs: state.webs.filter(w =>
+        observation.visible[Math.round(w.pos.y)]?.[Math.round(w.pos.x)]) }),
       ...(bolts?.length && { bolts }),
       ...(state.pulse && { pulse: pulseView(state.pulse, origin) }),
       ...(scenario?.adventureCourse && { jumpEnabled: true }),
@@ -625,7 +630,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const definition = content.enemies.get(kind);
         const schedule = state.enemies.find(/** 보이는 개체의 행동 준비와 이동을 같은 일정에서 읽는다. */ entry => entry.id === id);
         const windup = schedule?.windup;
-        const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup) } : undefined;
+        const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup, true) } : undefined;
         return {
           ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
           ...(enemy.form && { form: enemy.form, recovering: schedule?.recoveryYaw !== undefined,
@@ -665,7 +670,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const actor = seen.find(/** 표식의 주인이 관찰 가능한 경우에만 이름을 공개한다. */ e => e.id === entry.id);
         const tile = cell(targetPos);
         if (!actor && !observation.visible[tile.y]?.[tile.x]) return [];
-        const effect = entry.windup?.strike ? strikes[entry.windup.strike] : undefined;
+        const effect = entry.windup?.web ? { radius: silk.radius, power: 0, label: '거미줄 · 원 밖으로' }
+          : entry.windup?.strike ? strikes[entry.windup.strike] : undefined;
         return [{ actorId: actor?.id ?? 'unknown', actorName: actor?.name ?? '균열',
           targetPos, radius: effect?.radius ?? volley.blast, damage: effect?.power ?? volley.magic,
           label: effect?.label ?? '균열 · 원 밖으로', earliestImpactAt: entry.at }];
@@ -747,13 +753,14 @@ export function submitExperimentalMove(
     if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
     if (preview.kind !== 'turn') return { ok: false, reason: 'unsupported' };
   }
+  const slowed = webbed(state, playerCenter(state));
   return {
     ok: true,
     state: {
       ...state,
-      playerReadyAt: state.timeMs + stepMs.player,
+      playerReadyAt: state.timeMs + (slowed ? Math.round(stepMs.player / silk.speed) : stepMs.player),
       steering: undefined, sneakHeld: undefined,
-      pendingAction: { kind: 'move', dir, impactAt: state.timeMs + MOVE_IMPACT_MS },
+      pendingAction: { kind: 'move', dir, ...(slowed && { slowed: true as const }), impactAt: state.timeMs + (slowed ? 167 : MOVE_IMPACT_MS) },
     },
   };
 }
@@ -826,10 +833,18 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
     /** 전장 전사의 첫 근접 대상이 반격 가능한 마지막 단계 수호자인지 확인한다. */
     e => e.id === first.id &&
       e.stature === 'heart' && e.phase === 3 && e.recovering);
+  // 노출된 등에 쏜 공격은 감면하지 않는다. 투사체의 진행 방향은 충돌 직전까지 고정이다.
+  const guarded = targets.flatMap(target => {
+    const beetle = view.visibleEnemies.find(e => e.id === target.id && e.form === 'beetle');
+    if (!beetle || beetle.facing === undefined) return [];
+    const incoming = intent.attack === 'melee'
+      ? Math.atan2(view.position.x - beetle.pos.x, beetle.pos.y - view.position.y) : intent.yaw + Math.PI;
+    return Math.cos(incoming - beetle.facing) >= .5 ? [target.id] : [];
+  });
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
     targets.slice(0, count).map(
       /** 공격별 명중 한도 안에서 충돌 순서를 유지한 ID를 넘긴다. */
-      target => target.id), cell(first.pos), arm ? arm.id : path?.coreId);
+      target => target.id), cell(first.pos), arm ? arm.id : path?.coreId, guarded);
 }
 
 /** 시전 시점의 공개 범위로 명중과 비용을 처리하며 구 규칙은 격자 표적 계약을 유지한다. */
@@ -1282,7 +1297,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   /** 상태·기술의 남은 대기가 휴면 중 줄어들지 않게 한다. */
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
   return {
-    ...state, game, frozen, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined,
+    ...state, game, frozen, webs: undefined, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined,
     ...(state.rules >= 15 && getCurrentFloorState(game).map.ground && { gaze: entryGaze(game, false) }),
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(/** 적 행동과 시야 상실·소리·경계 기억의 시각을 함께 옮긴다. */ entry => ({
@@ -1534,6 +1549,13 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
   // 공격은 걸음이 끝나는 시점에 발동하므로 도착점에서의 방향을 미리 고정한다.
   const dx = player.x - enemy.pos.x, dy = player.y - enemy.pos.y;
   const distance = Math.hypot(dx, dy);
+  if (enemy.form === 'beetle' && distance <= 3.6 && clearPath(floor.map.tiles, enemy.pos, player)) {
+    const yaw = Math.round(Math.atan2(dx, -dy) * 4 / Math.PI) * Math.PI / 4;
+    return { yaw, ranged: false, rush: 3, duration: forms.beetle.windup };
+  }
+  if (enemy.form === 'weaver' && distance <= 5 && !state.webs && clearPath(floor.map.tiles, enemy.pos, player)) {
+    return { yaw: Math.atan2(dx, -dy), mark: player, ranged: false, web: true, duration: forms.weaver.windup };
+  }
   if (enemy.form) {
     if (distance > 2.18 || !clearPath(floor.map.tiles, enemy.pos, player)) return null;
     return { yaw: Math.atan2(dx, -dy), ranged: false, duration: forms[enemy.form].windup };
@@ -1558,14 +1580,15 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
 }
 
 /** 준비한 방향·높이 또는 지면 표식이 현재 플레이어 몸체에 닿는지 지형까지 반영해 판정한다. */
-function enemyConnects(state: ExperimentalClockState, enemy: GameState['player'], aim: Windup) {
+function enemyConnects(state: ExperimentalClockState, enemy: GameState['player'], aim: Windup, preview = false) {
   const floor = getCurrentFloorState(state.game);
   if (aim.strike) return guardianContact(state.game, enemy, playerCenter(state), aim.strike, aim.yaw, aim.mark);
   if (aim.mark) {
     const { tiles, ground } = getCurrentFloorState(state.game).map;
     return inBlast(tiles, aim.mark, volley.blast, playerCenter(state), ground);
   }
-  const shape = enemy.form ? { reach: 1.95, halfAngle: .18 } : aim.ranged ? { reach: enemy.rangedRange ?? 0, halfAngle: 0 } : arcs.sword;
+  const strideLength = Math.hypot(Math.round(Math.sin(aim.yaw)), Math.round(Math.cos(aim.yaw)));
+  const shape = aim.rush ? { reach: 1.4 + (preview ? (aim.rush - 1) * strideLength : 0), halfAngle: .1 } : enemy.form ? { reach: 1.95, halfAngle: .18 } : aim.ranged ? { reach: enemy.rangedRange ?? 0, halfAngle: 0 } : arcs.sword;
   const { tiles, ground } = floor.map;
   const pos = playerCenter(state);
   const lift = state.air ? state.air.foot - groundHeight(ground, pos) : 0;
@@ -1612,7 +1635,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
           Math.hypot(to.x - point.x, to.y - point.y) < separation(undefined, actor.form));
   };
   // 열린 방에서만 측면 한 걸음. 거리가 줄어드는 후보가 없으면 정면 경로를 쓴다.
-  if (actor.form && visible) {
+  if (actor.form && actor.form !== 'beetle' && visible) {
     const dx = goal.x - actor.pos.x, dy = goal.y - actor.pos.y;
     const d = Math.hypot(dx, dy);
     const flank = DIRECTIONS.map(dir => offsetCoord(actor.pos, dir)).filter(p =>
@@ -1718,6 +1741,26 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   if (index < 0) return state;
   const actor = phase.enemies[index];
   if (!actor) return state;
+  if (windup?.rush && windup.rush > 0 && !isActorStunned(actor, content) && !enemyConnects(state, actor, windup)) {
+    const pos = lunge(state, actor, windup.yaw);
+    if (pos) {
+      const current = getCurrentFloorState(state.game);
+      const enemies = current.enemies.map(e => e.id === actor.id ? { ...e, pos } : e);
+      const floors = state.game.floors.map(f => f === current ? { ...f, enemies } : f);
+      const remaining = windup.rush - 1;
+      const timers = state.enemies.map((e): EnemySchedule => {
+        if (e.id !== actor.id) return e;
+        if (!remaining) return { ...e, from: actor.pos };
+        return { ...e, phase: 'impact', from: actor.pos, recoveryYaw: undefined,
+          at: state.timeMs + 160, windup: { ...windup, rush: remaining } };
+      });
+      return { ...state, game: { ...state.game, floors }, enemies: timers };
+    }
+  }
+  if (windup?.web && windup.mark) {
+    if (isActorStunned(actor, content)) return state;
+    return { ...state, webs: [...(state.webs ?? []), { pos: windup.mark, until: state.timeMs + silk.duration }] };
+  }
   if (giant(actor)) {
     return windup?.strike && !isActorStunned(actor, content) && enemyConnects(state, actor, windup)
       ? applyVolleyHit(state, id, actor.name, strikes[windup.strike].power, content, windup.strike !== 'sweep') : state;
@@ -1770,7 +1813,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
       /** 발을 디딜 칸을 차지한 생존 적이 있는지 확인한다. */
       e => e.hp > 0 && sameCoord(pos, e.pos)) &&
     clearPath(tiles, actor.pos, pos) && exposed(ground, actor.pos, pos, 1.5 + eyeHeight, 0)));
-  const leap = actor.form && windup && !isActorStunned(actor, content)
+  const leap = actor.form === 'hound' && windup && !isActorStunned(actor, content)
     ? lunge(state, actor, windup.yaw) : undefined;
   const settled = settleEnemyConsequences(state.game, landing || diving || leap ? {
     ...result.state, enemies: result.state.enemies.map(/** 급강하한 개체만 착지 결과에 따라 위치와 재사용 대기를 바꾼다. */ e => {
@@ -1882,7 +1925,7 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const at = state.timeMs + motionMs;
   const steering = input && { ...input, at };
   const movement = state.air?.launch !== undefined ? drift(state.air.launch, input?.yaw) : input && { yaw: input.yaw, scale: state.sneakHeld && !state.air ? sneakScale : 1 };
-  let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale) : from;
+  let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale * (webbed(state, from) ? silk.speed : 1)) : from;
   if (state.rules >= 6 && touchingEnemy(state, floor.enemies, from, position)) position = from;
   const level = groundHeight(ground, position);
   if (ledge && !state.air && foot - level > .5 && input &&
@@ -2000,7 +2043,7 @@ export function advanceExperimentalClock(
     if (next.at > targetMs) break;
     const previousGame = state.game;
     const wasAirborne = state.air;
-    state = { ...state, timeMs: next.at };
+    state = advanceTo(state, next.at);
     const before = state;
     if (next.priority === -1) {
       state = sampleWatches(state);
@@ -2074,5 +2117,5 @@ export function advanceExperimentalClock(
       isActorStunned(state.game.player, content) || state.game.currentFloor !== state.queued.floor ||
       !sameCoord(state.game.player.pos, state.queued.origin))) state = cancelClockIntent(state);
   }
-  return { ok: true, state: !state.paused && state.game.status === 'playing' && !state.game.pendingBossReward ? { ...state, timeMs: targetMs } : { ...state, steering: undefined, primaryHeld: undefined, sneakHeld: undefined } };
+  return { ok: true, state: !state.paused && state.game.status === 'playing' && !state.game.pendingBossReward ? advanceTo(state, targetMs) : { ...state, steering: undefined, primaryHeld: undefined, sneakHeld: undefined } };
 }

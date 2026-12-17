@@ -88,7 +88,7 @@ export function ornaments(box: Block, enemy: View['visibleEnemies'][number], tim
 }
 
 /** 비인간형은 독립된 몸체를 그린다. 직업 장식과 수호자는 공통 몸체를 이어서 그린다. */
-export function creature(box: Block, shape: View['visibleEnemies'][number]['silhouette'], thrust = 0, swing = 0): boolean {
+export function creature(box: Block, shape: View['visibleEnemies'][number]['silhouette'], thrust = 0, swing = 0, raised = false): boolean {
   /** 생물의 몸체 변환을 공유하는 부품을 필요에 따라 발광시킨다. */
   const part = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, glow = false) =>
     box(x, y, z, w, h, d, tint, glow, true);
@@ -97,6 +97,24 @@ export function creature(box: Block, shape: View['visibleEnemies'][number]['silh
     for (const side of [-1, 1]) part(side * 0.09, y, z, 0.07, 0.046, 0.04, tint, true);
   };
   switch (shape) {
+    case 'beetle':
+      part(0, .41, -.08, .62, .47, .76, 0x3c5264);
+      part(0, .62, -.08, .51, .17, .57, 0x627b86);
+      part(0, .48, -.46, .39, .29, .1, 0xff8250, true);
+      part(0, .7, -.19, .095, .05, .37, 0xe67442);
+      part(0, .43, .31, .75, .55, .16, 0x293845);
+      part(0, .69, .34, .77, .08, .14, 0xd3ae6a);
+      part(0, .54, .41, .08, .4, .11, 0xe5c089);
+      for (const side of [-1, 1]) {
+        part(.28 * side, .32, .49, .1, .14, .31, 0xb6c7ca);
+        part(.19 * side, .45, .41, .12, .06, .055, 0xff9037, true);
+        for (let i = 0; i < 3; i++) {
+          const z = (i - 1) * .26 + side * (i === 1 ? -1 : 1) * swing * .08;
+          part(side * .34, .23, z, .23, .12, .13, 0x647f86);
+          part(side * .42, .12, z, .09, .24, .1, 0x2c3644);
+        }
+      }
+      return true;
     case 'spider':
       part(0, .34, -.13, .39, .37, .42, 0x452948);
       part(0, .38, -.18, .42, .1, .12, 0xbd4260);
@@ -105,8 +123,9 @@ export function creature(box: Block, shape: View['visibleEnemies'][number]['silh
         for (let i = 0; i < 4; i++) {
           const step = side * swing * (i % 2 ? 1 : -1);
           const z = i * .16 - .25 + step * .055;
-          part(side * .26, .28, z, .23, .07, .07, 0x693957);
-          part(side * .38, .14 + step * .05, z, .065, .28, .07, 0x412c46);
+          const lift = raised && i === 3 ? .26 : 0;
+          part(side * .26, .28 + lift / 2, z, .23, .07, .07, 0x693957);
+          part(side * .38, .14 + lift + step * .05, z, .065, .28, .07, 0x412c46);
         }
         part(side * .07, .16, .32, .04, .13, .05, 0xeedcbb);
       }

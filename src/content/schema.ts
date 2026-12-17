@@ -89,7 +89,7 @@ export const MajorRewardOptionSchema = z.object({
 
 export const EnemyDefinitionSchema = z.object({
   adventureForm: formSchema.optional(),
-  silhouette: z.enum(['guardian', 'queen', 'overlord', 'spider', 'cap', 'ooze', 'beast', 'spirit', 'flame', 'archer', 'mage', 'shield', 'soldier']).optional(),
+  silhouette: z.enum(['guardian', 'queen', 'overlord', 'spider', 'beetle', 'cap', 'ooze', 'beast', 'spirit', 'flame', 'archer', 'mage', 'shield', 'soldier']).optional(),
   material: z.enum(['organic', 'bone', 'metal', 'stone', 'ethereal', 'slime']).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
