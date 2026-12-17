@@ -58,6 +58,7 @@ The start screen defaults to 3D Adventure. Choose a mode, class, scenario and se
 - New Adventure runs have unlimited inventory. Walk over items to collect them. Press E for relics. Enable the optional 12-slot limit while paused. When full, choose an item to drop or press Esc to leave the find, then press P to resume.
 - Pickups and chosen boss rewards automatically replace gear only for a strict improvement on class-preferred equipment. Weapons compare melee power for warriors, paladins and rogues, ranged power for rangers and spell power for pyromancers. Armor compares defense. Previous gear stays in your bag.
 - O explores and picks up items, R rests and Esc stops. During exploration the camera faces the next step. Threats or damage interrupt automation. E interacts with items, stairs, shops and encounters.
+- The XP bar at the top left shows progress within your level and how much XP you still need to level up.
 - Press E to operate a device directly. Check HP and stamina costs at the bottom of the screen. For multiple choices, time keeps running. Click an option or use Tab and Enter. Press Esc to cancel or I to pause and review your options.
 - Pause to save or adjust bindings, field of view, motion and volume. Saving is also available during reward selection. Resume paused or view Adventure records from the start screen. Classic saves and records stay separate.
 

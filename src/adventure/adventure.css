@@ -8,6 +8,8 @@
 .crypt aside div { background: #402028; height: 7px; margin: 6px 0; }
 .crypt aside span { color: #8dd4ff; }
 .crypt aside .health { display: inline-block; color: inherit; }
+.crypt .experience { display: block; color: #ffe297; font-size: .9em; margin-top: .25em; }
+.crypt .experience progress { display: block; width: 100%; height: .65em; accent-color: #f3c457; }
 .crypt aside em { color: #aff496; font-style: normal; }
 .crypt .location, .crypt :is(section,footer,strong) { left: 50%; transform: translateX(-50%); text-align: center; }
 .crypt .location { position: absolute; top: 3%; width: 43%; pointer-events: none; }

@@ -299,6 +299,7 @@ function throughMarket(hero: string, scenario: string) {
   const gate = walk(interact(walk(bend, { x: 9, y: 7 }), 'pickup'), { x: 9, y: 2 });
   const court = restore(interact(restore(gate), 'descend'));
   expect(court.game).toMatchObject({ currentFloor: 2, relicCollected: false, player: { level: 2 } });
+  expect(observeExperimentalClock(court, pack).observation.player.experience).toMatchObject({ earned: 0, required: 60 });
   const skillId = court.game.player.pendingSkillChoices?.[0]?.choices[0];
   if (!skillId) throw new Error('첫 전장 강화 누락');
   const at = court.timeMs;

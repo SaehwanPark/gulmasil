@@ -37,6 +37,7 @@ import { isActorStunned, regenerateTurnResources, tickActorStatusesDetailed, tic
 import {
   applyAttackEffects, applyPlayerAction,
   createEnemyTurnState,
+  experienceProgress,
   getCurrentFloorState,
   MAX_INVENTORY_SIZE,
   maybeRespawnMinions,
@@ -541,6 +542,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         id: observation.player.id,
         name: observation.player.name,
         pos: observation.player.pos,
+        experience: experienceProgress(observation.player),
         hp: observation.player.hp,
         maxHp: observation.player.maxHp,
         stamina: observation.player.stamina,

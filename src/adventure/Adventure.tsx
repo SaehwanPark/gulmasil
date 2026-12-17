@@ -189,6 +189,10 @@ export default function Adventure({ launch }: { launch: Launch }) {
           <b>{view.className} Lv.{view.level}</b>　<span className="health">HP {player.hp} / {player.maxHp}</span>
           <div><div style={{ width: `${100 * player.hp / player.maxHp}%` }}/></div>
           <span>MP {player.mana}</span>　<em>ST {player.stamina}</em>
+          <label className="experience">
+            XP {player.experience.earned}/{player.experience.required} · {player.experience.remaining} XP 남음
+            <progress aria-label="현재 레벨 경험치" value={player.experience.earned} max={player.experience.required}/>
+          </label>
           <dl className="loadout">
             <dt>무기</dt><dd>{view.weapon?.name ?? '맨손'}</dd>
             <dt>{{ melee: '근접', ranged: '원거리', spell: '마법' }[view.combat.attackKind]} 공격</dt><dd>{view.combat.power}</dd>
