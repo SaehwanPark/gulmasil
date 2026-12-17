@@ -2,6 +2,7 @@ import { heroFor } from '../content/heroes.ts';
 import { safeReturns } from './settlements.ts';
 import type {
   ContentPack,
+  EncounterChoiceDefinition,
   ScenarioDefinition,
   ScenarioNodeDefinition,
 } from '../content/schema.ts';
@@ -68,7 +69,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.80.1';
+export const ENGINE_VERSION = '2.80.2';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -167,6 +168,20 @@ function rewardHistoryFromState(state: GameState): MajorRewardHistory {
 /** 무제한 가방 설정을 우선 적용한 뒤 소지품 수를 한도와 비교한다. */
 export function isInventoryFull(state: GameState, player: Actor): boolean {
   return !state.unlimitedInventory && player.inventory.length >= MAX_INVENTORY_SIZE;
+}
+
+/** 조우의 체력 비용은 생존할 여유가 있어야 하고 스태미나는 모두 소진해도 된다. 지불 가능하면 사유가 없다. */
+export function encounterCostError(
+  player: Pick<Actor, 'hp' | 'stamina'>,
+  choice: Pick<EncounterChoiceDefinition, 'hpCost' | 'staminaCost'>,
+): string | undefined {
+  if (choice.hpCost > 0 && player.hp <= choice.hpCost) {
+    return `체력이 부족합니다 (필요 HP > ${choice.hpCost}).`;
+  }
+  if (choice.staminaCost > 0 && player.stamina < choice.staminaCost) {
+    return `스태미나가 부족합니다 (필요: ${choice.staminaCost}).`;
+  }
+  return undefined;
 }
 
 /** 명시적 보스 표시와 기존 심연 감시자 분류를 모두 인정한다. */
@@ -2695,18 +2710,8 @@ function resolvePlayerAction(
         enemy => enemy.isBoss && enemy.hp > 0)) {
         return reject('invalid_command', '이미 쓰러진 보스는 강화할 수 없습니다.');
       }
-      if (choice.hpCost > 0 && player.hp <= choice.hpCost) {
-        return reject(
-          'insufficient_resource',
-          `체력이 부족합니다 (필요 HP > ${choice.hpCost}).`,
-        );
-      }
-      if (choice.staminaCost > 0 && player.stamina < choice.staminaCost) {
-        return reject(
-          'insufficient_resource',
-          `스태미나가 부족합니다 (필요: ${choice.staminaCost}).`,
-        );
-      }
+      const costError = encounterCostError(player, choice);
+      if (costError) return reject('insufficient_resource', costError);
 
       player = {
         ...player,

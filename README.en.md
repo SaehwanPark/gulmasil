@@ -25,6 +25,8 @@ The **Chronicle** tracks clears by class for six Adventure episodes and four Cla
 
 Enable **Settings → Test mode** on the start screen to play Abyssal Crypt or [Abyssal Gauntlet](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=deep_gauntlet&seed=travel-1) in either mode and reopen old short runs. This browser setting defaults to off. Hell Stroll practice is always available with a separate save. CLI and MCP still accept explicit scenario IDs and seeds.
 
+In Classic, press F to review an encounter. Choices you cannot afford keep their numbers and show the reason. Esc closes the dialog for free. You can spend all your stamina, but you must keep at least 1 HP.
+
 ### Adventure controls
 
 - The upper left shows your level, XP to the next level, weapon, armor, class attack power and defense. On the minimap, yellow shows your facing and the teal chevron suggests your next step. Explore points toward the edge of explored terrain.
