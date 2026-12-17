@@ -117,6 +117,29 @@ Try `npm run experiment:clock -- --scenario practice_02 --class orc --seed court
 
 Use `--trace -` to read long Adventure traces from stdin. Replay supports up to 65,536 entries and two hours of logical time. Split gaps longer than 60 seconds with `advance` commands.
 
+## Repository guide
+
+The linked directory guides are in Korean. Follow the source links to the implementation, related checks and replay tools.
+
+|Path|Responsibility|
+|---|---|
+|[src](src/README.md)|Adventure HUD and clock, Classic turns, content and translation|
+|[content](content/README.md)|Base YAML definitions and authoring rules|
+|[tools](tools/README.md)|CLI, MCP, scenario replays and policy comparisons|
+|[tests](tests/README.md)|Engine and public session contracts, fixtures|
+|[e2e](e2e/README.md)|Browser controls, layout and storage regressions|
+|[.agents](.agents/README.md)|[check.sh](.agents/check.sh) commands and development skills|
+|[.github/workflows](.github/workflows/README.md)|CI, Pages and the [PR template](.github/pull_request_template.md)|
+|[docs](docs/PROJECT_PROPOSAL.md)|Product goals, [Adventure specifications](docs/v2/README.md) and [scenario checks](docs/audit/scenario-coverage.md)|
+|[public](public/)|Static assets and [license information](docs/ASSET_PROVENANCE.md)|
+
+- [index.html](index.html) provides the mount point and module entry. [vite.config.ts](vite.config.ts) configures React and static build paths.
+- [package.json](package.json) defines commands and dependencies. [package-lock.json](package-lock.json) pins installed versions.
+- [tsconfig.json](tsconfig.json) sets the type checking scope. [vitest.config.ts](vitest.config.ts) selects Node tests. [playwright.config.ts](playwright.config.ts) configures the browser and test server.
+- [.editorconfig](.editorconfig) sets indentation and line endings. [.gitignore](.gitignore) excludes build outputs and caches.
+
+When adding, moving or removing a file, update its directory guide and parent links in the same PR. Compare the entries with `git ls-files` and check each relative link and description. Exclude generated files and external dependencies. Run `.agents/check.sh docs` for whitespace and references in contributor instructions and skills.
+
 ## Vision
 
 Gulmasil uses Dungeon Crawl Stone Soup (DCSS) for RPG depth, Barony for first-person spatial immersion, and Minecraft Dungeons for accessibility and audiovisual polish as lasting quality benchmarks. It aims to remove friction without removing meaningful decisions. [Quality benchmarks](docs/v2/QUALITY_BENCHMARKS.md) · [Post-MVP direction](docs/v2/POST_MVP_DIRECTION.md) (Korean).
