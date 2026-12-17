@@ -1,3 +1,4 @@
+import type { ClockRules } from '../../src/application/clockRules.ts';
 import { type ContentPack } from '../../src/content/schema.ts';
 import { createNewRun } from '../../src/engine/step.ts';
 import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
@@ -17,13 +18,13 @@ function advance(state: ExperimentalClockState, at: number, pack: ContentPack) {
 type Stop = 'victory' | 'defeat' | 'abandoned' | 'timeout' | 'unsupported' | 'stalled' | 'rejected';
 
 /** 정책에는 공개 관찰만 넘긴다. 거부 시 원자적 배치 전 상태와 실패 입력을 분리해 보관한다. */
-export function run(spec: Trial, pack: ContentPack, timeoutMs?: number) {
+export function run(spec: Trial, pack: ContentPack, timeoutMs?: number, rules?: ClockRules) {
   const defaults = settings(spec.policy);
   const config = { ...defaults, timeoutMs: timeoutMs ?? defaults.timeoutMs };
   if (!Number.isSafeInteger(config.timeoutMs) || config.timeoutMs <= 0 || config.timeoutMs % config.sampleMs !== 0) {
     throw new Error('종료 시각은 150ms 단위의 양수여야 합니다.');
   }
-  const initial = startAdventure(createNewRun(spec.seed, pack, undefined, spec.scenarioId, spec.classId), pack);
+  const initial = startAdventure(createNewRun(spec.seed, pack, undefined, spec.scenarioId, spec.classId), pack, rules);
   let state = initial;
   let memory: Memory = { home: observeExperimentalClock(initial, pack).observation.position };
   const inputs: ReturnType<typeof decide>['inputs'] = [];
@@ -60,7 +61,7 @@ export function run(spec: Trial, pack: ContentPack, timeoutMs?: number) {
       t => ({
         pos: t.pos, id: t.enemy?.id, role: t.enemy?.role, hp: t.enemy?.hp, threat: t.enemy?.warning,
       }));
-    samples.push({ timeMs, pos: v.position, hp: v.player.hp, bodies, warnings: v.visibleTelegraphs,
+    samples.push({ timeMs, cover: decision.cover, pos: v.position, hp: v.player.hp, bodies, warnings: v.visibleTelegraphs,
       readyAt: frame.playerReadyAt, objective: memory.objective, collected: v.relicCollected });
     const before = state.publicEvents.length;
     state = advance(state, timeMs + config.delayMs, pack);

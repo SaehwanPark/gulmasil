@@ -3,10 +3,10 @@ import { hero, policy, scenario } from './policy.ts';
 import type { measure } from './metrics.ts';
 
 export const plan = z.strictObject({
-  scenes: z.array(scenario).nonempty().max(4),
+  scenes: z.array(scenario).nonempty().max(scenario.options.length),
   heroes: z.array(hero).nonempty().max(hero.options.length),
   seeds: z.array(z.string().trim().min(1).max(256)).nonempty().max(12),
-  policies: z.array(policy).nonempty().max(5),
+  policies: z.array(policy).nonempty().max(policy.options.length),
 }).refine(
   /** 실험 계획의 각 조건 축에 중복이 있는지 검증한다. */
   p => Object.values(p).every(

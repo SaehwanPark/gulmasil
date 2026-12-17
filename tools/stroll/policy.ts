@@ -1,3 +1,4 @@
+import { getLineCoords } from '../../src/engine/fov.ts';
 import { primaryAttack } from '../../src/application/clockLoot.ts';
 import { z } from 'zod';
 import type { replayClock } from '../../src/application/clockReplay.ts';
@@ -6,9 +7,9 @@ import { groundWaypoint } from '../../src/application/ground.ts';
 import { eyeHeight, groundHeight } from '../../src/engine/elevation.ts';
 import { DIRECTIONS, offsetCoord, type Coord } from '../../src/engine/types.ts';
 
-export const scenario = z.enum(['practice_02', 'practice_01', 'practice_04', 'practice_10']);
+export const scenario = z.enum(['practice_02', 'practice_01', 'practice_04', 'practice_10', 'practice_03', 'practice_08']);
 export const hero = z.enum(['warrior', 'ranger', 'pyromancer', 'rogue', 'paladin', 'goblin_archer', 'orc', 'fire_elemental']);
-export const policy = z.enum(['basic', 'tactical', 'instant', 'stand', 'wait']);
+export const policy = z.enum(['basic', 'tactical', 'instant', 'stand', 'wait', 'cover']);
 export const trial = z.strictObject({
   scenarioId: scenario, classId: hero, seed: z.string().trim().min(1).max(256), policy,
 });
@@ -26,7 +27,7 @@ export function settings(mode: Trial['policy']) {
     horizontalDegrees: instant ? 360 : 96, verticalDegrees: instant ? 180 : 74,
     radiansPerSecond: instant ? null : 3, aimAmplitude: .025, phaseStep: 1.3,
     timeoutMs: 30000, stallMs: 4500,
-    knowledge: 'entry + observed objective + public terrain', skills: mode === 'tactical' ? ['shield_bash', 'piercing_shot', 'flame_nova', 'acid_flask', 'holy_smite'] : [],
+    knowledge: 'entry + observed objective + public terrain', skills: mode === 'tactical' || mode === 'cover' ? ['shield_bash', 'piercing_shot', 'flame_nova', 'acid_flask', 'holy_smite'] : [],
   };
 }
 
@@ -54,7 +55,7 @@ export function perceive(v: View, config: Settings) {
       Math.abs(pitch - gaze.pitch) > config.verticalDegrees * rad / 2)) return [];
     const enemy = 'id' in body ? body : undefined;
     const danger = enemy?.warning?.danger || enemy?.role === 'ranged';
-    return [{ pos: body.pos, d, yaw, pitch, enemy, priority: config.mode === 'tactical' && danger ? 0 : 1 }];
+    return [{ pos: body.pos, d, yaw, pitch, enemy, priority: (config.mode === 'tactical' || config.mode === 'cover') && danger ? 0 : 1 }];
   }).sort(/** 우선순위가 같으면 가까운 몸체부터 조준한다. */ (a, b) => a.priority - b.priority || a.d - b.d);
 }
 
@@ -83,6 +84,16 @@ function detour(v: View, goal: Coord) {
     }
   }
   return best && best.pos !== origin ? best.first : goal;
+}
+
+/** 공개된 원거리 위협에 대해 한 걸음 안에서 벽이 사선을 끊는 곳을 찾는다. */
+function shelter(v: View, threat: Coord) {
+  const source = { x: Math.round(threat.x), y: Math.round(threat.y) };
+  for (const dir of DIRECTIONS) {
+    const to = offsetCoord(v.player.pos, dir);
+    if (v.tiles[to.y]?.[to.x] === 'fire_trap' || !groundWaypoint(v.tiles, v.ground, v.player.pos, to)) continue;
+    if (getLineCoords(source, to).some(p => v.tiles[p.y]?.[p.x] === 'wall')) return to;
+  }
 }
 
 export interface Memory { readonly home: Coord; readonly objective?: Coord | undefined }
@@ -115,8 +126,10 @@ export function decide(frame: Frame, memory: Memory, config: Settings) {
   const pitch = clamp(gaze.pitch + clamp((enemy?.pitch ?? 0) - gaze.pitch, limit), 1.25);
   const melee = primaryAttack(v.classId).kind === 'melee';
   const stop = enemy && enemy.d <= (melee ? 1.15 : 3.5);
-  const tactical = config.mode === 'tactical';
-  const move = action || stop || config.mode === 'stand' ? null : bearing(p, tactical ? detour(v, goal) : goal);
+  const tactical = config.mode === 'tactical' || config.mode === 'cover';
+  const cover = config.mode === 'cover' && enemy?.enemy?.warning?.danger && enemy.enemy.role === 'ranged'
+    ? shelter(v, enemy.pos) : undefined;
+  const move = cover ? bearing(p, cover) : action || stop || config.mode === 'stand' ? null : bearing(p, tactical ? detour(v, goal) : goal);
   if (config.mode !== 'wait' && !frame.pendingTravel) {
     inputs.push({ command: 'look', yaw, pitch, at }, { command: 'steer', yaw: move, at });
     if (timeMs >= frame.playerReadyAt) {
@@ -134,5 +147,5 @@ export function decide(frame: Frame, memory: Memory, config: Settings) {
       }
     }
   }
-  return { inputs, memory: { ...memory, objective }, targets };
+  return { inputs, memory: { ...memory, objective }, targets, cover };
 }
