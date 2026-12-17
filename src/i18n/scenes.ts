@@ -86,6 +86,78 @@ const scripts: Partial<Record<Episode, Script>> = {
       'The cartographer traces a knife mark where Haeul should be. Someone scraped an entire kingdom off the map. Follow the old trade road to the Forgotten Kingdom.',
     ],
   },
+  forgotten_kingdom: {
+    opening: [
+      '지도에서 긁혀 나간 왕국 해울. 옛 교역로를 따라 왕의 성채에 들어가자. 지하 마을의 태양을 꺼낸 자가 여기 살았다.',
+      'Haeul has been scraped off the map. Follow the old trade road to the king’s citadel. Whoever took the underground village’s sun once lived here.',
+    ],
+    area: {
+      fk_entrance: [
+        '갈림길 이정표가 남아 있다. 한쪽에는 곡식과 곡괭이, 다른 쪽에는 왕관과 묘비. 광산과 묘지 중 한 길을 고르자.',
+        'A fork in the road. Grain and a pickaxe mark one sign, a crown and a headstone the other. Choose the mine or the royal tombs.',
+      ],
+      fk_mine_1: [
+        '갱도에 해울 왕실의 곡식 포대가 쌓였다. 포대 안에는 지하 광부가 답례로 담은 은광석이 한 줌씩 들어 있다.',
+        'Grain sacks from the royal granaries of Haeul line the tunnel. The miners below tucked a handful of silver ore into each empty sack for the return trip.',
+      ],
+      fk_mine_2: [
+        '마지막 운임표에는 광석 대신 ‘성소 받침대를 들 인부 여덟’이라고 적혔다.',
+        'The last freight order crosses out ore and calls for eight hands to lift the shrine’s plinth.',
+      ],
+      fk_crypt_1: [
+        '왕실 묘지 첫 묘비에는 두 상인이 나란히 새겨졌다. “해울의 밀을 지하로, 지하의 쇳돌을 해울로.”',
+        'Two merchants share a stone in the royal cemetery. “Wheat from Haeul to the depths. Iron ore from the depths to Haeul.”',
+      ],
+      fk_crypt_2: [
+        '묘지기 일지에 왕실 장례가 한 번 취소된 까닭이 적혔다. 빈 영구차를 성소로 보내라는 명이 났다.',
+        'The keeper records a cancelled royal funeral. The king had ordered the empty hearse sent to the shrine.',
+      ],
+      fk_lake: [
+        '물에 잠긴 선착장. 침수된 사원으로 간 배의 밧줄이 아직 여기 묶여 있다. 돌아올 길이 있다.',
+        'A mooring rope still connects the drowned pier to a boat at the Sunken Temple. There is a way back.',
+      ],
+      fk_sunken_temple: [
+        '사공의 기도문이다. “배신자라 해도 좋습니다. 왕의 짐이 배에 오르기 전에 아이들을 건너편에 내려놓게 해 주십시오.”',
+        'A ferryman’s prayer. “Let them call me a traitor. Just let me land the children on the far bank before the king’s cargo comes aboard.”',
+      ],
+      fk_city: [
+        '빈 시장 바닥에 ‘문을 연 서기 미루를 잡아라’라는 방이 나뒹군다. 그 아래 비밀 금고로 향하는 화살표가 그려져 있다.',
+        'A torn notice in the market reads, “Arrest Miru, the clerk who opened the gates.” An arrow underneath points to a secret vault.',
+      ],
+      fk_secret_vault: [
+        '미루가 숨긴 통행증 뒷면에 아이들 이름이 빼곡하다. “그날 내가 열어 둔 건 피란문이었어.”',
+        'The back of a pass Miru hid here is crowded with children’s names. “The gate I left open that day was the way out for refugees.”',
+      ],
+      fk_barracks: [
+        '병영에 남은 급료 봉투가 모두 비었다. 마지막 봉투에는 빛나는 금가루가 조금 묻었다.',
+        'Every pay envelope in the barracks is empty. A trace of gold dust clings to the last one.',
+      ],
+      fk_royal_gate: [
+        '왕도의 관문에 두 마을의 조약이 걸렸다. “지하의 태양을 함께 지킨다.” 전비가 바닥나자 해울 왕실은 이 조항을 찢고 성소의 마력원을 빼냈다.',
+        'A treaty hangs at the royal gate. “Together we shall guard the sun below.” When the war chest ran dry, the crown tore out that clause and seized the shrine’s power core.',
+      ],
+      fk_crimson_cathedral: [
+        '대성당의 지도에는 해울을 지우라는 왕명이 칼끝으로 박혀 있다.',
+        'A royal order is pinned to the cathedral map with a knife. Erase Haeul.',
+      ],
+      fk_royal_gardens: [
+        '정원사가 생울타리를 길러 왕도를 가렸다. 왕의 명령은 ‘세상에서 해울을 지울 것’.',
+        'The gardener grew a hedge across the royal road. The king’s instructions were to erase Haeul from the world.',
+      ],
+      fk_kings_citadel: [
+        '옥좌의 타락한 왕이 운송장을 움켜쥐고 있다. 마력원이 어디로 갔는지 밝혀내자.',
+        'The fallen king clutches a waybill on his throne. Find out where the core went.',
+      ],
+    },
+    finding: [
+      '왕이 놓친 운송장에 북부 영주의 인장이 선명하다. “황금 주조에 쓴 빛을 제외한 마력원 본체, 인수 완료.” 운송장을 챙겨 탈출하자.',
+      'The waybill slips from the king’s hand. Under the northern lord’s seal it reads, “Power core received, less the light spent minting gold.” Carry the waybill to the exit.',
+    ],
+    ending: [
+      '왕국을 감춰도 수레바퀴 자국까지 지우지는 못했다. 마력원을 넘겨받은 영주를 찾아 북쪽 안개를 향한다.',
+      'The king hid a kingdom but could not erase the wagon tracks. Follow them north into the mist after the lord who took the core.',
+    ],
+  },
 };
 
 /** 장면별로 번역을 함께 보관한다. 문구가 없는 장소는 빈 제목도 표시하지 않는다. */

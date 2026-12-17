@@ -35,6 +35,14 @@ it('잘못된 연대기 직업·화·장소와 모드 밖 기록은 거부한다
   ]) expect(parseChronicle(data, pack, 'classic')).toBeUndefined();
 });
 
+/** 각 필수 장면은 어느 언어에서도 내용이 있어야 한다. */
+function expectTranslated(book: Chronicle) {
+  for (const entry of book.discoveries) {
+    expect(sceneLine(entry, 'ko'), entry.join('/')).toBeTruthy();
+    expect(sceneLine(entry, 'en'), entry.join('/')).toBeTruthy();
+  }
+}
+
 it('보고의 다섯 구역과 보물왕 뒤 금고는 장비와 무관하게 기록된다', /** 실제 구역 경계에서 두 언어의 발견을 확인한다. */ () => {
   const id = 'golden_abyss';
   const zones = pack.scenarios.get(id)?.zones ?? [];
@@ -55,9 +63,48 @@ it('보고의 다섯 구역과 보물왕 뒤 금고는 장비와 무관하게 �
     expect(safe.victories).toEqual([]);
     const escaped = recordVisit(safe, pack, mode, id, { ...last, status: 'victory' });
     expect(escaped.discoveries).toContainEqual([id, 'ending', '']);
-    for (const entry of escaped.discoveries) {
-      expect(sceneLine(entry, 'ko')).toBeTruthy();
-      expect(sceneLine(entry, 'en')).toBeTruthy();
-    }
+    expectTranslated(escaped);
   }
 });
+
+it('해울의 필수 경로마다 교역과 왕도의 조약이 남고 곁길은 실제 방문할 때만 추가된다',
+  /** 방향 간선으로 성채에 도착하는 단순 경로를 열거하고 비밀 지역은 별도 대조한다. */
+  () => {
+    const id = 'forgotten_kingdom';
+    const graph = pack.scenarios.get(id)?.graph;
+    if (!graph) throw new Error('해울 지도 누락');
+    const { nodes, edges, startNodeId } = graph;
+    const view = { ...win, status: 'playing', classId: 'warrior', gateSealed: true, relicCollected: false } as const;
+    /** 되돌아가는 길을 제외하고, 실제 출구에 닿은 경로만 남긴다. */
+    function routes(node: string, before: string[]): string[][] {
+      if (before.includes(node)) return [];
+      const path = [...before, node];
+      if (nodes.some(/** 성채에 도착하면 탐색을 마친다. */ entry => entry.id === node && entry.isExit)) return [path];
+      return edges.flatMap(/** 진행 중인 노드에서 나가는 관문을 따라간다. */
+        edge => edge.fromNodeId === node ? routes(edge.toNodeId, path) : []);
+    }
+    const paths = routes(startNodeId, []);
+    expect(paths).toHaveLength(8);
+    for (const path of paths) {
+      let book = blank;
+      for (const currentNodeId of path) book = recordVisit(book, pack, 'adventure', id, { ...view, currentNodeId });
+      const areas = book.discoveries.flatMap(/** 해당 원정에서 실제로 읽을 수 있는 곳만 비교한다. */
+        ([, kind, place]) => kind === 'area' ? [place] : []);
+      expect(areas).toEqual(path);
+      expect(areas.filter(/** 둘 중 한 길에서만 교역 증거를 발견한다. */
+        place => place === 'fk_mine_1' || place === 'fk_crypt_1')).toHaveLength(1);
+      expect(areas).toContain('fk_royal_gate');
+      expect(areas).not.toContain('fk_secret_vault');
+      expect(areas).not.toContain('fk_sunken_temple');
+      expect(book.discoveries).not.toContainEqual([id, 'finding', '']);
+      const king = { ...view, currentNodeId: 'fk_kings_citadel', gateSealed: false };
+      book = recordVisit(book, pack, 'adventure', id, king);
+      expect(book.discoveries).toContainEqual([id, 'finding', '']);
+      expectTranslated(recordVisit(book, pack, 'adventure', id, { ...king, status: 'victory' }));
+    }
+    for (const currentNodeId of ['fk_secret_vault', 'fk_sunken_temple']) {
+      const side = recordVisit(blank, pack, 'classic', id, { ...view, currentNodeId });
+      expect(side.discoveries).toContainEqual([id, 'area', currentNodeId]);
+      expectTranslated(side);
+    }
+  });

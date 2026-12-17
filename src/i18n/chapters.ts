@@ -13,7 +13,7 @@ export const chapters: Record<Language, Record<Episode, Chapter>> = {
     },
     forgotten_kingdom: {
       title: '잊힌 왕국', play: '광산과 왕릉 사이에서 길을 고르는 탐사',
-      previously: '보물왕의 금화는 지하에서 빼낸 빛으로 찍어 냈다. 금고 장부에 적힌 해울 왕국을 찾으려니 지도엔 빈자리뿐이다.',
+      previously: '보물왕의 금화는 지하에서 빼낸 빛으로 찍어 냈다. 금화 틀에 새긴 해울 왕국을 찾으려니 지도엔 빈자리뿐이다.',
     },
     mist_march: {
       title: '안개 너머의 영지', play: '단서를 찾아 요새로 가는 길 바꾸기',
@@ -36,7 +36,7 @@ export const chapters: Record<Language, Record<Episode, Chapter>> = {
     },
     forgotten_kingdom: {
       title: 'Forgotten Kingdom', play: 'Choose between the mines and royal tombs',
-      previously: 'Light stolen from below minted the Treasure King’s gold. His ledger names the kingdom of Haeul. On every map there’s a blank where it should be.',
+      previously: 'Light stolen from below minted the Treasure King’s gold. The die bears the name of Haeul. On every map there’s a blank where it should be.',
     },
     mist_march: {
       title: 'March Beyond the Mist', play: 'Find clues to open alternate approaches',
