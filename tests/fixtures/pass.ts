@@ -11,15 +11,23 @@ export function pass(x: number, indoor = false) {
   const floor = getCurrentFloorState(game);
   const pos = { x, y: 24 };
   const gate = { x: 10, y: 3 };
-  const tiles = Array.from({ length: 28 }, (_, y) => Array.from({ length: 21 }, (_, i): TileKind => {
-    if (!i || !y || y === 27 || i === 20) return 'wall';
-    if (i === gate.x && y === gate.y) return 'stairs_down';
-    return 'floor';
-  }));
-  const ground = tiles.map((row, y) => row.map((_, i) => ({
-    level: i < 9 && y === 21 ? 3 : 0, riseX: 0, riseY: 0,
-    ceiling: indoor || y > 25 ? 4.8 : null,
-  })));
+  const tiles = Array.from({ length: 28 },
+    /** 탑을 관찰할 고개의 지도를 28개 행으로 만든다. */
+    (_, y) => Array.from({ length: 21 },
+      /** 외벽 안 북쪽 관문만 내려가는 계단으로 표시한다. */
+      (_, i): TileKind => {
+        if (!i || !y || y === 27 || i === 20) return 'wall';
+        if (i === gate.x && y === gate.y) return 'stairs_down';
+        return 'floor';
+      }));
+  const ground = tiles.map(
+    /** 고개 지형에 능선과 실내 가림을 적용한다. */
+    (row, y) => row.map(
+      /** 서쪽 21행은 높이고 실내 또는 남쪽 끝에는 천장을 둔다. */
+      (_, i) => ({
+        level: i < 9 && y === 21 ? 3 : 0, riseX: 0, riseY: 0,
+        ceiling: indoor || y > 25 ? 4.8 : null,
+      })));
   const map = { width: 21, height: 28, startPos: pos, tiles, ground };
   const visible = computeFov(map, pos, game.player.fovRadius);
   const portal = { id: 'north', edgeId: 'gate', targetNodeId: 'keep', label: '성소',
@@ -35,10 +43,14 @@ export function corridor(closed = false) {
   const { game } = pass(10, true);
   const floor = getCurrentFloorState(game);
   const pos = { x: 3, y: 30 };
-  const tiles = Array.from({ length: 34 }, (_, y) => Array.from({ length: 7 }, (_, x): TileKind => {
-    if (!y || y === 33 || !x || x === 6 || (y === 15 && (closed || x !== 3))) return 'wall';
-    return y === 2 && x === 3 ? 'stairs_down' : 'floor';
-  }));
+  const tiles = Array.from({ length: 34 },
+    /** 긴 복도를 북쪽부터 34행으로 구성한다. */
+    (_, y) => Array.from({ length: 7 },
+      /** 15행의 문 개폐와 북쪽 숨은 계단을 타일에 반영한다. */
+      (_, x): TileKind => {
+        if (!y || y === 33 || !x || x === 6 || (y === 15 && (closed || x !== 3))) return 'wall';
+        return y === 2 && x === 3 ? 'stairs_down' : 'floor';
+      }));
   const map = { width: 7, height: 34, startPos: pos, tiles };
   const visible = computeFov(map, pos, game.player.fovRadius);
   const room = { ...floor, portals: [], enemies: [], explored: visible, map };

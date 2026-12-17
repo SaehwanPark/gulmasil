@@ -36,3 +36,4 @@ TypeScript 언어 서비스의 getQuickInfoAtPosition으로 선언과 변수 위
 |[tools](../../tools/README.md)와 [stroll](../../tools/stroll/README.md)|534|380|0|CLI·MCP 세션, 감사 도구의 공개 관찰과 내부 집계, 계측 단위와 분모, 재생과 실패|
 |[tests](../../tests/README.md) 실행 경계·저장 및 클래식과 공통 RPG|581|566|0|실제 세션·MCP·CLI, 가상 시계와 턴, 저장 이관, 경험치·장비와 보상 이력|
 |[tests](../../tests/README.md) 시나리오·배치와 지옥 마실|493|454|0|경로와 생성 예산, 전투를 생략한 관문 전이, 실제 입력 재생, 적의 목격·명령과 장비 공개|
+|[tests](../../tests/README.md) 모험 시간·이동·전투와 화면 및 [fixtures](../../tests/fixtures/README.md)|418|367|0|조작·판정 경계의 밀리초, 시야와 수색, 도약·추락, 공개 정보와 진단 배치|
