@@ -5,7 +5,7 @@ description: 굴마실(Gulmasil)의 게임플레이 결함을 시드 트레이�
 
 # 헤드리스 재현과 비교
 
-[실행 예시](../../../README.md#실행-및-테스트)와 [평가 기준](../../../docs/PROJECT_PROPOSAL.md#8-평가-지표를-플레이어-경험으로-해석하기)을 참고합니다.
+[실행 예시](../../../DEVELOPMENT.md#실행-및-테스트)와 [평가 기준](../../../docs/PROJECT_PROPOSAL.md#8-평가-지표를-플레이어-경험으로-해석하기)을 참고합니다.
 
 - 클래식은 `.agents/check.sh replay classic --seed abyss-0 --commands "e,e,wait"`, 모험은 `.agents/check.sh replay adventure --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace "$(cat tests/fixtures/clock-travel.json)"`에서 시작할 수 있습니다. 같은 인자로 두 번 실행해 표준 출력이 일치할 때만 한 번 출력합니다. 내부 상태와 중간 이벤트는 별도 계약 테스트로 확인합니다.
 - [모험 MCP](../../../docs/v2/ENGINE.md#모험-mcp)는 advance_time의 절대 targetMs와 실제 도달 시각을 구분합니다. get_events 커서는 공개 이벤트 수 기준이며 현재 위치·위협은 최신 관찰로 판단합니다.

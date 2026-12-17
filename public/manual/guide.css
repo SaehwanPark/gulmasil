@@ -1,0 +1,34 @@
+:root {
+  color-scheme: dark;
+  font: 105%/1.7 system-ui, sans-serif;
+  color: #e9e6dc;
+  background: #11131a;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+main {
+  max-width: 42rem;
+  margin: 2rem auto 5rem;
+  padding: 0 1rem;
+}
+nav {
+  display: flex;
+  justify-content: space-between;
+}
+a { color: #91e1d6; }
+h1, h2, strong { color: #ffd78e; }
+h1 { font-size: clamp(1.6rem, 5vw, 2.25rem); }
+h2 { margin: 2rem 0 0; }
+details {
+  background: #1d212c;
+  padding: 0 1rem;
+  margin: .4rem 0;
+  border-radius: .4rem;
+  display: flow-root;
+}
+summary {
+  padding: .7rem 0;
+  cursor: pointer;
+  font-weight: bold;
+}
+summary:hover, details[open] summary { color: #ffd78e; }
