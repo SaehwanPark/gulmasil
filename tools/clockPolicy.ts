@@ -11,7 +11,7 @@ import type { Coord } from '../src/engine/types.ts';
 import { directionBetween } from '../src/engine/pathfinding.ts';
 import { createNewRun, formatDeathCause, offsetCoord, sameCoord, type GameAction } from '../src/engine/index.ts';
 import type { ContentPack } from '../src/content/schema.ts';
-import { clockMovement, findKnownPath, projectObservation, type Movement, type PlayerObservation } from '../src/application/session.ts';
+import { clockMovement, findKnownPath, findNearestExplorationTarget, projectObservation, type Movement, type PlayerObservation } from '../src/application/session.ts';
 import { advanceExperimentalClock, startAdventure, observeExperimentalClock, stepMs, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { decideAuto, type AutoPlan } from '../src/application/clockAuto.ts';
@@ -40,6 +40,8 @@ interface Memory {
   readonly initialItems: readonly string[];
   readonly citadelOrder: Trial['citadelOrder'];
   plan: AutoPlan;
+  steering?: { id: string; pos: Coord; attempts: number; frontier?: Coord };
+  boss?: { id: string; pos: Coord; floor: number };
   corner?: { enemyId: string; from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
 }
 
@@ -107,6 +109,9 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
 
 /** 정책의 선택을 지정 시각(ms)의 입력으로 바꾼다. 관리 명령은 같은 시각에 정지와 재개로 감싸고 선택할 수 없으면 빈 목록을 돌려준다. */
 function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory: Memory): Input[] {
+  const boss = obs.visibleEnemies.find(/** 실시간 시야에 들어온 군주의 위치만 기억한다. */ e => e.id === obs.visibleBoss?.id);
+  if (boss) memory.boss = { id: boss.id, pos: boss.pos, floor: obs.currentFloor };
+  if (memory.boss && (memory.boss.floor !== obs.currentFloor || obs.defeatedBossIds.includes(memory.boss.id))) delete memory.boss;
   if (obs.pendingBossReward) {
     const drop = !obs.unlimitedInventory && obs.player.inventory.length >= 12
       ? obs.player.inventory.find(
@@ -136,6 +141,13 @@ function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory
   const submit = (intent: Extract<Input, { command: 'submit' }>['intent']): Input[] =>
     [{ at, command: 'submit', intent }];
   switch (action.type) {
+    case 'wait': {
+      if (!memory.boss || obs.visibleEnemies.length || obs.visibleTelegraphs.length ||
+        findNearestExplorationTarget(obs, memory.movement)) return [];
+      const next = findKnownPath(obs, memory.boss.pos, memory.movement)?.[0];
+      const dir = next && directionBetween(obs.player.pos, next);
+      return dir ? submit({ kind: 'move', dir }) : [];
+    }
     case 'use_item': case 'drop_item': case 'equip_item': case 'rest_turn':
       return submit({ kind: 'field', action });
     case 'interact':
@@ -197,7 +209,11 @@ function policyObservation(state: ExperimentalClockState, content: ContentPack):
 }
 
 /** 공개된 현재 좌표만 사용해 기존 정책의 희망 대상을 방향 입력으로 바꾼다. */
-function spatialCommands(batch: Input[], state: ExperimentalClockState, content: ContentPack, obs: PlayerObservation): Input[] {
+function spatialCommands(
+  batch: Input[], state: ExperimentalClockState, content: ContentPack, obs: PlayerObservation, memory: Memory,
+): Input[] {
+  const previous = memory.steering;
+  delete memory.steering;
   if (state.rules < 6) return batch;
   const input = batch[0];
   if (input?.command !== 'submit') return batch;
@@ -269,6 +285,21 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
     if (target) return [{ ...input, intent: { kind: 'aim', attack: 'melee',
       yaw: Math.atan2(target.pos.x - view.position.x, view.position.y - target.pos.y) } }];
   }
+  // 모서리 너머로 적이 보여도 몸은 통과하지 못할 수 있다. 120ms씩 두 번 제자리였을 때 경계에서 우회로를 찾는다.
+  const attempts = previous && previous.id === enemy.id && sameCoord(previous.pos, view.position)
+    ? previous.attempts + 1 : 1;
+  // 벽 너머로 보이는 다른 적에게 조준이 옮겨가도 직전에 선택한 경계를 향한다.
+  const detour = previous?.frontier;
+  if ((detour || attempts >= 3) && !obs.visibleTelegraphs.length) {
+    const frontier = detour ?? findNearestExplorationTarget(obs, 'body');
+    const next = frontier && findKnownPath(obs, frontier, 'body')?.[0];
+    const dir = next && directionBetween(obs.player.pos, next);
+    if (dir && frontier) {
+      memory.steering = { id: enemy.id, pos: view.position, attempts: 0, frontier };
+      return [{ ...input, intent: { kind: 'move', dir } }];
+    }
+  }
+  memory.steering = { id: enemy.id, pos: view.position, attempts };
   return [{ command: 'steer', at: input.at, yaw }, { command: 'steer', at: input.at + 120, yaw: null }];
 }
 
@@ -330,7 +361,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
       if (obs.status !== 'playing') break;
     }
     sawEnemy = obs.visibleEnemies.length > 0;
-    const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs);
+    const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs, memory);
     const batch = state.rules >= 7 ? roundCorner(obs, spatial, memory) : spatial;
     if (trial.pace) {
       const position = observeExperimentalClock(state, content).observation.position;
