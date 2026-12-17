@@ -100,6 +100,7 @@ test('같은 입력 뒤 언어와 무관하게 두 모드의 저장이 런 식�
       };
     };
     const ko = await play('ko');
+    page.on('dialog', /** 두 번째 독립 원정으로 첫 저장을 교체하는 데 동의한다. */ dialog => dialog.accept());
     const en = await play('en');
     expect(en).toEqual(ko);
   });

@@ -1,3 +1,6 @@
+import { episodeTitle } from './Chronicle.tsx';
+import { episode } from '../application/episodes.ts';
+import { loadRunFromBrowser } from '../platform/storage.ts';
 import { saveInfo } from '../platform/saveInfo.ts';
 import { isTestScenario, testScenarios } from '../application/episodes.ts';
 import { adventureHistory, adventureSlot, type AdventureRecord } from '../platform/adventureStorage.ts';
@@ -5,6 +8,32 @@ import { englishLabel, launchNames } from '../i18n/presentation.ts';
 import { type Language } from '../i18n/language.ts';
 import { count, message } from '../i18n/messages.ts';
 import type { ContentPack } from '../content/schema.ts';
+
+/** 각 슬롯에 이어하기를 제공한다. 단기 저장은 설정을 켤 때까지 그대로 둔다. */
+export function ContinueLinks({ language, tests }: { language: Language; tests: boolean }) {
+  const t = message.bind(null, language);
+  const slots = [
+    { mode: 'adventure', raw: adventureSlot(), name: t('모험 이어하기'), resume: '1' },
+    { mode: 'classic', raw: loadRunFromBrowser(), name: t('클래식 이어하기'), resume: '1' },
+    { mode: 'adventure', raw: adventureSlot(true), name: t('전장 연습 이어하기'), resume: 'practice' },
+  ] as const;
+  const blocked = slots.some(/** 저장소 오류는 한 번만 알린다. */ slot => slot.raw === undefined);
+  const hidden = !tests && slots.some(
+    /** 모드별 저장을 원문 변경 없이 분류한다. */ slot => isTestScenario(saveInfo(slot.raw, slot.mode)?.scenarioId));
+  return <div className="resume-links">
+    {blocked && <p>{t('브라우저 저장소에 접근할 수 없습니다.')}</p>}
+    {hidden && <p>{t('단기 모험과 이전 저장은 설정에서 테스트 모드를 켜면 열 수 있습니다.')}</p>}
+    {slots.map(/** 저장 정보의 화 번호와 시드를 실제 이어하기 링크에 붙인다. */ slot => {
+      const info = saveInfo(slot.raw, slot.mode);
+      if (!slot.raw || !tests && isTestScenario(info?.scenarioId)) return null;
+      const id = episode(info?.scenarioId);
+      return <a key={slot.name} href={'?' + new URLSearchParams({ mode: slot.mode, resume: slot.resume, lang: language })}>
+        <b>{slot.name}</b>
+        {info && <span>{id && episodeTitle(id, language) + ' · '}{t('시드')} {info.seed}</span>}
+      </a>;
+    })}
+  </div>;
+}
 
 /** Older records store rendered names. Resolve known names without ever rewriting a record or seed. */
 export function AdventureHistory({ tests, language, content }: { tests: boolean; language: Language; content: ContentPack }) {
@@ -14,12 +43,8 @@ export function AdventureHistory({ tests, language, content }: { tests: boolean;
     id => content.scenarios.get(id)?.name));
   const records = all?.filter(/** 테스트 플레이를 정규 결과에서 제외한다. */ record => !shortNames.has(record.scenario));
   const short = all?.filter(/** 테스트 목록에는 단기 결과만 표시한다. */ record => shortNames.has(record.scenario));
-  const slot = adventureSlot();
-  const hidden = !tests && isTestScenario(saveInfo(slot, 'adventure')?.scenarioId);
   const training = adventureHistory(true);
-  const practice = adventureSlot(true);
   const t = message.bind(null, language);
-  const suffix = '&lang=' + language;
   const names = language === 'en' ? launchNames(content) : new Map<string, string>();
 
   /** 기록의 방문 지역 수 또는 층수와 0.1초 단위 경과 시간을 현재 언어로 표시한다. */
@@ -35,10 +60,6 @@ export function AdventureHistory({ tests, language, content }: { tests: boolean;
   }
 
   return <div className="adventure-history">
-    {slot === undefined ? <p>{t('브라우저 저장소에 접근할 수 없습니다.')}</p> :
-      hidden ? <p>{t('단기 모험과 이전 저장은 설정에서 테스트 모드를 켜면 열 수 있습니다.')}</p> :
-      slot !== null && <a href={'?mode=adventure&resume=1' + suffix}>{t('모험 이어하기')}</a>}
-    {practice && <a href={'?mode=adventure&resume=practice' + suffix}>{t('전장 연습 이어하기')}</a>}
     {tests && short && short.length > 0 && <details>
       <summary>{t('테스트 기록')}</summary>
       <ol>{short.map(row)}</ol>

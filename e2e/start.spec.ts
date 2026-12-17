@@ -120,3 +120,78 @@ test('단기 주소는 설정 전에는 열리지 않고 테스트 모드를 끄
     await page.goto('/?mode=adventure&lang=ko');
     await expect(page.locator('.pause')).toContainText('1/12층');
   });
+
+test('좁은 화면에서 화를 고르고 앞 이야기를 펼쳐도 기록과 시드는 그대로 유지한다',
+  /** 미방문 화의 반전은 가리고 키보드와 포인터로 독립적인 재진입을 확인한다. */
+  async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    await page.goto('/?lang=en');
+    const directory = page.locator('#chronicle');
+    const selected = page.locator('#journey');
+    await expect(selected).toHaveValue('deep_campaign');
+    await expect(directory.getByRole('button')).toHaveCount(6);
+    await expect(page.getByText(/empty plinth/)).not.toBeVisible();
+    await page.getByLabel('Seed').fill('side-2');
+    await page.getByRole('link', { name: 'Episodes' }).press('Enter');
+    await expect(directory).toBeFocused();
+    await directory.getByRole('button', { name: /Episode 2/ }).press('Enter');
+    await expect(selected).toBeFocused();
+    await expect(selected).toHaveValue('golden_abyss');
+    await expect(page.getByText(/empty plinth/)).not.toBeVisible();
+    await page.getByText('Previously').press('Space');
+    await expect(page.getByText(/empty plinth/)).toBeVisible();
+    await directory.getByRole('button', { name: /Episode 6/ }).click();
+    await expect(page.getByText(/their sun/)).not.toBeVisible();
+    await expect(page.getByLabel('Seed')).toHaveValue('side-2');
+    expect(await page.evaluate(/** 5직업의 긴 영문 이름과 제목이 화면을 넘지 않아야 한다. */
+      () => document.documentElement.scrollWidth)).toBe(360);
+    await page.getByRole('button', { name: 'New adventure' }).click();
+    await expect(selected).toHaveValue('deep_campaign');
+    await page.goto('/?play=classic&choose=seven_citadels&lang=ko');
+    await expect(selected).toBeFocused();
+    await expect(directory.getByRole('button')).toHaveCount(4);
+    await expect(directory).toContainText('4·6화는 모험 전용');
+    await expect(directory).toContainText('0/4');
+    await page.getByText('앞 이야기').click();
+    await expect(page.getByText(/봉화 일곱/)).toBeVisible();
+    await expect(page.getByText('5화 그 뒤')).toHaveCount(0);
+  });
+
+for (const mode of ['classic', 'adventure']) {
+  test(mode + ' 이어하기는 이전 원정을 복원하고 별도 원정의 저장 교체는 취소할 수 있다',
+    /** 다른 원정 저장 취소 뒤 기존 원문과 복원 직업을 확인하고, 이어서 쓴 저장은 다시 묻지 않는다. */
+    async ({ page }) => {
+      const classic = mode === 'classic';
+      const key = classic ? 'gulmasil:save:v1' : 'gulmasil:adventure:save:v1';
+      /** 다른 런의 내용을 덮어쓰지 않았는지 원문으로 비교한다. */
+      const raw = () => page.evaluate(/** 모드에 맞는 슬롯을 읽는다. */ name => localStorage.getItem(name), key);
+      /** 정지 상태 또는 클래식 메뉴에서 저장한다. */
+      async function save() {
+        if (classic) await page.keyboard.press('m');
+        await page.getByRole('button', { name: classic ? /브라우저 저장/ : '모험 저장' }).click();
+        if (classic) await page.getByRole('button', { name: '닫기 (Esc)' }).click();
+      }
+      await page.goto('/?mode=' + mode + '&hero=paladin&seed=old');
+      await expect(page.locator('canvas').first()).toBeVisible();
+      if (classic) await page.keyboard.press('.');
+      await save();
+      const original = await raw();
+      expect(original).toBeTruthy();
+      const prompts: string[] = [];
+      page.on('dialog', /** 교체를 취소하고 물어본 횟수와 내용을 수집한다. */ dialog => {
+        prompts.push(dialog.message());
+        return dialog.dismiss();
+      });
+      await page.goto('/?mode=' + mode + '&seed=new');
+      await expect(page.locator('canvas').first()).toBeVisible();
+      await save();
+      expect(prompts).toEqual([expect.stringContaining('덮어쓸까요')]);
+      expect(await raw()).toBe(original);
+      await page.getByText('시작 화면').click();
+      await page.getByRole('link', { name: classic ? /클래식 이어하기/ : /모험 이어하기/ }).click();
+      await expect(page.getByText(/성기사 Lv/).first()).toBeVisible();
+      if (classic) await expect(page.locator('.dungeon-viewport-frame')).toHaveAttribute('data-rendered-turn', '1');
+      await save();
+      expect(prompts).toHaveLength(1);
+    });
+}
