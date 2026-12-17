@@ -8,13 +8,15 @@ import { run } from './stroll/run.ts';
 
 const pack = getNodeContentPack();
 const variant = process.argv[2] ?? 'base';
-if (variant !== 'base' && variant !== 'falloff') throw new Error('base | falloff');
-const rules = variant === 'base' ? 38 : 42;
+if (variant !== 'base' && variant !== 'falloff' && variant !== 'melee' && variant !== 'both') {
+  throw new Error('base | falloff | melee | both');
+}
+const rules = variant === 'base' ? 38 : variant === 'falloff' ? 42 : 43;
 for (const scenarioId of ['practice_02', 'practice_03', 'practice_01', 'practice_08'] as const) {
   let arena: string | undefined;
   for (const policy of ['basic', 'tactical', 'cover'] as const) {
     for (const classId of ['warrior', 'ranger', 'pyromancer', 'rogue', 'paladin'] as const) {
-      const result = run({ scenarioId, classId, policy, seed: 'court-1' }, pack, 30000, rules, 38);
+      const result = run({ scenarioId, classId, policy, seed: 'court-1' }, pack, 30000, rules, 38, variant === 'melee' ? variant : undefined);
       const { initial, inputs, state, summary } = result;
       const replay = replayClock(initial, [...inputs, { command: 'advance', at: state.timeMs }], pack);
       if (!replay.ok) throw new Error(replay.reason);
@@ -34,7 +36,9 @@ for (const scenarioId of ['practice_02', 'practice_03', 'practice_01', 'practice
         bins[index] = (bins[index] ?? 0) + 1;
       }
       const arrows = reduced.filter(e => e.type === 'attacked' && e.attackerId === initial.game.player.id).length;
-      console.log(JSON.stringify({ ...summary, arena, bins, attenuatedHits: arrows, attenuatedIncoming: reduced.length - arrows, peakWarnings: report.exposure.peakWarnings, ...opening(result, report, pack), start: report.start,
+      const interrupts = state.publicEvents.filter(e => e.type === 'melee_response' && e.interrupted).length;
+      const pushes = state.publicEvents.filter(e => e.type === 'melee_response' && e.pushed).length;
+      console.log(JSON.stringify({ ...summary, variant, interrupts, pushes, arena, bins, attenuatedHits: arrows, attenuatedIncoming: reduced.length - arrows, peakWarnings: report.exposure.peakWarnings, ...opening(result, report, pack), start: report.start,
         inputs: digest(inputs), outcomes: digest(report.outcomes) }));
     }
   }

@@ -1,3 +1,4 @@
+import { staggerMs } from './pressure.ts';
 import { silk } from './web.ts';
 import { forms, wingOf } from '../engine/stature.ts';
 import { noticeLimit, recoveryMs } from './awareness.ts';
@@ -35,6 +36,7 @@ const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
     support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
+    staggerAt: at.optional(),
     recoveryYaw: z.number().min(-Math.PI).max(Math.PI).optional(),
     lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
     sound: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
@@ -106,6 +108,8 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
   }
   for (const entry of clock.enemies) {
     const member = floor.enemies.find(/** 행동 기록의 병종과 수호자 자격을 개체 정의와 대조한다. */ actor => actor.id === entry.id);
+    if (entry.staggerAt !== undefined && (entry.staggerAt > time ||
+      time - entry.staggerAt < staggerMs && (entry.phase !== 'ready' || entry.at !== entry.staggerAt + staggerMs))) return false;
     const wing = member && wingOf(member);
     if (entry.windup?.second && (wing?.attack !== 'pair' || entry.windup.mark || entry.windup.duration !== 680)) return false;
     if (entry.windup?.rush && (member?.form !== 'beetle' || entry.windup.mark || entry.windup.web ||
@@ -187,8 +191,12 @@ function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
             node.grantsSealId === floor.grantsSealId && Boolean(node.isHub) === Boolean(floor.isHub)));
 }
 
-/** 저장 시점에서 정지한다. 이전 규칙과 진단 장면에서는 카메라 각을 직접 전달할 수 있다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다. */
+/**
+ * 저장 시점에서 정지한다. 입력 장치 상태·자동 행동·벽시계는 복원하지 않는다.
+ * @throws 비교 실험은 공식 원정의 규칙과 다르므로 저장할 수 없다.
+ */
 export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?.yaw ?? 0, pitch = state.gaze?.pitch ?? 0) {
+  if (state.trial) throw new Error('전투 비교는 정식 원정으로 저장할 수 없습니다.');
   const { game, rules, gaze: _gaze, ...clock } = state;
   return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game, rules >= 30 && fieldCompanies(game.scenarioId, rules)),
     clock: { ...clock, sneakHeld: undefined, primaryHeld: undefined, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
@@ -322,7 +330,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     layer => layer.enemies.some(
       /** 목격·점유 이전 칸·공격 준비 기록의 도입 버전과 행동 단계를 대조한다. */
       entry =>
-        entry.sighting?.impact && parsed.data.rules < 17 || entry.sighting && parsed.data.rules < 7 || entry.from && parsed.data.rules < (entry.phase === 'impact' ? 8 : 6) ||
+        entry.staggerAt !== undefined && parsed.data.rules < 43 || entry.sighting?.impact && parsed.data.rules < 17 || entry.sighting && parsed.data.rules < 7 || entry.from && parsed.data.rules < (entry.phase === 'impact' ? 8 : 6) ||
         entry.windup !== undefined && (parsed.data.rules < 4 || entry.phase !== 'impact')))) return undefined;
   if (parsed.data.rules < 3 && (clock.queued?.intent.kind === 'aim' ||
     clock.pendingAction?.kind === 'ranged' && clock.pendingAction.intent.kind === 'aim')) return undefined;

@@ -5,7 +5,8 @@ import { usesFieldKit } from '../content/heroes.ts';
 import { bearing, directional, guardYaw, investigate, sampleMs, struck, watch, witnesses } from './sentry.ts';
 import { attackSound, makeSound, perceive, pursuing, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
 import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
-import { currentClockRules, type ClockRules } from './clockRules.ts';
+import { poiseMs, pressAttack, pushPath, staggerMs } from './pressure.ts';
+import { currentClockRules, usesFalloff, usesPressure, type ClockRules, type CombatTrial } from './clockRules.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
 import { formationGoal, officer, orderPhase, rally, releaseOrders } from './orders.ts';
@@ -82,6 +83,7 @@ const PLAYER_TICK_MS = 600;
 
 type Windup = { readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
+  readonly staggerAt?: number | undefined;
   readonly recoveryYaw?: number | undefined;
   readonly lastStrike?: Strike | undefined;
   readonly rallyAt?: number | undefined;
@@ -134,6 +136,7 @@ type TimeRejection = 'invalid_time' | 'time_budget';
 
 /** 실험 전용 권위 상태. 플레이어 관찰에는 적 일정이 포함되지 않는다. */
 export interface ExperimentalClockState {
+  readonly trial?: CombatTrial;
   readonly loadout: Loadout;
   readonly rules: ClockRules;
   /** 규칙 15부터 이동과 독립적인 절대 시선각(라디안). 북쪽과 수평이 0이다. */
@@ -318,6 +321,9 @@ export function playerCenter(state: ExperimentalClockState) {
 /** 규칙 8은 다음 준비 중에도 직전 추격을 계속하고 효과 시점에 도착한다. */
 function enemyProgress(state: ExperimentalClockState, step: EnemySchedule, actor: GameState['player']) {
   const elapsed = state.timeMs - step.at;
+  if (step.staggerAt !== undefined && state.timeMs - step.staggerAt < staggerMs) {
+    return Math.min(1, (state.timeMs - step.staggerAt) / 150);
+  }
   if (actor.form) {
     if (step.windup?.rush) return Math.min(1, 1 + elapsed / 160);
     if (step.recoveryYaw !== undefined) return Math.min(1, (elapsed + forms[actor.form].recovery) / 170);
@@ -634,6 +640,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup, true) } : undefined;
         return {
           ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
+          ...(schedule?.staggerAt !== undefined && state.timeMs - schedule.staggerAt < poiseMs && {
+            poise: state.timeMs - schedule.staggerAt < staggerMs ? 'staggered' as const : 'braced' as const,
+          }),
           ...(enemy.form && { form: enemy.form, recovering: schedule?.recoveryYaw !== undefined,
             facing: windup?.yaw ?? schedule?.recoveryYaw ?? (schedule?.from
               ? Math.atan2(enemy.pos.x - schedule.from.x, schedule.from.y - enemy.pos.y)
@@ -824,7 +833,7 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
     ? distantActors(aimed, view.position, new Set(view.visibleEnemies.map(
       /** 이미 가까이서 식별한 개체를 원경 후보에서 제외한다. */
       enemy => enemy.id))) : [];
-  const distances = state.rules >= 42 && path &&
+  const distances = usesFalloff(state) && path &&
     (intent.attack === 'shoot' || intent.attack === 'skill' && content.skills.get(intent.skillId)?.target === 'ranged_enemy')
     ? new Map<string, number>() : undefined;
   const targets = path ? path.impacts.flatMap(/** 실행 시점에만 윤곽을 적 ID와 내부 위치로 연결한다. */ ({ enemy, distance }) => {
@@ -853,13 +862,14 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
     targets.slice(0, count).map(
       /** 공격별 명중 한도 안에서 충돌 순서를 유지한 ID를 넘긴다. */
-      target => target.id), cell(first.pos), { weakPointId: arm ? arm.id : path?.coreId, guarded, distances });
+      target => target.id), cell(first.pos), { weakPointId: arm ? arm.id : path?.coreId, guarded, distances,
+        canPush: usesPressure(state) ? pushPath(state, enemyCenter) : undefined });
 }
 
 /** 폭발은 표적 수와 무관하게 중심까지 한 번, 다중 사격은 각 몸체까지 잰다. */
 function areaDistances(view: ReturnType<typeof observeExperimentalClock>['observation'], area: ReturnType<typeof previewSkill>) {
   const shape = area.skill.aoe?.shape;
-  if (view.rules < 42 || !area.center || !shape || shape === 'cleave' || shape === 'around_self') return;
+  if (!area.center || !shape || shape === 'cleave' || shape === 'around_self') return;
   const distances = new Map<string, number>();
   const center = Math.hypot(area.center.x - view.position.x, area.center.y - view.position.y);
   for (const id of area.targets) {
@@ -887,7 +897,8 @@ function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastI
         if (area.error || !area.center) return undefined;
         // 공통 사건의 칸 좌표와 시전 중인 소수 조준점을 분리한다.
         return applyAttackEffects(state.game, content, intent, area.targets, cell(area.center), {
-          distances: areaDistances(view, area),
+          distances: usesFalloff(state) ? areaDistances(view, area) : undefined,
+          canPush: usesPressure(state) ? pushPath(state, enemyCenter) : undefined,
         });
       }
     } else if (intent.kind === 'cast' && (!Number.isInteger(intent.target.x) || !Number.isInteger(intent.target.y))) {
@@ -909,7 +920,7 @@ export function submitClockIntent(
   }
   if (intent.kind === 'move') return submitExperimentalMove(state, intent.dir, content);
   // 원거리 ID 명령도 같은 발사 광선으로 관통과 각 접촉 거리를 계산한다.
-  const rangedId = state.rules >= 42 && (intent.kind === 'shoot' ||
+  const rangedId = usesFalloff(state) && (intent.kind === 'shoot' ||
     intent.kind === 'skill' && content.skills.get(intent.skillId)?.target === 'ranged_enemy');
   if (rangedId && (state.queued || state.pendingAction || state.timeMs < state.playerReadyAt)) return { ok: false, reason: 'busy' };
   if ('targetId' in intent && (rangedId || getCurrentFloorState(state.game).map.ground ||
@@ -1333,6 +1344,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(/** 적 행동과 시야 상실·소리·경계 기억의 시각을 함께 옮긴다. */ entry => ({
       ...entry, at: entry.at + elapsed,
+      ...(entry.staggerAt !== undefined && { staggerAt: entry.staggerAt + elapsed }),
       sighting: entry.sighting && { ...entry.sighting, at: entry.sighting.at + elapsed,
         ...(entry.sighting.lostAt !== undefined && { lostAt: entry.sighting.lostAt + elapsed }) },
       ...(entry.sound && { sound: { ...entry.sound, at: entry.sound.at + elapsed } }),
@@ -1393,7 +1405,9 @@ function recordStep(before: ExperimentalClockState, after: ExperimentalClockStat
   const outcome = result?.timeMs === after.timeMs ? result.outcome : 'interrupted';
   const skill = intent && 'skillId' in intent ? content.skills.get(intent.skillId) : undefined;
   const noise = outcome === 'interrupted' ? undefined : attackSound(kind, skill);
-  const resolved = noise ? makeSound(after, playerCenter(before), noise, enemyCenter) : after;
+  const contact = kind === 'melee' && outcome === 'hit' && usesPressure(before)
+    ? pressAttack(before, after, meleeStyle(before.game.player.equippedWeapon, content), enemyCenter) : after;
+  const resolved = noise ? makeSound(contact, playerCenter(before), noise, enemyCenter) : contact;
   return recordCombat(before, resolved, {
     start, kind, outcome, ...(intent && 'skillId' in intent && { skillId: intent.skillId }),
   });
@@ -1717,7 +1731,8 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   const rallyAt = rank === 'captain' && sighting && sighting.lostAt === undefined &&
     (state.rules < 27 || !sighting.impact) ? schedule.rallyAt ?? state.timeMs : undefined;
   const leader = actor && sees ? officer(state, actor) : undefined;
-  const common = { id: schedule.id, sighting, ...(facing !== undefined && { facing }), ...(notice && { notice }), ...(sound && !joining && { sound }), ...(rallyAt !== undefined && { rallyAt }),
+  const common = { id: schedule.id, sighting,
+    ...(schedule.staggerAt !== undefined && state.timeMs - schedule.staggerAt < poiseMs && { staggerAt: schedule.staggerAt }), ...(facing !== undefined && { facing }), ...(notice && { notice }), ...(sound && !joining && { sound }), ...(rallyAt !== undefined && { rallyAt }),
     ...(leader && { commander: leader.id }), ...(joining && { support, commander: schedule.commander }) };
   if (schedule.phase === 'impact') {
     if (actor?.form) {
@@ -1756,7 +1771,7 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
     else aim = { ...aim, duration };
   }
   return { ...common, phase: 'impact', at: aim ? at : state.timeMs + ENEMY_WINDUP_MS,
-    ...(state.rules >= 8 && schedule.from ? { from: schedule.from } : {}), windup: aim };
+    ...(state.rules >= 8 && schedule.from && schedule.staggerAt !== state.timeMs - staggerMs ? { from: schedule.from } : {}), windup: aim };
 }
 
 /** 고정 방위 한 칸을 훑는다. 출발 뒤 남이 들어온 경우 제자리에서 물고 회복한다. */
@@ -1863,7 +1878,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const sight = state.rules >= 7 ? {
     visible: !reposition && identified && goal === seen.pos, target: goal,
   } : undefined;
-  const distance = state.rules >= 42 ? incomingDistance(state, actor, content, windup) : undefined;
+  const distance = usesFalloff(state) ? incomingDistance(state, actor, content, windup) : undefined;
   const navigation = state.rules >= 6 ? {
     sight, distance,
     /** 현재 시야와 실제 지형을 반영한 추격 한 걸음을 공통 적 행동에 제공한다. */

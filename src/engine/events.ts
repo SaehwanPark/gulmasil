@@ -47,6 +47,13 @@ export const GameEventSchema = z.discriminatedUnion('type', [
     slotIndex: z.number(),
   }),
   z.object({
+    type: z.literal('melee_response'),
+    targetId: z.string(),
+    targetName: z.string(),
+    interrupted: z.boolean(),
+    pushed: z.boolean(),
+  }),
+  z.object({
     type: z.literal('knocked_back'),
     targetId: z.string(),
     targetName: z.string(),

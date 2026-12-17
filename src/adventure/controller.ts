@@ -223,7 +223,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary());
     const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0]?.enemy : undefined;
-    const focus = impact && 'index' in impact ? tr('먼 적 · 조준 중') : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
+    const name = impact && 'index' in impact ? tr('먼 적 · 조준 중') : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
+    const poise = enemy?.poise === 'staggered' ? ' ' + tr('· 경직 중') :
+      enemy?.poise === 'braced' ? ' ' + tr('· 버팀') : '';
+    const focus = name + poise;
     const phase = snapshot.pendingMelee || snapshot.pendingRanged ? (state.rules >= 19 && snapshot.primaryHeld ? tr('준비 중 · 방향 고정') : tr('준비 중'))
       : snapshot.playerReadyAt > state.timeMs ? tr('회복 중') : '';
     const area = preview();
