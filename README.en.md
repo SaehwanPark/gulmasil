@@ -8,7 +8,7 @@ Gulmasil is an open-source, single-player roguelike RPG for desktop browsers. St
 
 ## Two ways into the dungeon
 
-**[Adventure](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=en)** puts you in first-person, real-time combat. Do you sprint up the eastern stairs to the bell tower or sneak around through the western arcade?
+**[Adventure](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=en)** puts you in first-person, real-time combat. Do you sprint up the eastern stairs to the bell tower or sneak around through the western arcade? [Watch a warrior and a ranger fight at the same gate](docs/audit/media/combat-standard.mp4) in this 34-second clip with a Korean interface.
 
 ![A shield and mace frame the view across the bell courtyard in Adventure](docs/screenshots/courtyard.jpg)
 

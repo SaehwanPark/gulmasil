@@ -8,7 +8,7 @@
 
 ## 던전을 걷는 두 가지 방법
 
-[모험](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=ko)에서는 1인칭으로 실시간 전투를 벌입니다.
+[모험](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=ko)에서는 1인칭으로 실시간 전투를 벌입니다. 야생견이 머리를 낮추면 옆으로 피하세요. [전투 영상 34초](docs/audit/media/combat-standard.mp4)에서 같은 성문을 전사와 사냥꾼이 어떻게 돌파하는지 볼 수 있습니다.
 
 ![모험에서 방패와 철퇴를 들고 종탑의 중정을 바라보는 모습](docs/screenshots/courtyard.jpg)
 
