@@ -7,6 +7,7 @@ type Box = (x: number, y: number, z: number, w: number, h: number, d: number, co
 export function armor(box: Box, enemy: Pick<View['visibleEnemies'][number], 'phase' | 'impactAt' | 'strike' | 'recovering'>, now: number, reduced: boolean) {
   const dark = 0x252138, brass = 0xd69b52, plate = 0x51516c;
   const fire = enemy.phase === 3 ? 0x65fff4 : 0xff8434;
+  /** 수호자의 장갑 부품과 빛을 몸체 좌표계에 고정한다. */
   function part(x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit = false) {
     box(x, y, z, w, h, d, color, lit, true);
   }

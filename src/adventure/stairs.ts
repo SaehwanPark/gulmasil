@@ -40,6 +40,7 @@ const steps = 10, rise = .18, run = .36;
 export const flightMs = 1850;
 export type Flight = { start: number; down: boolean };
 
+/** 구간을 벗어난 진행률을 양 끝에 고정하고 시작과 끝에서 속도를 낮춘다. */
 function ease(t: number) {
   const u = Math.min(1, Math.max(0, t));
   return u * u * (3 - 2 * u);
@@ -72,6 +73,7 @@ export function createStairwell(cube: THREE.BoxGeometry, stone: THREE.MeshLamber
   blocks.count = lights.count = 0;
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
+  /** 발광 여부로 인스턴스 버퍼를 골라 계단 부품의 변환과 색을 기록한다. */
   const box: Box = (x, y, z, w, h, d, tint, lit) => {
     const mesh = lit ? lights : blocks;
     mesh.setMatrixAt(mesh.count, matrix.makeScale(w, h, d).setPosition(x, y, z));
@@ -107,6 +109,7 @@ export function createStairwell(cube: THREE.BoxGeometry, stone: THREE.MeshLamber
     }
   }
   return {
+    /** 원래 렌즈의 시야각으로 계단 장면을 덧그리고 오르내리는 방향에 따라 카메라를 돌린다. */
     draw(renderer: THREE.WebGLRenderer, lens: THREE.PerspectiveCamera, down: boolean, pose: ReturnType<typeof stairPose>) {
       camera.aspect = lens.aspect;
       camera.fov = lens.fov;
@@ -119,6 +122,7 @@ export function createStairwell(cube: THREE.BoxGeometry, stone: THREE.MeshLamber
       renderer.render(scene, camera);
       renderer.autoClear = true;
     },
+    /** 계단과 조명용 인스턴스 버퍼를 반납한다. */
     dispose() { blocks.dispose(); lights.dispose(); },
   };
 }
@@ -136,12 +140,14 @@ export function captureLanding(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     new THREE.MeshBasicMaterial({ map: target.texture, transparent: true, depthTest: false, depthWrite: false }));
   quad.position.z = -1;
   return {
+    /** 저장한 출발층 화면을 지정한 불투명도로 현재 장면 위에 합성한다. */
     draw(opacity: number) {
       quad.material.opacity = opacity;
       renderer.autoClear = false;
       renderer.render(quad, screen);
       renderer.autoClear = true;
     },
+    /** 전환이 끝나면 화면 캡처와 합성용 평면 자원을 반납한다. */
     dispose() {
       target.dispose();
       quad.material.dispose();

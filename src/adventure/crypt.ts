@@ -25,7 +25,7 @@ import type { observeExperimentalClock } from '../application/experimentalClock.
 
 export type View = ReturnType<typeof observeExperimentalClock>['observation'];
 
-/** 엔진 x/y를 월드 x/z에 대응시키며 북쪽은 -z이다. */
+/** WebGL 2 장면에서 엔진 x/y를 월드 x/z에 대응시킨다. 북쪽은 -z다. 화면을 닫을 때 dispose로 자원을 해제한다. */
 export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -39,7 +39,9 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const magic = new THREE.PointLight(0xffffff, 0, 3.25, 1.5);
   const ambient = new THREE.HemisphereLight(0xd7e1ff, 0x766394, 1.07);
   scene.add(magic, lantern, ambient);
-  const torches = Array.from({ length: 4 }, () => new THREE.PointLight(0xff923e, 4.4, 3.4, 1.4));
+  const torches = Array.from({ length: 4 },
+    /** 가까운 횃불 위치에 재배치할 점광원을 미리 만든다. */
+    () => new THREE.PointLight(0xff923e, 4.4, 3.4, 1.4));
   scene.add(...torches);
   const cube = new THREE.BoxGeometry();
   const rig = createRig(cube, scene);
@@ -54,6 +56,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const color = new THREE.Color();
   const actor = new THREE.Object3D();
   // 동시에 등장하는 수만큼만 투명 배치를 만들고 이후 프레임에서 재사용한다.
+  /** 동시에 사라지는 개체의 투명도를 따로 제어할 인스턴스와 재질을 장면에 추가한다. */
   function makeFade() {
     const material = stone.clone();
     material.transparent = true;
@@ -66,6 +69,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const impactColor = new THREE.Color(0xffb557);
   let highlight = 0;
   let ground: View['ground'];
+  /** 일반·발광·투명 묶음에 변환과 색을 한 칸 추가한다. 개체 부품에는 현재 자세 행렬을 적용한다. */
   function worldBox(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit = false, local = false) {
     const group = local && fade ? fade : lit ? lights : blocks;
     matrix.makeScale(w, h, d).setPosition(x, y, z);
@@ -73,6 +77,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     group.setMatrixAt(group.count, matrix);
     group.setColorAt(group.count++, color.setHex(tint).lerp(impactColor, local ? highlight : 0));
   }
+  /** 전역 부품은 지면 높이를 더하고 로컬 부품은 모델 기준 높이를 유지한다. */
   function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit = false, local = false) {
     const level = !local && ground ? groundHeight(ground, { x, y: z }) : 0;
     worldBox(x, y + level, z, w, h, d, tint, lit, local);
@@ -82,6 +87,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     const path = strike.path;
     const end = strike.start === strike.impactAt ? strike.start + 100 : strike.impactAt;
     if (!path || time >= end) return;
+    /** 사선의 진행 거리에서 발판 기준의 상대 높이를 칸 단위로 계산한다. */
     const shotHeight = (d: number) => path.height + path.slope * d -
       groundHeight(ground, { x: path.origin.x + path.dx * d, y: path.origin.y + path.dy * d });
     const progress = (time - strike.start) / (end - strike.start);
@@ -107,6 +113,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         size, size, size, i === 0 ? 0xfff7dc : tint, true);
     }
   }
+  /** 논리 시각과 연출 설정에 따라 주문 조명·표식을 갱신하고 효과가 없으면 광량을 없앤다. */
   function illuminate(strike: Strike | undefined, time: number, mix: Mix) {
     const cue = strike && castLight(strike, time, mix);
     magic.intensity = cue?.intensity ?? 0;
@@ -148,11 +155,13 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     }
   }
   let area: Preview | undefined;
+  /** 예상 범위가 바뀔 때만 장면 갱신을 예약한다. */
   function mark(next: Preview | undefined) {
     if (area === next) return;
     area = next;
     dirty = true;
   }
+  /** 공개 관찰과 보간된 동작으로 지형·물품·몸체·광원의 배치를 다시 채운다. 판정 상태는 변경하지 않는다. */
   function update(view: View, scenery: readonly SceneryCell[], walks: Walks, reactions: Reactions, now: number, mix: Mix, strike?: Strike, flinch = 0, time = 0) {
     ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
@@ -192,98 +201,103 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     const visible = new Map<number, SceneryCell>();
     for (const cell of scenery) visible.set(cell.y * width + cell.x, cell);
     // 미탐험 표면은 벽/바닥만 쓴다. 지도 기억이나 특수 타일 판정을 바꾸지 않는다.
+    /** 아직 모르던 지형은 보이는 원경의 벽·바닥만 그리며 지도에는 기록하지 않는다. */
     function tileAt(x: number, z: number) {
       const tile = view.tiles[z]?.[x];
       if (tile !== 'unknown') return tile;
       const cell = visible.get(z * width + x);
       return cell && (cell.wall ? 'wall' : 'floor');
     }
-    view.tiles.forEach((row, z) => row.forEach((known, x) => {
-      const tile = tileAt(x, z);
-      if (!tile) return;
-      const surface = known === 'unknown' ? visible.get(z * width + x)?.surface : ground?.[z]?.[x];
-      const detailed = Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y)) <= 9;
-      const seed = (x * 73 + z * 37 + x * z * 17) % 13;
-      if (tile === 'wall') {
-        drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, detailed, flames, field);
-        return;
-      }
-      const tint = (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + seed * 0x030303;
-      if (surface) {
-        // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
-        matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
-          0, 0, 1, z, 0, 0, 0, 1);
-        blocks.setMatrixAt(blocks.count, matrix);
-        blocks.setColorAt(blocks.count++, color.setHex(tint));
-        // 현재 보이는 높은 모서리에만 황동 턱을 두른다. 착지 가능 여부는 점유와 공중 입력에 달려 있다.
-        if (view.rules >= 31 && view.jumpEnabled && view.visible[z]?.[x]) {
-          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-            if (!brassRim(view, x, z, dx, dz)) continue;
-            worldBox(x + dx * .5, surface.level - .055, z + dz * .5,
-              dx ? .04 : .94, .11, dz ? .04 : .94, 0xd9a953, true);
+    view.tiles.forEach(
+      /** 격자 행을 월드의 z축으로 대응시켜 지형을 채운다. */
+      (row, z) => row.forEach(
+        /** 확인 가능한 타일에만 지면·벽과 허용된 명소를 배치한다. */
+        (known, x) => {
+          const tile = tileAt(x, z);
+          if (!tile) return;
+          const surface = known === 'unknown' ? visible.get(z * width + x)?.surface : ground?.[z]?.[x];
+          const detailed = Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y)) <= 9;
+          const seed = (x * 73 + z * 37 + x * z * 17) % 13;
+          if (tile === 'wall') {
+            drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, detailed, flames, field);
+            return;
           }
-        }
-        if (surface.ceiling !== null) worldBox(x, surface.ceiling + .06, z, 1, .12, 1, 0x483e50);
-      }
-      const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
-        view.visiblePortals.find(entry => entry.pos.x === x && entry.pos.y === z);
-      if (portal) {
-        const locked = view.gateSealed || portal.bossLocked || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
-        if (portal.landmark === 'mill') {
-          for (let i = 1; i < 12; i++) {
-            const angle = i * Math.PI / 6;
-            box(x + Math.sin(angle) * .72, 1.05 + Math.cos(angle) * .72, z - .48, .32, .28, .18, 0xb27c45);
+          const tint = (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + seed * 0x030303;
+          if (surface) {
+            // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
+            matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
+              0, 0, 1, z, 0, 0, 0, 1);
+            blocks.setMatrixAt(blocks.count, matrix);
+            blocks.setColorAt(blocks.count++, color.setHex(tint));
+            // 현재 보이는 높은 모서리에만 황동 턱을 두른다. 착지 가능 여부는 점유와 공중 입력에 달려 있다.
+            if (view.rules >= 31 && view.jumpEnabled && view.visible[z]?.[x]) {
+              for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+                if (!brassRim(view, x, z, dx, dz)) continue;
+                worldBox(x + dx * .5, surface.level - .055, z + dz * .5,
+                  dx ? .04 : .94, .11, dz ? .04 : .94, 0xd9a953, true);
+              }
+            }
+            if (surface.ceiling !== null) worldBox(x, surface.ceiling + .06, z, 1, .12, 1, 0x483e50);
           }
-          box(x, 1.05, z - .48, .14, 1.35, .14, 0x865337);
-          box(x, 1.05, z - .48, 1.35, .14, .14, 0x865337);
-        } else if (portal.landmark === 'rail') {
-          for (let i = 0; i < 5; i++) box(x, .025, z + i * .4, .9, .05, .16, 0x744424);
-          for (const side of [-1, 1]) box(x + side * .25, .07, z + .8, .08, .07, 1.96, 0xbac6d7);
-        } else if (portal.landmark === 'brazier') {
-          box(x, .54, z - .48, .42, 1.08, .42, 0x6f5043);
-          box(x, 1.1, z - .48, .84, .16, .7, 0xa47752);
-          box(x, 1.22, z - .48, .54, .14, .42, 0x242128);
-          for (const side of [-1, 1]) box(x + side * .37, 1.28, z - .48, .1, .28, .68, 0xb3916c);
-        } else if (portal.landmark === 'flag') {
-          box(x - .4, .62, z, .08, 1.24, .08, 0xad8460);
-          box(x - .15, 1.12, z, .5, .25, .08, 0xbe5438);
-        }
-        const rune = locked ? 0xff6342 : portal.conquered ? 0xffcf52 : 0x51ffdc;
-        const height = view.isHub ? .085 : .48;
-        if (!surface) {
-          box(x, 1.85, z, 1, .12, 1, 0x483e50);
-          box(x, -.05, z, 1, .1, 1, 0x302d42);
-        }
-        for (const side of [-1, 1]) {
-          box(x, .015, z + side * .35, .72, .03, .045, rune, true);
-          box(x + side * .35, .015, z, .045, .03, .72, rune, true);
-          for (const end of [-1, 1]) {
-            const a = x + side * .38, b = z + end * .38;
-            box(a, height / 2, b, .12, height, .12, 0x47415d);
-            box(a, height + .01, b, .14, .05, .14, 0xcc9758);
-            box(a, height + .06, b, .075, .06, .075, rune, true);
+          const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
+            view.visiblePortals.find(/** 지형 칸을 공개된 관문 정보와 연결한다. */ entry => entry.pos.x === x && entry.pos.y === z);
+          if (portal) {
+            const locked = view.gateSealed || portal.bossLocked || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
+            if (portal.landmark === 'mill') {
+              for (let i = 1; i < 12; i++) {
+                const angle = i * Math.PI / 6;
+                box(x + Math.sin(angle) * .72, 1.05 + Math.cos(angle) * .72, z - .48, .32, .28, .18, 0xb27c45);
+              }
+              box(x, 1.05, z - .48, .14, 1.35, .14, 0x865337);
+              box(x, 1.05, z - .48, 1.35, .14, .14, 0x865337);
+            } else if (portal.landmark === 'rail') {
+              for (let i = 0; i < 5; i++) box(x, .025, z + i * .4, .9, .05, .16, 0x744424);
+              for (const side of [-1, 1]) box(x + side * .25, .07, z + .8, .08, .07, 1.96, 0xbac6d7);
+            } else if (portal.landmark === 'brazier') {
+              box(x, .54, z - .48, .42, 1.08, .42, 0x6f5043);
+              box(x, 1.1, z - .48, .84, .16, .7, 0xa47752);
+              box(x, 1.22, z - .48, .54, .14, .42, 0x242128);
+              for (const side of [-1, 1]) box(x + side * .37, 1.28, z - .48, .1, .28, .68, 0xb3916c);
+            } else if (portal.landmark === 'flag') {
+              box(x - .4, .62, z, .08, 1.24, .08, 0xad8460);
+              box(x - .15, 1.12, z, .5, .25, .08, 0xbe5438);
+            }
+            const rune = locked ? 0xff6342 : portal.conquered ? 0xffcf52 : 0x51ffdc;
+            const height = view.isHub ? .085 : .48;
+            if (!surface) {
+              box(x, 1.85, z, 1, .12, 1, 0x483e50);
+              box(x, -.05, z, 1, .1, 1, 0x302d42);
+            }
+            for (const side of [-1, 1]) {
+              box(x, .015, z + side * .35, .72, .03, .045, rune, true);
+              box(x + side * .35, .015, z, .045, .03, .72, rune, true);
+              for (const end of [-1, 1]) {
+                const a = x + side * .38, b = z + end * .38;
+                box(a, height / 2, b, .12, height, .12, 0x47415d);
+                box(a, height + .01, b, .14, .05, .14, 0xcc9758);
+                box(a, height + .06, b, .075, .06, .075, rune, true);
+              }
+            }
+            return;
           }
-        }
-        return;
-      }
-      if (tile === 'stairs_down' || tile === 'stairs_up') {
-        stairMouth(box, x, z, tile === 'stairs_down', x === p.x && z === p.y);
-        return;
-      }
-      if (!surface) box(x, -0.065, z, 1, 0.13, 1, tint);
-      if (!surface) box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
-      if (detailed && seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
-      if (tile === 'stairs_exit') {
-        for (let k = 0; k < 5; k++) {
-          const h = 0.06 * (k + 1);
-          box(x, h / 2, z + 0.34 - k * 0.17, 0.86, h, 0.17, 0x938578);
-          box(x, h, z + 0.41 - k * 0.17, 0.83, 0.014, 0.022, 0xffd46e, true);
-        }
-      } else if (tile !== 'floor') {
-        for (const offset of [-0.32, 0, 0.32]) box(x, 0.012, z + offset, 0.8, 0.02, 0.054,
-          surface?.crossing ? 0x38ddff : tile === 'poison_cloud' ? 0xa0d668 : 0xf46138, true);
-      }
-    }));
+          if (tile === 'stairs_down' || tile === 'stairs_up') {
+            stairMouth(box, x, z, tile === 'stairs_down', x === p.x && z === p.y);
+            return;
+          }
+          if (!surface) box(x, -0.065, z, 1, 0.13, 1, tint);
+          if (!surface) box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
+          if (detailed && seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
+          if (tile === 'stairs_exit') {
+            for (let k = 0; k < 5; k++) {
+              const h = 0.06 * (k + 1);
+              box(x, h / 2, z + 0.34 - k * 0.17, 0.86, h, 0.17, 0x938578);
+              box(x, h, z + 0.41 - k * 0.17, 0.83, 0.014, 0.022, 0xffd46e, true);
+            }
+          } else if (tile !== 'floor') {
+            for (const offset of [-0.32, 0, 0.32]) box(x, 0.012, z + offset, 0.8, 0.02, 0.054,
+              surface?.crossing ? 0x38ddff : tile === 'poison_cloud' ? 0xa0d668 : 0xf46138, true);
+          }
+        }));
     fade = undefined;
     highlight = 0;
     const piles = new Map<string, View['loot'][number][]>();
@@ -293,23 +307,27 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       if (!pile) piles.set(key, [item]);
       else if (pile.length < 4) pile.push(item);
     }
-    for (const pile of piles.values()) pile.forEach((item, index) => {
-      const { x, y } = item.pos;
-      const stacked = pile.length > 1;
-      const offset = stacked ? (index % 2 ? .19 : -.19) : 0;
-      const z = y + (pile.length > 2 ? (index < 2 ? -.18 : .18) : 0);
-      const level = groundHeight(ground, item.pos);
-      actor.position.set(x + offset, level + .026, z);
-      if (item.rarity === 'rare') {
-        prizeLight(worldBox, x + offset, level, z, item.kind === 'weapon');
-      }
-      actor.scale.setScalar(stacked ? .62 : .84);
-      const side = weaponShape(item) === 'bow' ? Math.PI / 2 : 0;
-      actor.rotation.set(0, Math.atan2(p.x - x, p.y - y) + side - .28, 0);
-      actor.updateMatrix();
-      floorModel((a, b, c, w, h, d, tint) => box(a, b, c, w, h, d, tint, false, true), item);
-      box(x + offset, .02, z, stacked ? .18 : .28, .018, .078, 0xf5c673, true);
-    });
+    for (const pile of piles.values()) pile.forEach(
+      /** 한 칸에 쌓인 물품이 구분되도록 표시 순서에 맞춰 모델을 놓는다. */
+      (item, index) => {
+        const { x, y } = item.pos;
+        const stacked = pile.length > 1;
+        const offset = stacked ? (index % 2 ? .19 : -.19) : 0;
+        const z = y + (pile.length > 2 ? (index < 2 ? -.18 : .18) : 0);
+        const level = groundHeight(ground, item.pos);
+        actor.position.set(x + offset, level + .026, z);
+        if (item.rarity === 'rare') {
+          prizeLight(worldBox, x + offset, level, z, item.kind === 'weapon');
+        }
+        actor.scale.setScalar(stacked ? .62 : .84);
+        const side = weaponShape(item) === 'bow' ? Math.PI / 2 : 0;
+        actor.rotation.set(0, Math.atan2(p.x - x, p.y - y) + side - .28, 0);
+        actor.updateMatrix();
+        floorModel(
+          /** 바닥 물품의 부품을 물품 자체의 변환에 맞춰 그린다. */
+          (a, b, c, w, h, d, tint) => box(a, b, c, w, h, d, tint, false, true), item);
+        box(x + offset, .02, z, stacked ? .18 : .28, .018, .078, 0xf5c673, true);
+      });
     for (const { x, y } of view.encounters) {
       box(x, 0.22, y, 0.45, 0.44, 0.45, 0x696272);
       box(x, 0.5, y, 0.56, 0.12, 0.56, 0x998799);
@@ -410,7 +428,9 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const dx = enemy.pos.x - facing.x, dy = enemy.pos.y - facing.y;
       // 방패는 충격을 받아 내고 가벼운 보병은 크게 젖힌다.
       const braced = view.rules >= 23 && view.court && enemy.silhouette === 'shield';
-      const recoil = strike?.hits.some(hit => hit.id === enemy.id) ? flinch * (braced ? .4 : 1) : 0;
+      const recoil = strike?.hits.some(
+        /** 공격에 맞은 개체에만 이번 타격의 강조를 적용한다. */
+        hit => hit.id === enemy.id) ? flinch * (braced ? .4 : 1) : 0;
       highlight = mix.off.includes('flash') || mix.level <= 0.35 ? 0 : Math.min(0.85, recoil * 4);
       const lean = recoil / Math.max(.1, Math.hypot(dx, dy));
       const walk = enemy.stature ? undefined : walks.get(enemy.id);
@@ -458,7 +478,9 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         continue;
       }
       if (enemy.stature && enemy.lift) wings(box, time, mix.level <= .35);
-      ornaments(box, enemy, mix.level <= 0.35 ? 0 : time, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
+      ornaments(box, enemy, mix.level <= 0.35 ? 0 : time, view.visibleTelegraphs.some(
+        /** 해당 적이 공개 예고를 준비 중이면 장식에도 반영한다. */
+        t => t.actorId === enemy.id));
       if (area?.targets.includes(enemy.id)) box(x, Math.min(1.73, 1.42 * scale), y, 0.18, 0.1, 0.18, 0xffcd4f, true);
       if (creature(box, enemy.silhouette, thrust, swing)) continue;
       const skin = enemy.material === 'organic' ? 0x91a361 : 0xd3c9b4;
@@ -490,8 +512,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       }
     }
     const origin = new THREE.Vector3(p.x, 1, p.y);
-    flames.sort((a, b) => a.distanceToSquared(origin) - b.distanceToSquared(origin));
-    torches.forEach((torch, index) => {
+    flames.sort(
+      /** 플레이어와의 제곱거리 순으로 가까운 횃불을 우선한다. */
+      (a, b) => a.distanceToSquared(origin) - b.distanceToSquared(origin));
+    torches.forEach(/** 불꽃 수에 맞게 기존 광원을 이동하거나 숨긴다. */ (torch, index) => {
       const flame = flames[index];
       torch.visible = Boolean(flame);
       if (flame) torch.position.copy(flame);
@@ -510,7 +534,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     }
   }
   let dirty = true;
-  const resize = new ResizeObserver(() => {
+  const resize = new ResizeObserver(/** 캔버스의 유효 크기가 바뀌면 렌더 크기와 카메라 종횡비를 맞춘다. */ () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     dirty = true;
@@ -522,11 +546,17 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   let landing: ReturnType<typeof captureLanding> | undefined;
   let travelling = false, moving = false, lastDraw = -1;
   let lastMix: Mix | undefined;
-  return { setFov(degrees: number) {
+  return {
+    /** 세로 시야각을 도 단위로 바꾸고 투영 행렬과 다음 화면을 갱신한다. */
+    setFov(degrees: number) {
       camera.fov = degrees;
       camera.updateProjectionMatrix();
       dirty = true;
-    }, invalidate() { dirty = true; }, mark,
+    },
+    /** 지금 그리지 않고 다음 프레임에 장면을 다시 구성하도록 표시한다. */
+    invalidate() { dirty = true; },
+    mark,
+    /** 필요한 장면만 갱신하며 계단 전환 시 출발 화면을 먼저 보존한다. 카메라 각은 라디안이고 연출 시각은 밀리초다. */
     draw(x: number, z: number, yaw: number, pitch: number, view: View, scenery: () => readonly SceneryCell[], time: number, mix: Mix, walks: Walks, reactions: Reactions, now: number, strike?: Strike, bob = 0, flight?: Flight) {
       const travel = flight && stairPose(flight, now, pitch);
       const redrawCamera = travelling || Boolean(travel);
@@ -541,12 +571,16 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       lastDraw = now;
       lastMix = mix;
       const motion = strike && time < strike.ready ? pose(strike, time, mix) : undefined;
-      const animated = mix.level > 0.35 && view.visibleEnemies.some(e => e.eliteTrait || e.regeneration === 'active');
-      const walking = view.visibleEnemies.some(enemy => {
-        if (enemy.stepProgress !== undefined && enemy.stepProgress < 1) return true;
-        const walk = enemy.stature ? undefined : walks.get(enemy.id);
-        return walk && now < walk.start + walk.duration;
-      });
+      const animated = mix.level > 0.35 && view.visibleEnemies.some(
+        /** 정예·재생 연출이 움직일 때 정지한 장면의 재사용을 막는다. */
+        e => e.eliteTrait || e.regeneration === 'active');
+      const walking = view.visibleEnemies.some(
+        /** 논리 보폭이나 보행 연출이 끝나지 않은 적이 있으면 위치를 다시 그린다. */
+        enemy => {
+          if (enemy.stepProgress !== undefined && enemy.stepProgress < 1) return true;
+          const walk = enemy.stature ? undefined : walks.get(enemy.id);
+          return walk && now < walk.start + walk.duration;
+        });
       const dynamic = reactions.size > 0 || Boolean(motion) || moving || animated || walking;
       if (dynamic || dirty) {
         update(view, scenery(), walks, reactions, now, mix, strike, motion?.flinch, time);
@@ -572,6 +606,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const stride = walk && !motion ? Math.sin(position(walk, now).t * Math.PI) : 0;
       rig.draw(renderer, camera.aspect, view.weapon, motion && strike ? strike.family : view.wielded, travel?.stride ?? stride, motion);
     },
+    /** 크기 관찰을 중지하고 장면에서 만든 전환 화면·도형·인스턴스·재질과 렌더러를 해제한다. */
     dispose() {
       resize.disconnect();
       landing?.dispose();

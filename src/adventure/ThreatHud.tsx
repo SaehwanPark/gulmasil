@@ -4,14 +4,18 @@ import type { Hud } from './controller.ts';
 import { markedEnemies } from './sightings.ts';
 import { relativeArrow, traits, warning } from './threats.ts';
 
+/** 논리 시각과 바라보는 방향에 맞는 위험 하나만 상태 안내로 표시한다. */
 export function Warning({ view, facing, timeMs }: Hud) {
   const alarm = warning(view, timeMs, facing);
   return alarm ? <div className="warning" role="status">{localText(alarm)}</div> : null;
 }
 
+/** 공개된 보스의 단계·체력과 재생·반격·약점 정보를 표시한다. */
 export function Boss({ view }: Hud) {
   const boss = view.visibleBoss;
-  const enemy = view.visibleEnemies.find(e => e.id === boss?.id);
+  const enemy = view.visibleEnemies.find(
+    /** 동일 보스가 현재 적 목록에 있을 때만 상세 전투 상태를 읽는다. */
+    e => e.id === boss?.id);
   return boss && <div className="boss">
     <b>♛ {localText(boss.name)} · {tr('{0}단계', boss.phase)}</b>　{boss.hp}/{boss.maxHp}
     {enemy?.regeneration === 'active' && ' ' + tr('· 재생')}
@@ -19,22 +23,33 @@ export function Boss({ view }: Hud) {
     {enemy?.stature === 'heart' && (boss.phase === 3 ? ' ' + tr('· 핵 노출 ×2') : boss.phase === 2 ? ' ' + tr('· 균열') : ' ' + tr('· 장갑'))}
     {enemy?.recovering && ' ' + tr('· 반격 기회')}
     {!enemy?.stature && enemy?.silhouette === 'guardian' && boss.phase >= 2 && ' ' + tr('· 갑옷 파괴')}
-    {boss.statuses.map(status => ' · ' + localText(getBrowserContentPack().statuses.get(status)?.name ?? status))}
+    {boss.statuses.map(
+      /** 정의가 없으면 상태 ID를 유지하고 있으면 이름을 번역한다. */
+      status => ' · ' + localText(getBrowserContentPack().statuses.get(status)?.name ?? status))}
     <div style={{ width: `${100 * boss.hp / boss.maxHp}%` }}/>
   </div>;
 }
 
+/** 목격한 적의 지휘 상태와 정예 특성, 가시 비행 적의 대응 정보를 구분해 보여 준다. */
 export function ThreatHud({ view, facing, fieldSigns, sightings }: Hud) {
   // 등 뒤의 대장 상태는 갱신하지 않는다. 급강하 방향과 임박한 공격 예고는 기존 감각 단서다.
   const marked = markedEnemies(view, fieldSigns ? sightings : undefined);
   return <div className="elites">
-    {marked.filter(e => e.rank === 'captain').map(e =>
-      <div key={e.id}>⚑ {relativeArrow(view.position, e.pos, facing)} {localText(e.name)} · {localText(e.order ?? (fieldSigns ? e.reaction : undefined)) ?? tr('순찰')} · {e.hp}/{e.maxHp}</div>)}
-    {marked.some(e => e.order === '지휘 상실') && <div>{tr('⚐ 지휘 상실 · 포위 해제')}</div>}
-    {view.visibleEnemies.map(e => e.flight && <div key={'flight-' + e.id}>
+    {marked.filter(
+      /** 대장 표시는 허용된 표식 중 대장 계급에 한정한다. */
+      e => e.rank === 'captain').map(
+      /** 대장 방향과 명령·반응을 표시하고 없는 경우 순찰로 안내한다. */
+      e =>
+        <div key={e.id}>⚑ {relativeArrow(view.position, e.pos, facing)} {localText(e.name)} · {localText(e.order ?? (fieldSigns ? e.reaction : undefined)) ?? tr('순찰')} · {e.hp}/{e.maxHp}</div>)}
+    {marked.some(
+      /** 지휘가 끊긴 부대원이 보이면 포위 해제를 한 번 표시한다. */
+      e => e.order === '지휘 상실') && <div>{tr('⚐ 지휘 상실 · 포위 해제')}</div>}
+    {view.visibleEnemies.map(
+      /** 비행 개체의 높이와 현재 근접 공격 가능 여부를 함께 안내한다. */
+      e => e.flight && <div key={'flight-' + e.id}>
       {localText(e.stature && relativeArrow(view.position, e.pos, facing))} {localText(e.name)} · {e.lift ? e.stature ? tr('공중 ↑ 위를 보세요') : tr('공중') : tr('착지 회복')} · {view.meleeTargets.includes(e.id) ? tr('근접 가능') : tr('근접 불가')}
     </div>)}
-    {marked.map(e => e.eliteTrait &&
+    {marked.map(/** 표식이 있는 정예 적의 이름과 특성만 표시한다. */ e => e.eliteTrait &&
       <div key={e.id}>✦ {localText(e.name)} · {localText(traits[e.eliteTrait].label)}</div>)}
   </div>;
 }

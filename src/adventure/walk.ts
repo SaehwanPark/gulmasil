@@ -24,7 +24,9 @@ export function position(walk: Walk, now: number) {
 export function trackWalks(before: View, after: View, walks: Walks, now: number): Walks {
   const next = new Map<string, Walk>();
   if (before.currentFloor !== after.currentFloor) return next;
-  const previous = new Map([before.player, ...before.visibleEnemies].map(a => [a.id, a.pos]));
+  const previous = new Map([before.player, ...before.visibleEnemies].map(
+    /** 연속 목격 여부를 대조하도록 직전의 공개 좌표를 ID별로 색인한다. */
+    a => [a.id, a.pos]));
   for (const { id, pos } of [after.player, ...after.visibleEnemies]) {
     const old = previous.get(id);
     if (!old) continue;
@@ -49,10 +51,11 @@ export interface Reaction {
 }
 export type Reactions = ReadonlyMap<string, Reaction>;
 
+/** 현재 보이는 적의 등장 200ms·공격 360ms 연출을 추적하고 층이 바뀌면 기록을 버린다. */
 export function trackReactions(before: View, after: View, prior: Reactions, attackers: ReadonlySet<string>, now: number): Reactions {
   const next = new Map<string, Reaction>();
   if (before.currentFloor !== after.currentFloor) return next;
-  const known = new Set(before.visibleEnemies.map(enemy => enemy.id));
+  const known = new Set(before.visibleEnemies.map(/** 직전 시야에 있던 ID를 모아 새 등장을 구분한다. */ enemy => enemy.id));
   for (const { id } of after.visibleEnemies) {
     const old = prior.get(id);
     const entered = known.has(id) ? old?.entered : now;

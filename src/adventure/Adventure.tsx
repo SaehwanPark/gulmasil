@@ -22,6 +22,7 @@ import { Encounter, Pack } from './Pack.tsx';
 import { Lab } from './Lab.tsx';
 import './adventure.css';
 
+/** 전장과 목표 진행도·부대 규칙에 따라 지금 해야 할 일을 한영 문구로 안내한다. */
 function objective(view: Hud['view'], formations: boolean) {
   if (view.hall === 'heart') return view.gateSealed ? tr('심연의 수호자 처치')
     : view.relicCollected ? tr('마력원을 들고 남쪽 입구로 탈출') : tr('북쪽 마력원 회수');
@@ -62,25 +63,34 @@ function objective(view: Hud['view'], formations: boolean) {
   return tr('탈출 계단 찾기');
 }
 
+/** 알려진 적의 반응을 집계하고 우선 위협의 상대 방향을 표시한다. */
 function Awareness({ view, facing, fieldSigns, sightings }: Pick<Hud, 'view' | 'facing' | 'fieldSigns' | 'sightings'>) {
+  /** 적 중심까지의 직선거리를 현재 플레이어 위치에서 잰다. */
   const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
   // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
-  const alerts = markedEnemies(view, fieldSigns ? sightings : undefined).filter(enemy => enemy.reaction).sort((a, b) =>
-    Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
+  const alerts = markedEnemies(view, fieldSigns ? sightings : undefined).filter(
+    /** 감지 반응이 있는 표식만 경계 요약에 포함한다. */
+    enemy => enemy.reaction).sort(
+    /** 추격 상태를 다른 반응보다 우선하며 같은 조건에서는 가까운 적을 앞에 둔다. */
+    (a, b) =>
+      Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
   const alert = alerts[0];
   if (!alert) return null;
   const counts = new Map<string, number>();
   for (const { reaction } of alerts) {
     if (reaction) counts.set(reaction, (counts.get(reaction) ?? 0) + 1);
   }
-  const summary = alerts.length === 1 ? alert.reaction : Array.from(counts, ([label, n]) => tr('{0} {1}명', label, n)).join(' · ');
+  const summary = alerts.length === 1 ? alert.reaction : Array.from(counts,
+    /** 여럿이 보일 때 같은 반응의 인원수를 묶어 표시한다. */
+    ([label, n]) => tr('{0} {1}명', label, n)).join(' · ');
   return <small className="awareness">
     {relativeArrow(view.position, alert.pos, facing)} {localText(alert.name)} · {localText(summary)}
   </small>;
 }
 
+/** 현재 목격과 마지막으로 확인한 위치를 서로 다른 지도 기호로 그린다. */
 function EnemyMarks({ sightings }: Pick<Hud, 'sightings'>) {
-  return <>{sightings.map(mark => {
+  return <>{sightings.map(/** 현재 보일 때만 반응을 색으로 나타내며 과거 위치는 흐려지는 테두리로 남긴다. */ mark => {
     const reaction = mark.current ? mark.reaction : undefined;
     const chase = reaction === '추격';
     const high = reaction === '고도 경계';
@@ -95,37 +105,61 @@ function EnemyMarks({ sightings }: Pick<Hud, 'sightings'>) {
   })}</>;
 }
 
+/** 현재 층의 발자취와 공개된 목표·위협을 중심으로 작은 지도를 그린다. */
 function MapPanel({ sightings, view, facing, trail, guide, aiming, settings, fixture, fieldSigns, destination }: Hud) {
   const { x, y } = view.player.pos;
-  const visited = new Set(trail?.filter(p => p.depth === view.currentFloor).map(p => p.x + ',' + p.y));
+  const visited = new Set(trail?.filter(
+    /** 층이 바뀌면 이전 층의 같은 좌표를 방문한 것으로 세지 않는다. */
+    p => p.depth === view.currentFloor).map(
+    /** 흔적을 격자 좌표 키로 변환해 중복을 합친다. */
+    p => p.x + ',' + p.y));
   visited.add(x + ',' + y);
+  /** 연속 좌표를 반올림한 칸이 현재 위치 또는 이동 흔적에 포함되는지 본다. */
   const known = (p: { x: number; y: number }) => visited.has(Math.round(p.x) + ',' + Math.round(p.y));
   const hint = aiming ? undefined : guide;
   const entry = entryBearing({ view, trail, fieldSigns });
   const label = tr('지도 {0}, {1} · {2}쪽', x, y, compass[facing]) + (entry ? ' · ' + entry.label : '') +
     (destination ? ' ' + tr('· 목적지') + ' ' + destination.x + ', ' + destination.y : '');
-  const rare = view.loot.find(item => item.rarity === 'rare');
+  const rare = view.loot.find(/** 보이는 희귀 장비 중 첫 물품을 안내 대상으로 삼는다. */ item => item.rarity === 'rare');
   const angle = hint?.step ? Math.atan2(hint.step.x - x, y - hint.step.y) * 180 / Math.PI : 0;
   return <div className="mini">
     <svg viewBox={`${x - 6} ${y - 6} 13 13`} role="img" aria-label={localText(label)}>
-      {view.tiles.slice(Math.max(0, y - 6), y + 7).map((row, dy) =>
-        row.slice(Math.max(0, x - 6), x + 7).map((tile, dx) => {
-          const i = Math.max(0, x - 6) + dx, j = Math.max(0, y - 6) + dy;
-          if (tile === 'unknown' || !known({ x: i, y: j })) return null;
-          const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
-          return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
-        }))}
-      {view.visiblePortals.filter(p => !view.campaign || known(p.pos)).map(({id, pos, conquered, bossLocked, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
+      {view.tiles.slice(Math.max(0, y - 6), y + 7).map(/** 플레이어 주변 최대 열세 줄의 지도만 그린다. */ (row, dy) =>
+        row.slice(Math.max(0, x - 6), x + 7).map(
+          /** 잘라낸 행의 상대 좌표를 복원하고 미확인·미방문 칸을 생략한다. */
+          (tile, dx) => {
+            const i = Math.max(0, x - 6) + dx, j = Math.max(0, y - 6) + dy;
+            if (tile === 'unknown' || !known({ x: i, y: j })) return null;
+            const fill = tile === 'wall' ? '#46404b' : tile.startsWith('stairs') ? '#62e6df' : tile === 'floor' ? '#ab9779' : '#e87c35';
+            return <rect key={i} x={i} y={j} width=".96" height=".96" fill={fill} opacity={view.visible[j]?.[i] ? 1 : 0.48}/>;
+          }))}
+      {view.visiblePortals.filter(
+        /** 영지 지도는 직접 지나온 관문만 표시한다. */
+        p => !view.campaign || known(p.pos)).map(
+        /** 문지기와 봉인 조건·공략 여부에 따라 관문 표시색을 정한다. */
+        ({id, pos, conquered, bossLocked, requiredSealCount}) => <path key={id} transform={`translate(${pos.x} ${pos.y})`}
         d="M.5 0L1 .5 .5 1 0 .5Z" fill={view.gateSealed || bossLocked || (requiredSealCount ?? 0) > view.collectedSeals.length ? '#ff7354' : conquered ? '#ffd36c' : '#66ffdf'} stroke="#134043" strokeWidth=".1"/>)}
       {view.forge && <text x={view.forge.x} y={view.forge.y + .9} fontSize="1" fill="#ff9056">⚒</text>}
-      {view.encounters.filter(known).map(({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
+      {view.encounters.filter(known).map(
+        /** 발견하고 지나온 조우 칸에 사각형을 놓는다. */
+        ({x, y}) => <rect key={x + ':' + y} x={x + .2} y={y + .2} width=".6" height=".6" fill="#cf8fff"/>)}
       {view.visibleRelicPos && known(view.visibleRelicPos) && <text x={view.visibleRelicPos.x} y={view.visibleRelicPos.y + .9} fontSize="1" fill="#fff493">★</text>}
       {view.shop && known(view.shop) && <rect x={view.shop.x + .15} y={view.shop.y + .15} width=".7" height=".7" fill="#ffd36c"/>}
-      {view.loot.filter(item => known(item.pos)).map(({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
+      {view.loot.filter(
+        /** 지나온 칸의 보이는 물품만 작은 지도에 올린다. */
+        item => known(item.pos)).map(
+        /** 물품 위치를 칸 중심의 점으로 표시한다. */
+        ({pos}, index) => <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".21" fill="white"/>)}
       {entry && <EntryMark {...entry}/>}
       {destination && <Destination point={destination} origin={{ x, y }}/> }
-      {dangerTiles(view).filter(known).map(({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
-      {fieldSigns ? <EnemyMarks sightings={sightings}/> : view.visibleEnemies.filter(e => known(e.pos)).map(e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
+      {dangerTiles(view).filter(known).map(
+        /** 알려진 위험 칸에 교차 표시를 그린다. */
+        ({x, y}) => <path key={x + ',' + y} d={`M${x} ${y}l1 1m-1 0l1 -1`} stroke="#ff5b45" strokeWidth=".21"/>)}
+      {fieldSigns ? <EnemyMarks sightings={sightings}/> : view.visibleEnemies.filter(
+        /** 목격 기록을 쓰지 않는 전장에서는 방문한 칸의 적만 남긴다. */
+        e => known(e.pos)).map(
+        /** 가시 적의 현재 중심에 붉은 원을 그린다. */
+        e => <circle key={e.id} cx={e.pos.x + 0.5} cy={e.pos.y + 0.5} r=".38" fill="#ff4331"/>)}
       {hint?.step && <path transform={`translate(${x + .5} ${y + .5}) rotate(${angle})`}
         d="M-.85 -1.95L0 -2.7 .85 -1.95 .85 -1.45 0 -2.05 -.85 -1.45Z" fill="#7ffff4" stroke="#10282f" strokeWidth=".13"/>}
       <path transform={`translate(${view.position.x + 0.5} ${view.position.y + 0.5}) rotate(${45 * facing})`} d="M0 -.83 L.58 .6 L0 .3 L-.58 .6Z" fill="#ffed92" stroke="#211524" strokeWidth=".12"/>
@@ -143,16 +177,19 @@ function MapPanel({ sightings, view, facing, trail, guide, aiming, settings, fix
 
 const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'KeyO', 'KeyR', 'KeyI', 'KeyK', 'KeyE', 'KeyF', 'KeyP'] as const;
 
+/** 시작 설정이나 검증된 저장으로 모험 화면을 연다. WebGL 2와 복원 실패는 해당 화면에서 알린다. */
 export default function Adventure({ launch }: { launch: Launch }) {
   const query = new URLSearchParams(location.search);
   const training = query.get('resume') === 'practice';
   const resume = training || query.get('resume') === '1';
   const lab = !resume && query.get('lab') === '1';
-  const [saved] = useState(() => {
-    if (!resume) return;
-    const slot = decodeAdventure(adventureSlot(training) ?? '', getBrowserContentPack());
-    return Boolean(practiceStage(slot?.state.game.scenarioId)) === training ? slot : undefined;
-  });
+  const [saved] = useState(
+    /** 첫 렌더링에서 이어하기 슬롯의 저장 원문을 검증하고 연습 여부가 실제 시나리오와 맞을 때만 채택한다. */
+    () => {
+      if (!resume) return;
+      const slot = decodeAdventure(adventureSlot(training) ?? '', getBrowserContentPack());
+      return Boolean(practiceStage(slot?.state.game.scenarioId)) === training ? slot : undefined;
+    });
   const game = saved?.state.game;
   const scenario = game?.scenarioId ?? launch.scenarioId;
   const practice = practiceStage(scenario);
@@ -161,21 +198,24 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const driver = useRef<ReturnType<typeof connect> | null>(null);
   const [hud, setHud] = useState<Hud>();
   const [error, setError] = useState(false);
-  useEffect(() => {
+  useEffect(/** WebGL 2를 확인한 캔버스에만 모험 세션을 연결한다. */ () => {
     if (!canvas.current) return;
     if (!canvas.current.getContext('webgl2')) { setError(true); return; }
     const session = connect(canvas.current, setHud, launch, saved);
     driver.current = session;
-    return () => { session.dispose(); driver.current = null; };
+    return /** 화면을 떠나거나 세션이 바뀌면 이전 입력과 렌더링을 해제한다. */ () => { session.dispose(); driver.current = null; };
   }, [launch, saved]);
   if (resume && !saved) return <main className="crypt"><section role="alert">
     {tr('저장된 모험이 없거나 현재 규칙으로 읽을 수 없습니다.')} <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>
   </section></main>;
+  /** HUD가 준비되면 사용자 설정에 따른 단축키를 표시한다. */
   const key = (action: Action) => hud ? keyName(hud.settings, action) : '';
   const view = hud?.view;
   const player = view?.player;
   const goal = view && objective(view, view.rules >= 26 && (Boolean(practice) || scenario === 'hell_stroll'));
-  const tip = view?.loot.some(item => item.prize) ? key('KeyP') + ' ' + tr('→ 전장 지도에서 장비 비교') : hud && returnLane(hud);
+  const tip = view?.loot.some(
+    /** 감정할 수 있는 장비가 보여야 지도 비교 힌트를 띄운다. */
+    item => item.prize) ? key('KeyP') + ' ' + tr('→ 전장 지도에서 장비 비교') : hud && returnLane(hud);
   const prompt = view && interaction(view).label;
   const encounter = view?.encounterHere;
   const portal = view?.portalHere;
@@ -201,7 +241,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
             <dt>{tr('방어')}</dt><dd>{view.combat.defense}</dd>
           </dl>
           {player.statuses.length > 0 && <ul className="conditions" aria-label={tr('상태 효과')}>
-            {player.statuses.map(({ statusId, remainingTurns }) => {
+            {player.statuses.map(/** 상태 정의의 이름과 남은 효과 틱을 함께 안내한다. */ ({ statusId, remainingTurns }) => {
               const status = getBrowserContentPack().statuses.get(statusId);
               const buff = status && status.defenseBonus > 0;
               return <li key={statusId} data-buff={buff}>
@@ -243,9 +283,13 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{localText(hud.note)}</p>
         {prompt && (encounter || view.portalHere) && <p>{key('KeyE')} {localText(prompt)}</p>}
         {view.grip && <p>{tr('재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.')}</p>}
-        {hud.fieldSigns && <button onClick={() => driver.current?.command('KeyM')}>{key('KeyM')} {tr('큰 지도')}</button>}
-        {hud.atlasOpen && <Atlas {...hud} close={() => driver.current?.command('KeyM')}
-          mark={point => driver.current?.markDestination(point)}/>}
+        {hud.fieldSigns && <button onClick={
+          /** 정지 화면에서도 같은 지도 명령으로 큰 지도를 연다. */
+          () => driver.current?.command('KeyM')}>{key('KeyM')} {tr('큰 지도')}</button>}
+        {hud.atlasOpen && <Atlas {...hud} close={
+          /** 큰 지도의 닫기 요청을 기존 지도 전환 경로에 보낸다. */
+          () => driver.current?.command('KeyM')}
+          mark={/** 선택한 알려진 위치를 목적지로 표시하거나 해제한다. */ point => driver.current?.markDestination(point)}/>}
         {expanded(view.court ? 'court' : view.street ?? view.hall, view.rules) && <FieldMap {...hud}/>}
         <dl className="shortcuts">
           {[
@@ -257,23 +301,41 @@ export default function Adventure({ launch }: { launch: Launch }) {
             [key('KeyR'), tr('휴식')], [key('KeyP') + (view.jumpEnabled ? '' : ' / Space'), tr('정지')],
             ...(view.rules >= 29 ? [[hud.settings.sneak.replace(/^Key/, ''), tr('잠행')]] : []),
             ...(view.jumpEnabled ? [[hud.settings.jump.replace(/^Key/, ''), tr('점프')]] : []),
-          ].map(([code, action]) => <div key={action}><dt>{code}</dt><dd>{localText(action)}</dd></div>)}
+          ].map(
+            /** 현재 키 설정과 언어에 맞춰 단축키 표의 항목을 만든다. */
+            ([code, action]) => <div key={action}><dt>{code}</dt><dd>{localText(action)}</dd></div>)}
         </dl>
         <p>{tr('화면 클릭으로 마우스 잠금 · Esc로 해제')}</p>
         <p>{localText(view.scenarioName)} · {view.currentNodeId ? tr('방문') + ' ' + tr('{0}곳', view.visitedNodeIds.length) : view.currentFloor + '/' + view.totalFloors + tr('층')} {tr('· 시드')} {view.seed}<br/>{localText(goal)}</p>
-        {hud.timeMs > 0 && <div>{view.skills.map((skill, index) => skill.aoe &&
-          <button key={skill.id} onClick={() => driver.current?.command('Skill' + (index + 1))}>{tr('{0} 예약', skill.name)}</button>)}</div>}
+        {hud.timeMs > 0 && <div>{view.skills.map(
+          /** 범위 기술에만 정지 중 조준을 시작할 버튼을 제공한다. */
+          (skill, index) => skill.aoe &&
+            <button key={skill.id} onClick={
+              /** 화면 기술 칸을 1부터 시작하는 명령 번호로 바꾼다. */
+              () => driver.current?.command('Skill' + (index + 1))}>{tr('{0} 예약', skill.name)}</button>)}</div>}
         <div className="pause-actions">
-          <button onClick={() => driver.current?.command('KeyI')}>{key('KeyI')} {tr('가방')}{view.currentNodeId && tr('·관문')}</button>
-          <button onClick={() => driver.current?.command('KeyK')}>{key('KeyK')} {tr('기술')}</button>
+          <button onClick={
+            /** 가방 버튼에서 키보드와 동일한 전환을 요청한다. */
+            () => driver.current?.command('KeyI')}>{key('KeyI')} {tr('가방')}{view.currentNodeId && tr('·관문')}</button>
+          <button onClick={
+            /** 기술 관리 패널 전환을 요청한다. */
+            () => driver.current?.command('KeyK')}>{key('KeyK')} {tr('기술')}</button>
           {view.rules >= 10 && <label>
             <input type="checkbox" checked={!view.unlimitedInventory} disabled={view.inventory.length > MAX_INVENTORY_SIZE}
-              onChange={event => driver.current?.limitBag(event.target.checked)}/>
+              onChange={
+                /** 체크 상태를 가방 용량 제한 설정으로 전달한다. */
+                event => driver.current?.limitBag(event.target.checked)}/>
             {tr('가방 {0}칸 제한', MAX_INVENTORY_SIZE)}{view.inventory.length > MAX_INVENTORY_SIZE && ' ' + tr('· 물건을 먼저 줄이세요')}
           </label>}
-          <Settings fieldSigns={hud.fieldSigns} directional={hud.fieldSigns && view.rules >= 37} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={value => driver.current?.configure(value)}/>
-          {!hud.fixture && <button onClick={() => driver.current?.save()}>{practice ? tr('연습 저장') : tr('모험 저장')}</button>}
-          <button autoFocus onClick={() => driver.current?.command('KeyP')}>{hud.timeMs ? tr('탐험 계속') : tr('탐험 시작')}</button>
+          <Settings fieldSigns={hud.fieldSigns} directional={hud.fieldSigns && view.rules >= 37} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={
+            /** 검증된 조작과 효과 설정을 현재 세션에 적용한다. */
+            value => driver.current?.configure(value)}/>
+          {!hud.fixture && <button onClick={
+            /** 정지 화면에서 현재 모험의 저장을 요청한다. */
+            () => driver.current?.save()}>{practice ? tr('연습 저장') : tr('모험 저장')}</button>}
+          <button autoFocus onClick={
+            /** 시계를 재개하는 명령을 컨트롤러에 전달한다. */
+            () => driver.current?.command('KeyP')}>{hud.timeMs ? tr('탐험 계속') : tr('탐험 시작')}</button>
           {(hud.timeMs === 0 || hud.saved) && <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>}
         </div>
       </section> : <footer>
@@ -288,17 +350,29 @@ export default function Adventure({ launch }: { launch: Launch }) {
           </>}
         </p>
         {hud.choosing && encounter && <div className="field-choices">
-          <Encounter view={view} reserve={false} onChoice={id => driver.current?.choose(encounter.id, id)}/>
+          <Encounter view={view} reserve={false} onChoice={
+            /** 현재 조우 ID와 선택 ID를 함께 넘겨 오래된 선택을 구분한다. */
+            id => driver.current?.choose(encounter.id, id)}/>
         </div>}
         {hud.choosing && !encounter && portal && <div className="field-choices">
           <p role="alert">{localText(portal.label)} · {localText(portal.oneWayWarning) ?? tr('이 관문은 일방통행입니다.')}</p>
-          <button autoFocus onClick={() => driver.current?.confirmTravel(portal.id)}>{tr('편도 이동 확정')}</button>
-          <button onClick={() => driver.current?.command('Escape')}>{tr('취소 Esc')}</button>
+          <button autoFocus onClick={
+            /** 표시된 일방통행 관문 ID로 확인을 요청한다. */
+            () => driver.current?.confirmTravel(portal.id)}>{tr('편도 이동 확정')}</button>
+          <button onClick={
+            /** 일방통행 확인을 취소하고 이동을 보류한다. */
+            () => driver.current?.command('Escape')}>{tr('취소 Esc')}</button>
         </div>}
         {driver.current && <QuickBar hud={hud} driver={driver.current}/>}
         <div className="field-controls">
-          {view.shootRange > 0 && <button onClick={() => driver.current?.command('KeyT')}>{key('KeyT')} {tr('사격')}</button>}
-          {controls.map(code => <button key={code} onClick={() => { canvas.current?.focus(); driver.current?.command(code); }}>
+          {view.shootRange > 0 && <button onClick={
+            /** 활 사격 버튼을 키보드와 같은 명령에 연결한다. */
+            () => driver.current?.command('KeyT')}>{key('KeyT')} {tr('사격')}</button>}
+          {controls.map(
+            /** 회전과 현장 조작에 사용할 화면 버튼을 순서대로 만든다. */
+            code => <button key={code} onClick={
+              /** 키 입력이 이어지도록 캔버스로 포커스를 옮긴 뒤 조작을 전달한다. */
+              () => { canvas.current?.focus(); driver.current?.command(code); }}>
             {code === 'ArrowLeft' ? '↶' : code === 'ArrowRight' ? '↷' : key(code) + ' ' + labels[code]}</button>)}
         </div>
       </footer>}

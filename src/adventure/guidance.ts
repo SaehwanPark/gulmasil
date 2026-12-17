@@ -5,6 +5,7 @@ import type { View } from './crypt.ts';
 
 type Portal = View['visiblePortals'][number];
 
+/** 공개된 보스·인장 조건으로 관문이 닫힌 사유를 구하고 통과 가능하면 빈 문자열을 반환한다. */
 export function lockReason(view: View, portal: Portal) {
   if (view.gateSealed || portal.bossLocked) return tr('보스 처치 필요');
   if ((portal.requiredSealCount ?? 0) > view.collectedSeals.length) return tr('인장 부족');
@@ -19,24 +20,31 @@ export function guidance(view: View, pin: string | undefined) {
     ...(view.ground && { ground: view.ground }), visibleEnemies: view.visibleEnemies,
     player: { pos: view.player.pos, equippedArmor: view.armor },
   };
+  /** 이미 아는 안전 경로의 첫 걸음과 목적지 이름만 안내한다. */
   function toward(pos: Coord, label: string) {
     const step = findKnownPath(obs, pos)?.[0];
     if (step) return { step, label };
   }
-  const chosen = view.visiblePortals.find(p => p.id === pin && !lockReason(view, p));
+  const chosen = view.visiblePortals.find(
+    /** 경로를 고정한 관문이 현재도 알려져 있고 잠기지 않았을 때만 따른다. */
+    p => p.id === pin && !lockReason(view, p));
   if (chosen) return toward(chosen.pos, chosen.label);
   const needsRelic = view.relicRequired && !view.relicCollected;
   if (view.relicHere || !view.gateSealed && (view.onStairs === 'exit' && !needsRelic || view.onStairs === 'down')) return;
   if (needsRelic && view.visibleRelicPos) return toward(view.visibleRelicPos, view.relicName);
   if (!view.gateSealed && (!view.currentNodeId || view.isExitNode)) {
     for (const [y, row] of view.tiles.entries()) {
-      const x = row.findIndex(tile => tile === 'stairs_down' || tile === 'stairs_exit' && !needsRelic);
+      const x = row.findIndex(
+        /** 다음 층 계단 또는 유물 조건을 충족한 출구를 찾는다. */
+        tile => tile === 'stairs_down' || tile === 'stairs_exit' && !needsRelic);
       if (x >= 0) return toward({ x, y }, row[x] === 'stairs_exit' ? tr('탈출') : tr('아래층'));
     }
   }
-  const open = view.visiblePortals.filter(p => !lockReason(view, p));
-  const onward = open.filter(p => !p.conquered && !view.visitedNodeIds.includes(p.targetNodeId));
-  const cleared = view.routes.some(r => r.current && r.cleared);
+  const open = view.visiblePortals.filter(/** 보스나 인장이 막는 관문을 후보에서 제외한다. */ p => !lockReason(view, p));
+  const onward = open.filter(
+    /** 공략을 마치지 않은 미방문 목적지를 추린다. */
+    p => !p.conquered && !view.visitedNodeIds.includes(p.targetNodeId));
+  const cleared = view.routes.some(/** 현재 구역 공략을 끝냈는지 방문 기록에서 확인한다. */ r => r.current && r.cleared);
   const portal = onward.length === 1 ? onward[0] : cleared && !onward.length && open.length === 1 ? open[0] : undefined;
   if (portal && !view.isExitNode && !view.sealPending) return toward(portal.pos, portal.label);
   if (onward.length > 1) return { step: undefined, label: tr('지역 연결도에서 선택') };

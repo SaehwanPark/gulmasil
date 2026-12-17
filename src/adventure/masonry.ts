@@ -17,6 +17,7 @@ export const masonry = {
 /** 면 중앙에서의 가로 위치, 바닥부터 높이 및 벽에서 돌출한 깊이를 칸 단위로 받는다. */
 type Panel = (u: number, h: number, width: number, height: number, depth: number, color: number, lit?: boolean) => void;
 
+/** 벽 기둥 위치에 맞춰 차양을 양쪽으로 내민다. */
 function awning(panel: Panel, column: number) {
   for (const side of [-1, 1]) {
     const cloth = (Math.floor(column / 2) + (side > 0 ? 1 : 0)) % 2 ? 0xe45532 : 0xffd995;
@@ -26,6 +27,7 @@ function awning(panel: Panel, column: number) {
   if (column % 3 === 0) panel(0, .97, .16, 1.92, .082, 0x653d27);
 }
 
+/** 벽면에 창틀과 철창을 겹쳐 깊이를 표시한다. */
 function windowBars(panel: Panel) {
   panel(0, 1.06, .92, 1.55, .034, 0x27363e);
   for (const i of [-1, 0, 1]) panel(i * .27, 1.06, .067, 1.58, .067, 0x789099);
@@ -35,6 +37,7 @@ function windowBars(panel: Panel) {
   }
 }
 
+/** 동일한 시드에서는 광석이 벽의 같은 쪽에 드러나게 배치한다. */
 function mineral(panel: Panel, seed: number) {
   const side = seed % 2 ? 1 : -1;
   for (let i = -1; i <= 1; i++) {
@@ -48,6 +51,7 @@ function mineral(panel: Panel, seed: number) {
   }
 }
 
+/** 아치에 일곱 못과 열쇠구멍을 구분해 봉인 문양을 새긴다. */
 function seal(panel: Panel) {
   // 아치에 일곱 황동 못을 놓고 열쇠구멍의 색은 중앙 봉인과 구별한다.
   panel(0, 2.13, .81, .91, .05, 0x342252);
@@ -60,6 +64,7 @@ function seal(panel: Panel) {
   panel(0, 1.94, .093, .29, .078, 0xdeb2ff, true);
 }
 
+/** 벽면 중심에서 여덟 방향으로 햇살을 배치한다. */
 function sun(panel: Panel) {
   for (let i = 0; i < 8; i++) {
     const a = 2 * Math.PI * i / 8;

@@ -42,11 +42,12 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   // 높은 벽의 윗부분과 모서리도 거리와 무관하게 같은 석재로 이어진다.
   box(x, y + (height - base) / 2, z, 1, height + base, 1, stone + 2 * 0x060605);
   // 외곽에 길과 닿는 면이 없는 벽에는 바닥과 띠를 덧대지 않는다.
+  /** 조회된 이웃이 벽이 아닌 경우에만 맞닿은 면을 꾸민다. */
   const open = (a: number, b: number) => {
     const tile = tileAt(a, b);
     return tile !== undefined && tile !== 'wall';
   };
-  if (field && !faces.some(([dx, dz]) => open(x + dx, z + dz))) return;
+  if (field && !faces.some(/** 외곽 벽의 어느 면이라도 장식할지 판별한다. */ ([dx, dz]) => open(x + dx, z + dz))) return;
   box(x, y + .08, z, 1.08, .16, 1.08, palette?.sill ?? 0x48434c);
   box(x, y + 1.54, z, 1.09, .12, 1.09, palette?.band ?? 0x78695b);
   for (const [dx, dz] of faces) {
@@ -56,7 +57,7 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
     if (!detailed) continue;
     if (field) {
       const end = open(x - dz, z - dx) && open(x + dz, z + dx);
-      relief((u, h, width, length, depth, tint, lit) => {
+      relief(/** 면의 수평 오프셋을 월드 축에 맞추고 천장을 넘는 부조를 잘라 그린다. */ (u, h, width, length, depth, tint, lit) => {
         // 천장이 낮은 바깥 회랑에서는 위쪽 무늬를 천장에 맞춘다.
         const size = Math.min(length, height - h + length / 2);
         if (size <= 0) return;

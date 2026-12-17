@@ -41,8 +41,12 @@ export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: W
   if (shot && shot.at !== before.shot?.at) {
     const { origin, height, distance, yaw, pitch, at } = shot;
     const hits = view.recentEvents.slice(Math.max(0, view.recentEvents.length - (after.eventCount - before.eventCount)))
-      .flatMap(event => event.type === 'attacked' && event.attackerId === view.player.id
-        ? before.observation.visibleEnemies.filter(e => e.id === event.targetId) : []);
+      .flatMap(
+        /** 새로 발사한 화살의 공개 공격 기록을 직전 관찰의 개체와 연결한다. */
+        event => event.type === 'attacked' && event.attackerId === view.player.id
+          ? before.observation.visibleEnemies.filter(
+            /** 발사 전에 보였던 적만 타격 연출에 추가한다. */
+            e => e.id === event.targetId) : []);
     return { family: 'bow', origin, hits, targetId: undefined, casting: false, start: at, impactAt: at, ready: after.playerReadyAt,
       aim: { kind: 'aim', attack: 'shoot', yaw, pitch },
       path: { origin, height, distance, dx: Math.sin(yaw), dy: -Math.cos(yaw), slope: Math.tan(pitch), impacts: [], targets: [], coreId: undefined } };
@@ -59,16 +63,20 @@ export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: W
   const hits: Enemy[] = [];
   if (after.eventCount > before.eventCount) {
     for (const event of events) {
-      if (event.type !== 'attacked' || event.damage <= 0 || event.attackerId !== view.player.id || hits.some(e => e.id === event.targetId)) continue;
-      const enemy = view.visibleEnemies.find(e => e.id === event.targetId) ??
-        before.observation.visibleEnemies.find(e => e.id === event.targetId);
+      if (event.type !== 'attacked' || event.damage <= 0 || event.attackerId !== view.player.id || hits.some(
+        /** 같은 대상의 연속 타격이 중복 연출을 만들지 않게 한다. */
+        e => e.id === event.targetId)) continue;
+      const enemy = view.visibleEnemies.find(/** 현재 보이는 적에서 타격 위치와 외형을 찾는다. */ e => e.id === event.targetId) ??
+        before.observation.visibleEnemies.find(/** 타격 직후 사라진 적은 직전 공개 관찰로 연출한다. */ e => e.id === event.targetId);
       if (!enemy) continue;
       // 명중 순간의 표시 위치를 고정한다. 이후 이동이나 사망으로 파편이 순간 이동하지 않는다.
       const walk = walks?.get(enemy.id);
       hits.push(walk ? { ...enemy, pos: position(walk, active.impactAt) } : enemy);
     }
   }
-  const used = events.find(e => e.type === 'skill_used' && e.actorId === view.player.id);
+  const used = events.find(
+    /** 플레이어가 사용한 기술의 색과 폭발 중심을 결정할 사건을 찾는다. */
+    e => e.type === 'skill_used' && e.actorId === view.player.id);
   if (used?.type === 'skill_used') {
     return { ...active, hits, burst: { center: before.pendingCast?.kind === 'cast' ? before.pendingCast.target : used.targetPos ?? active.origin, tint: skillCue(used.skillId)?.[1] ?? 0xcb97ff } };
   }
@@ -98,6 +106,7 @@ export function castLight(strike: Strike, now: number, mix: Mix) {
 
 /** 공격당 하나의 반동과 국소 정지를 합성한다. 모든 값은 렌더링 전용이다. */
 export function pose(strike: Strike, now: number, mix: Mix) {
+  /** 끄기로 설정한 연출 채널의 움직임은 강도와 무관하게 0으로 둔다. */
   const amount = (key: Channel) => mix.off.includes(key) ? 0 : mix.level;
   const impact = now - strike.impactAt;
   const hit = strike.hits.length > 0 && impact >= 0;

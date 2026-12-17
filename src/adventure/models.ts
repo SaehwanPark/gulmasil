@@ -76,7 +76,9 @@ export function floorModel(part: Part, item: Item & Pick<ItemInstance, 'armorWei
   const gold = 0xffc567;
   if (item.kind === 'weapon') {
     const base = weaponShape(item) === 'bow' ? .42 : .05;
-    weaponModel((x, y, z, w, h, d, tint) => part(x, y + base, z, w, h, d, tint), item);
+    weaponModel(
+      /** 무기 부품의 높이를 바닥에서 띄운 표시 기준점으로 옮긴다. */
+      (x, y, z, w, h, d, tint) => part(x, y + base, z, w, h, d, tint), item);
     return;
   }
   if (item.kind === 'armor') {

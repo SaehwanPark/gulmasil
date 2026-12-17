@@ -9,6 +9,7 @@ export function bearing(origin: Coord, source: Coord, yaw: number) {
   return 0.82 * (x * Math.cos(yaw) + z * Math.sin(yaw)) / Math.max(1, Math.hypot(x, z));
 }
 
+/** 효과음을 끄면 저장 음량보다 무음을 우선한다. */
 function level(mix: Mix) {
   return mix.off.includes('sound') ? 0 : mix.volume ?? Math.min(1.4, mix.level);
 }
@@ -47,6 +48,7 @@ export function createSound() {
   let space: ReturnType<typeof room> | undefined;
   let previousGain = 0;
   const voices = new Set<AudioScheduledSourceNode>();
+  /** 시작·종료 주파수(Hz) 사이를 지정한 초 동안 변화시킨다. 초기화 전이나 동시 발음 한도에서는 생략한다. */
   function voice(hz: number, end: number, duration: number, gain: number, pan: number, type: OscillatorType | 'noise') {
     if (!space || voices.size >= 7 || gain <= 0) return;
     const { context, bus, noise } = space;
@@ -77,7 +79,7 @@ export function createSound() {
     volume.gain.exponentialRampToValueAtTime(gain * 0.002, at + duration);
     volume.connect(stereo).connect(bus);
     voices.add(source);
-    source.onended = () => {
+    source.onended = /** 재생이 끝난 음의 연결을 끊고 동시 발음 자리를 돌려준다. */ () => {
       voices.delete(source);
       source.disconnect();
       volume.disconnect();
@@ -88,15 +90,17 @@ export function createSound() {
   }
   let side = 1;
   return {
+    /** 지정한 좌우 방향에서 잡음과 저음을 겹쳐 날갯짓을 낸다. */
     wings(mix: Mix, pan: number) {
       voice(980, 210, .31, level(mix) * .15, pan, 'noise');
       voice(245, 88, .23, level(mix) * .08, pan, 'triangle');
     },
+    /** 사용자 입력 시 오디오 공간을 한 번 만들고 재개를 요청한다. 지원하지 않거나 생성에 실패하면 false다. */
     start() {
       if (!window.AudioContext) return false;
       try {
         space ??= room(new AudioContext());
-        void space.context.resume().catch(() => {});
+        void space.context.resume().catch(/** 브라우저가 재개를 거부해도 플레이는 이어 간다. */ () => {});
         return true;
       } catch { return false; }
     },
@@ -111,9 +115,11 @@ export function createSound() {
       previousGain = gain;
       ambience.gain.setTargetAtTime(gain, context.currentTime, gain ? 0.35 : 0.012);
     },
+    /** 서로 다른 세 주파수를 함께 감쇠시켜 종소리를 만든다. */
     bell(mix: Mix) {
       for (const hz of [392, 784, 1180]) voice(hz, hz * .99, 1.6, level(mix) * .06, 0, 'sine');
     },
+    /** 이미 재생 중인 효과음이 많으면 발소리를 생략하고 재생할 때만 좌우를 번갈아 쓴다. */
     step(biome: View['biome'], mix: Mix) {
       if (voices.size > 4 || !level(mix)) return;
       side *= -1;
@@ -146,6 +152,7 @@ export function createSound() {
         if (action === 'volley') for (const side of [-1, 1]) voice(hz + side * 85, 180, .18, gain * .6, side * .55, 'triangle');
       }
     },
+    /** 대상 재질이 없으면 동작음만 내고, 명중 시에는 처치 여부에 따라 재질음의 끝을 바꾼다. */
     play(family: Family, mix: Mix, target?: Material, pan = 0, killed = false) {
       const gain = 0.06 * level(mix);
       const hz = { sword: 350, dagger: 540, heavy: 170, bow: 690, spell: 440 }[family];
@@ -159,6 +166,7 @@ export function createSound() {
       voice(hz / 2, 48, family === 'heavy' ? 0.26 : 0.15, gain * 1.6, pan, 'sine');
       voice(freq * 5, freq, 0.13, gain * 3.5, pan, 'noise');
     },
+    /** 오디오 컨텍스트가 만들어졌으면 비동기 종료를 요청한다. */
     dispose() { void space?.context.close(); },
   };
 }

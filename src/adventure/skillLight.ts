@@ -35,6 +35,7 @@ const cues = {
 export type Cue = typeof cues[keyof typeof cues];
 
 const byId = new Map<string, Cue>(Object.entries(cues));
+/** 기술의 동작·색·기준 주파수(Hz)를 찾는다. 전용 연출이 없으면 undefined다. */
 export function skillCue(id: string) {
   return byId.get(id);
 }
