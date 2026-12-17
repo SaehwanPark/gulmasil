@@ -10,6 +10,7 @@ export function rayTile(view: View, dx: number, dy: number) {
   let { x, y } = view.player.pos;
   const tx = 1 / Math.abs(dx), ty = 1 / Math.abs(dy);
   let nx = tx / 2, ny = ty / 2;
+  /** 지도 밖·미탐색·벽 중 어느 칸도 조준선이 통과하지 못하게 한다. */
   const blocked = (i: number, j: number) => {
     const tile = view.tiles[j]?.[i];
     return !tile || tile === 'unknown' || tile === 'wall';
