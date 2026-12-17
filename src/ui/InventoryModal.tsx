@@ -19,6 +19,7 @@ interface InventoryModalProps {
   readonly onClose: () => void;
 }
 
+/** 소모품과 장비를 분리해 보여 주되 키보드와 마우스는 같은 물품 ID를 선택한다. */
 export function InventoryModal({
   observation,
   selectedItemId,
@@ -34,20 +35,26 @@ export function InventoryModal({
   const items = observation.player.inventory;
   const displayItems = getInventoryDisplayItems(items);
   const previewByItemId = new Map(
-    observation.equipmentPreviews.map((preview) => [preview.itemId, preview]),
+    observation.equipmentPreviews.map(/** 선택 물품의 장착 결과를 ID로 찾도록 준비한다. */ (preview) => [preview.itemId, preview]),
   );
   const sections = [
-    { label: tr('소모품'), items: displayItems.filter((item) => item.kind === 'consumable') },
-    { label: tr('장비'), items: displayItems.filter((item) => item.kind !== 'consumable') },
+    { label: tr('소모품'), items: displayItems.filter(
+      /** 직접 사용할 수 있는 물품을 첫 구역에 모은다. */
+      (item) => item.kind === 'consumable') },
+    { label: tr('장비'), items: displayItems.filter(
+      /** 착용 가능한 물품을 장비 구역으로 분리한다. */
+      (item) => item.kind !== 'consumable') },
   ];
   const activeItem =
-    displayItems.find((i) => i.id === selectedItemId) ?? displayItems[0] ?? null;
+    displayItems.find(
+      /** 이전 선택이 남아 있으면 가방 정렬 뒤에도 그 개체를 유지한다. */
+      (i) => i.id === selectedItemId) ?? displayItems[0] ?? null;
 
-  useEffect(() => {
+  useEffect(/** 가방을 열 때 목록 탐색을 받을 카드로 초점을 옮긴다. */ () => {
     modalCardRef.current?.focus();
   }, []);
 
-  useEffect(() => {
+  useEffect(/** 선택한 물품이 달라지면 그 행이 보일 만큼만 스크롤한다. */ () => {
     selectedRowRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [activeItem?.id]);
 
@@ -63,7 +70,7 @@ export function InventoryModal({
         ref={modalCardRef}
         tabIndex={-1}
         className="modal-card inventory-modal"
-        onClick={(e) => e.stopPropagation()}
+        onClick={/** 목록 선택과 물품 조작이 가방 닫기로 이어지지 않게 한다. */ (e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="inventory-modal-title">
@@ -112,7 +119,7 @@ export function InventoryModal({
             activeItem ? `inventory-item-${activeItem.id}` : undefined
           }
         >
-          {sections.flatMap((section) => [
+          {sections.flatMap(/** 구역 제목과 물품 행을 하나의 탐색 목록으로 이어 붙인다. */ (section) => [
             <li
               key={`${section.label}-heading`}
               role="presentation"
@@ -130,8 +137,10 @@ export function InventoryModal({
                     {tr('없음')}
                   </li>,
                 ]
-              : section.items.map((item) => {
-                  const idx = displayItems.findIndex((candidate) => candidate.id === item.id);
+              : section.items.map(/** 각 행에 전체 목록 기준의 순번과 선택 상태를 표시한다. */ (item) => {
+                  const idx = displayItems.findIndex(
+                    /** 구역이 나뉘어도 같은 ID의 전체 목록 위치를 사용한다. */
+                    (candidate) => candidate.id === item.id);
                   const shortcutLabel = getInventoryShortcutLabel(idx);
                   const isSelected = activeItem?.id === item.id;
                   return (
@@ -142,7 +151,7 @@ export function InventoryModal({
                       role="option"
                       aria-selected={isSelected}
                       className={`modal-item-row ${isSelected ? 'selected' : ''}`}
-                      onClick={() => onSelectItem(item.id)}
+                      onClick={/** 물품을 사용하기 전 해당 행으로 선택만 옮긴다. */ () => onSelectItem(item.id)}
                     >
                       <div className="modal-item-main">
                         <span className="slot-letter">{localText(shortcutLabel)}</span>
@@ -174,7 +183,7 @@ export function InventoryModal({
               <button
                 type="button"
                 disabled={observation.status !== 'playing'}
-                onClick={() => onUseOrEquip(activeItem)}
+                onClick={/** 현재 선택한 개체의 종류에 따라 사용 또는 착용을 요청한다. */ () => onUseOrEquip(activeItem)}
               >
                 {activeItem.kind === 'consumable'
                   ? tr('사용 (Enter)')
@@ -183,7 +192,7 @@ export function InventoryModal({
               <button
                 type="button"
                 disabled={observation.status !== 'playing'}
-                onClick={() => onDrop(activeItem)}
+                onClick={/** 선택한 물품 하나를 버리도록 요청한다. */ () => onDrop(activeItem)}
               >
                 {tr('버리기 (Del)')}
               </button>
@@ -196,7 +205,7 @@ export function InventoryModal({
                       ? tr('{0} 분해 확인', activeItem.name)
                       : tr('{0} 분해, 재련 조각 {1}개', activeItem.name, getReforgeShardValue(activeItem))
                   }
-                  onClick={() => onSalvage(activeItem)}
+                  onClick={/** 재련을 지원할 때 선택 장비를 분해 확인 절차에 넘긴다. */ () => onSalvage(activeItem)}
                 >
                   {salvageConfirmationItemId === activeItem.id
                     ? tr('분해 확인 (+{0}조각)', getReforgeShardValue(activeItem))

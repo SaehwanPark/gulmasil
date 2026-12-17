@@ -11,6 +11,7 @@ interface BossRewardModalProps {
   readonly onClose: () => void;
 }
 
+/** 보류 중인 보상이 있을 때만 장비 후보와 조각 대안을 제시한다. */
 export function BossRewardModal({
   observation,
   onClaimReward,
@@ -20,20 +21,24 @@ export function BossRewardModal({
   const modalCardRef = useRef<HTMLDivElement | null>(null);
   const reward = observation.pendingBossReward;
 
-  useEffect(() => {
+  useEffect(/** 보상창이 열리면 카드가 키 입력을 받게 한다. */ () => {
     modalCardRef.current?.focus();
   }, []);
 
   if (!reward) return null;
 
   const previewByItemId = new Map(
-    observation.equipmentPreviews.map((preview) => [preview.itemId, preview]),
+    observation.equipmentPreviews.map(
+      /** 보상 후보 ID로 장착 전후 수치를 조회할 수 있게 한다. */
+      (preview) => [preview.itemId, preview]),
   );
   const ownedEquipment = [
     observation.player.equippedWeapon,
     observation.player.equippedArmor,
     ...observation.player.inventory,
-  ].filter((item): item is ItemInstance => item !== null && item.kind !== 'consumable');
+  ].filter(
+    /** 장착 중이거나 가방에 있는 실물 장비만 중복 비교에 넣는다. */
+    (item): item is ItemInstance => item !== null && item.kind !== 'consumable');
 
   return (
     <div
@@ -47,7 +52,7 @@ export function BossRewardModal({
         ref={modalCardRef}
         tabIndex={-1}
         className="modal-card"
-        onClick={(e) => e.stopPropagation()}
+        onClick={/** 카드 안의 보상 선택이 배경 닫기로 전파되지 않게 한다. */ (e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="boss-reward-title">
@@ -63,8 +68,9 @@ export function BossRewardModal({
         </p>
 
         <ul className="modal-item-list">
-          {reward.choices.map((item) => {
+          {reward.choices.map(/** 각 후보의 성능과 이미 보유한 동등 장비 여부를 함께 보여 준다. */ (item) => {
             const alreadyOwned = item.kind !== 'consumable' && ownedEquipment.some(
+              /** 서로 다른 개체도 성능 서명이 같으면 중복으로 본다. */
               (owned) => itemPerformanceSignature(owned) === itemPerformanceSignature(item),
             );
             return (
@@ -74,7 +80,7 @@ export function BossRewardModal({
                   <button
                     type="button"
                     disabled={observation.status !== 'playing'}
-                    onClick={() => onClaimReward(item.id)}
+                    onClick={/** 화면에 제시된 후보 ID로만 수령을 요청한다. */ () => onClaimReward(item.id)}
                   >
                     {tr('선택 획득')}
                   </button>

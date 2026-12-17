@@ -84,6 +84,7 @@ import { ShopModal } from './ShopModal.tsx';
 import { SkillModal } from './SkillModal.tsx';
 import { getInventoryDisplayItems } from './ItemPresentation.tsx';
 
+/** 게임 시드와 별개로 브라우저 기록용 실행 ID를 만들며 UUID 미지원 시 시각과 임의 문자열을 조합한다. */
 function createBrowserRunId(): string {
   if (
     typeof crypto !== 'undefined' &&
@@ -94,21 +95,26 @@ function createBrowserRunId(): string {
   return `browser-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** 클래식 세션의 관찰을 화면에 반영하고 입력과 연출 완료 통지를 턴 진행에 연결한다. */
 export function App({ launch }: { launch: Launch }) {
-  const contentPack = useMemo(() => getBrowserContentPack(), []);
+  const contentPack = useMemo(/** 한 화면에서 사용할 브라우저 콘텐츠 팩을 확보한다. */ () => getBrowserContentPack(), []);
   const classList = useMemo(
+    /** 정의 순서를 유지해 새 탐험의 직업 선택지를 만든다. */
     () => [...contentPack.classes.values()],
     [contentPack],
   );
   const scenarioList = useMemo(
-    () => [...contentPack.scenarios.values()].filter(sc => supportsMode(sc, 'classic')),
+    /** 콘텐츠 변경 시 클래식 시작 메뉴의 시나리오 목록을 다시 만든다. */
+    () => [...contentPack.scenarios.values()].filter(
+      /** 모험 전용 시나리오를 클래식 메뉴에서 제외한다. */
+      sc => supportsMode(sc, 'classic')),
     [contentPack],
   );
   const [seedInput, setSeedInput] = useState(launch.seed);
   const [selectedClassId, setSelectedClassId] = useState(launch.classId);
   const [selectedScenarioId, setSelectedScenarioId] = useState(launch.scenarioId);
   const [unlimitedInventory, setUnlimitedInventory] = useState(false);
-  const [session] = useState(() =>
+  const [session] = useState(/** 시작 설정과 새 실행 ID를 사용해 첫 턴 세션을 연다. */ () =>
     new GameSession(
       launch.seed,
       contentPack,
@@ -120,21 +126,26 @@ export function App({ launch }: { launch: Launch }) {
     ),
   );
   const sessionRef = useRef(session);
-  const [observation, setObservation] = useState<PlayerObservation>(() =>
+  const [observation, setObservation] = useState<PlayerObservation>(/** 추가 행동 없이 시작 직후 공개 상태를 읽는다. */ () =>
     sessionRef.current.observe(),
   );
-  const [historyStore, setHistoryStore] = useState<RunHistoryStore>(() => {
-    const res = loadHistoryFromBrowser();
-    return res.ok ? res.store : createEmptyHistoryStore();
-  });
-  const [historyError, setHistoryError] = useState<string | null>(() => {
-    const res = loadHistoryFromBrowser();
-    return res.ok ? null : localText(res.message);
-  });
+  const [historyStore, setHistoryStore] = useState<RunHistoryStore>(
+    /** 브라우저의 탐험 기록을 읽고 실패하면 빈 목록으로 시작한다. */
+    () => {
+      const res = loadHistoryFromBrowser();
+      return res.ok ? res.store : createEmptyHistoryStore();
+    });
+  const [historyError, setHistoryError] = useState<string | null>(
+    /** 기록 읽기 실패를 빈 목록과 구분할 초기 안내를 만든다. */
+    () => {
+      const res = loadHistoryFromBrowser();
+      return res.ok ? null : localText(res.message);
+    });
   const recordedRunIdsRef = useRef<Set<string>>(new Set());
   const [mode, setMode] = useState<InteractionMode>({ kind: 'play' });
   const historyGroup = mode.kind === 'run_history' ? mode.rankingGroup : undefined;
   const historyView = useMemo(
+    /** 현재 시나리오와 선택한 규칙에 맞춰 화면 및 키보드가 공유할 기록 목록을 구한다. */
     () => buildRunHistoryView(observation, historyStore.records, historyGroup),
     [observation.scenarioId, observation.reforgeEnabled, observation.runSummary, historyStore.records, historyGroup],
   );
@@ -147,11 +158,13 @@ export function App({ launch }: { launch: Launch }) {
   const [hoverTile, setHoverTile] = useState<Coord | null>(null);
   const [cameraBounds, setCameraBounds] = useState<CameraTileBounds | null>(null);
   const [animationSpeed, setAnimationSpeed] = useState<AnimationSpeed>('normal');
-  const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false,
+  const [reducedMotion, setReducedMotion] = useState<boolean>(
+    /** 운영체제의 동작 감소 선호를 읽고 조회 기능이 없으면 일반 재생을 사용한다. */
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        : false,
   );
   const [runSeq, setRunSeq] = useState(1);
   const [transitionSeq, setTransitionSeq] = useState(0);
@@ -162,13 +175,15 @@ export function App({ launch }: { launch: Launch }) {
   const autoCursorRef = useRef<AutoActionCursor | null>(null);
   const queuedActionRef = useRef<GameAction | null>(null);
   const soundRef = useRef<SoundController>(new SoundController());
-  const [muted, setMuted] = useState<boolean>(() => soundRef.current.isMuted());
+  const [muted, setMuted] = useState<boolean>(
+    /** 사운드 장치의 초기 음소거 상태를 버튼과 맞춘다. */
+    () => soundRef.current.isMuted());
   const closeHelpBtnRef = useRef<HTMLButtonElement | null>(null);
   const gameLayoutRef = useRef<HTMLElement | null>(null);
   const previousModeKindRef = useRef<InteractionMode['kind']>(mode.kind);
   const knownEntityKeysRef = useRef<Set<string>>(new Set());
   const nextLogIdRef = useRef(1);
-  const [logMessages, setLogMessages] = useState<LogMessage[]>(() => [
+  const [logMessages, setLogMessages] = useState<LogMessage[]>(/** 첫 턴 조작 안내를 메시지 이력의 시작에 둔다. */ () => [
     {
       id: 0,
       turn: 0,
@@ -178,13 +193,14 @@ export function App({ launch }: { launch: Launch }) {
   ]);
 
   const appendLog = useCallback(
+    /** 한 턴의 메시지를 일괄 추가하고 비어 있으면 갱신하지 않는다. */
     (
       turn: number,
       entries: readonly { readonly tone: LogTone; readonly text: string }[],
     ) => {
       if (entries.length === 0) return;
-      setLogMessages((prev) => {
-        const added = entries.map((e) => {
+      setLogMessages(/** 새 기록을 이어 붙인 뒤 보관 한도를 넘는 오래된 줄을 버린다. */ (prev) => {
+        const added = entries.map(/** 같은 턴에 나온 메시지마다 별도 표시 ID를 부여한다. */ (e) => {
           const id = nextLogIdRef.current;
           nextLogIdRef.current += 1;
           return { id, turn, tone: e.tone, text: e.text };
@@ -199,6 +215,7 @@ export function App({ launch }: { launch: Launch }) {
   );
 
   const recordTurnLogs = useCallback(
+    /** 행동 전후에 공개된 적을 기준으로 사건과 발견을 기록하고 층 전환 시 발견 이력을 비운다. */
     (
       before: PlayerObservation,
       after: PlayerObservation,
@@ -224,43 +241,45 @@ export function App({ launch }: { launch: Launch }) {
     [appendLog],
   );
 
-  const transitionMode = useCallback((nextMode: InteractionMode) => {
-    if (
-      nextMode.kind !== 'inventory' ||
-      modeRef.current.kind !== 'inventory' ||
-      nextMode.selectedItemId !== modeRef.current.selectedItemId
-    ) {
-      setSalvageConfirmationItemId(null);
-    }
-    if (nextMode.kind !== 'play') {
-      autoCursorRef.current = null;
-      queuedActionRef.current = null;
-      setIsAutoStepping(false);
-    }
-    modeRef.current = nextMode;
-    setMode(nextMode);
-  }, []);
+  const transitionMode = useCallback(
+    /** 모드나 선택 물품이 바뀌면 분해 확인을 지우고 플레이를 벗어날 때 예약·자동 행동도 해제한다. */
+    (nextMode: InteractionMode) => {
+      if (
+        nextMode.kind !== 'inventory' ||
+        modeRef.current.kind !== 'inventory' ||
+        nextMode.selectedItemId !== modeRef.current.selectedItemId
+      ) {
+        setSalvageConfirmationItemId(null);
+      }
+      if (nextMode.kind !== 'play') {
+        autoCursorRef.current = null;
+        queuedActionRef.current = null;
+        setIsAutoStepping(false);
+      }
+      modeRef.current = nextMode;
+      setMode(nextMode);
+    }, []);
 
-  const activeTargetingSkill = useMemo(() => {
+  const activeTargetingSkill = useMemo(/** 대상 선택 중인 기본 사격이나 기술을 최신 관찰에서 다시 구한다. */ () => {
     if (mode.kind !== 'target') return null;
     if (mode.skillId === SHOOT_TARGET_ID) {
       return createShootTargetSkill(observation);
     }
-    return observation.skills.find((s) => s.id === mode.skillId) ?? null;
+    return observation.skills.find(/** 선택된 기술이 현재 장착 목록에 남아 있는지 검사한다. */ (s) => s.id === mode.skillId) ?? null;
   }, [mode, observation]);
 
-  const targetValidation = useMemo(() => {
+  const targetValidation = useMemo(/** 대상 선택 모드에서 활성 기술이 있을 때만 커서의 유효성을 검사한다. */ () => {
     if (mode.kind !== 'target' || !activeTargetingSkill) return null;
     return validateTargetCursor(observation, activeTargetingSkill, mode.cursor);
   }, [mode, activeTargetingSkill, observation]);
 
-  const aoePreviewTiles = useMemo(() => {
+  const aoePreviewTiles = useMemo(/** 공개된 지도에서만 조준 중인 기술의 범위를 미리 계산한다. */ () => {
     if (mode.kind !== 'target' || !activeTargetingSkill?.aoe) return [];
     const mapStub = {
       width: observation.mapWidth,
       height: observation.mapHeight,
-      tiles: observation.tiles.map((row) =>
-        row.map((t) => (t === 'unknown' ? 'wall' : t)),
+      tiles: observation.tiles.map(/** 원 관찰을 바꾸지 않고 범위 미리보기용 지형 행을 복사한다. */ (row) =>
+        row.map(/** 미탐색 칸을 벽으로 취급해 시야 밖 지형을 추정하지 않는다. */ (t) => (t === 'unknown' ? 'wall' : t)),
       ),
       startPos: observation.player.pos,
     };
@@ -278,13 +297,13 @@ export function App({ launch }: { launch: Launch }) {
     }).areaTiles;
   }, [mode, activeTargetingSkill, observation]);
 
-  const toggleMute = useCallback(() => {
+  const toggleMute = useCallback(/** 음소거를 전환하고 실제 설정과 화면 표시를 맞춘다. */ () => {
     const next = !soundRef.current.isMuted();
     soundRef.current.setMuted(next);
     setMuted(next);
   }, []);
 
-  useEffect(() => {
+  useEffect(/** 시스템의 동작 감소 설정이 바뀌는 동안 화면 연출도 따라가게 한다. */ () => {
     if (
       typeof window === 'undefined' ||
       typeof window.matchMedia !== 'function'
@@ -292,20 +311,21 @@ export function App({ launch }: { launch: Launch }) {
       return;
     }
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    /** 매체 질의의 최신 결과를 동작 감소 상태에 반영한다. */
     const onChange = () => setReducedMotion(mq.matches);
     mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    return /** 화면을 닫을 때 시스템 설정 구독을 해제한다. */ () => mq.removeEventListener('change', onChange);
   }, []);
 
   const helpOpen = mode.kind === 'help';
 
-  useEffect(() => {
+  useEffect(/** 도움말을 연 직후 닫기 버튼에 초점을 준다. */ () => {
     if (helpOpen) {
       closeHelpBtnRef.current?.focus();
     }
   }, [helpOpen]);
 
-  useEffect(() => {
+  useEffect(/** 대화창에서 플레이·조준·관찰로 돌아갈 때 화면을 스크롤하지 않고 게임에 초점을 돌린다. */ () => {
     const previousModeKind = previousModeKindRef.current;
     if (
       previousModeKind !== mode.kind &&
@@ -317,6 +337,7 @@ export function App({ launch }: { launch: Launch }) {
   }, [mode.kind]);
 
   const formatAutoStopMessage = useCallback(
+    /** 자동 행동의 종류와 중단 원인, 진행한 걸음 수를 함께 안내한다. */
     (
       kind: AutoActionIntent['kind'],
       stoppedReason: MultiStepStopReason,
@@ -374,156 +395,165 @@ export function App({ launch }: { launch: Launch }) {
     [],
   );
 
-  const cancelAutoAction = useCallback((message?: string) => {
-    autoCursorRef.current = null;
-    queuedActionRef.current = null;
-    setIsAutoStepping(false);
-    if (message) {
-      setStatusMessage(message);
-    }
-  }, []);
-
-  const executeSingleAction = useCallback((action: GameAction) => {
-    const beforeObs = sessionRef.current.observe();
-    const prevEnemyIds = new Set(beforeObs.visibleEnemies.map((e) => e.id));
-    const result = sessionRef.current.act(action);
-    setObservation(result.observation);
-    transitionMode({ kind: 'play' });
-    if (!result.ok) {
+  const cancelAutoAction = useCallback(
+    /** 자동 행동 커서와 예약 입력을 함께 비우고 필요할 때만 중단 사유를 알린다. */
+    (message?: string) => {
+      autoCursorRef.current = null;
       queuedActionRef.current = null;
-      setStatusMessage(localText(result.message));
-      appendLog(beforeObs.turn, [{ tone: 'system', text: localText(result.message) }]);
-      if (result.reason === 'confirmation_required' && beforeObs.portalHere) {
-        transitionMode({ kind: 'portal', selectedPortalId: beforeObs.portalHere.id });
+      setIsAutoStepping(false);
+      if (message) {
+        setStatusMessage(message);
       }
-      return;
-    }
+    }, []);
 
-    soundRef.current.playForEvents(result.events);
-    const logged = recordTurnLogs(beforeObs, result.observation, result.events);
-    const enteredNewEncounter =
-      result.observation.status === 'playing' &&
-      result.observation.encounterHere !== null &&
-      result.observation.encounterHere.id !== beforeObs.encounterHere?.id;
+  const executeSingleAction = useCallback(
+    /** 세션에 한 명령을 보내고 실패·편도 확인·조우 및 계단 진입에 맞춰 관찰과 입력 모드를 갱신한다. */
+    (action: GameAction) => {
+      const beforeObs = sessionRef.current.observe();
+      const prevEnemyIds = new Set(beforeObs.visibleEnemies.map(/** 행동 직전 화면에 보이던 적의 ID를 기억한다. */ (e) => e.id));
+      const result = sessionRef.current.act(action);
+      setObservation(result.observation);
+      transitionMode({ kind: 'play' });
+      if (!result.ok) {
+        queuedActionRef.current = null;
+        setStatusMessage(localText(result.message));
+        appendLog(beforeObs.turn, [{ tone: 'system', text: localText(result.message) }]);
+        if (result.reason === 'confirmation_required' && beforeObs.portalHere) {
+          transitionMode({ kind: 'portal', selectedPortalId: beforeObs.portalHere.id });
+        }
+        return;
+      }
 
-    if (enteredNewEncounter && result.observation.encounterHere) {
-      queuedActionRef.current = null;
-      autoCursorRef.current = null;
-      setIsAutoStepping(false);
-      transitionMode({
-        kind: 'encounter',
-        selectedChoiceId: result.observation.encounterChoicesHere[0]?.id,
-      });
-      setStatusMessage(tr('조우 발생: {0}', result.observation.encounterHere.name));
-    } else if (
-      result.observation.onStairs === 'exit' &&
-      result.observation.status === 'playing'
-    ) {
-      setStatusMessage(
-        tr('탈출 계단 위입니다! Enter / > 키 또는 [탈출] 버튼을 누르세요.'),
-      );
-    } else if (
-      result.observation.onStairs === 'down' &&
-      result.observation.status === 'playing'
-    ) {
-      setStatusMessage(
-        tr('내려가는 계단 위입니다! Enter / > 키 또는 [하강] 버튼을 누르세요.'),
-      );
-    } else if (logged.length > 0) {
-      setStatusMessage(logged[logged.length - 1]!.text);
-    }
+      soundRef.current.playForEvents(result.events);
+      const logged = recordTurnLogs(beforeObs, result.observation, result.events);
+      const enteredNewEncounter =
+        result.observation.status === 'playing' &&
+        result.observation.encounterHere !== null &&
+        result.observation.encounterHere.id !== beforeObs.encounterHere?.id;
 
-    const dangerAppeared =
-      result.observation.status !== 'playing' ||
-      didPlayerTakeDamage(result.events) ||
-      result.observation.visibleEnemies.some((e) => !prevEnemyIds.has(e.id));
-    if (dangerAppeared) {
-      queuedActionRef.current = null;
-      autoCursorRef.current = null;
-      setIsAutoStepping(false);
-    }
+      if (enteredNewEncounter && result.observation.encounterHere) {
+        queuedActionRef.current = null;
+        autoCursorRef.current = null;
+        setIsAutoStepping(false);
+        transitionMode({
+          kind: 'encounter',
+          selectedChoiceId: result.observation.encounterChoicesHere[0]?.id,
+        });
+        setStatusMessage(tr('조우 발생: {0}', result.observation.encounterHere.name));
+      } else if (
+        result.observation.onStairs === 'exit' &&
+        result.observation.status === 'playing'
+      ) {
+        setStatusMessage(
+          tr('탈출 계단 위입니다! Enter / > 키 또는 [탈출] 버튼을 누르세요.'),
+        );
+      } else if (
+        result.observation.onStairs === 'down' &&
+        result.observation.status === 'playing'
+      ) {
+        setStatusMessage(
+          tr('내려가는 계단 위입니다! Enter / > 키 또는 [하강] 버튼을 누르세요.'),
+        );
+      } else if (logged.length > 0) {
+        setStatusMessage(logged[logged.length - 1]!.text);
+      }
 
-    transitionSeqRef.current += 1;
-    isPresentingRef.current = true;
-    setLastEvents(result.events);
-    setTransitionSeq(transitionSeqRef.current);
-  }, [transitionMode, appendLog, recordTurnLogs]);
+      const dangerAppeared =
+        result.observation.status !== 'playing' ||
+        didPlayerTakeDamage(result.events) ||
+        result.observation.visibleEnemies.some(
+          /** 새 적이 나타나면 예약 입력과 자동 진행을 중단할 신호로 쓴다. */
+          (e) => !prevEnemyIds.has(e.id));
+      if (dangerAppeared) {
+        queuedActionRef.current = null;
+        autoCursorRef.current = null;
+        setIsAutoStepping(false);
+      }
 
-  const advanceAutoAction = useCallback(() => {
-    const cursor = autoCursorRef.current;
-    if (!cursor) {
-      setIsAutoStepping(false);
-      return;
-    }
+      transitionSeqRef.current += 1;
+      isPresentingRef.current = true;
+      setLastEvents(result.events);
+      setTransitionSeq(transitionSeqRef.current);
+    }, [transitionMode, appendLog, recordTurnLogs]);
 
-    const beforeObs = sessionRef.current.observe();
-    const outcome = sessionRef.current.stepAutoAction(cursor);
-    if (outcome.events.length > 0) {
-      soundRef.current.playForEvents(outcome.events);
-    }
-    setObservation(outcome.observation);
-    recordTurnLogs(beforeObs, outcome.observation, outcome.events);
+  const advanceAutoAction = useCallback(
+    /** 세션에서 자동 행동을 한 단계만 실행하고 조우·중단·계속 여부에 따라 커서와 연출을 갱신한다. */
+    () => {
+      const cursor = autoCursorRef.current;
+      if (!cursor) {
+        setIsAutoStepping(false);
+        return;
+      }
 
-    const enteredNewEncounter =
-      outcome.observation.status === 'playing' &&
-      outcome.observation.encounterHere !== null &&
-      outcome.observation.encounterHere.id !== beforeObs.encounterHere?.id;
-
-    if (enteredNewEncounter && outcome.observation.encounterHere) {
-      autoCursorRef.current = null;
-      setIsAutoStepping(false);
-      transitionMode({
-        kind: 'encounter',
-        selectedChoiceId: outcome.observation.encounterChoicesHere[0]?.id,
-      });
-      setStatusMessage(tr('조우 발생: {0}', outcome.observation.encounterHere.name));
+      const beforeObs = sessionRef.current.observe();
+      const outcome = sessionRef.current.stepAutoAction(cursor);
       if (outcome.events.length > 0) {
-        transitionSeqRef.current += 1;
-        isPresentingRef.current = true;
-        setLastEvents(outcome.events);
-        setTransitionSeq(transitionSeqRef.current);
+        soundRef.current.playForEvents(outcome.events);
       }
-      return;
-    }
+      setObservation(outcome.observation);
+      recordTurnLogs(beforeObs, outcome.observation, outcome.events);
 
-    if (outcome.done) {
-      autoCursorRef.current = null;
-      setIsAutoStepping(false);
-      const msg = formatAutoStopMessage(
-        cursor.intent.kind,
-        outcome.stoppedReason,
-        outcome.stepsTaken,
-      );
-      if (msg) {
-        setStatusMessage(msg);
-        appendLog(outcome.observation.turn, [
-          {
-            tone:
-              outcome.stoppedReason === 'new_threat_spotted' ||
-              outcome.stoppedReason === 'took_damage'
-                ? 'danger'
-                : 'system',
-            text: msg,
-          },
-        ]);
-      }
-      if (outcome.events.length > 0) {
-        transitionSeqRef.current += 1;
-        isPresentingRef.current = true;
-        setLastEvents(outcome.events);
-        setTransitionSeq(transitionSeqRef.current);
-      }
-      return;
-    }
+      const enteredNewEncounter =
+        outcome.observation.status === 'playing' &&
+        outcome.observation.encounterHere !== null &&
+        outcome.observation.encounterHere.id !== beforeObs.encounterHere?.id;
 
-    autoCursorRef.current = outcome.cursor;
-    transitionSeqRef.current += 1;
-    isPresentingRef.current = true;
-    setLastEvents(outcome.events);
-    setTransitionSeq(transitionSeqRef.current);
-  }, [formatAutoStopMessage, recordTurnLogs, appendLog, transitionMode]);
+      if (enteredNewEncounter && outcome.observation.encounterHere) {
+        autoCursorRef.current = null;
+        setIsAutoStepping(false);
+        transitionMode({
+          kind: 'encounter',
+          selectedChoiceId: outcome.observation.encounterChoicesHere[0]?.id,
+        });
+        setStatusMessage(tr('조우 발생: {0}', outcome.observation.encounterHere.name));
+        if (outcome.events.length > 0) {
+          transitionSeqRef.current += 1;
+          isPresentingRef.current = true;
+          setLastEvents(outcome.events);
+          setTransitionSeq(transitionSeqRef.current);
+        }
+        return;
+      }
+
+      if (outcome.done) {
+        autoCursorRef.current = null;
+        setIsAutoStepping(false);
+        const msg = formatAutoStopMessage(
+          cursor.intent.kind,
+          outcome.stoppedReason,
+          outcome.stepsTaken,
+        );
+        if (msg) {
+          setStatusMessage(msg);
+          appendLog(outcome.observation.turn, [
+            {
+              tone:
+                outcome.stoppedReason === 'new_threat_spotted' ||
+                outcome.stoppedReason === 'took_damage'
+                  ? 'danger'
+                  : 'system',
+              text: msg,
+            },
+          ]);
+        }
+        if (outcome.events.length > 0) {
+          transitionSeqRef.current += 1;
+          isPresentingRef.current = true;
+          setLastEvents(outcome.events);
+          setTransitionSeq(transitionSeqRef.current);
+        }
+        return;
+      }
+
+      autoCursorRef.current = outcome.cursor;
+      transitionSeqRef.current += 1;
+      isPresentingRef.current = true;
+      setLastEvents(outcome.events);
+      setTransitionSeq(transitionSeqRef.current);
+    }, [formatAutoStopMessage, recordTurnLogs, appendLog, transitionMode]);
 
   const handlePresentationComplete = useCallback(
+    /** 최신 전환 번호의 완료만 받아 예약 입력을 먼저 실행하고 플레이 중에만 자동 행동을 잇는다. */
     (seq: number) => {
       if (seq !== transitionSeqRef.current) return;
       isPresentingRef.current = false;
@@ -549,6 +579,7 @@ export function App({ launch }: { launch: Launch }) {
   );
 
   const dispatchAction = useCallback(
+    /** 수동 명령으로 자동 진행을 끊고 연출 중이면 마지막 명령 하나만 예약한다. */
     (action: GameAction) => {
       if (autoCursorRef.current !== null) {
         autoCursorRef.current = null;
@@ -564,6 +595,7 @@ export function App({ launch }: { launch: Launch }) {
   );
 
   const requestSalvage = useCallback(
+    /** 소모품 분해를 막고 같은 장비를 다시 확인했을 때만 분해 명령을 보낸다. */
     (item: ItemInstance) => {
       if (item.kind === 'consumable') {
         setStatusMessage(tr('소모품은 분해할 수 없습니다.'));
@@ -582,6 +614,7 @@ export function App({ launch }: { launch: Launch }) {
   );
 
   const startAutoAction = useCallback(
+    /** 예약 입력을 비우고 자동 행동을 설정한다. 연출 도중이면 첫 단계도 완료 통지까지 기다린다. */
     (intent: AutoActionIntent) => {
       transitionMode({ kind: 'play' });
       queuedActionRef.current = null;
@@ -595,6 +628,7 @@ export function App({ launch }: { launch: Launch }) {
   );
 
   const activateSkillSlot = useCallback(
+    /** 재사용 대기와 자원을 검사하고 자신 대상이면 즉시 요청하며 다른 기술은 조준으로 넘긴다. */
     (skill: ObservedSkill) => {
       if (observation.status !== 'playing') return;
       if (!skill.usableNow) {
@@ -620,7 +654,7 @@ export function App({ launch }: { launch: Launch }) {
     [dispatchAction, observation, transitionMode],
   );
 
-  const activateShootMode = useCallback(() => {
+  const activateShootMode = useCallback(/** 활로 사격 가능한 경우에만 턴을 쓰지 않고 기본 사격 커서를 연다. */ () => {
     if (observation.status !== 'playing') return;
     const shootSkill = createShootTargetSkill(observation);
     if (!shootSkill) {
@@ -640,6 +674,7 @@ export function App({ launch }: { launch: Launch }) {
   }, [observation, transitionMode]);
 
   const confirmTargetAt = useCallback(
+    /** 커서 칸을 다시 검증한 뒤 기본 사격 또는 기술 명령을 보내고 무효 선택은 이유만 알린다. */
     (coord: Coord) => {
       if (!activeTargetingSkill) return;
       const check = validateTargetCursor(observation, activeTargetingSkill, coord);
@@ -663,15 +698,15 @@ export function App({ launch }: { launch: Launch }) {
     [activeTargetingSkill, dispatchAction, observation],
   );
 
-  const handleAutoExplore = useCallback(() => {
+  const handleAutoExplore = useCallback(/** 최대 80단계의 자동 탐색을 요청한다. */ () => {
     startAutoAction({ kind: 'auto_explore', maxSteps: 80 });
   }, [startAutoAction]);
 
-  const handleRest = useCallback(() => {
+  const handleRest = useCallback(/** 최대 40단계의 자동 휴식을 요청한다. */ () => {
     startAutoAction({ kind: 'rest', maxSteps: 40 });
   }, [startAutoAction]);
 
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(/** 세션의 저장 원문을 브라우저에 쓰고 성공 여부를 알린다. */ () => {
     const ok = saveRunToBrowser(sessionRef.current.exportSave());
     setStatusMessage(
       ok
@@ -680,35 +715,38 @@ export function App({ launch }: { launch: Launch }) {
     );
   }, [observation.turn]);
 
-  const handleLoad = useCallback(() => {
-    const raw = loadRunFromBrowser();
-    if (!raw) {
-      setStatusMessage(tr('저장된 게임 데이터가 없습니다.'));
-      return;
-    }
-    const res = sessionRef.current.loadSave(raw);
-    if (!res.ok) {
-      setStatusMessage(localText(res.message));
-      return;
-    }
-    cancelAutoAction();
-    isPresentingRef.current = false;
-    transitionSeqRef.current = 0;
-    setLastEvents([]);
-    setTransitionSeq(0);
-    setRunSeq((s) => s + 1);
-    transitionMode({ kind: 'play' });
-    setObservation(res.observation);
-    setSeedInput(res.observation.seed);
-    knownEntityKeysRef.current.clear();
-    const loadMsg = tr('저장된 게임을 불러왔습니다 (지하 {0}층, 턴 {1}).', res.observation.currentFloor, res.observation.turn);
-    setLogMessages([
-      { id: nextLogIdRef.current++, turn: res.observation.turn, tone: 'system', text: loadMsg },
-    ]);
-    setStatusMessage(loadMsg);
-  }, [cancelAutoAction]);
+  const handleLoad = useCallback(
+    /** 세션이 저장을 수락한 경우에만 연출과 자동 진행·발견 이력을 초기화하고 복원 턴을 표시한다. */
+    () => {
+      const raw = loadRunFromBrowser();
+      if (!raw) {
+        setStatusMessage(tr('저장된 게임 데이터가 없습니다.'));
+        return;
+      }
+      const res = sessionRef.current.loadSave(raw);
+      if (!res.ok) {
+        setStatusMessage(localText(res.message));
+        return;
+      }
+      cancelAutoAction();
+      isPresentingRef.current = false;
+      transitionSeqRef.current = 0;
+      setLastEvents([]);
+      setTransitionSeq(0);
+      setRunSeq(/** 불러오기 전의 장면과 복원된 장면을 구별하도록 실행 번호를 올린다. */ (s) => s + 1);
+      transitionMode({ kind: 'play' });
+      setObservation(res.observation);
+      setSeedInput(res.observation.seed);
+      knownEntityKeysRef.current.clear();
+      const loadMsg = tr('저장된 게임을 불러왔습니다 (지하 {0}층, 턴 {1}).', res.observation.currentFloor, res.observation.turn);
+      setLogMessages([
+        { id: nextLogIdRef.current++, turn: res.observation.turn, tone: 'system', text: loadMsg },
+      ]);
+      setStatusMessage(loadMsg);
+    }, [cancelAutoAction]);
 
   const handleNewRun = useCallback(
+    /** 시드·직업·시나리오로 새 탐험을 열고 이전 탐험의 입력·연출·로그를 정리한다. */
     (
       nextSeed: string,
       nextClassId = selectedClassId,
@@ -720,7 +758,7 @@ export function App({ launch }: { launch: Launch }) {
       transitionSeqRef.current = 0;
       setLastEvents([]);
       setTransitionSeq(0);
-      setRunSeq((s) => s + 1);
+      setRunSeq(/** 같은 시드로 다시 시작해도 렌더러가 새 탐험임을 알게 한다. */ (s) => s + 1);
       setSeedInput(cleanSeed);
       transitionMode({ kind: 'play' });
       const obs = sessionRef.current.reset(
@@ -743,7 +781,7 @@ export function App({ launch }: { launch: Launch }) {
     [selectedClassId, selectedScenarioId, unlimitedInventory, cancelAutoAction],
   );
 
-  const handleAbandonRun = useCallback(() => {
+  const handleAbandonRun = useCallback(/** 진행 중인 자동 행동을 취소하고 세션의 포기 결과를 화면에 반영한다. */ () => {
     cancelAutoAction();
     const res = sessionRef.current.abandonRun();
     setObservation(res.observation);
@@ -760,7 +798,7 @@ export function App({ launch }: { launch: Launch }) {
     });
   }, [appendLog, cancelAutoAction, transitionMode]);
 
-  const handleClearHistory = useCallback(() => {
+  const handleClearHistory = useCallback(/** 저장소의 기록 삭제가 실패하면 오류를 남기고 현재 기록을 유지한다. */ () => {
     const res = clearHistoryInBrowser();
     if (!res.ok) {
       setHistoryError(localText(res.message));
@@ -771,7 +809,7 @@ export function App({ launch }: { launch: Launch }) {
     setStatusMessage(tr('탐험 기록을 초기화했습니다.'));
   }, []);
 
-  useEffect(() => {
+  useEffect(/** 종료 요약을 실행 ID당 한 번만 기록하고 승리·패배하면 해당 기록 화면을 연다. */ () => {
     if (observation.status === 'playing' || !observation.runSummary) return;
     if (recordedRunIdsRef.current.has(observation.runSummary.runId)) return;
 
@@ -780,7 +818,7 @@ export function App({ launch }: { launch: Launch }) {
       ...observation.runSummary,
       endedAt: new Date().toISOString(),
     };
-    setHistoryStore((prev) => {
+    setHistoryStore(/** 기존 이력에 종료 결과를 합치며 브라우저 저장 실패도 화면에 알린다. */ (prev) => {
       const next = upsertRunRecord(prev, terminalRecord);
       const saveRes = saveHistoryToBrowser(next);
       if (!saveRes.ok) {
@@ -800,6 +838,7 @@ export function App({ launch }: { launch: Launch }) {
   }, [observation.status, observation.runSummary, cancelAutoAction, transitionMode]);
 
   const handleTileClick = useCallback(
+    /** 조준 중에는 목표를 확정하고 그 밖의 플레이 중에는 발밑·인접·원거리 클릭을 구분해 요청한다. */
     (coord: Coord) => {
       if (observation.status !== 'playing') return;
 
@@ -839,7 +878,8 @@ export function App({ launch }: { launch: Launch }) {
     [observation, mode.kind, confirmTargetAt, dispatchAction, startAutoAction],
   );
 
-  useEffect(() => {
+  useEffect(/** 현재 모드와 관찰에 맞는 키 처리기를 창에 등록한다. */ () => {
+    /** 대화창의 Tab 순환을 먼저 처리하고 모드별 키 의도를 화면 전환이나 세션 명령으로 보낸다. */
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.code === 'Tab' &&
@@ -972,7 +1012,7 @@ export function App({ launch }: { launch: Launch }) {
             if (items.length === 0) break;
             const curIdx = Math.max(
               0,
-              items.findIndex((i) => i.id === mode.selectedItemId),
+              items.findIndex(/** 가방 목록에서 방향키 탐색을 시작할 선택 행을 찾는다. */ (i) => i.id === mode.selectedItemId),
             );
             const nextIdx =
               (curIdx + intent.delta + items.length) % items.length;
@@ -982,7 +1022,7 @@ export function App({ launch }: { launch: Launch }) {
             if (choices.length === 0) break;
             const curIdx = Math.max(
               0,
-              choices.findIndex((c) => c.id === mode.selectedChoiceId),
+              choices.findIndex(/** 조우의 현재 선택을 기준으로 위아래 항목을 찾는다. */ (c) => c.id === mode.selectedChoiceId),
             );
             const nextIdx =
               (curIdx + intent.delta + choices.length) % choices.length;
@@ -996,7 +1036,7 @@ export function App({ launch }: { launch: Launch }) {
             if (portals.length === 0) break;
             const curIdx = Math.max(
               0,
-              portals.findIndex((p) => p.id === mode.selectedPortalId),
+              portals.findIndex(/** 이동 가능한 관문 목록에서 현재 강조 위치를 찾는다. */ (p) => p.id === mode.selectedPortalId),
             );
             const nextIdx =
               (curIdx + intent.delta + portals.length) % portals.length;
@@ -1006,7 +1046,9 @@ export function App({ launch }: { launch: Launch }) {
             if (list.length === 0) break;
             const curIdx = Math.max(
               0,
-              list.findIndex((r) => r.runId === (mode.selectedRunId ?? historyView.currentSummary?.runId)),
+              list.findIndex(
+                /** 선택한 기록이나 현재 탐험을 기준으로 순위 탐색 위치를 정한다. */
+                (r) => r.runId === (mode.selectedRunId ?? historyView.currentSummary?.runId)),
             );
             const nextIdx = (curIdx + intent.delta + list.length) % list.length;
             transitionMode({ ...mode, selectedRunId: list[nextIdx]!.runId });
@@ -1051,7 +1093,9 @@ export function App({ launch }: { launch: Launch }) {
           if (mode.kind === 'inventory') {
             const items = getInventoryDisplayItems(observation.player.inventory);
             const item =
-              items.find((i) => i.id === mode.selectedItemId) ?? items[0];
+              items.find(
+                /** 사용·착용을 확정할 때 화면과 같은 정렬에서 선택 물품을 찾는다. */
+                (i) => i.id === mode.selectedItemId) ?? items[0];
             if (!item) {
               setStatusMessage(tr('가방이 비어 있습니다.'));
               break;
@@ -1064,7 +1108,9 @@ export function App({ launch }: { launch: Launch }) {
           } else if (mode.kind === 'encounter') {
             const choices = observation.encounterChoicesHere;
             const choice =
-              choices.find((c) => c.id === mode.selectedChoiceId) ?? choices[0];
+              choices.find(
+                /** 확정할 조우 선택지를 현재 칸의 목록과 다시 대조한다. */
+                (c) => c.id === mode.selectedChoiceId) ?? choices[0];
             if (choice) {
               dispatchAction({ type: 'interact', choiceId: choice.id });
             }
@@ -1075,7 +1121,9 @@ export function App({ launch }: { launch: Launch }) {
                 ? [observation.portalHere]
                 : observation.visiblePortals;
             const portal =
-              portals.find((p) => p.id === mode.selectedPortalId) ?? portals[0];
+              portals.find(
+                /** 편도 이동을 확인할 관문을 현재 표시 목록에서 찾는다. */
+                (p) => p.id === mode.selectedPortalId) ?? portals[0];
             if (portal) {
               dispatchAction({
                 type: 'travel_portal',
@@ -1091,7 +1139,9 @@ export function App({ launch }: { launch: Launch }) {
           if (mode.kind === 'inventory') {
             const items = getInventoryDisplayItems(observation.player.inventory);
             const item =
-              items.find((i) => i.id === mode.selectedItemId) ?? items[0];
+              items.find(
+                /** 버리기 키를 누른 순간 가방에서 선택한 개체를 확인한다. */
+                (i) => i.id === mode.selectedItemId) ?? items[0];
             if (item) {
               dispatchAction({ type: 'drop_item', itemId: item.id });
             }
@@ -1100,7 +1150,9 @@ export function App({ launch }: { launch: Launch }) {
         case 'modal_salvage':
           if (mode.kind === 'inventory') {
             const items = getInventoryDisplayItems(observation.player.inventory);
-            const item = items.find((entry) => entry.id === mode.selectedItemId) ?? items[0];
+            const item = items.find(
+              /** 분해 확인으로 보낼 장비를 현재 가방 선택과 일치시킨다. */
+              (entry) => entry.id === mode.selectedItemId) ?? items[0];
             if (item) requestSalvage(item);
           }
           break;
@@ -1216,7 +1268,7 @@ export function App({ launch }: { launch: Launch }) {
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return /** 모드 변경이나 종료 뒤 이전 키 처리기가 중복 실행되지 않도록 제거한다. */ () => window.removeEventListener('keydown', onKeyDown);
   }, [
     mode,
     observation,
@@ -1233,7 +1285,7 @@ export function App({ launch }: { launch: Launch }) {
     historyView,
   ]);
 
-  const previewPath = useMemo(() => {
+  const previewPath = useMemo(/** 일반 플레이 중 포인터가 알려진 비벽 칸에 있을 때만 경로를 미리 보여 준다. */ () => {
     if (mode.kind !== 'play' || !hoverTile || observation.status !== 'playing') {
       return [];
     }
@@ -1242,7 +1294,7 @@ export function App({ launch }: { launch: Launch }) {
     return findKnownPath(observation, hoverTile) ?? [];
   }, [hoverTile, observation, mode.kind]);
 
-  const hoverInfo = useMemo(() => {
+  const hoverInfo = useMemo(/** 관찰 모드에서는 마우스보다 키보드 커서 설명을 우선한다. */ () => {
     if (mode.kind === 'examine') {
       return tr('관찰 ({0}, {1}): {2}', mode.cursor.x, mode.cursor.y, describeTileAt(observation, mode.cursor));
     }
@@ -1251,11 +1303,12 @@ export function App({ launch }: { launch: Launch }) {
   }, [hoverTile, mode, observation]);
 
   const surroundingsSummary = useMemo(
+    /** 관찰이 바뀔 때만 주변 위협과 관심 지점을 다시 요약한다. */
     () => buildSurroundingsSummary(observation),
     [observation],
   );
 
-  const recentLogLines = useMemo(() => logMessages.slice(-5), [logMessages]);
+  const recentLogLines = useMemo(/** 전체 이력에서 최근 다섯 줄만 게임 화면에 남긴다. */ () => logMessages.slice(-5), [logMessages]);
 
   const hpPct = Math.round(
     (observation.player.hp / observation.player.maxHp) * 100,
@@ -1288,7 +1341,7 @@ export function App({ launch }: { launch: Launch }) {
         <div className="top-actions">
           <button
             type="button"
-            onClick={() => {
+            onClick={/** 자동 진행을 멈춘 뒤 탐험 기록 화면으로 들어간다. */ () => {
               cancelAutoAction();
               transitionMode({
                 kind: 'run_history',
@@ -1302,13 +1355,13 @@ export function App({ launch }: { launch: Launch }) {
           {observation.turn === 0 && <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>}
           <button
             type="button"
-            onClick={() => transitionMode({ kind: 'menu' })}
+            onClick={/** 클래식 탐험의 저장과 시작 설정 메뉴를 연다. */ () => transitionMode({ kind: 'menu' })}
           >
             {tr('메뉴 (M)')}
           </button>
           <button
             type="button"
-            onClick={() => transitionMode({ kind: 'help', returnMode: mode })}
+            onClick={/** 도움말을 닫고 복귀할 현재 입력 모드를 기억한다. */ () => transitionMode({ kind: 'help', returnMode: mode })}
           >
             {tr('도움말 (?)')}
           </button>
@@ -1327,7 +1380,7 @@ export function App({ launch }: { launch: Launch }) {
           </div>
           <div className="viewport-log-bar">
             <ul className="viewport-log-lines">
-              {recentLogLines.map((m) => (
+              {recentLogLines.map(/** 최근 메시지를 종류별 강조색과 턴 정보로 구분한다. */ (m) => (
                 <li key={m.id} className={`log-line tone-${m.tone}`}>
                   <span className="log-turn">[T{m.turn}]</span> {m.text}
                 </li>
@@ -1337,7 +1390,9 @@ export function App({ launch }: { launch: Launch }) {
               <span className="surroundings-text">{localText(surroundingsSummary)}</span>
               <button
                 type="button"
-                onClick={() => transitionMode({ kind: 'message_history' })}
+                onClick={
+                  /** 잘린 과거 메시지까지 볼 수 있는 전체 이력창을 연다. */
+                  () => transitionMode({ kind: 'message_history' })}
               >
                 {tr('[P] 전체 기록 (')}{logMessages.length})
               </button>
@@ -1464,7 +1519,7 @@ export function App({ launch }: { launch: Launch }) {
                     ? 'highlight-btn'
                     : ''
                 }
-                onClick={() => dispatchAction({ type: 'pickup' })}
+                onClick={/** 발밑 아이템이나 유물을 줍도록 요청한다. */ () => dispatchAction({ type: 'pickup' })}
               >
                 {observation.relicHere ? tr('유물 (G)') : tr('줍기 (G)')}
               </button>
@@ -1473,7 +1528,7 @@ export function App({ launch }: { launch: Launch }) {
                   type="button"
                   className="highlight-btn"
                   disabled={observation.status !== 'playing'}
-                  onClick={() =>
+                  onClick={/** 현 위치의 첫 선택지부터 조우를 검토하게 한다. */ () =>
                     transitionMode({
                       kind: 'encounter',
                       selectedChoiceId: observation.encounterChoicesHere[0]?.id,
@@ -1489,7 +1544,7 @@ export function App({ launch }: { launch: Launch }) {
                   type="button"
                   className="highlight-btn"
                   disabled={observation.status !== 'playing'}
-                  onClick={() => dispatchAction({ type: 'descend' })}
+                  onClick={/** 하강 또는 탈출 여부의 판정을 세션에 맡긴다. */ () => dispatchAction({ type: 'descend' })}
                 >
                   {observation.onStairs === 'exit' ? tr('탈출 (>)') : tr('하강 (>)')}
                 </button>
@@ -1499,7 +1554,7 @@ export function App({ launch }: { launch: Launch }) {
                   type="button"
                   className="highlight-btn"
                   disabled={observation.status !== 'playing'}
-                  onClick={() => transitionMode({ kind: 'shop' })}
+                  onClick={/** 이동 턴을 소비하지 않고 거래 목록을 연다. */ () => transitionMode({ kind: 'shop' })}
                 >
                   {tr('상점 (F)')}
                 </button>
@@ -1509,7 +1564,7 @@ export function App({ launch }: { launch: Launch }) {
                   type="button"
                   className="highlight-btn"
                   disabled={observation.status !== 'playing'}
-                  onClick={() => transitionMode({ kind: 'forge' })}
+                  onClick={/** 제작 명령과 별개로 대장간 제안을 먼저 확인한다. */ () => transitionMode({ kind: 'forge' })}
                 >
                   {tr('대장간 (F)')}
                 </button>
@@ -1519,7 +1574,7 @@ export function App({ launch }: { launch: Launch }) {
                   type="button"
                   className="highlight-btn"
                   disabled={observation.status !== 'playing'}
-                  onClick={() =>
+                  onClick={/** 공개된 첫 관문을 초기 선택값으로 관문창을 연다. */ () =>
                     transitionMode({
                       kind: 'portal',
                       selectedPortalId: observation.visiblePortals[0]?.id,
@@ -1534,7 +1589,7 @@ export function App({ launch }: { launch: Launch }) {
                   type="button"
                   className="highlight-btn"
                   disabled={observation.status !== 'playing'}
-                  onClick={() => transitionMode({ kind: 'boss_reward' })}
+                  onClick={/** 미수령 보스 보상의 후보를 다시 표시한다. */ () => transitionMode({ kind: 'boss_reward' })}
                 >
                   {tr('보스 보상 선택')}
                 </button>
@@ -1542,19 +1597,19 @@ export function App({ launch }: { launch: Launch }) {
               <button
                 type="button"
                 disabled={observation.status !== 'playing'}
-                onClick={() => dispatchAction({ type: 'wait' })}
+                onClick={/** 현재 위치에서 한 턴 대기를 요청한다. */ () => dispatchAction({ type: 'wait' })}
               >
                 {tr('대기 (Space)')}
               </button>
             </div>
             <div className="anim-controls">
               <span>{tr('속도:')}</span>
-              {(['normal', 'fast', 'instant'] as const).map((speed) => (
+              {(['normal', 'fast', 'instant'] as const).map(/** 선택한 연출 배속에 해당하는 버튼을 강조한다. */ (speed) => (
                 <button
                   key={speed}
                   type="button"
                   className={animationSpeed === speed ? 'active' : ''}
-                  onClick={() => setAnimationSpeed(speed)}
+                  onClick={/** 이후 렌더링에 쓸 재생 배속을 바꾼다. */ () => setAnimationSpeed(speed)}
                 >
                   {speed === 'normal'
                     ? tr('보통')
@@ -1612,7 +1667,7 @@ export function App({ launch }: { launch: Launch }) {
             )}
             {observation.player.statuses.length > 0 && (
               <div className="status-pills">
-                {observation.player.statuses.map((st) => (
+                {observation.player.statuses.map(/** 플레이어에게 적용된 상태를 정의의 표시 이름으로 보여 준다. */ (st) => (
                   <span key={st.statusId} className="status-pill">
                     {localText(contentPack.statuses.get(st.statusId)?.name ?? st.statusId)}{' '}
                     ({st.remainingTurns})
@@ -1666,7 +1721,7 @@ export function App({ launch }: { launch: Launch }) {
                       : ''
                   }
                   style={{ padding: '2px 8px', fontSize: '0.75rem' }}
-                  onClick={() => {
+                  onClick={/** 자동 진행을 취소하고 학습과 교체를 위한 기술창을 연다. */ () => {
                     cancelAutoAction();
                     transitionMode({ kind: 'skills' });
                   }}
@@ -1678,7 +1733,7 @@ export function App({ launch }: { launch: Launch }) {
               </div>
             </div>
             <div className="skill-list">
-              {observation.skills.map((skill, idx) => (
+              {observation.skills.map(/** 슬롯 순서대로 기술 버튼을 만들고 현재 조준하는 기술을 강조한다. */ (skill, idx) => (
                 <button
                   key={skill.id}
                   type="button"
@@ -1687,7 +1742,7 @@ export function App({ launch }: { launch: Launch }) {
                   }
                   disabled={!skill.usableNow}
                   title={localText(skill.description)}
-                  onClick={() => activateSkillSlot(skill)}
+                  onClick={/** 이 슬롯의 최신 관찰값을 사용해 즉시 사용과 조준을 구분한다. */ () => activateSkillSlot(skill)}
                 >
                   <span>
                     [{idx + 1}] {localText(skill.name)}
@@ -1713,28 +1768,30 @@ export function App({ launch }: { launch: Launch }) {
             ) : (
               <>
                 <ul className="enemy-list">
-                  {observation.visibleEnemies.slice(0, 4).map((enemy) => {
-                    const isTargeted =
-                      mode.kind === 'target' &&
-                      sameCoord(enemy.pos, mode.cursor);
-                    return (
-                      <li
-                        key={enemy.id}
-                        onClick={() => {
-                          if (mode.kind === 'target') {
-                            confirmTargetAt(enemy.pos);
-                          }
-                        }}
-                        style={{
-                          cursor: mode.kind === 'target' ? 'crosshair' : 'default',
-                          outline: isTargeted
-                            ? '1px solid var(--accent)'
-                            : undefined,
-                          background: isTargeted
-                            ? 'rgba(136, 192, 208, 0.16)'
-                            : undefined,
-                        }}
-                      >
+                  {observation.visibleEnemies.slice(0, 4).map(
+                    /** 시야 내 적 중 커서가 가리키는 적을 목록에서도 강조한다. */
+                    (enemy) => {
+                      const isTargeted =
+                        mode.kind === 'target' &&
+                        sameCoord(enemy.pos, mode.cursor);
+                      return (
+                        <li
+                          key={enemy.id}
+                          onClick={/** 조준 모드에서만 적 목록 클릭을 대상 확정으로 해석한다. */ () => {
+                            if (mode.kind === 'target') {
+                              confirmTargetAt(enemy.pos);
+                            }
+                          }}
+                          style={{
+                            cursor: mode.kind === 'target' ? 'crosshair' : 'default',
+                            outline: isTargeted
+                              ? '1px solid var(--accent)'
+                              : undefined,
+                            background: isTargeted
+                              ? 'rgba(136, 192, 208, 0.16)'
+                              : undefined,
+                          }}
+                        >
                         <span>
                           {isTargeted ? '▶ ' : ''}
                           {localText(enemy.name)}
@@ -1743,8 +1800,8 @@ export function App({ launch }: { launch: Launch }) {
                           HP {enemy.hp}/{enemy.maxHp}
                         </span>
                       </li>
-                    );
-                  })}
+                      );
+                    })}
                 </ul>
                 {observation.visibleEnemies.length > 4 && (
                   <div className="muted" style={{ fontSize: '0.8rem', marginTop: 4 }}>
@@ -1758,7 +1815,7 @@ export function App({ launch }: { launch: Launch }) {
           <div className="hud-card quick-panel-row">
             <button
               type="button"
-              onClick={() =>
+              onClick={/** 표시 순서의 첫 물품을 선택한 상태로 가방을 연다. */ () =>
                 transitionMode({
                   kind: 'inventory',
                   selectedItemId: getInventoryDisplayItems(observation.player.inventory)[0]?.id,
@@ -1770,13 +1827,13 @@ export function App({ launch }: { launch: Launch }) {
             </button>
             <button
               type="button"
-              onClick={() => transitionMode({ kind: 'character' })}
+              onClick={/** 캐릭터의 현재 능력치와 상태를 확인한다. */ () => transitionMode({ kind: 'character' })}
             >
               {tr('[V] 상세')}
             </button>
             <button
               type="button"
-              onClick={() =>
+              onClick={/** 플레이어 위치에 초기 커서를 두고 전체 지도를 연다. */ () =>
                 transitionMode({
                   kind: 'level_map',
                   cursor: observation.player.pos,
@@ -1794,28 +1851,28 @@ export function App({ launch }: { launch: Launch }) {
           observation={observation}
           selectedItemId={mode.selectedItemId}
           salvageConfirmationItemId={salvageConfirmationItemId}
-          onSelectItem={(itemId) =>
+          onSelectItem={/** 가방의 선택 ID를 바꾸고 같은 물품의 분해 확인만 유지한다. */ (itemId) =>
             transitionMode({ kind: 'inventory', selectedItemId: itemId })
           }
-          onUseOrEquip={(item) =>
+          onUseOrEquip={/** 소모품은 사용하고 나머지는 장착하는 명령으로 분기한다. */ (item) =>
             dispatchAction(
               item.kind === 'consumable'
                 ? { type: 'use_item', itemId: item.id }
                 : { type: 'equip_item', itemId: item.id },
             )
           }
-          onDrop={(item) =>
+          onDrop={/** 가방 행이 가리키는 개체 ID로 버리기를 요청한다. */ (item) =>
             dispatchAction({ type: 'drop_item', itemId: item.id })
           }
           onSalvage={requestSalvage}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 가방을 닫고 미확정 분해 선택을 지운다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
       {mode.kind === 'forge' && (
         <ForgeModal
           observation={observation}
-          onCraft={(tier: ForgeTier, itemId) => {
+          onCraft={/** 현재 대장간 ID와 후보를 함께 제출하고 제작 성공 시에만 창을 닫는다. */ (tier: ForgeTier, itemId) => {
             const forge = observation.forgeHere;
             if (!forge) return;
             const result = sessionRef.current.act({
@@ -1830,7 +1887,7 @@ export function App({ launch }: { launch: Launch }) {
             );
             if (result.ok) transitionMode({ kind: 'play' });
           }}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 대장간을 떠날 때 제작 횟수를 소비하지 않는다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
@@ -1838,13 +1895,13 @@ export function App({ launch }: { launch: Launch }) {
         <EncounterModal
           observation={observation}
           selectedChoiceId={mode.selectedChoiceId}
-          onSelectChoice={(choiceId) =>
+          onSelectChoice={/** 결과를 적용하기 전 조우창의 강조 행을 바꾼다. */ (choiceId) =>
             transitionMode({ kind: 'encounter', selectedChoiceId: choiceId })
           }
-          onConfirmChoice={(choiceId) =>
+          onConfirmChoice={/** 확인한 선택지 ID로 조우 상호작용을 요청한다. */ (choiceId) =>
             dispatchAction({ type: 'interact', choiceId })
           }
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 조우를 해결하지 않고 플레이로 돌아간다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
@@ -1852,17 +1909,17 @@ export function App({ launch }: { launch: Launch }) {
         <PortalModal
           observation={observation}
           selectedPortalId={mode.selectedPortalId}
-          onSelectPortal={(portalId) =>
+          onSelectPortal={/** 관문을 통과하지 않고 목록의 선택 ID만 바꾼다. */ (portalId) =>
             transitionMode({ kind: 'portal', selectedPortalId: portalId })
           }
-          onConfirmPortal={(portalId) =>
+          onConfirmPortal={/** 선택한 관문의 편도 이동까지 확인했다는 의사를 명령에 담는다. */ (portalId) =>
             dispatchAction({
               type: 'travel_portal',
               portalId,
               confirmOneWay: true,
             })
           }
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 관문 이동을 보류하고 플레이 입력을 복원한다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
@@ -1870,14 +1927,14 @@ export function App({ launch }: { launch: Launch }) {
         <CharacterModal
           observation={observation}
           contentPack={contentPack}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 캐릭터 정보를 닫고 던전으로 돌아간다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
       {mode.kind === 'skills' && (
         <SkillModal
           observation={observation}
-          onLearnSkill={(skillId) => {
+          onLearnSkill={/** 기술 학습 결과를 턴 소비 없이 기술창에 반영하고 실패 이유를 알린다. */ (skillId) => {
             const res = sessionRef.current.act({ type: 'learn_skill', skillId });
             setObservation(res.observation);
             setStatusMessage(
@@ -1886,7 +1943,7 @@ export function App({ launch }: { launch: Launch }) {
                 : localText(res.message),
             );
           }}
-          onEquipSkill={(skillId, slotIndex) => {
+          onEquipSkill={/** 장착 위치는 0부터 세어 전송하고 성공 안내는 1부터 표시한다. */ (skillId, slotIndex) => {
             const res = sessionRef.current.act({
               type: 'equip_skill',
               skillId,
@@ -1899,35 +1956,35 @@ export function App({ launch }: { launch: Launch }) {
                 : localText(res.message),
             );
           }}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 기술 관리가 끝나면 일반 조작으로 전환한다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
       {mode.kind === 'shop' && (
         <ShopModal
           observation={observation}
-          onBuyItem={(itemId) => {
+          onBuyItem={/** 구매 결과와 갱신된 재고를 상점창을 유지한 채 반영한다. */ (itemId) => {
             const res = sessionRef.current.act({ type: 'buy_item', itemId });
             setObservation(res.observation);
             setStatusMessage(
               res.ok ? tr('아이템을 구매했습니다 (0턴).') : localText(res.message),
             );
           }}
-          onSellItem={(itemId) => {
+          onSellItem={/** 판매 결과와 최신 가방 상태를 상점창에 반영한다. */ (itemId) => {
             const res = sessionRef.current.act({ type: 'sell_item', itemId });
             setObservation(res.observation);
             setStatusMessage(
               res.ok ? tr('아이템을 판매했습니다 (0턴).') : localText(res.message),
             );
           }}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 거래 목록을 닫고 플레이 입력을 복원한다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
       {mode.kind === 'boss_reward' && (
         <BossRewardModal
           observation={observation}
-          onClaimReward={(itemId) => {
+          onClaimReward={/** 고유 장비를 받았을 때만 보상창을 닫고 실패하면 다시 선택하게 한다. */ (itemId) => {
             const res = sessionRef.current.act({
               type: 'claim_boss_reward',
               itemId,
@@ -1940,7 +1997,7 @@ export function App({ launch }: { launch: Launch }) {
               setStatusMessage(localText(res.message));
             }
           }}
-          onClaimShards={() => {
+          onClaimShards={/** 대체 조각 수령이 성공해야 보상창을 닫는다. */ () => {
             const result = sessionRef.current.act({
               type: 'claim_boss_reward_shards',
             });
@@ -1952,14 +2009,14 @@ export function App({ launch }: { launch: Launch }) {
               setStatusMessage(localText(result.message));
             }
           }}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 보상을 수령하지 않고 선택창만 닫는다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
       {mode.kind === 'message_history' && (
         <MessageHistoryModal
           messages={logMessages}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 메시지를 지우지 않고 전체 이력 보기만 종료한다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
@@ -1977,10 +2034,10 @@ export function App({ launch }: { launch: Launch }) {
           onChangeClassId={setSelectedClassId}
           onChangeScenarioId={setSelectedScenarioId}
           onChangeSeedInput={setSeedInput}
-          onStartNewRun={(nextSeed) => handleNewRun(nextSeed)}
+          onStartNewRun={/** 메뉴에서 확정한 시드를 새 탐험의 시작값으로 사용한다. */ (nextSeed) => handleNewRun(nextSeed)}
           onSave={handleSave}
           onLoad={handleLoad}
-          onOpenHistory={() => {
+          onOpenHistory={/** 자동 진행을 끊고 현재 탐험을 기준으로 순위 목록을 연다. */ () => {
             cancelAutoAction();
             transitionMode({
               kind: 'run_history',
@@ -1991,7 +2048,7 @@ export function App({ launch }: { launch: Launch }) {
           onAbandonRun={handleAbandonRun}
           onChangeAnimationSpeed={setAnimationSpeed}
           onToggleMute={toggleMute}
-          onToggleUnlimitedInventory={() => {
+          onToggleUnlimitedInventory={/** 가방 한도 변경을 세션 규칙에 반영하고 현재 한도를 안내한다. */ () => {
             const next = !unlimitedInventory;
             setUnlimitedInventory(next);
             const res = sessionRef.current.act({
@@ -2005,7 +2062,7 @@ export function App({ launch }: { launch: Launch }) {
                 : tr('무제한 인벤토리를 비활성화했습니다 (기본 12칸, 0턴).'),
             );
           }}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 메뉴를 닫아 던전 입력을 다시 허용한다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
@@ -2015,20 +2072,20 @@ export function App({ launch }: { launch: Launch }) {
           historyStore={historyStore}
           historyError={historyError}
           view={historyView}
-          onSelectRankingGroup={(rankingGroup) =>
+          onSelectRankingGroup={/** 비교할 규칙 그룹을 바꾸면서 이전 기록의 상세 선택을 초기화한다. */ (rankingGroup) =>
             transitionMode({ kind: 'run_history', rankingGroup })
           }
           selectedRunId={mode.selectedRunId}
           showDetail={Boolean(mode.showDetail)}
-          onSelectRunId={(runId) =>
+          onSelectRunId={/** 현재 비교 그룹을 유지하며 조회할 실행 ID만 바꾼다. */ (runId) =>
             transitionMode({ ...mode, selectedRunId: runId })
           }
-          onToggleDetail={(show) =>
+          onToggleDetail={/** 선택 기록을 유지하며 상세 보기 여부만 전환한다. */ (show) =>
             transitionMode({ ...mode, showDetail: show })
           }
-          onStartNewRun={() => handleNewRun(seedInput)}
+          onStartNewRun={/** 기록창에서 확인한 새 탐험을 현재 시드 입력값으로 시작한다. */ () => handleNewRun(seedInput)}
           onClearHistory={handleClearHistory}
-          onClose={() => transitionMode({ kind: 'play' })}
+          onClose={/** 순위 및 상세 기록을 닫고 플레이 화면으로 돌아간다. */ () => transitionMode({ kind: 'play' })}
         />
       )}
 
@@ -2036,14 +2093,14 @@ export function App({ launch }: { launch: Launch }) {
         <LevelMapModal
           observation={observation}
           cursor={mode.cursor}
-          onSelectCursor={(coord) =>
+          onSelectCursor={/** 자동 이동 전에 전체 지도의 목적지 커서만 옮긴다. */ (coord) =>
             transitionMode({ kind: 'level_map', cursor: coord })
           }
-          onConfirmTravel={(coord) => {
+          onConfirmTravel={/** 전체 지도를 닫고 지정한 칸으로 최대 60단계의 자동 이동을 요청한다. */ (coord) => {
             transitionMode({ kind: 'play' });
             startAutoAction({ kind: 'step_towards', target: coord, maxSteps: 60 });
           }}
-          onClose={() => {
+          onClose={/** 목적지를 확정하지 않으면 턴을 쓰지 않고 지도만 닫는다. */ () => {
             transitionMode({ kind: 'play' });
             setStatusMessage(tr('전체 지도를 닫았습니다 (0턴).'));
           }}
@@ -2056,9 +2113,9 @@ export function App({ launch }: { launch: Launch }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="help-modal-title"
-          onClick={() => transitionMode(mode.returnMode)}
+          onClick={/** 도움말 배경을 누르면 열기 직전 모드로 돌아간다. */ () => transitionMode(mode.returnMode)}
         >
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={/** 도움말 본문 조작이 배경 닫기로 전해지지 않게 한다. */ (e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 id="help-modal-title">
                 {mode.returnMode.kind === 'target'
@@ -2078,7 +2135,7 @@ export function App({ launch }: { launch: Launch }) {
               <button
                 ref={closeHelpBtnRef}
                 type="button"
-                onClick={() => transitionMode(mode.returnMode)}
+                onClick={/** 닫기 버튼으로 조준 등 도움말 진입 전의 상태를 복원한다. */ () => transitionMode(mode.returnMode)}
               >
                 {tr('닫기 (Esc)')}
               </button>
@@ -2097,7 +2154,7 @@ export function App({ launch }: { launch: Launch }) {
                         : mode.returnMode.kind === 'forge'
                           ? FORGE_MODE_HINTS
                         : PLAY_MODE_HINTS
-              ).map((hint) => (
+              ).map(/** 현재 모드에 적용되는 키와 동작을 한 쌍씩 보여 준다. */ (hint) => (
                 <li key={hint.keys}>
                   <code>{localText(hint.keys)}</code> — {localText(hint.label)}
                 </li>

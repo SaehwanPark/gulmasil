@@ -16,26 +16,30 @@ const TIER_LABELS: Readonly<Record<ForgeTier, string>> = {
   unique: tr('대장간 고유 장비'),
 };
 
+/** 장착분과 가방을 함께 검사해 이미 소유한 고유 장비의 제작을 막는다. */
 function alreadyOwnUnique(observation: PlayerObservation, item: ItemInstance): boolean {
   return item.rarity === 'unique' && [
     ...observation.player.inventory,
     observation.player.equippedWeapon,
     observation.player.equippedArmor,
-  ].some((owned) => owned?.defId === item.defId);
+  ].some(/** 개체 ID가 달라도 정의가 같으면 소유한 품목으로 본다. */ (owned) => owned?.defId === item.defId);
 }
 
+/** 현재 대장간의 등급별 제안과 제작 가능 여부를 관찰값으로 표시한다. */
 export function ForgeModal({ observation, onCraft, onClose }: ForgeModalProps) {
   const modalCardRef = useRef<HTMLDivElement | null>(null);
   const forge = observation.forgeHere;
   const previews = new Map(
-    observation.equipmentPreviews.map((preview) => [preview.itemId, preview]),
+    observation.equipmentPreviews.map(
+      /** 제작 후보와 장착 비교 정보를 개체 ID로 연결한다. */
+      (preview) => [preview.itemId, preview]),
   );
   const inventoryFull =
     !observation.unlimitedInventory &&
     observation.player.inventory.length >= 12;
   const danger = observation.visibleEnemies.length > 0;
 
-  useEffect(() => {
+  useEffect(/** 제작 버튼이 바로 실행되지 않도록 대장간 카드에 초점을 둔다. */ () => {
     modalCardRef.current?.focus();
   }, []);
 
@@ -53,7 +57,7 @@ export function ForgeModal({ observation, onCraft, onClose }: ForgeModalProps) {
         ref={modalCardRef}
         tabIndex={-1}
         className="modal-card forge-modal"
-        onClick={(event) => event.stopPropagation()}
+        onClick={/** 제작창 내부 조작을 배경 닫기와 분리한다. */ (event) => event.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="forge-modal-title">{tr('대장간 · 단계')} {forge.stage}</h2>
@@ -68,13 +72,13 @@ export function ForgeModal({ observation, onCraft, onClose }: ForgeModalProps) {
         {danger && <p role="alert">{tr('적이 보여 대장간을 사용할 수 없습니다.')}</p>}
         {inventoryFull && <p role="alert">{tr('가방이 가득 찼습니다. 제작 전에 공간을 비우세요.')}</p>}
         <div className="forge-offers">
-          {forge.offers.map((offer) => (
+          {forge.offers.map(/** 제작 비용과 품목을 제안 등급별 구역에 모은다. */ (offer) => (
             <section key={offer.tier} aria-labelledby={`forge-tier-${offer.tier}`}>
               <h3 id={`forge-tier-${offer.tier}`}>
                 {localText(TIER_LABELS[offer.tier])} · {offer.cost}{tr('조각')}
               </h3>
               <ul className="modal-item-list">
-                {offer.choices.map((item) => {
+                {offer.choices.map(/** 품목마다 중복·위험·재료·빈칸·남은 횟수를 반영해 제작 버튼을 제한한다. */ (item) => {
                   const duplicateUnique = alreadyOwnUnique(observation, item);
                   const disabled =
                     observation.status !== 'playing' ||
@@ -90,7 +94,9 @@ export function ForgeModal({ observation, onCraft, onClose }: ForgeModalProps) {
                         <button
                           type="button"
                           disabled={disabled}
-                          onClick={() => onCraft(offer.tier, item.id)}
+                          onClick={
+                            /** 화면에서 고른 등급과 후보 ID의 조합을 제작 요청으로 보낸다. */
+                            () => onCraft(offer.tier, item.id)}
                           aria-label={tr('{0} 제작, {1} 재련 조각', item.name, offer.cost)}
                         >
                           {tr('제작')}

@@ -63,10 +63,12 @@ const ITEM_KIND_LABELS: Record<ItemInstance['kind'], string> = {
   armor: tr('방어구'),
 };
 
+/** 증감량 중 양수에만 더하기 부호를 붙인다. */
 function signed(value: number): string {
   return value > 0 ? `+${value}` : String(value);
 }
 
+/** 같은 수치는 생략하고 달라진 지표에 전후 값과 차이를 함께 표시한다. */
 function metricChange(
   before: EquipmentPreviewSnapshot,
   after: EquipmentPreviewSnapshot,
@@ -78,6 +80,7 @@ function metricChange(
   return `${METRIC_LABELS[metric]} ${beforeValue}→${afterValue} (${signed(afterValue - beforeValue)})`;
 }
 
+/** 기술 범위 형태에 따라 반경·폭·대상 수를 구분하고 범위가 없으면 단일 대상으로 쓴다. */
 function formatAoe(aoe: SkillAoe | undefined): string {
   if (!aoe) return tr('단일 대상');
   switch (aoe.shape) {
@@ -94,11 +97,12 @@ function formatAoe(aoe: SkillAoe | undefined): string {
   }
 }
 
+/** 교체 전후 공통 기술의 범위와 자원 충족 여부가 달라진 경우만 모은다. */
 function skillChanges(
   before: EquipmentPreviewSnapshot,
   after: EquipmentPreviewSnapshot,
 ): string[] {
-  const beforeById = new Map(before.skills.map((skill) => [skill.id, skill]));
+  const beforeById = new Map(before.skills.map(/** 슬롯 순서와 무관하게 이전 기술을 ID로 대조한다. */ (skill) => [skill.id, skill]));
   const changes: string[] = [];
   for (const skill of after.skills) {
     const previous = beforeById.get(skill.id);
@@ -117,6 +121,7 @@ function skillChanges(
   return changes;
 }
 
+/** 사격 가용성·사거리와 상한 조정 후 자원, 기술 사용성 변화를 한데 모은다. */
 function functionalChanges(
   before: EquipmentPreviewSnapshot,
   after: EquipmentPreviewSnapshot,
@@ -140,11 +145,12 @@ function functionalChanges(
   return [...changes, ...skillChanges(before, after)];
 }
 
+/** 직업별로 앞선 수치 변화 두 가지를 우선하고 기능이나 효과 변화를 보충한다. */
 function equipmentSummary(preview: EquipmentChangePreview, classId: string): string {
   const order = METRIC_ORDER_BY_CLASS[classId] ?? DEFAULT_METRIC_ORDER;
   const changes = order
-    .map((metric) => metricChange(preview.before, preview.after, metric))
-    .filter((value): value is string => value !== null)
+    .map(/** 직업별 지표 우선순위에 맞춰 교체 전후를 비교한다. */ (metric) => metricChange(preview.before, preview.after, metric))
+    .filter(/** 동일한 수치는 요약의 두 자리를 차지하지 않게 뺀다. */ (value): value is string => value !== null)
     .slice(0, 2);
   const functional = functionalChanges(preview.before, preview.after);
   const firstEffect = preview.effectChanges[0];
@@ -161,6 +167,7 @@ function equipmentSummary(preview: EquipmentChangePreview, classId: string): str
   return tr('실효 변화 없음');
 }
 
+/** 회복과 상태 해제를 우선 요약하고 따로 표시할 효과가 없으면 원문을 사용한다. */
 function consumableSummary(item: ItemInstance): string {
   const effects: string[] = [];
   if ((item.healAmount ?? 0) > 0) effects.push(tr('HP +{0} 회복', item.healAmount));
@@ -169,13 +176,14 @@ function consumableSummary(item: ItemInstance): string {
   return effects.length > 0 ? effects.join(' · ') : item.description;
 }
 
+/** 장비 교체로 달라지는 능력치와 특수 효과·기능을 상세히 펼친다. */
 function EquipmentPreviewDetails({ preview }: { readonly preview: EquipmentChangePreview }) {
   const metrics = (Object.keys(METRIC_LABELS) as EquipmentMetric[])
-    .map((metric) => metricChange(preview.before, preview.after, metric))
-    .filter((value): value is string => value !== null);
+    .map(/** 상세 목록 순서에 맞춰 각 지표의 차이를 계산한다. */ (metric) => metricChange(preview.before, preview.after, metric))
+    .filter(/** 변화가 없는 지표를 상세 표시에서 제외한다. */ (value): value is string => value !== null);
   const functional = functionalChanges(preview.before, preview.after);
   const statChanges = (['str', 'dex', 'int'] as const)
-    .flatMap((stat) => {
+    .flatMap(/** 기본 능력치도 장착 전후 값이 다를 때만 행으로 만든다. */ (stat) => {
       const before = preview.before.stats[stat];
       const after = preview.after.stats[stat];
       return before === after
@@ -188,7 +196,7 @@ function EquipmentPreviewDetails({ preview }: { readonly preview: EquipmentChang
       <summary>{tr('장착 결과 전체 보기')}</summary>
       {metrics.length > 0 || functional.length > 0 ? (
         <ul className="item-preview-list">
-          {[...metrics, ...functional].map((change, index) => (
+          {[...metrics, ...functional].map(/** 달라진 수치를 선택 언어로 한 줄씩 표시한다. */ (change, index) => (
             <li key={`${change}-${index}`}>{localText(change)}</li>
           ))}
         </ul>
@@ -197,7 +205,7 @@ function EquipmentPreviewDetails({ preview }: { readonly preview: EquipmentChang
       )}
       {preview.effectChanges.length > 0 && (
         <ul className="item-preview-list" aria-label={tr('특수 효과 변화')}>
-          {preview.effectChanges.map((effect) => (
+          {preview.effectChanges.map(/** 효과별로 획득·상실·변경을 구분해 표시한다. */ (effect) => (
             <li key={effect.key}>
               <strong>
                 {effect.kind === 'gained'
@@ -217,7 +225,7 @@ function EquipmentPreviewDetails({ preview }: { readonly preview: EquipmentChang
         <details className="item-raw-details">
           <summary>{tr('최종 능력치 상세')}</summary>
           <ul className="item-preview-list">
-            {statChanges.map((change) => <li key={change}>{localText(change)}</li>)}
+            {statChanges.map(/** 사용성 변화 문구를 개별 항목으로 나눈다. */ (change) => <li key={change}>{localText(change)}</li>)}
           </ul>
         </details>
       )}
@@ -225,6 +233,7 @@ function EquipmentPreviewDetails({ preview }: { readonly preview: EquipmentChang
   );
 }
 
+/** 소모품 효과와 장비 비교를 구분하고 미리보기가 없을 때는 물품 설명을 사용한다. */
 export function ItemPresentation({
   item,
   classId,
@@ -261,15 +270,17 @@ export function ItemPresentation({
   );
 }
 
+/** 원본 가방은 유지하고 소모품·장비 순서로 키보드 탐색 목록을 만든다. */
 export function getInventoryDisplayItems(
   items: readonly ItemInstance[],
 ): ItemInstance[] {
   return [
-    ...items.filter((item) => item.kind === 'consumable'),
-    ...items.filter((item) => item.kind !== 'consumable'),
+    ...items.filter(/** 첫 구역에 넣을 소모품의 상대 순서를 보존한다. */ (item) => item.kind === 'consumable'),
+    ...items.filter(/** 소모품 다음에 가방 순서대로 장비를 붙인다. */ (item) => item.kind !== 'consumable'),
   ];
 }
 
+/** 0부터 센 앞 열두 항목에는 문자 키를, 그 밖에는 방향키를 안내한다. */
 export function getInventoryShortcutLabel(index: number): string {
   return index >= 0 && index < 12
     ? `[${String.fromCharCode(97 + index)}]`

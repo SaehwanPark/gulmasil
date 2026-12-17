@@ -16,6 +16,7 @@ interface LevelMapModalProps {
   readonly onClose: () => void;
 }
 
+/** 현재 층의 공개 정보만으로 커서를 옮기고 안전 경로가 있는 목적지의 이동을 요청한다. */
 export function LevelMapModal({
   observation,
   cursor,
@@ -26,7 +27,7 @@ export function LevelMapModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalCardRef = useRef<HTMLDivElement | null>(null);
 
-  const cellSize = useMemo(() => {
+  const cellSize = useMemo(/** 지도 크기에 따라 한 칸을 6~18픽셀 사이로 맞춘다. */ () => {
     const maxW = 720;
     const maxH = 440;
     return Math.max(
@@ -42,41 +43,43 @@ export function LevelMapModal({
   const width = observation.mapWidth * cellSize;
   const height = observation.mapHeight * cellSize;
 
-  const travelCheck = useMemo(() => {
-    if (sameCoord(cursor, observation.player.pos)) {
-      return { ok: false, reason: tr('현재 플레이어 위치입니다.') };
-    }
-    const tile = observation.tiles[cursor.y]?.[cursor.x];
-    if (!tile || tile === 'unknown') {
-      return { ok: false, reason: tr('미탐색 영역으로는 자동 이동할 수 없습니다.') };
-    }
-    if (tile === 'wall') {
-      return { ok: false, reason: tr('벽 타일로는 이동할 수 없습니다.') };
-    }
-    if (isKnownHazardTile(tile)) {
-      return {
-        ok: false,
-        reason: tr('알려진 위험 지형입니다. 자동 이동 대신 직접 이동으로 진입하세요.'),
-      };
-    }
-    if (observation.visibleEnemies.length > 0) {
-      return {
-        ok: false,
-        reason: tr('시야에 적이 있어 원거리 자동 이동을 시작할 수 없습니다.'),
-      };
-    }
-    const path = findKnownPath(observation, cursor);
-    if (!path || path.length === 0) {
-      return { ok: false, reason: tr('알려진 안전한 경로로 도달할 수 없습니다.') };
-    }
-    return { ok: true, reason: tr('안전 경로 {0}칸 (Enter로 이동)', path.length) };
-  }, [cursor, observation]);
+  const travelCheck = useMemo(
+    /** 현재 위치·미탐색·벽·위험·가시 적을 걸러 낸 뒤 알려진 안전 경로 길이나 거절 사유를 구한다. */
+    () => {
+      if (sameCoord(cursor, observation.player.pos)) {
+        return { ok: false, reason: tr('현재 플레이어 위치입니다.') };
+      }
+      const tile = observation.tiles[cursor.y]?.[cursor.x];
+      if (!tile || tile === 'unknown') {
+        return { ok: false, reason: tr('미탐색 영역으로는 자동 이동할 수 없습니다.') };
+      }
+      if (tile === 'wall') {
+        return { ok: false, reason: tr('벽 타일로는 이동할 수 없습니다.') };
+      }
+      if (isKnownHazardTile(tile)) {
+        return {
+          ok: false,
+          reason: tr('알려진 위험 지형입니다. 자동 이동 대신 직접 이동으로 진입하세요.'),
+        };
+      }
+      if (observation.visibleEnemies.length > 0) {
+        return {
+          ok: false,
+          reason: tr('시야에 적이 있어 원거리 자동 이동을 시작할 수 없습니다.'),
+        };
+      }
+      const path = findKnownPath(observation, cursor);
+      if (!path || path.length === 0) {
+        return { ok: false, reason: tr('알려진 안전한 경로로 도달할 수 없습니다.') };
+      }
+      return { ok: true, reason: tr('안전 경로 {0}칸 (Enter로 이동)', path.length) };
+    }, [cursor, observation]);
 
-  useEffect(() => {
+  useEffect(/** 지도를 열면 카드가 방향키 입력을 받게 한다. */ () => {
     modalCardRef.current?.focus();
   }, []);
 
-  useEffect(() => {
+  useEffect(/** 관찰이나 커서가 바뀌면 캔버스에 알려진 지형과 표식을 다시 그린다. */ () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -165,7 +168,7 @@ export function LevelMapModal({
         ref={modalCardRef}
         className="modal-card level-map-modal"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
+        onClick={/** 경로를 고르는 클릭으로 지도창이 닫히지 않게 한다. */ (e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="level-map-title">
@@ -182,7 +185,7 @@ export function LevelMapModal({
             height={height}
             className="level-map-canvas"
             aria-label={tr('현재 층 전체 지도')}
-            onClick={(e) => {
+            onClick={/** 클릭 위치를 정수 칸 좌표로 바꾸고 지도 범위 안에서만 커서를 옮긴다. */ (e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const tx = Math.floor((e.clientX - rect.left) / cellSize);
               const ty = Math.floor((e.clientY - rect.top) / cellSize);
@@ -217,7 +220,7 @@ export function LevelMapModal({
           <button
             type="button"
             disabled={!travelCheck.ok}
-            onClick={() => onConfirmTravel(cursor)}
+            onClick={/** 확인 시점의 커서 좌표로 자동 이동을 요청한다. */ () => onConfirmTravel(cursor)}
           >
             {tr('이 위치로 이동 (Enter)')}
           </button>

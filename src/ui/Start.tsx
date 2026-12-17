@@ -10,6 +10,7 @@ import type { ContentPack } from '../content/schema.ts';
 import type { Launch } from '../application/launch.ts';
 import './start.css';
 
+/** 지원 모드에 맞는 시나리오와 직업을 고르고 언어와 시드를 포함한 GET 요청으로 탐험을 시작한다. */
 export function Start({ initial, content, invalid }: { initial: Language; content: ContentPack; invalid: boolean }) {
   const [language, setLanguage] = useState(initial);
   const t = message.bind(null, language);
@@ -23,16 +24,20 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
   const stroll = practice || scenario === 'hell_stroll';
   const exclusive = onlyStrollHeroes(content, scenario);
   const heroes = exclusive ? [...content.courtHeroes?.values() ?? []] : [...content.classes.values(), ...(hasStrollHeroes(scenario) ? content.courtHeroes?.values() ?? [] : [])];
-  const chosen = heroes.find(cls => cls.id === hero) ?? heroes[0];
+  const chosen = heroes.find(
+    /** 시나리오 변경 후에도 허용되는 직업이면 이전 선택을 유지한다. */
+    cls => cls.id === hero) ?? heroes[0];
   return <main className="start">
     <form method="get">
       <label className="language">
         {language === 'ko' ? '언어' : 'Language'}
-        <select name="lang" value={language} onChange={event => {
-          const next = event.target.value === 'en' ? 'en' : 'ko';
-          selectLanguage(next);
-          setLanguage(next);
-        }}>
+        <select name="lang" value={language} onChange={
+          /** 언어 선택을 보존하고 입력 중인 설정을 유지한 채 현재 화면을 다시 번역한다. */
+          event => {
+            const next = event.target.value === 'en' ? 'en' : 'ko';
+            selectLanguage(next);
+            setLanguage(next);
+          }}>
           <option lang="ko" value="ko">한국어</option>
           <option lang="en" value="en">English</option>
         </select>
@@ -42,11 +47,15 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
       <fieldset>
         <legend>{t('플레이 방식')}</legend>
         <div className="modes">
-          {(['adventure', 'classic'] as const).map(key => <label key={key}>
-            <input type="radio" name="mode" value={key} checked={key === mode} onChange={() => {
-              setMode(key);
-              if (!supportsMode(selected, key)) setScenario('');
-            }}/>
+          {(['adventure', 'classic'] as const).map(
+            /** 두 플레이 방식에 같은 이름의 라디오 버튼을 제공한다. */
+            key => <label key={key}>
+            <input type="radio" name="mode" value={key} checked={key === mode} onChange={
+                /** 모드를 바꾸며 호환되지 않는 시나리오 선택을 비운다. */
+                () => {
+                  setMode(key);
+                  if (!supportsMode(selected, key)) setScenario('');
+                }}/>
             <b>{key === 'classic' ? t('클래식') : t('모험')}</b>
             <small>{key === 'classic' ? t('턴제 · 위에서 보는 던전') : t('실시간 · 3D 1인칭 던전')}</small>
           </label>)}
@@ -55,32 +64,48 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
       <fieldset>
         <legend>{practice ? t('연습 종족') : exclusive ? t('종족') : hasStrollHeroes(scenario) ? t('직업 또는 지옥 마실 종족') : t('직업')}</legend>
         <div className="heroes">
-          {heroes.map(cls => <label key={cls.id}>
-            <input type="radio" name="hero" value={cls.id} checked={chosen?.id === cls.id} onChange={() => setHero(cls.id)}/>
+          {heroes.map(/** 현재 시나리오에서 고를 수 있는 직업의 이름과 설명을 표시한다. */ cls => <label key={cls.id}>
+            <input type="radio" name="hero" value={cls.id} checked={chosen?.id === cls.id} onChange={
+              /** 번역된 이름과 별개로 직업 ID를 기억한다. */
+              () => setHero(cls.id)}/>
             <img src={`./assets/dcss/actor/${cls.id}.png`} alt=""/>{localized(language, heroCopy, cls).name}
           </label>)}
         </div>
         <p>{chosen && localized(language, heroCopy, chosen).description}</p>
       </fieldset>
       <label htmlFor="journey">{t('시나리오')}</label>
-      <select name={stroll ? undefined : 'scenario'} id="journey" value={practice ? 'hell_stroll' : scenario} onChange={e => setScenario(e.target.value)}>
+      <select name={stroll ? undefined : 'scenario'} id="journey" value={practice ? 'hell_stroll' : scenario} onChange={
+        /** 기본 시나리오 선택을 바꾸고 해당 직업 목록을 다시 계산하게 한다. */
+        e => setScenario(e.target.value)}>
         {!selected && <option disabled value="">{t('이 모드에서 사용할 시나리오를 선택하세요')}</option>}
-        {[...content.scenarios.values()].filter(sc => supportsMode(sc, mode) && !practiceStage(sc.id)).map(sc => <option key={sc.id} value={sc.id}>
+        {[...content.scenarios.values()].filter(
+          /** 선택한 모드에서 플레이할 수 있는 본편만 나열한다. */
+          sc => supportsMode(sc, mode) && !practiceStage(sc.id)).map(
+          /** 지역·전장·층을 구별해 규모와 전용 모드 제한을 알린다. */
+          sc => <option key={sc.id} value={sc.id}>
           {localized(language, scenarios, sc).name} · {count(language, sc.totalFloors, sc.graph ? '개 지역' : sc.id === 'hell_stroll' ? '개 전장' : '층')}{!sc.adventure && t(' (클래식 전용)')}{sc.classic === false && t(' (모험 전용)')}
         </option>)}
       </select>
       {stroll && <>
         <label htmlFor="stage">{t('전편 또는 전장 연습')}</label>
-        <select name="scenario" id="stage" value={scenario} onChange={e => setScenario(e.target.value)}>
+        <select name="scenario" id="stage" value={scenario} onChange={
+          /** 지옥 마실 전편 또는 개별 연습 ID를 제출값으로 정한다. */
+          e => setScenario(e.target.value)}>
           <option value="hell_stroll">{t('전편 · 열 전장')}</option>
-          {practices.map(stage => <option key={stage.id} value={stage.id}>{t('연습')} {stage.id.slice(-2)} · {language === 'en' ? fields.get(stage.id)?.[0] : stage.name}</option>)}
+          {practices.map(
+            /** 연습 번호와 전장 이름을 언어에 맞춰 표시한다. */
+            stage => <option key={stage.id} value={stage.id}>{t('연습')} {stage.id.slice(-2)} · {language === 'en' ? fields.get(stage.id)?.[0] : stage.name}</option>)}
         </select>
       </>}
       <p>{selected && localized(language, scenarios, selected).description}</p>
       <label htmlFor="seed">{t('시드')}</label>
       <div className="seed-row">
-        <input id="seed" name="seed" required maxLength={256} value={seed} onChange={e => setSeed(e.target.value)}/>
-        <button type="button" onClick={() => setSeed(crypto.getRandomValues(new Uint32Array(1)).join(''))}>{t('무작위')}</button>
+        <input id="seed" name="seed" required maxLength={256} value={seed} onChange={
+          /** 입력한 시드를 공백까지 그대로 유지한다. */
+          e => setSeed(e.target.value)}/>
+        <button type="button" onClick={
+          /** 브라우저 난수로 32비트 정수 시드를 새로 제안한다. */
+          () => setSeed(crypto.getRandomValues(new Uint32Array(1)).join(''))}>{t('무작위')}</button>
       </div>
       <p>{adventure ? t('WASD 이동 · 방향키 시점 · P 정지 · WebGL 2 필요') : t('방향키 이동 · M 메뉴 및 저장 불러오기 · ? 도움말')}</p>
       <button className="begin" disabled={!selected || !seed.trim()}>{t(practice ? '연습 시작' : adventure ? '모험 시작' : '클래식 시작')}</button>

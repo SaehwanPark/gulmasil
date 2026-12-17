@@ -10,6 +10,7 @@ interface PortalModalProps {
   readonly onClose: () => void;
 }
 
+/** 허브에서는 공개 관문 목록을 제시하고 그 밖에서는 발밑의 관문을 우선한다. */
 export function PortalModal({
   observation,
   selectedPortalId,
@@ -20,7 +21,7 @@ export function PortalModal({
   const modalCardRef = useRef<HTMLDivElement | null>(null);
   const selectedRowRef = useRef<HTMLLIElement | null>(null);
 
-  useEffect(() => {
+  useEffect(/** 관문을 즉시 실행하지 않고 목록이 있는 카드에 초점을 둔다. */ () => {
     modalCardRef.current?.focus();
   }, []);
 
@@ -31,9 +32,11 @@ export function PortalModal({
       : observation.visiblePortals;
 
   const activePortal =
-    portals.find((p) => p.id === selectedPortalId) ?? portals[0] ?? null;
+    portals.find(
+      /** 이전 관문 선택을 ID로 복원하고 없으면 첫 행을 사용한다. */
+      (p) => p.id === selectedPortalId) ?? portals[0] ?? null;
 
-  useEffect(() => {
+  useEffect(/** 키보드로 고른 관문이 화면에 남도록 최소한만 스크롤한다. */ () => {
     selectedRowRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [activePortal?.id]);
 
@@ -51,7 +54,7 @@ export function PortalModal({
         ref={modalCardRef}
         tabIndex={-1}
         className="modal-card"
-        onClick={(e) => e.stopPropagation()}
+        onClick={/** 목적지를 고르는 동안 배경 클릭으로 창이 닫히지 않게 한다. */ (e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="portal-modal-title">
@@ -65,7 +68,7 @@ export function PortalModal({
           {tr('목적지 테마·위험·보상 단서를 확인하고 이동할 경로를 선택하세요.')}
         </p>
         <ul className="modal-list">
-          {portals.map((portal, idx) => {
+          {portals.map(/** 관문별 선택 상태와 단서, 통행 조건과 확인 절차를 표시한다. */ (portal, idx) => {
             const selected = activePortal?.id === portal.id;
             const sealsMissing =
               portal.requiredSealCount !== undefined &&
@@ -75,7 +78,7 @@ export function PortalModal({
                 key={portal.id}
                 ref={selected ? selectedRowRef : null}
                 className={`modal-list-item ${selected ? 'selected' : ''}`}
-                onClick={() => onSelectPortal(portal.id)}
+                onClick={/** 이동을 시도하기 전에 행 선택만 갱신한다. */ () => onSelectPortal(portal.id)}
               >
                 <div className="modal-item-row">
                   <div>
@@ -107,7 +110,7 @@ export function PortalModal({
                   <button
                     type="button"
                     className={selected ? 'highlight-btn' : ''}
-                    onClick={(e) => {
+                    onClick={/** 버튼 조작이 행 선택으로 전파되지 않게 하고 해당 관문을 확인한다. */ (e) => {
                       e.stopPropagation();
                       onConfirmPortal(portal.id);
                     }}
