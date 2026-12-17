@@ -28,9 +28,9 @@ const routes: Record<Dungeon, Record<Mode, Record<Hero, Pair>>> = {
     adventure: {
       warrior: ['audit-0', 'defensive'],
       ranger: ['audit-0', 'aggressive'],
-      pyromancer: ['audit-0', 'defensive'],
+      pyromancer: ['journey-0', 'defensive'],
       rogue: ['journey-13', 'defensive'],
-      paladin: ['audit-0', 'defensive', ['audit-1', 'defensive']],
+      paladin: ['audit-1', 'defensive'],
     },
     classic: {
       warrior: ['audit-2', 'aggressive', ['detour-1', 'defensive']],
@@ -43,7 +43,7 @@ const routes: Record<Dungeon, Record<Mode, Record<Hero, Pair>>> = {
   golden_abyss: {
     adventure: {
       warrior: ['audit-0', 'defensive'],
-      ranger: ['audit-0', 'defensive'],
+      ranger: ['audit-1', 'defensive'],
       pyromancer: ['storm-1', 'defensive'],
       rogue: ['audit-22', 'defensive'],
       paladin: ['audit-0', 'defensive'],
@@ -90,7 +90,7 @@ const routes: Record<Dungeon, Record<Mode, Record<Hero, Pair>>> = {
   },
 };
 
-/** 같은 조건에서 선택 보상을 생략했을 때 패배한 여덟 조합만 별도 탈출 사례가 있다. */
+/** 같은 조건에서 선택 보상을 생략했을 때 패배한 조합만 별도 탈출 사례가 있다. */
 function routeFor(pair: Pair, variant: Variant): Route {
   const [seed, policy, alternate] = pair;
   if (variant !== 'alternate') return [seed, policy];

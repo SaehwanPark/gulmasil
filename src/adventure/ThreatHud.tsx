@@ -4,7 +4,7 @@ import type { Hud } from './controller.ts';
 import { markedEnemies } from './sightings.ts';
 import { relativeArrow, traits, warning } from './threats.ts';
 
-/** 논리 시각과 바라보는 방향에 맞는 위험 하나만 상태 안내로 표시한다. */
+/** 논리 시각과 바라보는 방향에 맞는 임박한 위험을 상태 안내로 표시한다. */
 export function Warning({ view, facing, timeMs }: Hud) {
   const alarm = warning(view, timeMs, facing);
   return alarm ? <div className="warning" role="status">{localText(alarm)}</div> : null;
@@ -31,7 +31,7 @@ export function Boss({ view }: Hud) {
 }
 
 /** 목격한 적의 지휘 상태와 정예 특성, 가시 비행 적의 대응 정보를 구분해 보여 준다. */
-export function ThreatHud({ view, facing, fieldSigns, sightings }: Hud) {
+export function ThreatHud({ view, facing, fieldSigns, sightings, phase, paused }: Hud) {
   // 등 뒤의 대장 상태는 갱신하지 않는다. 급강하 방향과 임박한 공격 예고는 기존 감각 단서다.
   const marked = markedEnemies(view, fieldSigns ? sightings : undefined);
   return <div className="elites">
@@ -49,7 +49,8 @@ export function ThreatHud({ view, facing, fieldSigns, sightings }: Hud) {
       /** 비행 개체의 높이와 현재 근접 공격 가능 여부를 함께 안내한다. */
       e => e.flight && <div key={'flight-' + e.id}>
       {relativeArrow(view.position, e.pos, facing)} {localText(e.name)} · {e.recovering ? tr('반격 기회') :
-        e.lift ? e.lift > 1.3 ? tr('공중 ↑ 위를 보세요') : tr('공중') : e.form ? tr('지상') : tr('착지 회복')} · {view.meleeTargets.includes(e.id) ? tr('근접 가능') : tr('근접 불가')}
+        e.lift ? e.lift > 1.3 ? tr('공중 ↑ 위를 보세요') : tr('공중') : e.form ? tr('지상') : tr('착지 회복')}
+      {view.meleeTargets.includes(e.id) ? ' · ' + tr('근접 가능') : !phase && !paused && ' · ' + tr('근접 불가')}
     </div>)}
     {view.visibleEnemies.map(e => e.form && !e.flight && e.recovering &&
       <div key={'opening-' + e.id}>{relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {tr('· 반격 기회')}</div>)}
