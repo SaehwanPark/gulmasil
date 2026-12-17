@@ -134,7 +134,11 @@ function promoteAvailableMajorReward(
     (entry.requiredEnemyIds ?? []).every(
       /** 선행 적이 모두 사라지거나 죽어야 보상을 연다. */
       (enemyId) =>
-        !floors.some(/** 다른 층에 남은 선행 적도 진행을 막는다. */ floor => floor.enemies.some(/** 동일 ID의 생존 개체만 선행 조건을 유지한다. */ enemy => enemy.id === enemyId && enemy.hp > 0)),
+        !floors.some(
+          /** 다른 층에 남은 선행 적도 진행을 막는다. */
+          floor => floor.enemies.some(
+            /** 동일 ID의 생존 개체만 선행 조건을 유지한다. */
+            enemy => enemy.id === enemyId && enemy.hp > 0)),
     ),
   );
   if (index === -1) return { pending, rewardHistory };
@@ -471,7 +475,9 @@ function resolveReforgeAction(
     if (equipped.some(/** 착용하는 동안에는 같은 개체를 분해할 수 없다. */ (item) => item?.id === action.itemId)) {
       return reject('item_not_salvageable', '착용 중인 장비는 먼저 교체해야 분해할 수 있습니다.');
     }
-    const item = state.player.inventory.find(/** 가방에서 명령이 지정한 장비 한 점을 찾는다. */ (entry) => entry.id === action.itemId);
+    const item = state.player.inventory.find(
+      /** 가방에서 명령이 지정한 장비 한 점을 찾는다. */
+      (entry) => entry.id === action.itemId);
     if (!item) return reject('item_not_found', '가방에서 분해할 아이템을 찾을 수 없습니다.');
     if (item.kind === 'consumable') {
       return reject('item_not_salvageable', '무기와 방어구만 분해할 수 있습니다.');
@@ -558,7 +564,9 @@ function resolveReforgeAction(
       return reject('cannot_rest_in_danger', '적이 보이는 동안에는 대장간을 사용할 수 없습니다.');
     }
     const offer = forge.offers.find(/** 요청한 제작 등급에 맞는 비용과 후보를 찾는다. */ (entry) => entry.tier === action.tier);
-    const item = offer?.choices.find(/** 해당 등급의 제안에 실제 포함된 장비인지 검증한다. */ (choice) => choice.id === action.itemId);
+    const item = offer?.choices.find(
+      /** 해당 등급의 제안에 실제 포함된 장비인지 검증한다. */
+      (choice) => choice.id === action.itemId);
     if (!offer || !item) return reject('item_not_found', '선택한 제작 후보를 찾을 수 없습니다.');
     const currentShards = state.reforgeShards ?? 0;
     if (currentShards < offer.cost) {
@@ -906,9 +914,11 @@ function buildGraphNodeFloor(params: {
     },
     enemies: scaledEnemies,
     // 같은 깊이의 조합형 지역에서 얻은 물건도 가방에서 서로 구별한다.
-    groundItems: node.rooms ? generated.groundItems.map(/** 지점별 상점 물품 ID가 다른 지역의 같은 상품과 겹치지 않게 한다. */ entry => ({
-      ...entry, item: { ...entry.item, id: node.id + '-' + entry.item.id },
-    })) : generated.groundItems,
+    groundItems: node.rooms ? generated.groundItems.map(
+      /** 지점별 상점 물품 ID가 다른 지역의 같은 상품과 겹치지 않게 한다. */
+      entry => ({
+        ...entry, item: { ...entry.item, id: node.id + '-' + entry.item.id },
+      })) : generated.groundItems,
     encounters: generated.encounters,
     shop: generated.shop,
     forge: generated.forge,
@@ -1332,7 +1342,9 @@ export function runSingleEnemyTurn(
       // 보스 연속 기절 방지: 기절 면역 쿨다운 중에는 기절을 털어내고 행동
       enemy = {
         ...enemy,
-        statuses: enemy.statuses.filter(/** 면역 중인 보스의 기절만 해제하고 다른 상태는 보존한다. */ (s) => s.statusId !== 'stunned'),
+        statuses: enemy.statuses.filter(
+          /** 면역 중인 보스의 기절만 해제하고 다른 상태는 보존한다. */
+          (s) => s.statusId !== 'stunned'),
         stunCooldown: timing === 'classic' ? Math.max(0, (enemy.stunCooldown ?? 0) - 1) : enemy.stunCooldown,
       };
       enemies[i] = enemy;
@@ -1532,7 +1544,11 @@ export function runSingleEnemyTurn(
     if (summonDef) {
       const occupied = new Set([
         `${player.pos.x},${player.pos.y}`,
-        ...enemies.filter(/** 살아 있는 적만 점유 판정에 넣는다. */ (e) => e.hp > 0).map(/** 연속 이동 중 같은 칸에 둘이 서지 않도록 위치 키를 만든다. */ (e) => `${e.pos.x},${e.pos.y}`),
+        ...enemies.filter(
+          /** 살아 있는 적만 점유 판정에 넣는다. */
+          (e) => e.hp > 0).map(
+          /** 연속 이동 중 같은 칸에 둘이 서지 않도록 위치 키를 만든다. */
+          (e) => `${e.pos.x},${e.pos.y}`),
       ]);
       let summonPos: Coord | null = null;
       for (const dir of ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] as const) {
@@ -1755,7 +1771,9 @@ export function createEnemyTurnState(state: GameState): EnemyTurnState {
   const floor = getCurrentFloorState(state);
   return {
     player: state.player,
-    enemies: [...floor.enemies].sort(/** 저장 배열 순서에 상관없이 적 ID 순으로 행동을 시작한다. */ (a, b) => a.id.localeCompare(b.id)),
+    enemies: [...floor.enemies].sort(
+      /** 저장 배열 순서에 상관없이 적 ID 순으로 행동을 시작한다. */
+      (a, b) => a.id.localeCompare(b.id)),
     groundItems: floor.groundItems,
     rng: state.rng,
     status: state.status,
@@ -1780,7 +1798,9 @@ function runEnemyTurns(
     current = result.state;
     turnEvents.push(...result.events);
   }
-  return { ...current, enemies: current.enemies.filter(/** 사망자를 제거하기 전까지는 처리 중인 적 인덱스를 유지한다. */ (enemy) => enemy.hp > 0) };
+  return { ...current, enemies: current.enemies.filter(
+    /** 사망자를 제거하기 전까지는 처리 중인 적 인덱스를 유지한다. */
+    (enemy) => enemy.hp > 0) };
 }
 
 export const RESPAWN_TURN_INTERVAL = 60;
@@ -1828,7 +1848,11 @@ export function maybeRespawnMinions(
 
   const occupied = new Set([
     `${player.pos.x},${player.pos.y}`,
-    ...floor.enemies.filter(/** 재등장 위치를 찾을 때 사망한 적의 칸은 비운다. */ (e) => e.hp > 0).map(/** 기존 적의 격자 좌표를 빠르게 조회할 문자열로 만든다. */ (e) => `${e.pos.x},${e.pos.y}`),
+    ...floor.enemies.filter(
+      /** 재등장 위치를 찾을 때 사망한 적의 칸은 비운다. */
+      (e) => e.hp > 0).map(
+      /** 기존 적의 격자 좌표를 빠르게 조회할 문자열로 만든다. */
+      (e) => `${e.pos.x},${e.pos.y}`),
   ]);
   const candidates: Coord[] = [];
   for (let y = 1; y < floor.map.height - 1; y += 1) {
@@ -1843,7 +1867,9 @@ export function maybeRespawnMinions(
       if (isNearProtectedCoord(pos, floor.map.stairsUpPos, 3)) continue;
       if (isNearProtectedCoord(pos, floor.map.exitPos, 3)) continue;
       if (isNearProtectedCoord(pos, floor.relicPos, 3)) continue;
-      if (floor.encounters.some(/** 아직 해결하지 않은 조우와 세 칸 이상 떨어지게 한다. */ (enc) => !enc.resolved && isNearProtectedCoord(pos, enc.pos, 3))) {
+      if (floor.encounters.some(
+        /** 아직 해결하지 않은 조우와 세 칸 이상 떨어지게 한다. */
+        (enc) => !enc.resolved && isNearProtectedCoord(pos, enc.pos, 3))) {
         continue;
       }
       candidates.push(pos);
@@ -2458,7 +2484,9 @@ function resolvePlayerAction(
       return reject('invalid_command', '비선형 그래프 시나리오가 아닙니다.');
     }
     if (graph.clues && action.portalId.startsWith('return:')) {
-      const route = safeReturns(state, graph).find(/** 발급된 안전 귀환 경로 중 요청한 경로를 찾는다. */ r => r.id === action.portalId);
+      const route = safeReturns(state, graph).find(
+        /** 발급된 안전 귀환 경로 중 요청한 경로를 찾는다. */
+        r => r.id === action.portalId);
       const index = state.floors.findIndex(/** 귀환할 정착지를 기존 층 배열에서 찾는다. */ f => f.nodeId === route?.destination);
       const destination = state.floors[index];
       if (!route || !destination) return reject('no_stairs', '지정한 연결 통로를 찾을 수 없습니다.');
@@ -2492,7 +2520,9 @@ function resolvePlayerAction(
       portal.requiredBossIds &&
       portal.requiredBossIds.some(
         /** 요구된 보스 중 처치 이력이 하나라도 누락됐는지 확인한다. */
-        (b) => !defeatedBossIds.some(/** 정의 ID와 생성된 보스 개체 ID를 모두 처치 이력으로 인정한다. */ (id) => id === b || id.endsWith(`-boss-${b}`)),
+        (b) => !defeatedBossIds.some(
+          /** 정의 ID와 생성된 보스 개체 ID를 모두 처치 이력으로 인정한다. */
+          (id) => id === b || id.endsWith(`-boss-${b}`)),
       )
     ) {
       return reject('gate_sealed', '선행 보스를 처치해야 관문이 열립니다!');
@@ -2519,7 +2549,9 @@ function resolvePlayerAction(
       return transitionFloor(state, existingIdx + 1, destPos);
     }
 
-    const targetNode = graph.nodes.find(/** 첫 방문 때 사용할 지형과 배치 정의를 목적지 ID로 조회한다. */ (n) => n.id === portal.targetNodeId);
+    const targetNode = graph.nodes.find(
+      /** 첫 방문 때 사용할 지형과 배치 정의를 목적지 ID로 조회한다. */
+      (n) => n.id === portal.targetNodeId);
     if (!targetNode) {
       return reject('no_stairs', '목적지 노드를 찾을 수 없습니다.');
     }
@@ -2652,7 +2684,9 @@ function resolvePlayerAction(
         player.inventory.length + (choice.grantItemIds?.length ?? 0) > MAX_INVENTORY_SIZE) {
         return reject('inventory_full', '교환할 물품을 받을 공간이 부족합니다.');
       }
-      if (choice.setEnhancedChallenge && !enemies.some(/** 강화 도전을 받으려면 현재 층에 살아 있는 보스가 필요하다. */ enemy => enemy.isBoss && enemy.hp > 0)) {
+      if (choice.setEnhancedChallenge && !enemies.some(
+        /** 강화 도전을 받으려면 현재 층에 살아 있는 보스가 필요하다. */
+        enemy => enemy.isBoss && enemy.hp > 0)) {
         return reject('invalid_command', '이미 쓰러진 보스는 강화할 수 없습니다.');
       }
       if (choice.hpCost > 0 && player.hp <= choice.hpCost) {
@@ -2756,7 +2790,9 @@ function resolvePlayerAction(
             { x: -1, y: -1 },
           ] as const
         )
-          .map(/** 퇴로 확인에 쓸 이웃의 상대 방향을 실제 위치로 바꾼다. */ (delta) => ({ x: player.pos.x + delta.x, y: player.pos.y + delta.y }))
+          .map(
+            /** 퇴로 확인에 쓸 이웃의 상대 방향을 실제 위치로 바꾼다. */
+            (delta) => ({ x: player.pos.x + delta.x, y: player.pos.y + delta.y }))
           .filter(/** 통과할 수 있고 적이 없는 인접 칸을 모은다. */ (c) => {
             const t = floor.map.tiles[c.y]?.[c.x];
             return (
@@ -2894,7 +2930,9 @@ function resolvePlayerAction(
       });
     }
   } else if (action.type === 'use_item') {
-    const idx = player.inventory.findIndex(/** 사용하려는 물품이 가방에 실제로 있는지 조회한다. */ (item) => item.id === action.itemId);
+    const idx = player.inventory.findIndex(
+      /** 사용하려는 물품이 가방에 실제로 있는지 조회한다. */
+      (item) => item.id === action.itemId);
     if (idx === -1) {
       return reject('item_not_found', '가방에서 해당 아이템을 찾을 수 없습니다.');
     }
@@ -2927,7 +2965,9 @@ function resolvePlayerAction(
       healed: actualHealed,
     });
   } else if (action.type === 'equip_item') {
-    const idx = player.inventory.findIndex(/** 착용 명령에 쓰인 장비 ID를 실제 소지품과 맞춘다. */ (item) => item.id === action.itemId);
+    const idx = player.inventory.findIndex(
+      /** 착용 명령에 쓰인 장비 ID를 실제 소지품과 맞춘다. */
+      (item) => item.id === action.itemId);
     if (idx === -1) {
       return reject('item_not_found', '가방에서 해당 아이템을 찾을 수 없습니다.');
     }
@@ -3037,7 +3077,9 @@ function resolvePlayerAction(
     } else if (skillDef.aoe) {
       const candidatePool =
         skillDef.aoe.shape === 'visible_multi'
-          ? enemies.filter(/** 시야 기반 다중 공격에는 시야 밖 적을 넣지 않는다. */ (e) => e.hp > 0 && Boolean(state.visible[e.pos.y]?.[e.pos.x]))
+          ? enemies.filter(
+            /** 시야 기반 다중 공격에는 시야 밖 적을 넣지 않는다. */
+            (e) => e.hp > 0 && Boolean(state.visible[e.pos.y]?.[e.pos.x]))
           : enemies;
       const effectiveSkill = {
         ...skillDef,
@@ -3049,7 +3091,9 @@ function resolvePlayerAction(
         skill: effectiveSkill,
         enemies: candidatePool,
       });
-      resolvedTargetIds = areaRes.targetEnemies.map(/** 자동 범위 판정이 선택한 대상을 이후 피해 처리 순서로 보존한다. */ (e) => e.id);
+      resolvedTargetIds = areaRes.targetEnemies.map(
+        /** 자동 범위 판정이 선택한 대상을 이후 피해 처리 순서로 보존한다. */
+        (e) => e.id);
     }
 
     // 자원 및 쿨다운 차감 (대상 수와 무관하게 스킬당 정확히 1회)
@@ -3097,7 +3141,9 @@ function resolvePlayerAction(
 
     // 스냅샷된 대상 ID 순서대로 적별 효과 1회 적용 (넉백으로 신규 적 재선택 금지, 이미 사망한 적 스킵)
     for (const targetId of resolvedTargetIds) {
-      const currentIdx = enemies.findIndex(/** 앞선 효과로 적 배열이 바뀌어도 생존 대상만 다시 찾는다. */ (e) => e.id === targetId && e.hp > 0);
+      const currentIdx = enemies.findIndex(
+        /** 앞선 효과로 적 배열이 바뀌어도 생존 대상만 다시 찾는다. */
+        (e) => e.id === targetId && e.hp > 0);
       if (currentIdx === -1) continue;
 
       for (const effect of skillDef.effects) {
@@ -3232,7 +3278,9 @@ function resolvePlayerAction(
     }
 
     for (const targetId of shootTargetIds) {
-      const enemyIdx = enemies.findIndex(/** 관통 타격마다 최신 적 배열에서 대상을 다시 조회한다. */ (e) => e.id === targetId && e.hp > 0);
+      const enemyIdx = enemies.findIndex(
+        /** 관통 타격마다 최신 적 배열에서 대상을 다시 조회한다. */
+        (e) => e.id === targetId && e.hp > 0);
       if (enemyIdx === -1) continue;
       const target = enemies[enemyIdx]!;
       const damage = (weakPointId === target.id ? 2 : 1) * computeCombatDamage({
@@ -3302,7 +3350,9 @@ function resolvePlayerAction(
     // 공간 엔진이 정한 순서를 지킨다. 처치 때 배열이 줄어드므로 매번 ID로 다시 찾는다.
     const meleeIds = action.type === 'melee_hit' ? hits ?? [] : occupant ? [occupant.id] : [];
     for (const id of meleeIds) {
-      const targetIndex = enemies.findIndex(/** 먼저 처치한 적 때문에 순서가 바뀌어도 ID로 다음 표적을 찾는다. */ e => e.id === id && e.hp > 0);
+      const targetIndex = enemies.findIndex(
+        /** 먼저 처치한 적 때문에 순서가 바뀌어도 ID로 다음 표적을 찾는다. */
+        e => e.id === id && e.hp > 0);
       const target = enemies[targetIndex];
       if (!target) continue;
       const damage = (weakPointId === target.id ? 2 : 1) * computeDamage(player, target, content);
@@ -3350,7 +3400,9 @@ function resolvePlayerAction(
         // 고유 무기 근접 부가 타격 (재귀 금지, 추가 비용/턴 없음, 처치 시 즉시 중단)
         const extraHits = player.equippedWeapon?.extraMeleeHit ?? 0;
         for (let h = 0; h < extraHits; h += 1) {
-          const curIdx = enemies.findIndex(/** 추가 타격 전에 원래 표적이 아직 살아 있는지 확인한다. */ (e) => e.id === target.id && e.hp > 0);
+          const curIdx = enemies.findIndex(
+            /** 추가 타격 전에 원래 표적이 아직 살아 있는지 확인한다. */
+            (e) => e.id === target.id && e.hp > 0);
           if (curIdx === -1) break;
           const curTarget = enemies[curIdx]!;
           const bonusDamage = computeDamage(player, curTarget, content);

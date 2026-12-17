@@ -54,7 +54,8 @@ describe('캠페인 D1: 마왕의 일곱 성채 전체 7성채·4~7인장 승리
         expect(run.floors[0]!.portals).toHaveLength(8); // 7 citadels + demon gate
 
         // 인장 4개 미만이면 마왕의 성 진입 거부
-        const demonPortal = run.floors[0]!.portals!.find(/** 거점에서 인장을 요구하는 마왕 관문을 고른다. */ (p) => p.targetNodeId === 'sc_demon_gate')!;
+        const demonPortal = run.floors[0]!.portals!.find(/** 거점에서 인장을 요구하는 마왕 관문을 고른다. */
+          (p) => p.targetNodeId === 'sc_demon_gate')!;
         const blocked = stepGame(run, { type: 'travel_portal', portalId: demonPortal.id }, pack);
         expect(blocked.ok).toBe(false);
 
@@ -67,7 +68,8 @@ describe('캠페인 D1: 마왕의 일곱 성채 전체 7성채·4~7인장 승리
         expect(inGate.ok).toBe(true);
         if (!inGate.ok) throw new Error(inGate.message);
 
-        const thronePortal = inGate.state.floors[1]!.portals!.find(/** 관문 너머 왕좌로 들어갈 길을 찾는다. */ (p) => p.targetNodeId === 'sc_demon_throne')!;
+        const thronePortal = inGate.state.floors[1]!.portals!.find(/** 관문 너머 왕좌로 들어갈 길을 찾는다. */
+          (p) => p.targetNodeId === 'sc_demon_throne')!;
         const inThrone = stepGame(
           { ...inGate.state, player: { ...inGate.state.player, pos: { ...thronePortal.pos } } },
           { type: 'travel_portal', portalId: thronePortal.id },

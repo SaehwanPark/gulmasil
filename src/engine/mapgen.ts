@@ -270,7 +270,9 @@ function validateGeneratedFloor(
     if (!reachable.has(forgeKey)) return '대장간 위치에 도달할 수 없습니다.';
     if (
       floor.enemies.some(/** 대장간에 적이 겹치면 층을 다시 생성한다. */ (enemy) => sameCoord(enemy.pos, forge.pos)) ||
-      floor.encounters.some(/** 대장간과 조우를 같은 칸에서 발동시키지 않는다. */ (encounter) => sameCoord(encounter.pos, forge.pos)) ||
+      floor.encounters.some(
+        /** 대장간과 조우를 같은 칸에서 발동시키지 않는다. */
+        (encounter) => sameCoord(encounter.pos, forge.pos)) ||
       (floor.shop && sameCoord(floor.shop.pos, forge.pos)) ||
       floor.map.tiles[forge.pos.y]?.[forge.pos.x] !== 'floor'
     ) {
@@ -416,8 +418,10 @@ function generateFloorAttempt(
 
   // 적 스폰 (ContentPack의 enemies 풀에서 깊이에 맞는 적 무리 배치)
   const poolSet = profile?.enemyPool ? new Set(profile.enemyPool) : null;
-  const eligibleEnemies = [...content.enemies.values()].filter(/** 지정 목록이 있으면 깊이 제한 대신 목록으로 출현 자격을 정한다. */ (e) =>
-    poolSet ? poolSet.has(e.id) : e.minDepth <= depth,
+  const eligibleEnemies = [...content.enemies.values()].filter(
+    /** 지정 목록이 있으면 깊이 제한 대신 목록으로 출현 자격을 정한다. */
+    (e) =>
+      poolSet ? poolSet.has(e.id) : e.minDepth <= depth,
   );
   const enemies: Actor[] = [];
   const maxEnemies = profile?.enemyBudget ?? Math.min(3 + depth, 6);
@@ -474,10 +478,14 @@ function generateFloorAttempt(
       const tilePick = pick(rng, roomTiles);
       rng = tilePick.next;
       const spawnPos = tilePick.value;
-      const removeIdx = roomTiles.findIndex(/** 뽑힌 칸을 다음 개체가 다시 쓰지 못하도록 제거할 위치를 찾는다. */ (t) => sameCoord(t, spawnPos));
+      const removeIdx = roomTiles.findIndex(
+        /** 뽑힌 칸을 다음 개체가 다시 쓰지 못하도록 제거할 위치를 찾는다. */
+        (t) => sameCoord(t, spawnPos));
       if (removeIdx !== -1) roomTiles.splice(removeIdx, 1);
 
-      const nonRangedPool = eligibleEnemies.filter(/** 무리의 원거리 적이 둘이면 우선할 근접 후보를 모은다. */ (e) => e.rangedRange === 0);
+      const nonRangedPool = eligibleEnemies.filter(
+        /** 무리의 원거리 적이 둘이면 우선할 근접 후보를 모은다. */
+        (e) => e.rangedRange === 0);
       const pickPool =
         rangedInPack >= 2 && nonRangedPool.length > 0
           ? nonRangedPool
@@ -729,7 +737,9 @@ function generateFloorAttempt(
     const chosen: typeof eligibleEncDefs = [...fixedDefs.slice(0, profile.encounterBudget)];
     const remainingPool = [...poolDefs];
     while (chosen.length < profile.encounterBudget && remainingPool.length > 0) {
-      const totalWeight = remainingPool.reduce(/** 매 추첨 직전 남은 조우의 가중치를 다시 합산한다. */ (sum, d) => sum + d.weight, 0);
+      const totalWeight = remainingPool.reduce(
+        /** 매 추첨 직전 남은 조우의 가중치를 다시 합산한다. */
+        (sum, d) => sum + d.weight, 0);
       const roll = nextInt(rng, 0, Math.max(0, Math.round(totalWeight * 1000) - 1));
       rng = roll.next;
       let acc = 0;
@@ -855,8 +865,12 @@ function generateFloorAttempt(
         /** 근접 무기군에는 단검과 분류 없는 무기도 포함한다. */
         (i) => i.kind === 'weapon' && (i.weaponType === 'melee' || i.weaponType === 'dagger' || !i.weaponType),
       );
-      const bowPool = nonUniqueGear.filter(/** 활 재고를 다른 무기와 독립적으로 추첨한다. */ (i) => i.kind === 'weapon' && i.weaponType === 'bow');
-      const staffPool = nonUniqueGear.filter(/** 지팡이 재고에 사용할 무기만 모은다. */ (i) => i.kind === 'weapon' && i.weaponType === 'staff');
+      const bowPool = nonUniqueGear.filter(
+        /** 활 재고를 다른 무기와 독립적으로 추첨한다. */
+        (i) => i.kind === 'weapon' && i.weaponType === 'bow');
+      const staffPool = nonUniqueGear.filter(
+        /** 지팡이 재고에 사용할 무기만 모은다. */
+        (i) => i.kind === 'weapon' && i.weaponType === 'staff');
       const armorPool = nonUniqueGear.filter(/** 방어구를 별도 상품군으로 분리한다. */ (i) => i.kind === 'armor');
       const shopPools = [meleePool, bowPool, staffPool, armorPool].filter(
         /** 비어 있는 상품군은 난수를 쓰지 않고 건너뛴다. */

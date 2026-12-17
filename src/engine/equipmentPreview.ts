@@ -145,7 +145,9 @@ function effectChanges(
   after: readonly EquipmentEffectSummary[],
 ): EquipmentEffectChange[] {
   const beforeByKey = new Map(before.map(/** 새로 생긴 효과를 판별할 교체 전 기준을 만든다. */ (effect) => [effect.key, effect]));
-  const afterByKey = new Map(after.map(/** 사라지거나 값이 바뀐 효과를 찾도록 교체 후 값을 묶는다. */ (effect) => [effect.key, effect]));
+  const afterByKey = new Map(after.map(
+    /** 사라지거나 값이 바뀐 효과를 찾도록 교체 후 값을 묶는다. */
+    (effect) => [effect.key, effect]));
   const changes: EquipmentEffectChange[] = [];
 
   for (const effect of before) {

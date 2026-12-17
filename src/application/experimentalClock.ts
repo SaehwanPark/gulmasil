@@ -1566,8 +1566,12 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
       return Boolean(tile && tile !== 'wall' && !occupied.some(
         /** 경로 후보가 다른 적의 목적 칸과 겹치는지 검사한다. */
         other => sameCoord(other.pos, point)));
-    }, floor.map.ground ? /** 발판을 지나고 현재 비행 높이에서 통과할 수 있는 간선만 허용한다. */ (from, to) => Boolean(waypoint(state.game, from, to, lift)) &&
-    flyThrough(state, actor, from, to, lift, lift) : undefined);
+    },
+    floor.map.ground
+      ? /** 지면 경유점과 현재 비행 높이에서의 통과 여부를 함께 확인한다. */
+        (from, to) => Boolean(waypoint(state.game, from, to, lift)) &&
+          flyThrough(state, actor, from, to, lift, lift)
+      : undefined);
   const player = playerCenter(state);
   const bodies = [player, ...occupied.map(
     /** 점유 칸과 별개로 이동 중인 개체의 실제 중심을 수집한다. */
@@ -1686,7 +1690,9 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
     visible: !reposition && identified && goal === seen.pos, target: goal,
   } : undefined;
   const navigation = state.rules >= 6 ? {
-    sight, route: /** 현재 시야와 실제 지형을 반영할 추격 한 걸음을 공통 적 행동에 제공한다. */ (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
+    sight,
+    /** 현재 시야와 실제 지형을 반영한 추격 한 걸음을 공통 적 행동에 제공한다. */
+    route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
   } : undefined;
   const result = runSingleEnemyTurn(state.game, phase, index, content, 'normal', 'external', direct, areaHit, navigation);
   const walked = state.rules >= 6 && result.events.find(

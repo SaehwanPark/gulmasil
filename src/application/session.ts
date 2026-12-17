@@ -889,7 +889,10 @@ export function findKnownPath(
       if (sameCoord(c, goal)) return true;
       return !obs.visibleEnemies.some(/** 목표까지 가는 중간 경로는 가시 적을 통과하지 않는다. */ (e) => sameCoord(e.pos, c));
     },
-    obs.ground ? /** 높이 정보가 있으면 양쪽 발판을 실제로 건널 수 있는지 확인한다. */ (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant)) : undefined,
+    obs.ground
+      ? /** 관찰된 지형과 장화의 부유 효과로 두 칸 사이를 걸을 수 있는지 판정한다. */
+        (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant))
+      : undefined,
   );
 }
 

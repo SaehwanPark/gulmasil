@@ -42,7 +42,8 @@ describe('잊힌 왕국 A0 대표 분기·합류·곁길 계약 (#80)',
           (e) => ['goblin', 'goblin_archer', 'orc'].includes(e.kind))).toBe(true);
 
         // 곁길(침수된 사원) 왕복 및 상태 보존 확인
-        const toTemple = inMine.state.floors[1]!.portals!.find(/** 선택 경로인 사원으로 가는 길을 찾는다. */ (p) => p.targetNodeId === 'a0_side_temple')!;
+        const toTemple = inMine.state.floors[1]!.portals!.find(/** 선택 경로인 사원으로 가는 길을 찾는다. */
+          (p) => p.targetNodeId === 'a0_side_temple')!;
         expect(toTemple.bidirectional).toBe(true);
         const inTemple = stepGame(
           { ...inMine.state, player: { ...inMine.state.player, pos: { ...toTemple.pos } } },
@@ -54,7 +55,8 @@ describe('잊힌 왕국 A0 대표 분기·합류·곁길 계약 (#80)',
         expect(inTemple.state.floors[2]!.nodeId).toBe('a0_side_temple');
         expect(inTemple.state.floors[2]!.equipmentStage).toBe(inTemple.state.floors[2]!.depth);
 
-        const backMinePortal = inTemple.state.floors[2]!.portals!.find(/** 사원에서 기존 광산으로 되돌아갈 길을 찾는다. */ (p) => p.targetNodeId === 'a0_mine')!;
+        const backMinePortal = inTemple.state.floors[2]!.portals!.find(/** 사원에서 기존 광산으로 되돌아갈 길을 찾는다. */
+          (p) => p.targetNodeId === 'a0_mine')!;
         const backMine = stepGame(
           { ...inTemple.state, player: { ...inTemple.state.player, pos: { ...backMinePortal.pos } } },
           { type: 'travel_portal', portalId: backMinePortal.id },
@@ -65,7 +67,8 @@ describe('잊힌 왕국 A0 대표 분기·합류·곁길 계약 (#80)',
         expect(backMine.state.currentFloor).toBe(2);
 
         // 합류 노드(왕도의 관문) 이동 및 탈출
-        const toGate = backMine.state.floors[1]!.portals!.find(/** 광산 경유 후 합류할 왕도 관문을 고른다. */ (p) => p.targetNodeId === 'a0_gate')!;
+        const toGate = backMine.state.floors[1]!.portals!.find(/** 광산 경유 후 합류할 왕도 관문을 고른다. */
+          (p) => p.targetNodeId === 'a0_gate')!;
         const inGate = stepGame(
           { ...backMine.state, player: { ...backMine.state.player, pos: { ...toGate.pos } } },
           { type: 'travel_portal', portalId: toGate.id, confirmOneWay: true },
@@ -80,7 +83,8 @@ describe('잊힌 왕국 A0 대표 분기·합류·곁길 계약 (#80)',
         const sessionCrypt = new GameSession('a0-crypt-1', pack, undefined, FORGOTTEN_KINGDOM_A0_SCENARIO_ID, 'pyromancer');
         const obs0 = sessionCrypt.observe();
         const sCrypt0 = createNewRun('a0-crypt-1', pack, undefined, FORGOTTEN_KINGDOM_A0_SCENARIO_ID, 'pyromancer');
-        const toCrypt = sCrypt0.floors[0]!.portals!.find(/** 다른 시드에서 묘지의 테마 예고를 읽는다. */ (p) => p.targetNodeId === 'a0_crypt')!;
+        const toCrypt = sCrypt0.floors[0]!.portals!.find(/** 다른 시드에서 묘지의 테마 예고를 읽는다. */
+          (p) => p.targetNodeId === 'a0_crypt')!;
         expect(toCrypt.themeHint).toBe('언데드와 성물');
         expect(obs0.currentNodeId).toBe('a0_entrance');
 
