@@ -7,8 +7,12 @@ import { parseLaunch } from './application/launch.ts';
 import { Start } from './ui/Start.tsx';
 import './ui/styles.css';
 
-const Adventure = lazy(() => import('./adventure/Adventure.tsx'));
-const Classic = lazy(() => import('./ui/App.tsx').then(({ App }) => ({ default: App })));
+const Adventure = lazy(/** 모험을 선택한 때만 실시간 화면과 관련 모듈을 불러온다. */ () => import('./adventure/Adventure.tsx'));
+const Classic = lazy(
+  /** 클래식 진입 시 턴제 UI를 비동기로 불러온다. */
+  () => import('./ui/App.tsx').then(
+    /** 이름을 붙여 내보낸 App을 React 지연 로딩의 기본 컴포넌트로 연결한다. */
+    ({ App }) => ({ default: App })));
 const query = new URLSearchParams(location.search);
 const language = initialLanguage(query);
 labelDocument(language);
