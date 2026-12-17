@@ -27,5 +27,5 @@ test('storm-1 능선에서 공개 입력 기록과 같은 위치·시각에 궁�
     const saved = decodeAdventure(raw ?? '', getNodeContentPack());
     expect(saved?.state.game.player.pos).toEqual({ x: 14, y: 23 });
     expect(saved?.state.lastRangedOutcome).toEqual({ outcome: 'hit', timeMs: 950 });
-    expect(saved?.state.publicEvents.at(-1)).toMatchObject({ type: 'attacked', targetId: 'f2-goblin_archer-1', damage: 9 });
+    expect(saved?.state.publicEvents.at(-1)).toMatchObject({ type: 'attacked', targetId: 'f2-goblin_archer-1', damage: 8, attenuated: true });
   });

@@ -99,7 +99,7 @@ test('성문에서 전진하다 관통 사격 한 번으로 세 척후를 쓰러
     await page.keyboard.up('w');
     await page.keyboard.press('z');
     await page.clock.fastForward(350);
-    await expect(page.locator('footer p')).toContainText('척후 졸개 · 11 피해 · 처치 완료 외 2명');
+    await expect(page.locator('footer p')).toContainText('척후 졸개 · 11 피해 · 거리 감쇠 · 처치 완료 외 2명');
     await expect(page.locator('.vitals')).toContainText('HP 24 / 24');
   });
 
