@@ -1,4 +1,6 @@
-import { episodes, isTestScenario, testScenarios } from '../application/episodes.ts';
+import { ChronicleTable } from './Chronicle.tsx';
+import { readBook } from '../platform/chronicle.ts';
+import { episode, episodes, isTestScenario, testScenarios } from '../application/episodes.ts';
 import { storeTestMode, testMode } from '../platform/testMode.ts';
 import { selectLanguage, type Language } from '../i18n/language.ts';
 import { heroes as heroCopy, fieldCopy, scenarios, fields, localized } from '../i18n/launch.ts';
@@ -16,11 +18,18 @@ import './start.css';
 export function Start({ initial, content, invalid }: { initial: Language; content: ContentPack; invalid: boolean }) {
   const [language, setLanguage] = useState(initial);
   const t = message.bind(null, language);
-  const [mode, setMode] = useState<Launch['mode']>('adventure');
+  const query = new URLSearchParams(location.search);
+  const [mode, setMode] = useState<Launch['mode']>(query.get('play') === 'classic' ? 'classic' : 'adventure');
+  const [books] = useState(/** 첫 화면에 돌아올 때 최신 모드별 기록을 읽는다. */ () => ({
+    adventure: readBook(content, 'adventure'), classic: readBook(content, 'classic'),
+  }));
+  const requested = episode(query.get('choose'));
+  const suggested = query.get('hero');
   const [tests, setTests] = useState(testMode);
   const [storageError, setStorageError] = useState(false);
-  const [hero, setHero] = useState('warrior');
-  const [scenario, setScenario] = useState('deep_campaign');
+  const [choice, setHero] = useState(suggested && content.classes.has(suggested) ? suggested : null);
+  const hero = choice ?? books[mode]?.lastClass ?? 'warrior';
+  const [scenario, setScenario] = useState<string>(requested && supportsMode(content.scenarios.get(requested), mode) ? requested : episodes[0]);
   const [seed, setSeed] = useState('abyss-0');
   const adventure = mode === 'adventure';
   const selected = content.scenarios.get(scenario);
@@ -144,6 +153,7 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
       <p>{adventure ? t('WASD 이동 · 방향키 시점 · P 정지 · WebGL 2 필요') : t('방향키 이동 · M 메뉴 및 저장 불러오기 · ? 도움말')}</p>
       <button className="begin" disabled={!selected || !seed.trim()}>{t(practice ? '연습 시작' : adventure ? '모험 시작' : '클래식 시작')}</button>
       <small>{t('런 도중에는 플레이 방식을 바꿀 수 없습니다.')}</small>
+      <ChronicleTable mode={mode} language={language} book={books[mode]}/>
       <AdventureHistory tests={tests} language={language} content={content}/>
     </form>
   </main>;

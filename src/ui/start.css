@@ -33,3 +33,8 @@
 .launch-settings { margin-bottom: 12px; color: #c7d9ea; font-size: 15px; }
 .launch-settings summary, .launch-settings label { cursor: pointer; padding: 6px 0; }
 .launch-settings label { display: flex; gap: 8px; align-items: center; }
+#chronicle { margin: 20px 0; font-size: 14px; }
+#chronicle h2 { color: #ffe2a9; font-size: 18px; }
+#chronicle ol { list-style: none; padding: 0; }
+#chronicle li { display: flex; gap: 6px 14px; justify-content: space-between; padding: 9px 0; border-top: 1px solid #393e48; flex-wrap: wrap; }
+#chronicle strong { color: #a7d6cc; }

@@ -17,6 +17,8 @@ Choose [English](https://saehwanpark.github.io/gulmasil/?lang=en) or [한국어]
 |Adventure (모험)|First-person real-time play with WebGL 2. Play all six episodes with any of five classes. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1) supports the same five classes. [Start Episode 1 as a Shield Warrior](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure).|
 |Classic (클래식)|Top-down turn-based play. Play Episodes 1, 2, 3 and 5. Episodes 4 and 6 are exclusive to Adventure. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
 
+The **Chronicle** tracks clears by class for six Adventure episodes and four Classic episodes. Continue to the next episode or choose a class and retry. Each expedition starts with fresh equipment and stats. Resume a save to keep that run’s progress. Short scenarios and practice do not count toward completion.
+
 Enable **Settings → Test mode** on the start screen to play Abyssal Crypt or [Abyssal Gauntlet](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=deep_gauntlet&seed=travel-1) in either mode and reopen old short runs. This browser setting defaults to off. Hell Stroll practice is always available with a separate save. CLI and MCP still accept explicit scenario IDs and seeds.
 
 ### Adventure controls

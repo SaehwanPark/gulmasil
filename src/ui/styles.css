@@ -1067,3 +1067,8 @@ button.highlight-btn {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.journey-links { display: flex; flex-wrap: wrap; gap: .6em; margin: .7em 0; justify-content: center; }
+.journey-links a { padding: .5em .8em; border-radius: 5px; color: #ffe2a9; background: #312b25; border: 1px solid #91734e; text-decoration: none; }
+.journey-links a:hover, .journey-links a:focus-visible { background: #544333; outline: 2px solid #9ad9fb; }
+.book-warning { position: fixed; top: 5px; left: 5px; z-index: 100; padding: 6px; background: #421c1c; color: white; }
