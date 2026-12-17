@@ -136,9 +136,12 @@ function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory
 function policyObservation(state: ExperimentalClockState, content: ContentPack): PlayerObservation {
   const base = projectObservation(state.game, content);
   if (state.rules < 6) return base;
-  const obs = { ...base, visibleShop: base.shopHere };
-  if (!base.visibleEnemies.length) return obs;
-  const view = observeExperimentalClock(state, content).observation;
+  // 규칙 28부터 학습은 위험이 사라질 때까지 보류한다. 신청을 반복하면 교전이 진행되지 않는다.
+  const learning = state.rules >= 28 && base.pendingSkillChoices.length > 0;
+  const view = learning || base.visibleEnemies.length ? observeExperimentalClock(state, content).observation : undefined;
+  const obs = { ...base, visibleShop: base.shopHere,
+    pendingSkillChoices: learning && view?.skillLock ? [] : base.pendingSkillChoices };
+  if (!view || !base.visibleEnemies.length) return obs;
   const visibleEnemies = base.visibleEnemies.flatMap(enemy => {
     const seen = view.visibleEnemies.find(candidate => candidate.id === enemy.id);
     return seen ? [{ ...enemy, pos: cell(seen.pos) }] : [];

@@ -117,3 +117,11 @@ it('거점 대장간은 조각 보상과 분해를 반영하고 같은 제작 �
   expect(view.turn).toBe(0);
   expect(replayClock(result.state, clockTrace.parse([craft]), content).ok).toBe(false);
 });
+
+it('규칙 28 이후 공개 정책은 교전 중 해금한 기술을 안전해진 뒤 학습하고 다음 층으로 간다', () => {
+  const trial = simulateAdventure({
+    seed: 'audit-0', scenario: 'deep_campaign', hero: 'warrior', policy: 'defensive', delay: 0, rules: 37,
+  }, content, 320);
+  expect(trial.metrics.learned).toBeGreaterThan(0);
+  expect(trial.metrics.floor).toBeGreaterThan(1);
+});
