@@ -12,7 +12,7 @@ import {
 } from './stateSchemas.ts';
 import { createEmptyMajorRewardHistory } from './loot.ts';
 import { SAVE_SCHEMA_VERSION } from './step.ts';
-import type { GameState, Surface } from './types.ts';
+import type { GameState, ItemInstance, Surface } from './types.ts';
 
 const ItemInstanceSchema = z.object({
   id: z.string(),
@@ -343,6 +343,7 @@ const SaveStateSchema = z.object({
   collectedSeals: z.array(z.string()).optional(),
   citadelStages: z.record(z.string(), z.number().int().min(1)).optional(),
   visitedNodeIds: z.array(z.string()).optional(),
+  replayDepthItems: z.literal(true).optional(),
   enhancedFinalChallenge: z.boolean().optional(),
   deathCause: DeathCauseSchema.optional(),
   observedBoss: ObservedBossSchema.optional(),
@@ -385,7 +386,7 @@ function matchesGridDimensions(
  * 저장 JSON의 구조와 층별 격자 크기를 검증한다. 직전 스키마는 재련을 비활성화하고 조각 0개로 옮긴다.
  * 지원하지 않는 버전과 손상된 데이터는 실패 원인을 담은 결과로 반환한다.
  */
-export function deserializeSave(raw: string): LoadSaveResult {
+export function readStoredGame(raw: string): LoadSaveResult {
   let parsedJson: unknown;
   try {
     parsedJson = JSON.parse(raw);
@@ -438,4 +439,55 @@ export function deserializeSave(raw: string): LoadSaveResult {
       rewardHistory: parsed.data.rewardHistory ?? createEmptyMajorRewardHistory(),
     },
   };
+}
+
+/**
+ * 깊이가 같은 지역의 구 저장에서 한 ID를 여러 물품이 쓰던 경우를 분리한다.
+ * 기존 명령이 가리킨 첫 가방 개체를 우선한다. 이미 팔린 재고와 사건 이력은 소유물이 아니다.
+ */
+export function separateGraphItems(state: GameState): GameState {
+  if (!state.visitedNodeIds) return state;
+  const used = new Set<string>();
+  const next = new Map<string, number>();
+  /** 중복된 두 번째 물품부터 순번을 붙인다. 다시 읽을 때도 이미 분리한 개체를 구별한다. */
+  function separate(item: ItemInstance) {
+    const { id } = item;
+    if (!used.has(id)) {
+      used.add(id);
+      return item;
+    }
+    let index = next.get(id) ?? 2;
+    while (used.has(id + '~' + index)) index++;
+    const distinct = id + '~' + index;
+    next.set(id, index + 1);
+    used.add(distinct);
+    return { ...item, id: distinct };
+  }
+  const { player } = state;
+  const inventory = player.inventory.map(separate);
+  const equippedWeapon = player.equippedWeapon && separate(player.equippedWeapon);
+  const equippedArmor = player.equippedArmor && separate(player.equippedArmor);
+  const floors = [...state.floors];
+  // 과거에 본 다른 지역의 보관 상태가 현재 위치의 ID를 바꾸지 않도록 현재 층부터 복구한다.
+  const here = state.currentFloor - 1;
+  const other = [...floors.keys()].filter(/** 복원 중인 층을 두 번 세지 않는다. */ index => index !== here);
+  for (const index of [here, ...other]) {
+    const floor = floors[index];
+    if (!floor) continue;
+    const groundItems = floor.groundItems.map(/** 바닥의 위치와 순서를 유지한다. */
+      entry => ({ ...entry, item: separate(entry.item) }));
+    const shop = floor.shop && { ...floor.shop, stock: floor.shop.stock.map(
+      /** 구매한 상품과 판매 이력은 같은 ID여도 하나의 개체다. */
+      entry => entry.sold ? entry : { ...entry, item: separate(entry.item) }) };
+    floors[index] = { ...floor, groundItems, shop };
+  }
+  return next.size ? { ...state, floors, player: { ...player, inventory, equippedWeapon, equippedArmor } } : state;
+}
+
+/** 클래식 상태 저장을 검증하고 중복된 그래프 물품을 구분한다. 모험은 벨트와 발밑 교환 검증을 먼저 한다. */
+export function deserializeSave(raw: string): LoadSaveResult {
+  const parsed = readStoredGame(raw);
+  if (!parsed.ok) return parsed;
+  if (parsed.state.replayDepthItems) return { ok: false, message: '모험 입력 재생 중인 저장입니다.' };
+  return { ok: true, state: separateGraphItems(parsed.state) };
 }

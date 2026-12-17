@@ -1,5 +1,6 @@
 import { deepStrictEqual, equal } from 'node:assert/strict';
 import type { Mode } from '../src/application/chronicle.ts';
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { ENGINE_VERSION } from '../src/engine/step.ts';
 import { simulateAdventure } from './clockPolicy.ts';
@@ -63,11 +64,11 @@ const routes: Route[] = [
   ['adventure', 'warrior', 'siege-4', ['storm', 'viper', 'flame', 'gold']],
   ['classic', 'pyromancer', 'audit-1', ['viper', 'storm', 'flame', 'gold']],
   ['adventure', 'warrior', 'storm-1', ['steel', 'wraith', 'gold', 'bone']],
-  ['classic', 'ranger', 'audit-0', ['steel', 'wraith', 'gold', 'bone']],
+  ['classic', 'ranger', 'journey-2', ['steel', 'wraith', 'gold', 'bone']],
   ['adventure', 'ranger', 'journey-2', ['wraith', 'gold', 'bone', 'storm']],
   ['classic', 'pyromancer', 'journey-2', ['wraith', 'gold', 'bone', 'storm']],
   ['adventure', 'ranger', 'siege-3', ['gold', 'steel', 'storm', 'wraith']],
-  ['classic', 'ranger', 'audit-0', ['steel', 'wraith', 'gold', 'storm']],
+  ['classic', 'ranger', 'journey-2', ['steel', 'wraith', 'gold', 'storm']],
   ['adventure', 'rogue', 'journey-1', ['bone', 'viper', 'wraith', 'gold']],
   ['classic', 'pyromancer', 'siege-0', ['bone', 'viper', 'wraith', 'gold']],
   ['adventure', 'ranger', 'journey-2', ['viper', 'wraith', 'gold', 'steel']],
@@ -97,7 +98,7 @@ function run([mode, hero, seed, order, policy = 'defensive']: Route) {
     return { ...base, status: result.status, turns: result.turns, nodes: result.visitedNodeIds,
       seals: result.collectedSealCount };
   }
-  const { state, metrics } = simulateAdventure({ seed, hero, scenario, policy, rules: 37, delay: 0, citadelOrder }, pack, limit);
+  const { state, metrics } = simulateAdventure({ seed, hero, scenario, policy, rules: currentClockRules, delay: 0, citadelOrder }, pack, limit);
   return { ...base, status: metrics.status, actions: metrics.actions, ms: metrics.ms, nodes: state.game.visitedNodeIds ?? [],
     seals: state.game.collectedSeals?.length };
 }

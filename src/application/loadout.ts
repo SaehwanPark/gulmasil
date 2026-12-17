@@ -53,6 +53,17 @@ function refill(belt: Loadout['belt'], inventory: Inventory) {
   });
 }
 
+/** 이미 검증한 구 저장에서 같은 위치·종류의 지정 병을 보존하고, 분리해 생긴 여분만 보충한다. */
+export function restoreBelt(belt: Loadout['belt'], before: Inventory, after: Inventory) {
+  const restored = belt.map(/** 같은 종류의 예비 병이 먼저 있어도 지정한 병부터 찾는다. */ slot => {
+    if (!slot?.itemId) return slot;
+    const index = before.findIndex(/** 옛 번호만으로는 장비와 물약을 구별할 수 없다. */
+      item => item.id === slot.itemId && matches(item, slot));
+    return { ...slot, itemId: after[index]?.id ?? null };
+  });
+  return refill(restored, after);
+}
+
 /** 수동 해제한 칸은 기존 재고를 재검사해 자동으로 되돌리지 않는다. 획득 시에만 새 종류를 등록한다. */
 function stock(slots: Loadout['belt'], before: Inventory, inventory: Inventory) {
   const belt = [...slots];
