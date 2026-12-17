@@ -262,7 +262,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
-      if (!enemy.stature) continue;
+      if (!enemy.stature && !enemy.flight) continue;
       const prior = old.visibleEnemies.find(
         /** 같은 적의 직전 높이와 회복 상태를 비교해 착지·날갯소리를 구분한다. */
         e => e.id === enemy.id);
@@ -290,7 +290,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       /** 직전 관찰과 공격자 ID가 같으면 이어지는 예고로 본다. */
       prior => prior.actorId === t.actorId));
     if (warning) {
-      sound.play('spell', mix, undefined, bearing(view.player.pos, warning.targetPos, yaw));
+      const flyer = view.visibleEnemies.find(e => e.id === warning.actorId && e.flight);
+      sound.play('spell', mix, undefined, bearing(view.position, flyer?.pos ?? warning.targetPos, yaw));
     }
     const fired = snapshot.shot && snapshot.shot.at !== before.shot?.at;
     if (fired) sound.play('bow', mix);

@@ -1,6 +1,6 @@
 import { advanceTo, silk, webbed, type Web } from './web.ts';
 import { introduce } from './encounterForms.ts';
-import { forms } from '../engine/stature.ts';
+import { forms, wingOf } from '../engine/stature.ts';
 import { usesFieldKit } from '../content/heroes.ts';
 import { bearing, directional, guardYaw, investigate, sampleMs, struck, watch, witnesses } from './sentry.ts';
 import { attackSound, makeSound, perceive, pursuing, reaction, searchMs, sneaking, sneakScale, type Awareness, type Sighting } from './awareness.ts';
@@ -80,7 +80,7 @@ function meleeProfile(style: keyof typeof meleeTimes) {
 
 const PLAYER_TICK_MS = 600;
 
-type Windup = { readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
+type Windup = { readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
   readonly recoveryYaw?: number | undefined;
   readonly lastStrike?: Strike | undefined;
@@ -186,7 +186,7 @@ export function turnView(state: ExperimentalClockState, yaw: number, pitch: numb
 /** 첫 입장과 층 이동에 맞춘 시선 각도를 라디안으로 구한다. 수호자 정보는 공개하지 않는다. */
 function entryGaze(game: GameState, first: boolean) {
   const floor = getCurrentFloorState(game);
-  const intro = first && floor.enemies.find(e => e.form && game.visible[e.pos.y]?.[e.pos.x]);
+  const intro = first && floor.enemies.find(e => e.form && !wingOf(e) && game.visible[e.pos.y]?.[e.pos.x]);
   if (intro) return { yaw: Math.atan2(intro.pos.x - game.player.pos.x, game.player.pos.y - intro.pos.y), pitch: -.17 };
   const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
   const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
@@ -335,7 +335,8 @@ function enemyCenter(state: ExperimentalClockState, actor: GameState['player'], 
     /** 넘겨받은 일정이 다른 개체의 것이면 해당 적의 일정을 조회한다. */
     e => e.id === actor.id);
   const lift = liftOf(state, actor);
-  const pos = step?.from ? follow(state.game, step.from, actor.pos, enemyProgress(state, step, actor), lift) : actor.pos;
+  const travelLift = wingOf(actor)?.motion === 'step' ? wingOf(actor)?.lift : lift;
+  const pos = step?.from ? follow(state.game, step.from, actor.pos, enemyProgress(state, step, actor), travelLift) : actor.pos;
   return circle(state, actor, pos, lift);
 }
 
@@ -642,6 +643,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ...(state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
+          ...(wingOf(enemy) && { lift: liftOf(state, enemy),
+            flight: wingOf(enemy)?.attack === 'dive' ? 'dive' as const : 'hover' as const }),
           ...(enemy.flight && { flight: enemy.flight, lift: liftOf(state, enemy) }),
           id, name, pos: center, stepProgress: schedule?.from ? enemyProgress(state, schedule, enemy) : undefined,
           hp, maxHp, tier, eliteTrait, isBoss, warning,
@@ -670,7 +673,9 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const actor = seen.find(/** 표식의 주인이 관찰 가능한 경우에만 이름을 공개한다. */ e => e.id === entry.id);
         const tile = cell(targetPos);
         if (!actor && !observation.visible[tile.y]?.[tile.x]) return [];
-        const effect = entry.windup?.web ? { radius: silk.radius, power: 0, label: '거미줄 · 원 밖으로' }
+        const flyer = floor.enemies.find(e => e.id === entry.id);
+        const effect = flyer && wingOf(flyer) ? { radius: 1, power: flyer.attack, label: '강하 · 옆으로 피하고 반격' }
+          : entry.windup?.web ? { radius: silk.radius, power: 0, label: '거미줄 · 원 밖으로' }
           : entry.windup?.strike ? strikes[entry.windup.strike] : undefined;
         return [{ actorId: actor?.id ?? 'unknown', actorName: actor?.name ?? '균열',
           targetPos, radius: effect?.radius ?? volley.blast, damage: effect?.power ?? volley.magic,
@@ -1549,6 +1554,17 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
   // 공격은 걸음이 끝나는 시점에 발동하므로 도착점에서의 방향을 미리 고정한다.
   const dx = player.x - enemy.pos.x, dy = player.y - enemy.pos.y;
   const distance = Math.hypot(dx, dy);
+  const wing = wingOf(enemy);
+  if (wing && enemy.form) {
+    if (distance > wing.range || !clearPath(floor.map.tiles, enemy.pos, player)) return null;
+    const yaw = Math.atan2(dx, -dy);
+    const duration = forms[enemy.form].windup;
+    if (wing.attack === 'dive' || wing.attack === 'pair') {
+      if (landingSite(state, enemy, cell(player), false)) return { yaw, duration, ranged: false, mark: player };
+      if (distance > 1.7) return null;
+    }
+    return { yaw, duration, ranged: false };
+  }
   if (enemy.form === 'beetle' && distance <= 3.6 && clearPath(floor.map.tiles, enemy.pos, player)) {
     const yaw = Math.round(Math.atan2(dx, -dy) * 4 / Math.PI) * Math.PI / 4;
     return { yaw, ranged: false, rush: 3, duration: forms.beetle.windup };
@@ -1604,7 +1620,8 @@ function enemyConnects(state: ExperimentalClockState, enemy: GameState['player']
 /** 경로 탐색은 거시 목적지만 정한다. 모서리와 먼저 출발한 몸체의 경로를 재검사한다. */
 function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal: GameState['player']['pos'], visible: boolean) {
   const floor = getCurrentFloorState(state.game);
-  const lift = liftOf(state, actor);
+  const wing = wingOf(actor);
+  const lift = wing?.motion === 'step' ? wing.lift : liftOf(state, actor);
   const occupied = floor.enemies.filter(/** 추격자 자신을 제외한 생존 적을 장애물로 본다. */ e => e.hp > 0 && e.id !== actor.id);
   const path = findPath(actor.pos, goal, floor.map.width, floor.map.height,
     /** 벽과 다른 적이 차지한 칸을 피하는 추격 경로만 허용한다. */
@@ -1741,6 +1758,25 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   if (index < 0) return state;
   const actor = phase.enemies[index];
   if (!actor) return state;
+  const wing = wingOf(actor);
+  if (wing && windup?.mark && !isActorStunned(actor, content)) {
+    const floor = getCurrentFloorState(state.game);
+    const target = cell(windup.mark);
+    const to = landingSite(state, actor, target, true) ?? actor.pos;
+    const enemies = floor.enemies.map(e => e.id === id ? { ...e, pos: to } : e);
+    const floors = state.game.floors.map(f => f === floor ? { ...f, enemies } : f);
+    const timers = state.enemies.map((e): EnemySchedule => {
+      if (e.id !== id || wing.attack !== 'pair') return e;
+      return { ...e, phase: 'impact', at: state.timeMs + 680, recoveryYaw: undefined,
+        windup: { yaw: windup.yaw, duration: 680, second: true, ranged: false } };
+    });
+    const landed = { ...state, game: { ...state.game, floors }, enemies: timers };
+    // 벽이나 점유 때문에 출발지로 물러나면 목표에 닿지 않은 강하로 피해를 주지 않는다.
+    const hit = Math.max(Math.abs(to.x - target.x), Math.abs(to.y - target.y)) <= 1 &&
+      inBlast(floor.map.tiles, windup.mark, 1, playerCenter(state), floor.map.ground);
+    return hit && (!state.air || state.air.foot - groundHeight(floor.map.ground, playerCenter(state)) < 1)
+      ? applyVolleyHit(landed, id, actor.name, actor.attack, content, false) : landed;
+  }
   if (windup?.rush && windup.rush > 0 && !isActorStunned(actor, content) && !enemyConnects(state, actor, windup)) {
     const pos = lunge(state, actor, windup.yaw);
     if (pos) {
@@ -1901,12 +1937,12 @@ function touchingEnemy(state: ExperimentalClockState, enemies: readonly GameStat
   return enemies.some(/** 살아 있는 적의 실제 위치와 높이를 고려해 이번 걸음이 몸체를 침범하는지 본다. */ enemy => {
     if (enemy.hp <= 0) return false;
     const step = walking.find(/** 적 배열 순서가 달라도 해당 개체의 보행 시작점을 찾는다. */ e => e.id === enemy.id);
-    const body = step || enemy.flight ? enemyCenter(state, enemy, step) : enemy.pos;
+    const body = step || enemy.flight || wingOf(enemy) ? enemyCenter(state, enemy, step) : enemy.pos;
     const limit = separation(enemy.stature, enemy.form);
     if (Math.abs(body.x - to.x) >= limit || Math.abs(body.y - to.y) >= limit) return false;
     const distance = Math.hypot(body.x - to.x, body.y - to.y);
     // 머리 위를 스치는 강하 중에는 기존 겹침에서 멀어지는 걸음을 허용한다.
-    if (enemy.stature && enemy.flight && (liftOf(state, enemy) > 1.3 ||
+    if ((enemy.stature && enemy.flight || wingOf(enemy)) && (liftOf(state, enemy) > 1.3 ||
       distance >= Math.hypot(body.x - from.x, body.y - from.y))) return false;
     return distance < limit;
   });

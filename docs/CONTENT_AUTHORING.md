@@ -83,3 +83,7 @@
 ## 실거미와 철갑충
 
 adventureForm에 weaver 또는 beetle을 지정한다. 첫 계단 또는 첫 관문으로 가는 출발 방에서 사방이 열린 바닥을 고른다. 좁은 곳에서는 통로를 따라 다음 넓은 바닥을 찾는다. 기존 spider 외형에만 거미줄을 부여하지 않는다.
+
+## 짧은 비행과 착지 반격
+
+비행형 adventureForm과 wingCourse를 함께 지정한다. prison, mine, doors, fort마다 근접 일반 병사 한 자리만 교체한다. 이동과 공격 조합은 stature.ts의 wingSchema가 검증한다. 광산 단차와 요새 진입로에서 천장·착지 공간을 확인한다. 급강하 망령은 종전 flight 속성을 쓴다.

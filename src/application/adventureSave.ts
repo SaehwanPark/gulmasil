@@ -1,10 +1,10 @@
 import { silk } from './web.ts';
-import { forms } from '../engine/stature.ts';
+import { forms, wingOf } from '../engine/stature.ts';
 import { noticeLimit, recoveryMs } from './awareness.ts';
 import { initialLoadout, loadoutSchema, restoreBelt, validLoadout } from './loadout.ts';
 import { clockRules } from './clockRules.ts';
 import { boltSchema, pointSchema } from './volley.ts';
-import { fieldCompanies } from './stroll.ts';
+import { activeCourse, fieldCompanies } from './stroll.ts';
 import { timelineSchema } from './combatTimeline.ts';
 import { heroFor } from '../content/heroes.ts';
 import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
@@ -42,7 +42,7 @@ const schedule = {
     notice: z.strictObject({ at, exposure: at.lt(noticeLimit), pos: z.strictObject({ x: at, y: at }).optional() }).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), lostAt: at.optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
-    windup: z.strictObject({ rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
+    windup: z.strictObject({ second: z.literal(true).optional(), rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
       slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
@@ -106,12 +106,14 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
   }
   for (const entry of clock.enemies) {
     const member = floor.enemies.find(/** 행동 기록의 병종과 수호자 자격을 개체 정의와 대조한다. */ actor => actor.id === entry.id);
+    const wing = member && wingOf(member);
+    if (entry.windup?.second && (wing?.attack !== 'pair' || entry.windup.mark || entry.windup.duration !== 680)) return false;
     if (entry.windup?.rush && (member?.form !== 'beetle' || entry.windup.mark || entry.windup.web ||
       entry.windup.rush < 3 && (!entry.from || entry.at > time + 160))) return false;
     if (entry.windup?.web && (member?.form !== 'weaver' || !entry.windup.mark)) return false;
     if (entry.recoveryYaw !== undefined && (!member?.form || entry.phase !== 'ready' ||
       entry.at > time + forms[member.form].recovery)) return false;
-    if (member?.form && entry.windup && (entry.windup.ranged || entry.windup.duration !== forms[member.form].windup)) return false;
+    if (member?.form && entry.windup && (entry.windup.ranged || !entry.windup.second && entry.windup.duration !== forms[member.form].windup)) return false;
     const unit = member?.company;
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
     if ((entry.lastStrike || entry.windup?.strike) && !guardian ||
@@ -122,7 +124,7 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
         e => e.id === entry.commander &&
           e.company?.rank === 'captain' && e.company.band === unit.band)) ||
       entry.shaken && (!unit || entry.phase !== 'ready') ||
-      entry.windup?.duration && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && !entry.windup.web && unit?.rank !== 'hex' ||
+      entry.windup?.duration && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && !entry.windup.web && wing?.attack !== 'dive' && wing?.attack !== 'pair' && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
     if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
       entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
@@ -226,7 +228,9 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     f => f.enemies.some(
       /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
       e => e.form !== content.enemies.get(e.kind)?.adventureForm ||
-        e.form && (parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1 || Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company)) ||
+        e.form && (Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company) ||
+          (wingOf(e) ? parsed.data.rules < 41 || !companies || content.enemies.get(e.kind)?.wingCourse !== activeCourse(scenario, f.depth) :
+            parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1)) ||
         e.stature && (parsed.data.rules < 25 || !companies ||
         (e.stature === 'specter' ? e.id !== 'court-wraith' : e.id !== f.gateBossId) ||
         (e.stature === 'specter' || e.stature === 'gallery' ? e.flight !== 'dive' : Boolean(e.flight)))))) return undefined;

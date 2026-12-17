@@ -1,3 +1,5 @@
+import { transformEnemy } from './encounterForms.ts';
+import { clearPath } from './direct.ts';
 import type { ClockRules } from './clockRules.ts';
 import { expanded } from './fieldShape.ts';
 import { expandField } from './districts.ts';
@@ -45,6 +47,23 @@ export function onward(floor: FloorState): FloorState {
   return { ...floor, map: { ...floor.map, tiles, exitPos: undefined, stairsDownPos: pos } };
 }
 
+/** 기존 보병 한 자리를 주 진입로 옆으로 옮긴다. 보관소와 수호자, 부대 지휘관은 건드리지 않는다. */
+function flightPost(floor: FloorState, course: string, pack: ContentPack) {
+  const def = [...pack.enemies.values()].find(e => e.wingCourse === course);
+  if (!def) return floor;
+  const { map, enemies } = floor;
+  const start = map.startPos;
+  const distance = (e: typeof enemies[number]) => Math.hypot(e.pos.x - start.x, e.pos.y - start.y);
+  const post = enemies.filter(e => e.company?.rank === 'soldier' && !e.stature && !e.isBoss)
+    .sort((a, b) => distance(a) - distance(b))[0];
+  if (!post) return floor;
+  const spots = [4, 5, 3, 6].flatMap(d => [-1, 1, 0, -2, 2].map(dx => ({ x: start.x + dx, y: start.y - d })));
+  const pos = spots.find(p => map.tiles[p.y]?.[p.x] === 'floor' && clearPath(map.tiles, start, p) &&
+    ![...enemies, ...floor.groundItems, ...floor.encounters].some(e => e.pos.x === p.x && e.pos.y === p.y));
+  const flyer = transformEnemy({ ...post, company: undefined }, def, pos ?? post.pos);
+  return { ...floor, enemies: enemies.map(e => e === post ? flyer : e) };
+}
+
 /**
  * 규칙에 맞춰 전장을 순서대로 만들고 첫 입구에 플레이어와 시야를 둔다.
  * @throws 경로가 비었거나 전장 생성에 실패한 경우.
@@ -63,7 +82,8 @@ export function startRoute(game: GameState, pack: ContentPack, rules: ClockRules
       const defended = formations ? garrison(floor, course, pack, game.classId, rules) : floor;
       const field = formations && expanded(course, rules)
         ? expandField(defended, pack, game.seed, course, game.classId, rules).value : defended;
-      return { ...field, depth: index + 1, zoneName: name,
+      const arranged = rules >= 41 && formations ? flightPost(field, course, pack) : field;
+      return { ...arranged, depth: index + 1, zoneName: name,
         explored: index ? field.explored.map(
           /** 후속 전장은 지형을 생성해도 탐색 기록을 넘기지 않는다. */
           row => row.map(

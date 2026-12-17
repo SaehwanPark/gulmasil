@@ -64,3 +64,52 @@ export function wings(box: Box, time: number, reduced: boolean) {
     }
   }
 }
+
+/** 깃 끝과 판막을 독립적으로 접는다. 동작 감소 때도 예고·착지 자세는 정지 형태로 남는다. */
+export function wingBody(box: Box, enemy: View['visibleEnemies'][number], now: number, reduced: boolean, folding: boolean) {
+  const bird = enemy.form === 'raven', insect = enemy.form === 'wasp';
+  const stone = enemy.form === 'stone';
+  const skin = bird ? 0x20203b : insect ? 0xe39c34 : stone ? 0x757d89 : 0x4a506a;
+  const trim = bird ? 0x4d518a : insect ? 0x422d39 : stone ? 0x444756 : 0x29283f;
+  const glow = bird ? 0x9df8ff : insect ? 0xff5825 : 0xffb657;
+  const beat = reduced ? 0 : Math.sin(now / (insect ? 42 : 145));
+  const folded = folding || (!insect && (enemy.lift ?? 0) < .12);
+  const part = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit = false) =>
+    box(x, y, z, w, h, d, color, lit, true);
+  const shoulder = insect ? .45 : bird ? .61 : .88;
+  const face = insect ? .37 : bird ? .74 : 1;
+  const tilt = enemy.recovering ? -.12 : 0;
+  part(0, shoulder - .1, -.04, .48, insect ? .34 : .5, .52, skin);
+  part(0, face + tilt, .19, .38, .32, .36, skin);
+  if (bird) {
+    part(0, .7 + tilt, .44, .19, .13, .26, 0xc69b52);
+    part(0, .645 + tilt, .54, .135, .12, .105, 0xf3bc5b);
+    part(0, .4, -.39, .32, .13, .34, trim);
+  } else if (insect) {
+    for (let i = 0; i < 3; i++) part(0, .32, -.17 - .13 * i, .38 - i * .06, .32 - i * .05, .15, i === 1 ? skin : trim);
+    part(0, .19, enemy.warning ? .46 : .25, .07, .085, .4, 0xffde92);
+  } else {
+    part(0, .8, .18, .5, .23, .19, trim);
+    part(0, .92 + tilt, .39, .26, .12, .16, 0x8e91a0);
+  }
+  for (const side of [-1, 1]) {
+    part(side * .115, face + .02 + tilt, .38, .075, .057, .045, glow, true);
+    if (!bird && !insect) {
+      part(side * .15, 1.18 + tilt, .13, .09, .2, .14, trim);
+      part(side * .285, .64 + tilt, .14, .15, .45, .18, skin);
+      part(side * .29, .43 + tilt, .21, .17, .13, .23, trim);
+    }
+    if (!insect) {
+      part(side * .14, bird ? .2 : .28, -.02, .145, bird ? .28 : .44, .19, trim);
+      part(side * .14, .075, .09, .18, .13, .32, bird ? 0xb9874b : skin);
+    }
+    for (let i = 0; i < 4; i++) {
+      const span = folded ? .26 + i * .03 : .31 + i * (insect ? .11 : .17);
+      const y = shoulder + (folded ? .14 - i * .09 : i * (.055 + beat * .095));
+      const z = -.12 - i * (folded ? .11 : .055);
+      part(side * span, y, z, folded ? .11 : .19, insect ? .055 : .14, .47 - i * .055, insect ? 0xc2ebed : trim);
+      if (bird && !folded) part(side * span, y + .045, z + .17, .18, .065, .12, 0x8879bd);
+      if (!insect) part(side * span, y - .06, z - .16, .13, .15, .32, i % 2 ? skin : trim);
+    }
+  }
+}

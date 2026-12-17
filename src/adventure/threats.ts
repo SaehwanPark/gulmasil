@@ -53,17 +53,20 @@ export function warning(view: View, now: number, facing: number) {
     /** 지면 예고에 상대 방향과 가장 빠른 피격 시각을 붙이고 미정 시각은 대기로 둔다. */
     t => {
       const danger = view.rules >= 5 ? inBlast(view.tiles, t.targetPos, t.radius, view.position, view.ground) : chebyshevDistance(origin, t.targetPos) <= t.radius;
+      const source = view.visibleEnemies.find(e => e.id === t.actorId && e.flight);
       const arrow = relativeArrow(origin, t.targetPos, facing);
+      const from = source ? ' ' + relativeArrow(view.position, source.pos, facing) : '';
       const ms = t.earliestImpactAt === null ? Infinity : Math.max(0, t.earliestImpactAt - now);
       const time = Number.isFinite(ms) ? tr('최단 {0}초', (Math.ceil(ms / 100) / 10).toFixed(1)) : tr('대기');
-      return { danger, ms, brief: `${localText(t.label)} ${time}`, text: `${danger ? tr('⚠ 위험') : arrow} · ${localText(t.label)} · ${time}` };
+      return { danger, ms, brief: `${localText(t.label)} ${time}`, text: `${danger ? tr('⚠ 위험') + from : arrow} · ${localText(t.label)} · ${time}` };
     });
   const direct = view.visibleEnemies.flatMap(/** 공격을 예고한 적만 추려 남은 시간과 회피 방향을 표시한다. */ enemy => {
     const attack = enemy.warning;
     if (!attack) return [];
     const ms = Math.max(0, attack.impactAt - now);
     const direction = relativeArrow(view.position, enemy.pos, facing);
-    const label = enemy.form === 'beetle' ? tr('돌진 · 옆으로') : enemy.form === 'hound' ? tr('도약 물기 · 옆으로') : attack.strike === 'sweep' ? tr('팔 휩쓸기 · 뒤로') : enemy.rank ? attack.ranged ? tr('사격 · 옆으로') : tr('내려찍기 · 뒤로') : attack.ranged ? tr('사격') : tr('근접');
+    const label = attack.second ? tr('연타 · 뒤로') : enemy.form === 'wasp' ? tr('독침 · 옆으로') :
+      enemy.form === 'beetle' ? tr('돌진 · 옆으로') : enemy.form === 'hound' ? tr('도약 물기 · 옆으로') : attack.strike === 'sweep' ? tr('팔 휩쓸기 · 뒤로') : enemy.rank ? attack.ranged ? tr('사격 · 옆으로') : tr('내려찍기 · 뒤로') : attack.ranged ? tr('사격') : tr('근접');
     const time = tr('{0}초', (Math.ceil(ms / 100) / 10).toFixed(1));
     const text = `${attack.danger ? tr('⚠ 위험') : tr('범위 밖')} ${direction} ${localText(enemy.name)} · ${label} ${time}`;
     const brief = `${direction} ${label} ${time}`;
