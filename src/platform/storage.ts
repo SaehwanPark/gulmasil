@@ -20,12 +20,12 @@ export function saveRunToBrowser(serialized: string): boolean {
   }
 }
 
-/** 클래식 저장 원문을 읽는다. 비어 있거나 브라우저가 저장소 읽기를 거부하면 null이다. */
-export function loadRunFromBrowser(): string | null {
+/** 클래식 저장 원문을 읽는다. 빈 슬롯은 null, 읽기 거부는 undefined로 구분한다. */
+export function loadRunFromBrowser(): string | null | undefined {
   try {
     return window.localStorage.getItem(SAVE_KEY);
   } catch {
-    return null;
+    return undefined;
   }
 }
 

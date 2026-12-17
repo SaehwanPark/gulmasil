@@ -1,4 +1,6 @@
-import { tr } from '../i18n/presentation.ts';
+import { allowSave } from '../platform/saveInfo.ts';
+import { message } from '../i18n/messages.ts';
+import { inEnglish, tr } from '../i18n/presentation.ts';
 import { identified, remember, type Sighting } from './sightings.ts';
 import { contact } from './contact.ts';
 import { interaction } from './interaction.ts';
@@ -75,7 +77,7 @@ export interface Hud {
 }
 
 /** 벽시계의 정수 ms만 엔진에 전달한다. RAF는 확정된 좌표 사이의 그림만 보간한다. */
-export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, launch: Launch, restored?: ReturnType<typeof decodeAdventure>) {
+export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, launch: Launch, restored?: ReturnType<typeof decodeAdventure>, original: string | null = null) {
   const pack = getBrowserContentPack();
   const query = new URLSearchParams(location.search);
   const lab = !restored && query.get('lab') === '1';
@@ -88,7 +90,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const run = restored?.state.game ?? fixture ?? createNewRun(seed, pack, undefined, launch.scenarioId, hero,
     'adventure-' + crypto.getRandomValues(new Uint32Array(4)).join('-'));
   const practice = Boolean(practiceStage(run.scenarioId));
-  let ownSlot = restored ? adventureSlot(practice) : null;
+  let ownSlot = restored ? original : null;
   let saved = Boolean(restored);
   let completed = false;
   let state = restored?.state ?? setExperimentalPaused(startAdventure(run, pack), true);
@@ -395,8 +397,15 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   /** 진단 장면을 제외하고 정지·보상 대기 중에만 저장한다. 다시 읽을 수 있는 원문만 해당 모드 슬롯에 쓴다. */
   function save() {
     if (lab || fixture || view.status !== 'playing' || (!state.paused && !view.pendingBossReward)) return;
+    const current = adventureSlot(practice);
+    const lang = inEnglish ? 'en' : 'ko';
+    if (current !== undefined && !allowSave(current, ownSlot, message(lang, '다른 원정의 저장을 덮어쓸까요? 취소하면 기존 저장을 유지합니다.'))) {
+      note = message(lang, '저장을 취소했습니다.');
+      show();
+      return;
+    }
     const raw = state.gaze ? encodeAdventure(state) : encodeAdventure(state, yaw, pitch);
-    saved = Boolean(decodeAdventure(raw, pack)) && storeAdventure(raw, practice);
+    saved = current !== undefined && Boolean(decodeAdventure(raw, pack)) && storeAdventure(raw, practice);
     if (saved) ownSlot = raw;
     note = (practice ? tr('연습') : tr('모험')) + (saved ? ' ' + tr('저장 완료') : ' ' + tr('저장 실패 · 브라우저 저장 공간과 접근 권한을 확인하세요'));
     show();

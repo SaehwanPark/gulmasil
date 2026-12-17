@@ -1,0 +1,59 @@
+import { useId } from 'react';
+import type { Episode } from '../application/episodes.ts';
+
+// 96×56 풍경. 실루엣과 불빛은 모두 홈 화면용으로 그린 고정 좌표다.
+const scenery: Record<Episode, { sky: string; glow: string; ridge: string; shape: string; lights: string }> = {
+  deep_campaign: {
+    sky: '#26365f', glow: '#94deeb',
+    ridge: 'M0 30L14 20 33 31 51 26 67 33 85 14 96 21V56H0Z',
+    shape: 'M0 42L16 38 27 39 38 34H49V21H45L62 8 79 21H75V38L96 32V56H0ZM14 42V24H9V20H14V15H18V20H23V24H18V42ZM35 40V30H31V27H35V24H38V27H42V30H38V40ZM81 41V28H78V25H81V22H84V25H87V28H84V41Z',
+    lights: 'M58 37V27Q62 19 66 27V37ZM61 15H63V19H61ZM55 39H69V40H55ZM51 42H73V43H51Z',
+  },
+  golden_abyss: {
+    sky: '#633526', glow: '#fdce66',
+    ridge: 'M0 33L21 21 26 27 38 19 55 30 79 18 96 28V56H0Z',
+    shape: 'M0 0H22L16 7 14 19 11 11 7 12 4 34 19 40 24 36 50 37 80 34 85 17 82 5 76 10 74 0H96V56H0ZM25 37V24Q25 17 32 17H62Q69 17 69 24V38ZM12 42V31H21V42ZM74 45V28H81V45Z',
+    lights: 'M25 25H69V28H25ZM30 19H33V35H30ZM61 19H64V35H61ZM44 24H50V31H44ZM15 32H20V33H15ZM75 29H80V30H75ZM10 46H17V47H10ZM25 40H35V42H25ZM43 48H48V49H43ZM58 44H68V46H58ZM74 38H83V40H74Z',
+  },
+  forgotten_kingdom: {
+    sky: '#3a325a', glow: '#e5b6df',
+    ridge: 'M0 24L11 13 28 28 42 23 54 26 71 16 77 21 96 13V56H0Z',
+    shape: 'M0 33L14 36 36 42 26 56H0ZM96 29L74 32 58 41 68 56H96ZM13 40V12H10V8H27L23 14V40ZM34 43V25L41 22V43ZM63 40V13L70 11V38ZM78 34V7H75V3H90V7H87V33ZM28 32V29H71V33H66Q56 31 51 45H48Q43 31 28 32Z',
+    lights: 'M15 16H16V33H15ZM66 16H67V28H66ZM80 9H81V28H80ZM38 31H42V32H38ZM49 48H51V51H49Z',
+  },
+  mist_march: {
+    sky: '#244f59', glow: '#a9e3ca',
+    ridge: 'M0 28L16 16 23 23 37 8 55 25 66 19 79 25 92 12 96 15V56H0Z',
+    shape: 'M0 41L19 39 40 46 61 33 86 26 96 30V56H0ZM60 35V17H57L64 6 71 17H68V21H78V15H75L82 3 89 15H86V30ZM8 44V29H3L8 22H5L10 11 15 22H12L18 29H12V44ZM24 45V35H20L26 21 32 35H28V45Z',
+    lights: 'M63 20H65V25H63ZM81 17H83V22H81ZM71 24H73V27H71ZM3 38L49 33 25 38ZM27 46L82 38 58 45ZM44 52L92 46 72 52Z',
+  },
+  seven_citadels: {
+    sky: '#4a1734', glow: '#fc8477',
+    ridge: 'M0 30L11 22 18 24 24 17 40 27 54 14 73 25 88 14 96 25V56H0Z',
+    shape: 'M0 41L6 39V29L10 19 14 29V37H20V19L24 10 28 19V34H33V23L36 16 39 23V29H43V15L48 2 53 15V29H57V23L60 16 63 23V34H68V19L72 10 76 19V37H82V29L86 19 90 29V39L96 41V56H0Z',
+    lights: 'M44 48V39L48 34 52 39V48ZM47 17H49V23H47ZM23 21H25V26H23ZM71 21H73V26H71ZM9 30H11V34H9ZM85 30H87V34H85ZM35 25H37V29H35ZM59 25H61V29H59Z',
+  },
+  hell_stroll: {
+    sky: '#6e1e26', glow: '#ffac5c',
+    ridge: 'M0 27H6V19H12V24H17V14H25V29H61V16H67V20H75V13H81V27H87V23H96V56H0Z',
+    shape: 'M0 37H9V32H16V37H22V31H29V36H34V16H29L47 1 65 16H60V36H67V29H74V35H80V30H87V35H96V56H0ZM39 32H55V21Q47 13 39 21Z M41 29Q44 25 44 22Q47 18 50 22Q50 25 53 29ZM46 30H48V32H46Z',
+    lights: 'M39 54V44Q47 32 55 44V54ZM12 42H16V46H12ZM76 41H80V46H76ZM16 26L18 20 19 26ZM64 29L66 21 68 29Z',
+  },
+};
+
+/** 보조 그래픽 옆의 실제 버튼 텍스트로 화와 상태를 읽는다. */
+export function EpisodeArt({ id }: { id: Episode }) {
+  const scene = scenery[id];
+  const gradient = useId();
+  return <svg viewBox="0 0 96 56" aria-hidden="true" className="episode-art">
+    <defs><linearGradient id={gradient} x2="0" y2="1">
+      <stop stopColor={scene.sky}/><stop offset=".75" stopColor={scene.glow}/>
+    </linearGradient></defs>
+    <rect width="96" height="56" fill={`url(#${gradient})`}/>
+    <circle cx="29" cy="17" r="10" fill={scene.glow}/>
+    <path d="M6 5h1v1H6ZM16 10h2v1h-2ZM53 6h1v1h-1ZM85 9h2v1h-2ZM75 4h1v1h-1Z" fill="#fff4d1"/>
+    <path d={scene.ridge} fill={scene.sky} opacity=".66"/>
+    <path d={scene.shape} fill="#10131e" fillRule={id === 'hell_stroll' ? 'evenodd' : 'nonzero'}/>
+    <path d={scene.lights} fill={scene.glow}/>
+  </svg>;
+}

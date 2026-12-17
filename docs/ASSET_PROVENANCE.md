@@ -7,6 +7,7 @@
 | 애셋 ID | 경로 | 생성/출처 | 원저작자 | SPDX 라이선스 | 비고 |
 | --- | --- | --- | --- | --- | --- |
 | `dcss-cc0-tileset` | `public/assets/dcss/` (52 PNG + `CREDITS.txt`) | [crawl/tiles](https://github.com/crawl/tiles) (`releases/Nov-2015`, commit `a6ea1655db5c044829d9eea19a232fa6fcac87b0`) | DCSS / rltiles Contributors (`ARTISTS.md`) | CC0-1.0 | `TILES_UNDER_UNKNOWN_LICENSE.md` 미포함 검증 완료, 무수정 32×32 PNG |
+| `episode-scenes` | [src/ui/EpisodeArt.tsx](../src/ui/EpisodeArt.tsx) | 시작 화면용 인라인 SVG 풍경 6종 | Gulmasil Authors | MIT | 직접 작성한 경로와 그라데이션, 외부 이미지 미사용 |
 | `procedural-ui-overlays` | `src/renderer/DungeonCanvas.tsx` | PixiJS Graphics 프로시저럴 2D 오버레이 | Gulmasil Authors | MIT | 경로 미리보기, 호버, 미탐색 영역 |
 | `procedural-minimap` | `src/ui/Minimap.tsx` | HTML5 Canvas 2D 프로시저럴 렌더링 | Gulmasil Authors | MIT | 외부 이미지 미사용 |
 | `procedural-web-audio` | `src/platform/audio.ts` | Web Audio API 실시간 파형 합성 | Gulmasil Authors | MIT | 외부 오디오 미사용 |

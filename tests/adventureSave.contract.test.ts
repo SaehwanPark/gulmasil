@@ -49,20 +49,26 @@ it('예약과 보상 정지를 보존하고 과거 기한·다른 모드·콘텐
     expect(decodeAdventure(encodeAdventure({ ...initial, timeMs: 900 }, 0, 0), content)).toBeUndefined();
   });
 
-it('지원하는 전체 캠페인의 RNG와 직업을 보존하며 32비트 범위를 벗어난 RNG는 거부한다',
-  /** 직업과 난수 상태의 저장 왕복에 이어 32비트 범위를 벗어난 난수 주입을 검사한다. */
-  () => {
-    for (const scenario of content.scenarios.values()) {
-      if (!scenario.adventure) continue;
-      const heroes = usesFieldKit(content, scenario.id) ? content.courtHeroes : content.classes;
-      if (!heroes?.size) throw new Error('시작 구성 누락');
-      for (const hero of heroes.keys()) {
-        const game = createNewRun('abyss-0', content, undefined, scenario.id, hero);
-        const restored = decodeAdventure(encodeAdventure(startAdventure(game, content), 0, 0), content);
-        expect(restored?.state.game.rng).toEqual(game.rng);
-        expect(restored?.state.game.classId).toBe(hero);
-      }
+// 전장 연습과 이전 종족까지 모두 검사한다. 한 테스트에 전 시나리오 비용을 누적하지 않는다.
+const campaigns = [...content.scenarios.values()].filter(
+  /** 실제 모험 모드에서 선택할 수 있는 시나리오만 왕복한다. */
+  scenario => scenario.adventure);
+it.each(campaigns)('$id 모험 저장은 지원하는 모든 직업과 RNG를 보존한다',
+  /** 명시 진입으로 재현하는 기존 종족도 같은 저장 계약을 지켜야 한다. */
+  scenario => {
+    const heroes = usesFieldKit(content, scenario.id) ? content.courtHeroes : content.classes;
+    if (!heroes?.size) throw new Error('시작 구성 누락');
+    for (const hero of heroes.keys()) {
+      const game = createNewRun('abyss-0', content, undefined, scenario.id, hero);
+      const restored = decodeAdventure(encodeAdventure(startAdventure(game, content), 0, 0), content);
+      expect(restored?.state.game.rng).toEqual(game.rng);
+      expect(restored?.state.game.classId).toBe(hero);
     }
+  });
+
+it('32비트 범위를 벗어난 RNG는 거부한다',
+  /** 부호 없는 난수 상태에 음수를 넣은 저장을 거절한다. */
+  () => {
     const game = { ...run, rng: { ...run.rng, state: -1 } };
     expect(decodeAdventure(encodeAdventure(startAdventure(game, content), 0, 0), content)).toBeUndefined();
   });

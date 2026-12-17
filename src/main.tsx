@@ -1,4 +1,5 @@
 import { isTestScenario } from './application/episodes.ts';
+import { loadRunFromBrowser } from './platform/storage.ts';
 import { adventureSlot } from './platform/adventureStorage.ts';
 import { saveInfo } from './platform/saveInfo.ts';
 import { testMode } from './platform/testMode.ts';
@@ -22,8 +23,9 @@ const language = initialLanguage(query);
 labelDocument(language);
 const content = getBrowserContentPack();
 const tests = testMode();
-const hiddenSave = !tests && query.get('mode') === 'adventure' && query.get('resume') === '1' &&
-  isTestScenario(saveInfo(adventureSlot(), 'adventure')?.scenarioId);
+const resumeMode = query.get('mode');
+const hiddenSave = !tests && query.get('resume') === '1' && (resumeMode === 'classic' || resumeMode === 'adventure') &&
+  isTestScenario(saveInfo(resumeMode === 'classic' ? loadRunFromBrowser() : adventureSlot(), resumeMode)?.scenarioId);
 const launch = hiddenSave ? undefined : parseLaunch(query, content, tests);
 const rootEl = document.getElementById('root');
 if (!rootEl) {

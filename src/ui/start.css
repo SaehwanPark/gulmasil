@@ -1,40 +1,115 @@
-.start { min-height: 100dvh; padding: clamp(12px,4vh,48px) 12px; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 20%, #382e4099, #0b0e14f2 78%), url('/assets/dcss/wall/crypt.png') center / 96px; }
-.start form { width: min(100%, 620px); border: 1px solid #8d734c; border-radius: 10px; background: #12141cf7; padding: clamp(16px, 4vw, 32px); box-shadow: 0 18px 80px #020305aa; }
-.start header,.start small { text-align: center; }
-.start header span { font: 12px Georgia, serif; letter-spacing: .32em; color: #e9bf7b; }
-.start h1 { margin: 4px auto; font: bold 42px serif; color: #ffe5af; }
-.start p,.start small { display: block; font-size: 14px; line-height: 1.5; color: #c0c6d1; margin: 6px 0 15px; }
-.start [role=alert] { color: #ffb6a0; }
+.start {
+  min-height: 100dvh;
+  padding: clamp(10px, 2.5vh, 32px) 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 20%, #382e4099, #0b0e14f2 78%), url('/assets/dcss/wall/crypt.png') center / 96px;
+}
+.start form {
+  width: min(100%, 1080px);
+  background: linear-gradient(135deg,#202333fc,#10131dfc 52%);
+  border: 1px solid #957749;
+  border-radius: 10px;
+  padding: clamp(16px, 2.2vw, 28px);
+  box-shadow: 0 18px 80px #020305aa;
+}
+.start header, .preferences, .quick-actions, .resume-links, .start .language, #chronicle h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.start header { justify-content: space-between; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid #514536; }
+.start h1 { margin: 0; font: bold 36px serif; color: #ffe5af; letter-spacing: .06em; }
+.start p, .start small { display: block; font-size: 14px; line-height: 1.45; color: #c0c6d1; margin: 6px 0 12px; }
+.start header p { color: #c5ac89; margin: 2px 0 0; }
+.start [role=alert] { color: #ffb6a0; overflow-wrap: anywhere; }
+.start a, .start summary, .journey-links summary { color: #b9def5; cursor: pointer; }
+.start :focus-visible { outline: 2px solid #99dbff; outline-offset: 3px; }
+.start-columns { display: grid; grid-template-columns: minmax(0, 1.21fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 44px); }
+#launch, #chronicle { scroll-margin: 14px; }
+.quick-actions { margin-bottom: 14px; font-size: 14px; gap: 8px 12px; }
+.quick-actions button { border-color: #91734e; background: #3c3028; color: #ffe2a9; padding: 8px 11px; }
+.quick-actions button:hover { background: #554331; }
+.resume-links:not(:empty) { gap: 8px; margin-bottom: 16px; }
+.resume-links a { display: grid; gap: 3px; flex: 1 1 230px; background: #162e32; border: 1px solid #437970; border-radius: 5px; padding: 10px 16px; text-decoration: none; overflow-wrap: anywhere; }
+.resume-links a:hover { border-color: #b4ece1; }
+.resume-links b { color: #b4ece1; }
+.resume-links span { font-size: 14px; color: #d8e1ea; }
 .start fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
-.start legend,.start form>label { color: #e4bd83; font-size: 14px; }
-.start fieldset div { display: grid; gap: 7px; margin: 7px auto; }
-.start .modes { grid-template-columns: repeat(2,1fr); margin-bottom: 18px; }
-.start .heroes { grid-template-columns: repeat(5,1fr); }
-.start .heroes:has(label:nth-child(8)) { grid-template-columns: repeat(4,1fr); }
-.start fieldset label { position: relative; display: grid; place-items: center; text-align: center; cursor: pointer; border: 1px solid #414654; padding: 9px 1px; border-radius: 6px; background: #1b202b; font-size: 14px; }
-.start fieldset input { position: absolute; opacity: 0; }
-.start fieldset label:has(:checked) { border-color: #efc783; background: #392e26; color: #ffe0a7; }
+.start legend, .start label { color: #e4bd83; font-size: 14px; padding: 0; }
+.start fieldset div { display: grid; gap: 6px; margin: 6px auto; }
+.start .modes { grid-template-columns: repeat(2, 1fr); margin-bottom: 12px; }
+.start .heroes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.start .heroes:has(label:nth-child(8)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.start fieldset label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  cursor: pointer;
+  border: 1px solid #414654;
+  padding: 8px 2px;
+  border-radius: 6px;
+  background: #1b202b;
+  color: #e6e8ed;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.start fieldset input { position: absolute; opacity: 0; outline: 0; }
+.start fieldset label:hover, #chronicle button:hover { border-color: #a7cde3; background: #253040; }
+.start fieldset label:has(:checked), #chronicle button[aria-pressed=true] { border-color: #efc783; background: #392e26; color: #ffe0a7; }
 .start fieldset label:has(:focus-visible) { outline: 2px solid #8ed4ff; outline-offset: 2px; }
-.start fieldset small { margin: 3px 0 0; }
-.start img { width: min(48px, 12vw); image-rendering: pixelated; }
-.start select,.start input[type=text],.start #seed { width: 100%; min-width: 0; color: #f4eedf; background: #0d1017; border: 1px solid #535867; padding: .62rem; font-size: 15px; border-radius: 5px; }
-.start select,.start .seed-row { margin-top: 6px; }
+.start fieldset small { margin: 2px 0 0; font-size: 13px; }
+.start .heroes label { align-content: start; font-size: 13px; }
+.start img { width: 44px; image-rendering: pixelated; }
+.start select, .start #seed { width: 100%; min-width: 0; color: #f4eedf; background: #0d1017; border: 1px solid #535867; padding: .58rem; font-size: 15px; border-radius: 5px; }
+.start select, .start .seed-row { margin: 5px 0 12px; }
+.start .scale { color: #bdc3cf; font-size: 13px; margin-left: 10px; }
 .start .seed-row { display: flex; gap: 6px; white-space: nowrap; }
 .start .begin { width: 100%; font-weight: 700; background: #ecc279; color: #24191c; font-size: 17px; padding: 12px; }
 .start .begin:hover:not(:disabled) { background: #ffda99; }
-.start form>small { margin-bottom: 0; }
-.start .heroes label { word-break: keep-all; align-content: start; }
-.adventure-history { text-align: center; font-size: 14px; overflow-wrap: anywhere; }
-.adventure-history a { color: #f6cf87; }
-.adventure-history summary { margin-top: 12px; cursor: pointer; color: #abcbe2; }
+#launch > small { text-align: center; margin-bottom: 0; font-size: 13px; }
+.adventure-history { text-align: center; font-size: 14px; overflow-wrap: anywhere; margin-top: 18px; border-top: 1px solid #514536; }
+.adventure-history summary { margin-top: 12px; }
 .adventure-history li { text-align: left; margin: 8px 0; }
-.start .language { display: flex; align-items: baseline; justify-content: end; gap: .6em; }
+.start .language { gap: .6em; }
 .start .language select { width: auto; margin: 0; padding: .35em; }
-.launch-settings { margin-bottom: 12px; color: #c7d9ea; font-size: 15px; }
+.launch-settings, .previously { font-size: 15px; }
 .launch-settings summary, .launch-settings label { cursor: pointer; padding: 6px 0; }
 .launch-settings label { display: flex; gap: 8px; align-items: center; }
-#chronicle { margin: 20px 0; font-size: 14px; }
-#chronicle h2 { color: #ffe2a9; font-size: 18px; }
-#chronicle ol { list-style: none; padding: 0; }
-#chronicle li { display: flex; gap: 6px 14px; justify-content: space-between; padding: 9px 0; border-top: 1px solid #393e48; flex-wrap: wrap; }
-#chronicle strong { color: #a7d6cc; }
+.previously { margin: -2px 0 12px; }
+#chronicle { font-size: 14px; }
+#chronicle h2 { margin: 4px 0 14px; justify-content: space-between; color: #ffe2a9; font-size: 18px; }
+#chronicle h2 span { font-size: 14px; font-weight: 500; color: #e1d8c6; }
+#chronicle ol { display: grid; gap: 7px; list-style: none; padding: 0; margin: 0 0 10px; }
+#chronicle button { display: grid; align-items: center; grid-template-columns: 26% 1fr; width: 100%; gap: 13px; padding: 8px; text-align: left; background: #191f2b; border-color: #363d4d; }
+#chronicle b { font-size: 15px; line-height: 1.4; }
+#chronicle small { margin: 2px 0; font-size: 13px; }
+#chronicle strong { color: #ace4d8; font-size: 12px; font-weight: 500; }
+.episode-art { display: block; width: 100%; border-radius: 3px; }
+.journey-links details { width: 100%; }
+@media (max-width: 970px) and (min-width: 821px), (max-width: 540px) {
+  .start .heroes, .start .heroes:has(label:nth-child(8)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .start .heroes label { padding: 5px 1px; }
+  .start img { width: 34px; }
+}
+@media (max-width: 820px) {
+  .start form { width: min(100%, 610px); }
+  .start-columns { grid-template-columns: minmax(0, 1fr); }
+  #chronicle { border-top: 1px solid #514536; padding-top: 12px; }
+}
+@media (max-width: 520px) {
+  .start { padding: 0; }
+  .start form { border: 0; border-radius: 0; padding: 14px; }
+  .start h1 { font-size: 26px; }
+  .start header { gap: 6px; margin-bottom: 10px; padding-bottom: 8px; }
+  .start header p { font-size: 12px; }
+  .preferences { display: grid; gap: 2px; justify-items: end; }
+  .quick-actions { gap: 5px 10px; margin-bottom: 9px; }
+  .start img { width: 31px; }
+  .start fieldset label { font-size: 13px; }
+  .start fieldset small { font-size: 12px; }
+  .start fieldset p, #launch > p { font-size: 13px; margin: 4px 0 9px; }
+}

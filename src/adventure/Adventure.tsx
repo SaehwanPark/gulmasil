@@ -184,11 +184,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const training = query.get('resume') === 'practice';
   const resume = training || query.get('resume') === '1';
   const lab = !resume && query.get('lab') === '1';
+  const [original] = useState(/** 복원 이후 다른 탭에서 바뀐 저장을 구분한다. */ () => resume ? adventureSlot(training) : null);
   const [saved] = useState(
     /** 첫 렌더링에서 이어하기 슬롯의 저장 원문을 검증하고 연습 여부가 실제 시나리오와 맞을 때만 채택한다. */
     () => {
       if (!resume) return;
-      const slot = decodeAdventure(adventureSlot(training) ?? '', getBrowserContentPack());
+      const slot = decodeAdventure(original ?? '', getBrowserContentPack());
       return Boolean(practiceStage(slot?.state.game.scenarioId)) === training ? slot : undefined;
     });
   const game = saved?.state.game;
@@ -202,10 +203,10 @@ export default function Adventure({ launch }: { launch: Launch }) {
   useEffect(/** WebGL 2를 확인한 캔버스에만 모험 세션을 연결한다. */ () => {
     if (!canvas.current) return;
     if (!canvas.current.getContext('webgl2')) { setError(true); return; }
-    const session = connect(canvas.current, setHud, launch, saved);
+    const session = connect(canvas.current, setHud, launch, saved, original);
     driver.current = session;
     return /** 화면을 떠나거나 세션이 바뀌면 이전 입력과 렌더링을 해제한다. */ () => { session.dispose(); driver.current = null; };
-  }, [launch, saved]);
+  }, [launch, saved, original]);
   if (resume && !saved) return <main className="crypt"><section role="alert">
     {tr('저장된 모험이 없거나 현재 규칙으로 읽을 수 없습니다.')} <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>
   </section></main>;

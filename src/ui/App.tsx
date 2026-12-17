@@ -2,7 +2,7 @@ import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { trapDialogTab } from './dialogFocus.ts';
 import { message } from '../i18n/messages.ts';
-import { saveInfo } from '../platform/saveInfo.ts';
+import { allowSave, saveInfo } from '../platform/saveInfo.ts';
 import { VisitLog } from './Chronicle.tsx';
 import { testMode } from '../platform/testMode.ts';
 import { isTestScenario } from '../application/episodes.ts';
@@ -100,8 +100,25 @@ function createBrowserRunId(): string {
   return `browser-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** 클래식 세션의 관찰을 화면에 반영하고 입력과 연출 완료 통지를 턴 진행에 연결한다. */
+/** 이어하기가 실패한 경우 빈 세션을 노출하거나 연대기에 새 방문을 남기지 않는다. */
 export function App({ launch }: { launch: Launch }) {
+  const [loaded] = useState(/** 저장 원문과 실제로 검증한 세션을 함께 보존한다. */ () => {
+    const session = new GameSession(launch.seed, getBrowserContentPack(), undefined, launch.scenarioId,
+      launch.classId, createBrowserRunId(), false);
+    if (new URLSearchParams(location.search).get('resume') !== '1') return { session, original: null };
+    const original = loadRunFromBrowser();
+    if (!original || !session.loadSave(original).ok) return;
+    return { session, original };
+  });
+  if (!loaded) return <main className="start"><div role="alert">
+    <p>{message(inEnglish ? 'en' : 'ko', '저장한 클래식을 열 수 없습니다.')}</p>
+    <a href={inEnglish ? '?play=classic&lang=en' : '?play=classic&lang=ko'}>{tr('시작 화면')}</a>
+  </div></main>;
+  return <ClassicGame {...loaded}/>;
+}
+
+/** 클래식 세션의 관찰을 화면에 반영하고 입력과 연출 완료 통지를 턴 진행에 연결한다. */
+function ClassicGame({ session, original }: { session: GameSession; original: string | null }) {
   const contentPack = useMemo(/** 한 화면에서 사용할 브라우저 콘텐츠 팩을 확보한다. */ () => getBrowserContentPack(), []);
   const classList = useMemo(
     /** 정의 순서를 유지해 새 탐험의 직업 선택지를 만든다. */
@@ -116,25 +133,16 @@ export function App({ launch }: { launch: Launch }) {
       sc => supportsMode(sc, 'classic') && (tests || !isTestScenario(sc.id))),
     [contentPack, tests],
   );
-  const [seedInput, setSeedInput] = useState(launch.seed);
-  const [selectedClassId, setSelectedClassId] = useState(launch.classId);
-  const [selectedScenarioId, setSelectedScenarioId] = useState(launch.scenarioId);
-  const [unlimitedInventory, setUnlimitedInventory] = useState(false);
-  const [session] = useState(/** 시작 설정과 새 실행 ID를 사용해 첫 턴 세션을 연다. */ () =>
-    new GameSession(
-      launch.seed,
-      contentPack,
-      undefined,
-      launch.scenarioId,
-      launch.classId,
-      createBrowserRunId(),
-      false,
-    ),
-  );
+  const ownSlot = useRef(original);
+  const [savedTurn, setSavedTurn] = useState(original ? session.observe().turn : null);
   const sessionRef = useRef(session);
   const [observation, setObservation] = useState<PlayerObservation>(/** 추가 행동 없이 시작 직후 공개 상태를 읽는다. */ () =>
     sessionRef.current.observe(),
   );
+  const [seedInput, setSeedInput] = useState(observation.seed);
+  const [selectedClassId, setSelectedClassId] = useState(observation.classId);
+  const [selectedScenarioId, setSelectedScenarioId] = useState(observation.scenarioId);
+  const [unlimitedInventory, setUnlimitedInventory] = useState(observation.unlimitedInventory);
   const [historyStore, setHistoryStore] = useState<RunHistoryStore>(
     /** 브라우저의 탐험 기록을 읽고 실패하면 빈 목록으로 시작한다. */
     () => {
@@ -713,7 +721,22 @@ export function App({ launch }: { launch: Launch }) {
   }, [startAutoAction]);
 
   const handleSave = useCallback(/** 세션의 저장 원문을 브라우저에 쓰고 성공 여부를 알린다. */ () => {
-    const ok = saveRunToBrowser(sessionRef.current.exportSave());
+    const lang = inEnglish ? 'en' : 'ko';
+    const current = loadRunFromBrowser();
+    if (current === undefined) {
+      setStatusMessage(tr('저장에 실패했습니다.'));
+      return;
+    }
+    if (!allowSave(current, ownSlot.current, message(lang, '다른 원정의 저장을 덮어쓸까요? 취소하면 기존 저장을 유지합니다.'))) {
+      setStatusMessage(message(lang, '저장을 취소했습니다.'));
+      return;
+    }
+    const raw = sessionRef.current.exportSave();
+    const ok = saveRunToBrowser(raw);
+    if (ok) {
+      ownSlot.current = raw;
+      setSavedTurn(observation.turn);
+    }
     setStatusMessage(
       ok
         ? tr('현재 진행 상태를 브라우저에 저장했습니다 (턴 {0}).', observation.turn)
@@ -746,7 +769,12 @@ export function App({ launch }: { launch: Launch }) {
       setRunSeq(/** 불러오기 전의 장면과 복원된 장면을 구별하도록 실행 번호를 올린다. */ (s) => s + 1);
       transitionMode({ kind: 'play' });
       setObservation(res.observation);
+      ownSlot.current = raw;
+      setSavedTurn(res.observation.turn);
       setSeedInput(res.observation.seed);
+      setUnlimitedInventory(res.observation.unlimitedInventory);
+      setSelectedClassId(res.observation.classId);
+      setSelectedScenarioId(res.observation.scenarioId);
       knownEntityKeysRef.current.clear();
       const loadMsg = tr('저장된 게임을 불러왔습니다 (지하 {0}층, 턴 {1}).', res.observation.currentFloor, res.observation.turn);
       setLogMessages([
@@ -769,6 +797,8 @@ export function App({ launch }: { launch: Launch }) {
       setLastEvents([]);
       setTransitionSeq(0);
       setRunSeq(/** 같은 시드로 다시 시작해도 렌더러가 새 탐험임을 알게 한다. */ (s) => s + 1);
+      ownSlot.current = null;
+      setSavedTurn(null);
       setSeedInput(cleanSeed);
       transitionMode({ kind: 'play' });
       const obs = sessionRef.current.reset(
@@ -1363,7 +1393,7 @@ export function App({ launch }: { launch: Launch }) {
           >
             {tr('기록 · TOP 10')}
           </button>
-          {observation.turn === 0 && <a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a>}
+          {(observation.turn === 0 || observation.turn === savedTurn) && <a href={inEnglish ? '?play=classic&lang=en' : '?play=classic&lang=ko'}>{tr('시작 화면')}</a>}
           <button
             type="button"
             onClick={/** 클래식 탐험의 저장과 시작 설정 메뉴를 연다. */ () => transitionMode({ kind: 'menu' })}
