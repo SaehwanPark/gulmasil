@@ -1,5 +1,7 @@
 # 안개 너머의 영지
 
+> [연대기 설계](../CHRONICLE.md)가 화 순서와 진입·기록에 우선한다. 4화의 단서와 접근 선택을 보존하고 클래식에는 요약을 제공한다. 출시 여부는 [변경 이력](../../CHANGELOG.md)에서 확인한다.
+
 2026-12-13 · 모험 모드의 네 번째 장기 캠페인 · [총괄 #248](https://github.com/SaehwanPark/gulmasil/issues/248)
 
 [대거폴 분석](../reference/DAGGERFALL.md) · [시스템과 저작 규칙](SYSTEMS.md) · [검증 계획](VALIDATION.md) · [첫 원정 결과](../audit/expedition.md)
