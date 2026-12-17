@@ -26,6 +26,8 @@ export interface Trial {
   policy: PolicyName;
   delay: number;
   rules: Exclude<ExperimentalClockState['rules'], 3 | 4 | 5>;
+  /** 거점에서 먼저 고를 미방문 성채 입구를 순서대로 지정하는 검증 경로다. */
+  citadelOrder?: readonly string[];
   /** 선택 장비를 생략하고 동선상 자동 착용을 유지하거나 시작 장비로 되돌린다. */
   gearPolicy?: 'incidental' | 'initial';
   overlap?: boolean;
@@ -36,6 +38,7 @@ interface Memory {
   readonly movement: Movement;
   readonly skipOptionalGear: boolean;
   readonly initialItems: readonly string[];
+  readonly citadelOrder: Trial['citadelOrder'];
   plan: AutoPlan;
   corner?: { enemyId: string; from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
 }
@@ -98,7 +101,7 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
     },
     /** 앞서 선택한 행동이 없을 때만 한 차례의 휴식을 제안한다. */
     rest() { action ??= { type: 'rest_turn' }; },
-  }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear });
+  }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear, citadelOrder: memory.citadelOrder });
   return action;
 }
 
@@ -290,6 +293,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   const { equippedWeapon, equippedArmor } = policyObservation(state, content).player;
   const memory: Memory = {
     movement: clockMovement(trial.rules), skipOptionalGear: Boolean(trial.gearPolicy), plan: { mode: 'explore', steps: 0 },
+    citadelOrder: trial.citadelOrder,
     initialItems: trial.gearPolicy === 'initial' ? [equippedWeapon, equippedArmor].flatMap(
       /** 비어 있던 슬롯에는 되돌릴 장비가 없다. */ item => item ? [item.id] : []) : [],
   };

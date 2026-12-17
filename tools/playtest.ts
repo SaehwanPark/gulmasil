@@ -32,6 +32,8 @@ export interface PlaytestRunOptions {
   readonly majorRewardRepeatWeighting?: 'normal' | 'uniform' | undefined;
   readonly forgePolicy?: 'skip' | 'opportunistic' | undefined;
   readonly firstRouteNodeId?: string | undefined;
+  /** 성채 공략 순서 비교용이다. 공개된 거점 관문에서만 미방문 입구를 고른다. */
+  readonly citadelOrder?: readonly string[] | undefined;
 }
 
 interface PolicyOptions extends PlaytestRunOptions {
@@ -1267,7 +1269,11 @@ export function chooseActionForPolicy(
       /** 허브에서 아직 방문하지 않은 지역을 찾는다. */
       (p) => !obs.visitedNodeIds.includes(p.targetNodeId),
     );
-    const chosenPortal = demonPortal ?? unvisited ?? unlocked[0];
+    const target = options.citadelOrder?.find(
+      /** 아직 시작하지 않은 다음 성채를 찾는다. */ id => !obs.visitedNodeIds.includes(id));
+    const preferred = unlocked.find(
+      /** 공개 관문 목록에 있고 실제로 열린 목적지만 허용한다. */ portal => portal.targetNodeId === target);
+    const chosenPortal = preferred ?? demonPortal ?? unvisited ?? unlocked[0];
     if (chosenPortal) {
       session.act({
         type: 'travel_portal',
