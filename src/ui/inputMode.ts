@@ -180,10 +180,12 @@ export const TARGET_MODE_HINTS: readonly CommandHint[] = [
   { keys: '?', label: tr('도움말') },
 ];
 
+/** 폼의 문자 입력과 항목 선택에 게임 키를 적용하지 않도록 구별한다. */
 function isTextInputTag(tagName: string | null | undefined): boolean {
   return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT';
 }
 
+/** 브라우저 자체 선택 동작을 갖는 버튼·링크·펼침 제목을 구분한다. */
 function isNativeInteractiveTag(tagName: string | null | undefined): boolean {
   return tagName === 'BUTTON' || tagName === 'A' || tagName === 'SUMMARY';
 }
@@ -525,6 +527,7 @@ export function resolveKeyIntent(
 
 export const SHOOT_TARGET_ID = '__shoot__';
 
+/** 사격 가능할 때만 기본 사격을 기술과 같은 대상 선택 형식으로 표현한다. */
 export function createShootTargetSkill(
   obs: PlayerObservation,
 ): ObservedSkill | null {
@@ -557,6 +560,7 @@ export function getValidTargetCandidates(
       if (
         skill.id === SHOOT_TARGET_ID &&
         !obs.legalActions.some(
+          /** 해당 적 위치로 실행 가능한 사격 명령이 있는지 확인한다. */
           (a) =>
             a.action.type === 'shoot' && sameCoord(a.action.target, enemy.pos),
         )
@@ -566,7 +570,7 @@ export function getValidTargetCandidates(
       candidates.push({ enemy, distance });
     }
   }
-  candidates.sort((a, b) => {
+  candidates.sort(/** 가까운 적부터 같은 거리에서는 행과 열 순서로 커서를 순환시킨다. */ (a, b) => {
     if (a.distance !== b.distance) return a.distance - b.distance;
     if (a.enemy.pos.y !== b.enemy.pos.y) return a.enemy.pos.y - b.enemy.pos.y;
     if (a.enemy.pos.x !== b.enemy.pos.x) return a.enemy.pos.x - b.enemy.pos.x;
@@ -600,7 +604,9 @@ export function cycleTargetCursor(
 ): Coord | null {
   const candidates = getValidTargetCandidates(obs, skill);
   if (candidates.length === 0) return null;
-  const idx = candidates.findIndex((c) => sameCoord(c.enemy.pos, currentCursor));
+  const idx = candidates.findIndex(
+    /** 현재 선택 좌표가 후보 갱신 뒤에도 있는지 찾는다. */
+    (c) => sameCoord(c.enemy.pos, currentCursor));
   if (idx === -1) {
     return delta === 1
       ? candidates[0]!.enemy.pos
@@ -662,13 +668,14 @@ export function validateTargetCursor(
   if (tile === 'wall' || tile === 'unknown') {
     return { valid: false, reason: tr('벽이나 미탐색 타일은 조준할 수 없습니다.') };
   }
-  const enemy = obs.visibleEnemies.find((e) => sameCoord(e.pos, cursor));
+  const enemy = obs.visibleEnemies.find(/** 커서 위치의 적이 여전히 공개되어 있는지 확인한다. */ (e) => sameCoord(e.pos, cursor));
   if (!enemy && !skillAllowsEmptyTile(skill)) {
     return { valid: false, reason: tr('선택한 타일에 적이 없습니다.') };
   }
   if (
     skill.id === SHOOT_TARGET_ID &&
     !obs.legalActions.some(
+      /** 확정 직전에 커서 칸 사격이 허용되는지 다시 대조한다. */
       (a) => a.action.type === 'shoot' && sameCoord(a.action.target, cursor),
     )
   ) {
@@ -683,6 +690,7 @@ export function validateTargetCursor(
 export function getExamineTargets(obs: PlayerObservation): Coord[] {
   const seen = new Set<string>();
   const coords: Coord[] = [];
+  /** 여러 대상이 겹친 칸을 최초 한 번만 관찰 후보에 넣는다. */
   const pushCoord = (c: Coord) => {
     const key = `${c.x},${c.y}`;
     if (seen.has(key)) return;
@@ -726,7 +734,7 @@ export function getExamineTargets(obs: PlayerObservation): Coord[] {
     }
   }
 
-  coords.sort((a, b) => {
+  coords.sort(/** 체비쇼프 거리와 행·열 순서로 관찰 칸을 고정한다. */ (a, b) => {
     const da = chebyshevDistance(obs.player.pos, a);
     const db = chebyshevDistance(obs.player.pos, b);
     if (da !== db) return da - db;
@@ -747,7 +755,7 @@ export function cycleExamineCursor(
 ): Coord | null {
   const targets = getExamineTargets(obs);
   if (targets.length === 0) return null;
-  const idx = targets.findIndex((c) => sameCoord(c, currentCursor));
+  const idx = targets.findIndex(/** 현재 관찰 좌표를 앞뒤 순환의 기준으로 찾는다. */ (c) => sameCoord(c, currentCursor));
   if (idx === -1) {
     return delta === 1 ? targets[0]! : targets[targets.length - 1]!;
   }
@@ -772,7 +780,7 @@ export function describeTileAt(obs: PlayerObservation, coord: Coord): string {
   }
 
   if (isVisible) {
-    const enemy = obs.visibleEnemies.find((e) => sameCoord(e.pos, coord));
+    const enemy = obs.visibleEnemies.find(/** 시야 안의 해당 좌표에서 설명할 적을 찾는다. */ (e) => sameCoord(e.pos, coord));
     if (enemy) {
       parts.push(tr('{0} (HP {1}/{2}, 공격 {3})', enemy.name, enemy.hp, enemy.maxHp, enemy.attack));
     }
@@ -789,13 +797,15 @@ export function describeTileAt(obs: PlayerObservation, coord: Coord): string {
     );
   }
 
-  const items = obs.visibleGroundItems.filter((i) => sameCoord(i.pos, coord));
+  const items = obs.visibleGroundItems.filter(
+    /** 선택한 칸에서 관찰했거나 기억한 바닥 물품을 모은다. */
+    (i) => sameCoord(i.pos, coord));
   if (items.length > 0) {
-    const names = items.map((i) => i.item.name).join(', ');
+    const names = items.map(/** 겹쳐 놓인 물품을 이름 목록으로 요약한다. */ (i) => i.item.name).join(', ');
     parts.push(isVisible ? tr('바닥 아이템: {0}', names) : tr('기억된 아이템: {0}', names));
   }
 
-  const enc = obs.visibleEncounters.find((e) => sameCoord(e.pos, coord));
+  const enc = obs.visibleEncounters.find(/** 커서 칸에서 관찰 가능한 조우만 설명에 넣는다. */ (e) => sameCoord(e.pos, coord));
   if (enc) {
     parts.push(isVisible ? tr('조우: {0}', enc.name) : tr('기억된 조우: {0}', enc.name));
   }

@@ -10,6 +10,7 @@ interface EncounterModalProps {
   readonly onClose: () => void;
 }
 
+/** 현재 칸의 조우에서 선택 행과 실제 확정을 구분한다. */
 export function EncounterModal({
   observation,
   selectedChoiceId,
@@ -21,15 +22,15 @@ export function EncounterModal({
   const selectedRowRef = useRef<HTMLLIElement | null>(null);
   const enc = observation.encounterHere;
 
-  useEffect(() => {
+  useEffect(/** 조우를 열면 개별 선택지를 실행하지 않고 카드에 초점을 둔다. */ () => {
     modalCardRef.current?.focus();
   }, []);
 
   const choices = observation.encounterChoicesHere;
   const activeChoice =
-    choices.find((c) => c.id === selectedChoiceId) ?? choices[0] ?? null;
+    choices.find(/** 지정한 선택지가 여전히 제시된 목록에 있는지 찾는다. */ (c) => c.id === selectedChoiceId) ?? choices[0] ?? null;
 
-  useEffect(() => {
+  useEffect(/** 키보드 선택이 바뀌면 필요한 만큼만 목록을 스크롤한다. */ () => {
     selectedRowRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [activeChoice?.id]);
 
@@ -47,7 +48,7 @@ export function EncounterModal({
         ref={modalCardRef}
         tabIndex={-1}
         className="modal-card"
-        onClick={(e) => e.stopPropagation()}
+        onClick={/** 선택지를 눌러도 배경 닫기가 동작하지 않게 한다. */ (e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="encounter-modal-title">{tr('조우:')} {localText(enc.name)}</h2>
@@ -73,7 +74,7 @@ export function EncounterModal({
             activeChoice ? `encounter-choice-${activeChoice.id}` : undefined
           }
         >
-          {choices.map((ch, idx) => {
+          {choices.map(/** 각 선택지의 순번과 강조 상태를 현재 선택 ID에 맞춘다. */ (ch, idx) => {
             const isSelected = activeChoice?.id === ch.id;
             return (
               <li
@@ -83,8 +84,8 @@ export function EncounterModal({
                 role="option"
                 aria-selected={isSelected}
                 className={`modal-item-row ${isSelected ? 'selected' : ''}`}
-                onClick={() => onSelectChoice(ch.id)}
-                onDoubleClick={() => {
+                onClick={/** 한 번 누르면 적용하지 않고 선택 ID만 바꾼다. */ () => onSelectChoice(ch.id)}
+                onDoubleClick={/** 진행 중인 탐험에서만 두 번 누른 선택지를 확정한다. */ () => {
                   if (observation.status === 'playing') {
                     onConfirmChoice(ch.id);
                   }
@@ -106,7 +107,7 @@ export function EncounterModal({
             <button
               type="button"
               disabled={observation.status !== 'playing'}
-              onClick={() => onConfirmChoice(activeChoice.id)}
+              onClick={/** 확인 버튼은 현재 강조된 선택지 ID를 보낸다. */ () => onConfirmChoice(activeChoice.id)}
             >
               {tr('선택 확정 (Enter)')}
             </button>

@@ -21,7 +21,7 @@ export function Minimap({ observation, cameraBounds = null }: MinimapProps) {
   const width = observation.mapWidth * cell;
   const height = observation.mapHeight * cell;
 
-  useEffect(() => {
+  useEffect(/** 최신 관찰에 맞춰 탐색한 지형과 플레이어가 알 수 있는 표식만 캔버스에 다시 그린다. */ () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

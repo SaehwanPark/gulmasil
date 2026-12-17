@@ -9,6 +9,7 @@ interface CharacterModalProps {
   readonly onClose: () => void;
 }
 
+/** 관찰된 성장·장비·상태와 기술을 한 화면에서 비교할 수 있게 한다. */
 export function CharacterModal({
   observation,
   contentPack,
@@ -16,7 +17,7 @@ export function CharacterModal({
 }: CharacterModalProps) {
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
+  useEffect(/** 캐릭터 정보를 열자마자 키보드로 돌아갈 수 있도록 닫기에 초점을 둔다. */ () => {
     closeBtnRef.current?.focus();
   }, []);
 
@@ -30,7 +31,7 @@ export function CharacterModal({
     >
       <div
         className="modal-card character-modal"
-        onClick={(e) => e.stopPropagation()}
+        onClick={/** 능력치 영역을 클릭해도 캐릭터 창을 유지한다. */ (e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="character-modal-title">
@@ -117,7 +118,7 @@ export function CharacterModal({
               </p>
             ) : (
               <div className="status-pills">
-                {observation.player.statuses.map((st) => {
+                {observation.player.statuses.map(/** 상태 정의와 현재 인스턴스를 연결해 적용 중인 효과를 나열한다. */ (st) => {
                   const def = contentPack.statuses.get(st.statusId);
                   return (
                     <span key={st.statusId} className="status-pill">
@@ -133,7 +134,7 @@ export function CharacterModal({
         <div className="hud-card" style={{ marginTop: 12 }}>
           <h3>{tr('보유 스킬')}</h3>
           <ul className="modal-item-list">
-            {observation.skills.map((skill, idx) => (
+            {observation.skills.map(/** 기술을 현재 슬롯 순서대로 보여 준다. */ (skill, idx) => (
               <li key={skill.id} className="modal-item-row">
                 <div className="modal-item-main">
                   <span className="slot-letter">[{idx + 1}]</span>

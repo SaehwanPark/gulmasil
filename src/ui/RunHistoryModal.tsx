@@ -24,12 +24,14 @@ interface RunHistoryModalProps {
   readonly onClose: () => void;
 }
 
+/** 완주·사망·포기를 구별할 짧은 결과 표시를 만든다. */
 function outcomeBadge(outcome: RunRecord['outcome']): string {
   if (outcome === 'victory') return tr('승리');
   if (outcome === 'defeat') return tr('사망');
   return tr('포기');
 }
 
+/** 시나리오와 규칙이 같은 탐험의 순위, 최근 포기 및 선택한 탐험의 상세 기록을 보여 준다. */
 export function RunHistoryModal({
   observation,
   historyStore,
@@ -49,21 +51,24 @@ export function RunHistoryModal({
   const [confirmNewRun, setConfirmNewRun] = useState(false);
   const [copiedSeed, setCopiedSeed] = useState<string | null>(null);
 
-  useEffect(() => {
+  useEffect(/** 기록 목록을 열 때 대화창 안으로 초점을 가져온다. */ () => {
     modalCardRef.current?.focus();
   }, []);
 
   const { rankingGroup, groups, topTen, abandonedRuns, currentSummary, selectableRuns } = view;
   const currentInTopTen = Boolean(
-    currentSummary && topTen.some((record) => record.runId === currentSummary.runId),
+    currentSummary && topTen.some(
+      /** 현재 탐험이 상위 열 건에 포함되는지 실행 ID로 판별한다. */
+      (record) => record.runId === currentSummary.runId),
   );
 
   const activeRecord =
-    selectableRuns.find((r) => r.runId === selectedRunId) ??
+    selectableRuns.find(/** 선택 가능한 기록 안에서만 이전 선택을 복원한다. */ (r) => r.runId === selectedRunId) ??
     currentSummary ??
     selectableRuns[0] ??
     null;
 
+  /** 시드를 클립보드에 쓰고 권한 거부 시에도 화면에서 확인할 시드를 남긴다. */
   const handleCopySeed = async (seed: string) => {
     try {
       await navigator.clipboard.writeText(seed);
@@ -85,7 +90,7 @@ export function RunHistoryModal({
         ref={modalCardRef}
         tabIndex={-1}
         className="modal-card run-history-modal"
-        onClick={(e) => e.stopPropagation()}
+        onClick={/** 기록 선택과 복사가 배경 닫기에 전달되지 않게 한다. */ (e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="run-history-title">
@@ -97,7 +102,7 @@ export function RunHistoryModal({
             {activeRecord && (
               <button
                 type="button"
-                onClick={() => onToggleDetail(!showDetail)}
+                onClick={/** 현재 화면을 순위 목록과 상세 기록 사이에서 전환한다. */ () => onToggleDetail(!showDetail)}
               >
                 {showDetail ? tr('목록으로 (Esc)') : tr('상세 보기 (Enter)')}
               </button>
@@ -202,7 +207,7 @@ export function RunHistoryModal({
                   <code>{tr('시드:')} {activeRecord.seed}</code>
                   <button
                     type="button"
-                    onClick={() => handleCopySeed(activeRecord.seed)}
+                    onClick={/** 표시 중인 탐험의 시드 원문을 복사 대상으로 넘긴다. */ () => handleCopySeed(activeRecord.seed)}
                   >
                     {copiedSeed === activeRecord.seed ? tr('복사됨') : tr('시드 복사')}
                   </button>
@@ -225,7 +230,9 @@ export function RunHistoryModal({
                 </p>
                 <p>
                   {tr('스킬:')}{' '}
-                  {activeRecord.finalSkills.map((s) => localText(s.name)).join(', ') || tr('없음')}
+                  {activeRecord.finalSkills.map(
+                    /** 탐험 종료 시점에 남은 기술 이름을 현재 언어로 읽는다. */
+                    (s) => localText(s.name)).join(', ') || tr('없음')}
                 </p>
                 {activeRecord.milestones.length > 0 && (
                   <p className="muted">
@@ -238,14 +245,16 @@ export function RunHistoryModal({
             <div className="morgue-card" style={{ marginTop: 10 }}>
               <h3>{tr('마지막 사건 (')}{activeRecord.recentEvents.length})</h3>
               <ul className="morgue-events">
-                {activeRecord.recentEvents.map((ev, idx) => {
-                  const desc = formatPlayerEvent(ev, new Set(['player']));
-                  return (
-                    <li key={idx}>
+                {activeRecord.recentEvents.map(
+                  /** 플레이어 기준으로 최근 사건을 요약하고 공개할 수 없는 내용은 숨긴다. */
+                  (ev, idx) => {
+                    const desc = formatPlayerEvent(ev, new Set(['player']));
+                    return (
+                      <li key={idx}>
                       {desc ? desc.text : ev.type === 'moved' ? tr('이동') : tr('시야 밖 사건')}
                     </li>
-                  );
-                })}
+                    );
+                  })}
               </ul>
             </div>
           </div>
@@ -253,12 +262,12 @@ export function RunHistoryModal({
           <div className="history-list-section">
             {groups.length > 1 && (
               <div className="history-group-picker" role="group" aria-label={tr('순위 규칙')}>
-                {groups.map(({ id, label }) => (
+                {groups.map(/** 규칙별 비교 그룹에 현재 선택 여부를 표시한다. */ ({ id, label }) => (
                   <button
                     key={id}
                     type="button"
                     aria-pressed={id === rankingGroup}
-                    onClick={() => onSelectRankingGroup(id)}
+                    onClick={/** 선택한 규칙 그룹으로 비교 대상을 전환한다. */ () => onSelectRankingGroup(id)}
                   >
                     {localText(label)}
                   </button>
@@ -282,7 +291,7 @@ export function RunHistoryModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {topTen.map((rec, idx) => {
+                  {topTen.map(/** 상위 기록에 순번과 현재 탐험·선택 여부를 표시한다. */ (rec, idx) => {
                     const isCurrent =
                       currentSummary?.runId === rec.runId;
                     const isSelected = activeRecord?.runId === rec.runId;
@@ -290,8 +299,8 @@ export function RunHistoryModal({
                       <tr
                         key={rec.runId}
                         className={`${isCurrent ? 'current-run-row' : ''} ${isSelected ? 'selected-run-row' : ''}`}
-                        onClick={() => onSelectRunId(rec.runId)}
-                        onDoubleClick={() => {
+                        onClick={/** 한 번 누르면 상세 조회 대상만 바꾼다. */ () => onSelectRunId(rec.runId)}
+                        onDoubleClick={/** 두 번 누르면 해당 기록을 선택하고 상세 화면으로 전환한다. */ () => {
                           onSelectRunId(rec.runId);
                           onToggleDetail(true);
                         }}
@@ -322,7 +331,9 @@ export function RunHistoryModal({
               <div className="muted" style={{ fontSize: '0.8rem', marginTop: 8 }}>
                 {tr('최근 포기 기록 (')}{abandonedRuns.length}{tr('건, 순위 제외):')}{' '}
                 {abandonedRuns
-                  .map((r) => tr('{0} {1}층({2}턴)', r.className, r.maxFloorReached, r.turn))
+                  .map(
+                    /** 순위에서 제외한 포기 기록을 직업·도달 층·턴으로 압축한다. */
+                    (r) => tr('{0} {1}층({2}턴)', r.className, r.maxFloorReached, r.turn))
                   .join(' · ')}
               </div>
             )}
@@ -335,7 +346,7 @@ export function RunHistoryModal({
               <button
                 type="button"
                 className="primary-btn"
-                onClick={() => setConfirmNewRun(true)}
+                onClick={/** 기록 화면에서 새 탐험을 시작하기 전에 재확인을 요구한다. */ () => setConfirmNewRun(true)}
               >
                 {tr('새 탐험 시작')}
               </button>
@@ -343,7 +354,7 @@ export function RunHistoryModal({
               <button
                 type="button"
                 className="danger-btn"
-                onClick={() => {
+                onClick={/** 재확인 상태를 지우고 새 탐험을 요청한다. */ () => {
                   setConfirmNewRun(false);
                   onStartNewRun();
                 }}
@@ -354,7 +365,7 @@ export function RunHistoryModal({
             {activeRecord && !showDetail && (
               <button
                 type="button"
-                onClick={() => onToggleDetail(true)}
+                onClick={/** 현재 고른 탐험의 상세 정보로 들어간다. */ () => onToggleDetail(true)}
               >
                 {tr('상세 기록 보기')}
               </button>
@@ -364,7 +375,7 @@ export function RunHistoryModal({
             {!confirmClear ? (
               <button
                 type="button"
-                onClick={() => setConfirmClear(true)}
+                onClick={/** 기록 삭제 버튼을 확인 단계로 바꾼다. */ () => setConfirmClear(true)}
                 disabled={historyStore.records.length === 0}
               >
                 {tr('기록 초기화')}
@@ -374,14 +385,14 @@ export function RunHistoryModal({
                 <button
                   type="button"
                   className="danger-btn"
-                  onClick={() => {
+                  onClick={/** 확인창을 닫고 기록 삭제를 요청한다. */ () => {
                     setConfirmClear(false);
                     onClearHistory();
                   }}
                 >
                   {tr('확인: 전체 기록 삭제')}
                 </button>
-                <button type="button" onClick={() => setConfirmClear(false)}>
+                <button type="button" onClick={/** 기록은 보존한 채 삭제 확인만 철회한다. */ () => setConfirmClear(false)}>
                   {tr('취소')}
                 </button>
               </>

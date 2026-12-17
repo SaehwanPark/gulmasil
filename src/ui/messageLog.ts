@@ -314,15 +314,18 @@ export function formatTurnEventsForLog(
   visibleActorIds: ReadonlySet<string>,
 ): Array<{ readonly tone: LogTone; readonly text: string }> {
   const playerSkill = events.find(
+    /** 한 턴의 연속 명중을 묶을 플레이어 기술 사용을 찾는다. */
     (e): e is Extract<GameEvent, { type: 'skill_used' }> =>
       e.type === 'skill_used' && e.actorId === 'player',
   );
   const playerAttacks = events.filter(
+    /** 기술 요약에 합칠 플레이어의 타격 사건을 추린다. */
     (e): e is Extract<GameEvent, { type: 'attacked' }> =>
       e.type === 'attacked' && e.attackerId === 'player',
   );
   if (playerSkill && playerAttacks.length >= 2) {
     const kills = events.filter(
+      /** 같은 턴에 플레이어가 처치한 대상만 센다. */
       (e): e is Extract<GameEvent, { type: 'actor_died' }> =>
         e.type === 'actor_died' && e.byActorId === 'player',
     ).length;
@@ -354,6 +357,7 @@ export function formatTurnEventsForLog(
   return entries;
 }
 
+/** 같은 층의 연속 관찰에서 새 발견과 재등장을 구별하며 처음 본 대상 키를 전달받은 집합에 추가한다. */
 export function deriveDiscoveryMessages(
   before: PlayerObservation,
   after: PlayerObservation,
@@ -364,7 +368,9 @@ export function deriveDiscoveryMessages(
   }
 
   const messages: Array<{ readonly tone: LogTone; readonly text: string }> = [];
-  const prevEnemyIds = new Set(before.visibleEnemies.map((e) => e.id));
+  const prevEnemyIds = new Set(before.visibleEnemies.map(
+    /** 계속 시야에 있던 적의 중복 알림을 막기 위해 직전 ID를 모은다. */
+    (e) => e.id));
 
   for (const enemy of after.visibleEnemies) {
     if (prevEnemyIds.has(enemy.id)) continue;
@@ -443,6 +449,7 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
 
   // 1. 시야 내 적
   const sortedEnemies = [...obs.visibleEnemies].sort(
+    /** 주변 대상을 플레이어와의 칸 거리가 가까운 순으로 정렬한다. */
     (a, b) => chebyshevDistance(p, a.pos) - chebyshevDistance(p, b.pos),
   );
   for (const enemy of sortedEnemies.slice(0, 2)) {
@@ -526,6 +533,7 @@ export function buildSurroundingsSummary(obs: PlayerObservation): string {
 
   // 4. 현재 시야 내 아이템
   const visibleItems = obs.visibleGroundItems.filter(
+    /** 기억만 남은 물품을 현재 주변 목록에서 제외한다. */
     (g) => obs.visible[g.pos.y]?.[g.pos.x],
   );
   if (visibleItems.length > 0) {
