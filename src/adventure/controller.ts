@@ -290,7 +290,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       /** 직전 관찰과 공격자 ID가 같으면 이어지는 예고로 본다. */
       prior => prior.actorId === t.actorId));
     if (warning) {
-      sound.play('spell', mix, undefined, bearing(view.player.pos, warning.targetPos, yaw));
+      const flyer = view.visibleEnemies.find(e => e.id === warning.actorId && e.flight);
+      sound.play('spell', mix, undefined, bearing(view.position, flyer?.pos ?? warning.targetPos, yaw));
     }
     const fired = snapshot.shot && snapshot.shot.at !== before.shot?.at;
     if (fired) sound.play('bow', mix);

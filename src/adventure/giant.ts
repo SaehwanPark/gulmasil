@@ -108,6 +108,7 @@ export function wingBody(box: Box, enemy: View['visibleEnemies'][number], now: n
       const y = shoulder + (folded ? .14 - i * .09 : i * (.055 + beat * .095));
       const z = -.12 - i * (folded ? .11 : .055);
       part(side * span, y, z, folded ? .11 : .19, insect ? .055 : .14, .47 - i * .055, insect ? 0xc2ebed : trim);
+      if (bird && !folded) part(side * span, y + .045, z + .17, .18, .065, .12, 0x8879bd);
       if (!insect) part(side * span, y - .06, z - .16, .13, .15, .32, i % 2 ? skin : trim);
     }
   }

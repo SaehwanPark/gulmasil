@@ -498,7 +498,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         heading + (enemy.facing === undefined ? thrust * .24 : 0), recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       actor.updateMatrix();
       if (enemy.form && enemy.flight) {
-        wingBody(box, enemy, time, mix.level <= .35, view.visibleTelegraphs.some(t => t.actorId === enemy.id));
+        wingBody(box, enemy, time, mix.level <= .35, view.visibleTelegraphs.some(t =>
+          t.actorId === enemy.id && t.earliestImpactAt !== null && t.earliestImpactAt - now <= 800));
         continue;
       }
       if (enemy.form === 'beetle' && enemy.warning) {
