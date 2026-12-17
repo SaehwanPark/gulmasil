@@ -1,3 +1,4 @@
+import { usesFalloff } from './clockRules.ts';
 import { z } from 'zod';
 import type { ContentPack } from '../content/schema.ts';
 import { eyeHeight, groundHeight, surfaceHit } from '../engine/elevation.ts';
@@ -41,7 +42,7 @@ export function visibleBolts(state: ExperimentalClockState, origin: Coord) {
 /** 피해를 확정한 뒤 관찰 필터를 통과한 사건만 모험 기록에 더한다. */
 export function applyVolleyHit(state: ExperimentalClockState, owner: string, name: string, power: number,
   pack: ContentPack, ranged = true, distance?: number): ExperimentalClockState {
-  const { game, events } = rangedImpact(state.game, owner, name, power, pack, ranged, state.rules >= 42 ? distance : undefined);
+  const { game, events } = rangedImpact(state.game, owner, name, power, pack, ranged, usesFalloff(state) ? distance : undefined);
   return { ...state, game, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
 }
 

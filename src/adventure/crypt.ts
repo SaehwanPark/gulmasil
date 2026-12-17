@@ -496,6 +496,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       if (enemy.form || enemy.stature) actor.rotation.set(0, heading, 0);
       else actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
         heading + (enemy.facing === undefined ? thrust * .24 : 0), recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
+      if (enemy.poise === 'staggered') {
+        actor.rotation.x = -.32;
+        actor.rotation.z = .18;
+      } else if (enemy.poise === 'braced') actor.rotation.x = .11;
       actor.updateMatrix();
       if (enemy.form && enemy.flight) {
         wingBody(box, enemy, time, mix.level <= .35, view.visibleTelegraphs.some(t =>

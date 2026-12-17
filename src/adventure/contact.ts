@@ -44,8 +44,11 @@ export function contact(before: Frame, after: Frame) {
         /** 다른 대표 결과가 없을 때 공개된 화상을 알려 준다. */
         e => e.type === 'status_applied' && e.statusId === 'burning') ? ' ' + tr('· 화상') : '';
     const others = hits.length > 1 ? ' ' + tr('외 {0}명', hits.length - 1) : '';
+    const response = events.find(e => e.type === 'melee_response' && e.targetId === hit.targetId);
+    const pause = response?.type !== 'melee_response' ? '' : response.interrupted ? ' ' + tr('· 준비 중단')
+      : response.pushed ? '' : ' ' + tr('· 버팀');
     const reduced = hit.attenuated ? ' ' + tr('· 거리 감쇠') : '';
-    return { text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + label + others, killed: Boolean(kill) };
+    return { text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + pause + label + others, killed: Boolean(kill) };
   }
   const { outcome } = row.attack;
   const blocked = row.at === after.shot?.at && stoppedAtWall(after);

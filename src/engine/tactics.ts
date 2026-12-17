@@ -818,6 +818,7 @@ export function resolveKnockback(
   floor: FloorState,
   blockedPositions: readonly Coord[],
   events: GameEvent[],
+  canStep?: (target: Actor, from: Coord, to: Coord) => boolean,
 ): Actor {
   if (target.hp <= 0 || distance <= 0) return target;
   const dx = Math.sign(target.pos.x - originPos.x);
@@ -829,7 +830,7 @@ export function resolveKnockback(
     const nextPos: Coord = { x: currentPos.x + dx, y: currentPos.y + dy };
     if (!inBounds(floor.map, nextPos)) break;
     const tile = floor.map.tiles[nextPos.y]?.[nextPos.x];
-    if (!tile || tile === 'wall') break;
+    if (!tile || tile === 'wall' || canStep && !canStep(target, currentPos, nextPos)) break;
     if (blockedPositions.some(/** 다음 칸에 다른 개체가 있으면 그 앞에서 멈춘다. */ (p) => sameCoord(p, nextPos))) break;
     currentPos = nextPos;
   }

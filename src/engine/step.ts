@@ -71,7 +71,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.84.0';
+export const ENGINE_VERSION = '2.85.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -2080,6 +2080,7 @@ export function applyPlayerAction(
 }
 
 type Impact = {
+  readonly canPush?: Parameters<typeof resolveKnockback>[6];
   readonly weakPointId?: string | undefined;
   readonly guarded?: readonly string[];
   readonly distances?: ReadonlyMap<string, number> | undefined;
@@ -3234,6 +3235,7 @@ function resolvePlayerAction(
             floor,
             blocked,
             turnEvents,
+            impact?.canPush,
           );
         }
       }

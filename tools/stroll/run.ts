@@ -1,4 +1,4 @@
-import type { ClockRules } from '../../src/application/clockRules.ts';
+import type { ClockRules, CombatTrial } from '../../src/application/clockRules.ts';
 import { type ContentPack } from '../../src/content/schema.ts';
 import { createNewRun } from '../../src/engine/step.ts';
 import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
@@ -18,7 +18,7 @@ function advance(state: ExperimentalClockState, at: number, pack: ContentPack) {
 type Stop = 'victory' | 'defeat' | 'abandoned' | 'timeout' | 'unsupported' | 'stalled' | 'rejected';
 
 /** 정책에는 공개 관찰만 넘긴다. 거부 시 원자적 배치 전 상태와 실패 입력을 분리해 보관한다. */
-export function run(spec: Trial, pack: ContentPack, timeoutMs?: number, rules?: ClockRules, layoutRules = rules) {
+export function run(spec: Trial, pack: ContentPack, timeoutMs?: number, rules?: ClockRules, layoutRules = rules, trial?: CombatTrial) {
   const defaults = settings(spec.policy);
   const config = { ...defaults, timeoutMs: timeoutMs ?? defaults.timeoutMs };
   if (!Number.isSafeInteger(config.timeoutMs) || config.timeoutMs <= 0 || config.timeoutMs % config.sampleMs !== 0) {
@@ -26,7 +26,7 @@ export function run(spec: Trial, pack: ContentPack, timeoutMs?: number, rules?: 
   }
   // 전투 대조에만 예전 배치를 고정한다. 정식 플레이와 저장 경로에는 선택지가 없다.
   const start = startAdventure(createNewRun(spec.seed, pack, undefined, spec.scenarioId, spec.classId), pack, layoutRules);
-  const initial = rules && rules !== layoutRules ? { ...start, rules } : start;
+  const initial: ExperimentalClockState = { ...start, rules: rules ?? start.rules, ...(trial && { trial }) };
   let state = initial;
   let memory: Memory = { home: observeExperimentalClock(initial, pack).observation.position };
   const inputs: ReturnType<typeof decide>['inputs'] = [];

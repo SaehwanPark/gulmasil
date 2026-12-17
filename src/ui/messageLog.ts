@@ -96,6 +96,10 @@ export function formatPlayerEvent(
         tone: 'system',
         text: tr('[{0}]을(를) 슬롯 {1}에 장착했습니다.', event.skillName, event.slotIndex + 1),
       };
+    case 'melee_response':
+      if (!visibleActorIds.has(event.targetId)) return null;
+      return { tone: 'normal', text: event.targetName + ' ' +
+        (event.interrupted ? tr('· 준비 중단') : event.pushed ? tr('· 밀침') : tr('· 버팀')) };
     case 'knocked_back':
       if (
         event.targetId !== 'player' &&

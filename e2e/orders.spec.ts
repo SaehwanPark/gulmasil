@@ -1,3 +1,4 @@
+import { shieldLine } from '../tests/fixtures/shieldLine.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { defaults } from '../src/adventure/options.ts';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
@@ -121,3 +122,18 @@ test('광산에서 근접·사격·균열의 예고를 함께 읽고 남쪽으�
     await expect(alarm).toHaveCount(0);
     await expect(page.locator('.vitals')).toContainText('HP 30 / 32');
   });
+
+test('무음 중정에서 철퇴로 끊은 공격과 회복한 방패병의 버팀을 읽는다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 480 });
+  await resume(page, shieldLine('warrior'));
+  await page.clock.fastForward(330);
+  await page.clock.fastForward(330);
+  await expect(page.locator('.warning')).toContainText('내려찍기');
+  await page.keyboard.press('f');
+  await page.clock.fastForward(390);
+  await expect(page.locator('footer p')).toContainText('준비 중단 · 밀침');
+  await expect(page.locator('.warning')).toHaveCount(0);
+  await page.clock.fastForward(350);
+  await page.clock.fastForward(400);
+  await expect(page.locator('.vitals')).toContainText('HP 32 / 32');
+});
