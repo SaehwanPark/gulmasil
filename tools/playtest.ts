@@ -27,6 +27,8 @@ export type PolicyName =
   | 'exploration_focused';
 
 export interface PlaytestRunOptions {
+  /** 선택 장비를 생략할 때는 구입·교체·재련하지 않고 보상을 조각으로 전환한다. */
+  readonly skipOptionalGear?: boolean;
   readonly majorRewardRepeatWeighting?: 'normal' | 'uniform' | undefined;
   readonly forgePolicy?: 'skip' | 'opportunistic' | undefined;
   readonly firstRouteNodeId?: string | undefined;
@@ -830,6 +832,10 @@ export function chooseActionForPolicy(
 
   // 공통: 주요 보상(보스/보물함) 후보가 있으면 직업 적합도 기준으로 선택 (가방 만석 시 가방의 첫 장비를 우선 버리기)
   if (obs.pendingBossReward) {
+    if (options.skipOptionalGear && obs.pendingBossReward.shardAlternative) {
+      session.act({ type: 'claim_boss_reward_shards' });
+      return 'acted';
+    }
     if (
       options.forgePolicy === 'opportunistic' &&
       obs.reforgeEnabled &&
@@ -879,7 +885,7 @@ export function chooseActionForPolicy(
     /** 허브에서 추가 구매할 필요가 없도록 HP 회복 소모품 소지 여부를 확인한다. */
     (item) => item.kind === 'consumable' && (item.healAmount ?? 0) > 0,
   );
-  const shopUpgrade = bestAffordableShopUpgrade(obs);
+  const shopUpgrade = options.skipOptionalGear ? undefined : bestAffordableShopUpgrade(obs);
   const healStock = obs.visibleShop?.stock.find(
     /** 살 수 있는 미판매 회복 물품 중 첫 재고를 고른다. */
     (stock) =>
@@ -907,7 +913,7 @@ export function chooseActionForPolicy(
     return 'acted';
   }
 
-  if (options.forgePolicy === 'opportunistic' && obs.reforgeEnabled) {
+  if (!options.skipOptionalGear && options.forgePolicy === 'opportunistic' && obs.reforgeEnabled) {
     const craftActions = obs.legalActions.flatMap(/** 세션이 허용한 제작 명령만 후보로 모은다. */ (entry) =>
       entry.action.type === 'craft_forge_item' ? [entry.action] : [],
     );
@@ -971,7 +977,7 @@ export function chooseActionForPolicy(
     }
   }
   if (
-    options.forgePolicy === 'opportunistic' &&
+    !options.skipOptionalGear && options.forgePolicy === 'opportunistic' &&
     obs.visibleForge &&
     !obs.forgeHere &&
     obs.visibleEnemies.length === 0 &&
@@ -1100,7 +1106,7 @@ export function chooseActionForPolicy(
       (i.kind === 'weapon' || i.kind === 'armor') &&
       scoreEquipmentUpgrade(i, obs) > 0,
   );
-  if (gear) {
+  if (!options.skipOptionalGear && gear) {
     session.act({ type: 'equip_item', itemId: gear.id });
     return 'acted';
   }
