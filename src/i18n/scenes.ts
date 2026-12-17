@@ -210,6 +210,62 @@ const scripts: Partial<Record<Episode, Script>> = {
       'Outside the castle, seven beacons flare one by one. With the lord dead, the Demon King has summoned his lords for revenge. Reach the Seven Citadels before they burn the village above.',
     ],
   },
+  seven_citadels: {
+    opening: [
+      '일곱 봉화 아래 마왕의 보복군이 모인다. 지상의 마을을 지키려면 원하는 네 성채에서 인장을 얻고 마왕을 쓰러뜨리자.',
+      'Seven beacons call the Demon King’s army to take revenge on the village above. Claim seals from any four citadels and defeat the Demon King.',
+    ],
+    area: {
+      sc_hub: [
+        '거점에서 일곱 길의 위협과 보상을 살펴보자. 인장 넷이면 마왕의 성이 열린다. 남은 군주에게 도전할지는 그때 정하자.',
+        'Compare the dangers and rewards of all seven routes at the hub. Four seals open the Demon King’s castle. You can decide then whether to challenge any remaining lords.',
+      ],
+      sc_bone_1: [
+        '해골왕은 병사들의 등에 고향 이름을 적어 주고 있다. “국경만 넘으면 저 애들을 제 무덤에 묻어 줄 수 있어.”',
+        'The Skeleton King writes a hometown on each soldier’s back. “Once we cross the border, I can lay these children in their own graves.”',
+      ],
+      sc_steel_1: [
+        '강철 군주의 주물 틀에는 새 왕관이 식고 있다. “마왕이 전장에 나간 동안 누군가는 옥좌를 지켜야지.”',
+        'A new crown cools in the Iron Lord’s mould. “Someone has to mind the throne while the Demon King is away.”',
+      ],
+      sc_storm_1: [
+        '폭풍 기사의 화살통에 새까맣게 탄 깃발이 꽂혔다. “우리 초소에 첫 포탄이 떨어졌어. 이젠 저쪽 차례야.”',
+        'A charred pennant sticks out of the Storm Knight’s quiver. “The first shell hit our watchtower. Now it’s their turn.”',
+      ],
+      sc_viper_1: [
+        '독사 여왕은 빈 약병을 늘어놓았다. “아이들 해독제를 만들 풀은 지상의 왕실 정원에만 자란다. 성문을 열어 주지 않더군.”',
+        'The Viper Queen lines up empty medicine vials. “Only the royal gardens above grow the herb my children need for an antidote. They barred the gates.”',
+      ],
+      sc_flame_1: [
+        '화염 대공은 인간 요새의 도면을 펼쳤다. “마력원을 내 용광로에 넣으면 밤이 없는 도시를 세울 수 있다.”',
+        'The Archduke of Flame unrolls plans of the human fortress. “With the core in my furnace I could build a city where night never falls.”',
+      ],
+      sc_wraith_1: [
+        '망령왕은 빛바랜 이름들을 소리 내어 읽는다. “왕실이 지운 우리 마을 이름을 지도에 다시 적어 주겠다고 마왕이 약속했다.”',
+        'The Wraith King reads a list of fading names aloud. “The Demon King promised to put the villages the crown erased back on the map.”',
+      ],
+      sc_gold_1: [
+        '황금 거인은 양쪽 군대에 무기를 판 장부를 잠근다. “어느 쪽이 이기든 이자는 내게 돌아와.”',
+        'The Golden Giant locks away the accounts for weapons sold to both armies. “Whoever wins, the interest comes to me.”',
+      ],
+      sc_demon_gate: [
+        '인장이 맞물리자 외성이 열렸다. 진군 명령에는 지상 마을의 우물집과 곡간에 먼저 불을 지르라고 적혔다.',
+        'The seals interlock and the outer gate opens. The orders are to torch the surface village’s well house and granary first.',
+      ],
+      sc_demon_throne: [
+        '마왕은 지하에서 올라온 빈 등잔을 들고 있다. “우리 아침을 빼앗았으니 저들의 내일을 거두겠다.”',
+        'The Demon King holds up an empty lamp from below. “They stole our morning. I will take their tomorrow.”',
+      ],
+    },
+    finding: [
+      '마왕이 쓰러졌다. 전령들이 진군 깃발을 내리고 군대가 돌아선다. 마을에 소식을 전하러 출구로 가자.',
+      'The Demon King falls. The heralds lower their banners and the army turns back. Find the exit and carry the news home.',
+    ],
+    ending: [
+      '전쟁이 끝났다. 지상에 승전의 종이 울리는 순간, 지하 마을의 마지막 등불이 꺼졌다. 인간 요새의 마력원이 아직도 빛을 빨아들인다. 이제 지하의 동맹에게 태양을 돌려주자.',
+      'The war is over. As the victory bell rings above, the last lamp in the village below goes out. The core in the human fortress is still draining the light. It’s time to return the sun to our allies.',
+    ],
+  },
 };
 
 /** 장면별로 번역을 함께 보관한다. 문구가 없는 장소는 빈 제목도 표시하지 않는다. */

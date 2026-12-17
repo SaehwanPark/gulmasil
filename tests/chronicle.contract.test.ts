@@ -108,3 +108,45 @@ it('해울의 필수 경로마다 교역과 왕도의 조약이 남고 곁길은
       expectTranslated(side);
     }
   });
+
+/** 거점에서 정한 순서를 유지해 서로 다른 네 성채를 고르는 조합을 한 번씩 만든다. */
+function fourCitadels(entrances: string[], taken: string[] = []): string[][] {
+  if (taken.length === 4) return [taken];
+  return entrances.flatMap(/** 남은 입구 중 이번에 고른 입구 뒤에서만 이어 간다. */
+    (id, index) => fourCitadels(entrances.slice(index + 1), [...taken, id]));
+}
+
+it('일곱 군주의 사연은 선택한 성채에서만 열리고 네 인장 조합마다 전쟁의 결말이 남는다',
+  /** 양쪽 모드에서 실제 지도에 있는 일곱 입구와 마왕의 옥좌를 대조한다. */
+  () => {
+    const id = 'seven_citadels';
+    const graph = pack.scenarios.get(id)?.graph;
+    if (!graph) throw new Error('성채 지도 누락');
+    const entrances = graph.edges.flatMap(/** 거점에서 인장 없이 갈 수 있는 성채만 고른다. */
+      edge => edge.fromNodeId === graph.startNodeId && !edge.requiredSealCount ? [edge.toNodeId] : []);
+    const routes = fourCitadels(entrances);
+    expect(routes).toHaveLength(35);
+    for (const lang of ['ko', 'en'] as const) {
+      const motives = entrances.map(/** 각 성채에서 보이는 군주의 사연이다. */ place => sceneLine([id, 'area', place], lang));
+      expect(new Set(motives).size).toBe(7);
+    }
+    const view = { ...win, status: 'playing', classId: 'warrior', gateSealed: true, relicCollected: false } as const;
+    for (const mode of ['adventure', 'classic'] as const) {
+      for (const route of routes) {
+        let book = blank;
+        for (const currentNodeId of route) book = recordVisit(book, pack, mode, id, { ...view, currentNodeId });
+        const throne = { ...view, currentNodeId: 'sc_demon_throne' };
+        book = recordVisit(book, pack, mode, id, throne);
+        expect(book.discoveries).not.toContainEqual([id, 'finding', '']);
+        book = recordVisit(book, pack, mode, id, { ...throne, gateSealed: false });
+        expect(book.victories).toEqual([]);
+        book = recordVisit(book, pack, mode, id, { ...throne, status: 'victory', gateSealed: false });
+        const found = book.discoveries.flatMap(/** 가지 않은 세 곳은 목록에 없어야 한다. */
+          ([, , place]) => entrances.includes(place) ? [place] : []);
+        expect(found).toEqual(route);
+        expect(book.discoveries).toContainEqual([id, 'finding', '']);
+        expect(book.discoveries).toContainEqual([id, 'ending', '']);
+        expectTranslated(book);
+      }
+    }
+  });
