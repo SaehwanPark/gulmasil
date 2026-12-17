@@ -1,3 +1,4 @@
+import { placePatrol, patrolAt } from './mixedFields.ts';
 import { journal } from './journal.ts';
 import { placeRooms } from './rooms.ts';
 import type { ContentPack } from '../content/schema.ts';
@@ -105,11 +106,17 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
     /** 도착한 층 ID로 원정용 지형과 진입 규칙을 찾는다. */
     n => n.id === floor.nodeId);
   const layout = node?.adventureLayout;
+  if (rules >= 44 && !floor.nodeId) {
+    const scenario = content.scenarios.get(game.scenarioId);
+    if (!scenario?.adventurePatrol) return game;
+    return { ...game, floors: game.floors.map(f => placePatrol(f, content, patrolAt(scenario, f), game.player.fovRadius)) };
+  }
   if (floor.map.ground || layout === 'village' || layout === 'pass' && rules < 12) return game;
   if (node?.rooms) {
     // 규칙 21부터는 회피장·지옥 마실에만 영향을 준다. 기존 원정의 같은 시드에서 방 배치를 바꾸지 않는다.
     const layoutRules = rules >= 21 ? 20 : rules;
-    const next = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, layoutRules, node.id]), node.crossing, Boolean(node.sideEntry));
+    const rooms = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, layoutRules, node.id]), node.crossing, Boolean(node.sideEntry));
+    const next = rules >= 44 ? placePatrol(rooms, content, node.adventurePatrol) : rooms;
     const clues = content.scenarios.get(game.scenarioId)?.graph?.clues;
     const side = node.sideEntry && clues && journal(game, clues).some(
       /** 연결된 단서를 해결했을 때만 측면 진입을 허용한다. */
@@ -130,13 +137,14 @@ export function enterExpedition(game: GameState, content: ContentPack, rules: nu
   const kind = rules >= 14 && node.adventureFlight;
   const field = buildField(floor, bend, Boolean(kind));
   const first = kind && field.enemies.find(/** 비행 대상 중 먼저 등장한 한 명을 급강하 개체로 정한다. */ e => e.kind === kind);
-  const next = first ? { ...field, enemies: field.enemies.map(
+  const guarded = first ? { ...field, enemies: field.enemies.map(
     /** 해당 종류의 나머지 적은 부유시키고 다른 종류의 이동 방식은 보존한다. */
     e => {
       if (e.kind !== kind) return e;
       const flight = e === first ? 'dive' as const : 'hover' as const;
       return { ...e, flight, name: (e === first ? '급강하 ' : '부유 ') + e.name };
     }) } : field;
+  const next = rules >= 44 ? placePatrol(guarded, content, node.adventurePatrol) : guarded;
   const player = { ...game.player, pos: next.map.startPos };
   const visible = computeFov(next.map, player.pos, player.fovRadius);
   return { ...game, player, visible, floors: game.floors.map(

@@ -58,7 +58,7 @@ export function warning(view: View, now: number, facing: number) {
       const from = source ? ' ' + relativeArrow(view.position, source.pos, facing) : '';
       const ms = t.earliestImpactAt === null ? Infinity : Math.max(0, t.earliestImpactAt - now);
       const time = Number.isFinite(ms) ? tr('최단 {0}초', (Math.ceil(ms / 100) / 10).toFixed(1)) : tr('대기');
-      return { danger, ms, brief: `${localText(t.label)} ${time}`, text: `${danger ? tr('⚠ 위험') + from : arrow} · ${localText(t.label)} · ${time}` };
+      return { danger, ms, brief: `${from.trim()} ${localText(t.label)} ${time}`.trim(), text: `${danger ? tr('⚠ 위험') + from : arrow} · ${localText(t.label)} · ${time}` };
     });
   const direct = view.visibleEnemies.flatMap(/** 공격을 예고한 적만 추려 남은 시간과 회피 방향을 표시한다. */ enemy => {
     const attack = enemy.warning;
@@ -93,6 +93,11 @@ export function warning(view: View, now: number, facing: number) {
     const extra = ordered.slice(3).filter(/** 앞의 세 예고를 뺀 뒤 남은 실질 위험만 센다. */ e => e.danger).length;
     const alarms = ordered.slice(0, 3).map(/** 동시에 읽을 세 예고를 짧은 회피 문구로 줄인다. */ e => e.brief).join(' / ');
     return tr('⚠ 위험') + ' ' + alarms + (extra ? ' ' + tr('· 추가 위험 {0}건', extra) : '');
+  }
+  if (view.rules >= 44 && first && ordered[1]?.danger && view.visibleEnemies.some(e => e.form)) {
+    const extra = ordered.slice(2).filter(entry => entry.danger).length;
+    return tr('⚠ 위험') + ' ' + [first.brief, ordered[1].brief].join(' / ') +
+      (extra ? ' ' + tr('· 추가 위험 {0}건', extra) : '');
   }
   if (first && ordered[1] && (incoming.length || view.visibleEnemies.some(
     /** 화살 없이도 두 예고를 병기할 계급 보유 적을 찾는다. */

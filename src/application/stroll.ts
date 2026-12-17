@@ -1,3 +1,4 @@
+import { placePatrol, patrolAt } from './mixedFields.ts';
 import { transformEnemy } from './encounterForms.ts';
 import { clearPath } from './direct.ts';
 import type { ClockRules } from './clockRules.ts';
@@ -82,7 +83,8 @@ export function startRoute(game: GameState, pack: ContentPack, rules: ClockRules
       const defended = formations ? garrison(floor, course, pack, game.classId, rules) : floor;
       const field = formations && expanded(course, rules)
         ? expandField(defended, pack, game.seed, course, game.classId, rules).value : defended;
-      const arranged = rules >= 41 && formations ? flightPost(field, course, pack) : field;
+      const air = rules >= 41 && formations ? flightPost(field, course, pack) : field;
+      const arranged = rules >= 44 && formations ? placePatrol(air, pack, patrolAt(undefined, air, course)) : air;
       return { ...arranged, depth: index + 1, zoneName: name,
         explored: index ? field.explored.map(
           /** 후속 전장은 지형을 생성해도 탐색 기록을 넘기지 않는다. */
