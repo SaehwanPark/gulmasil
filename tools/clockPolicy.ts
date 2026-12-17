@@ -3,7 +3,8 @@ import { sneakScale } from '../src/application/awareness.ts';
 import { groundWaypoint } from '../src/application/ground.ts';
 import { groundHeight } from '../src/engine/elevation.ts';
 import { z } from 'zod';
-import { clearPath, contacts } from '../src/application/direct.ts';
+import { projectilePath } from '../src/application/projectile.ts';
+import { clearPath, contacts, type Direct } from '../src/application/direct.ts';
 import { previewSkill } from '../src/application/skillPreview.ts';
 import { cell, motionMs } from '../src/application/motion.ts';
 import type { Coord } from '../src/engine/types.ts';
@@ -235,20 +236,24 @@ function spatialCommands(batch: Input[], state: ExperimentalClockState, content:
   /** 라디안 단위 방향과 판정 범위에서 공개된 몸체에 닿는지 지형까지 고려한다. */
   const hit = (angle: number, arc: typeof shape) =>
     contacts(view.tiles, view.position, angle, arc, view.visibleEnemies, view.ground).length > 0;
+  let blockedShot = false;
   if (intent.kind !== 'cast' && hit(yaw, shape)) {
     const pitch = view.ground ? Math.atan2(groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0) -
       groundHeight(view.ground, view.position), Math.hypot(dx, dy)) : undefined;
     const aim = pitch === undefined ? { yaw } : { yaw, pitch };
-    return [{ ...input, intent: intent.kind === 'skill'
+    const direct: Direct = intent.kind === 'skill'
       ? { kind: 'aim', attack: 'skill', skillId: intent.skillId, ...aim }
-      : { kind: 'aim', attack: intent.kind, ...aim } }];
+      : { kind: 'aim', attack: intent.kind, ...aim };
+    // 기억한 바닥도 지금 보이지 않으면 투사체가 멎는다. 실제 조준선이 비면 다시 접근한다.
+    blockedShot = projectilePath(view, direct)?.impacts.length === 0;
+    if (!blockedShot) return [{ ...input, intent: direct }];
   }
   // 모서리에서 보이는 몸체 끝에 닿는지 검사하고, 사거리 밖이라면 접근한 뒤 다시 관찰한다.
   const angle = [yaw, yaw - view.meleeArc.halfAngle - 0.1, yaw + view.meleeArc.halfAngle + 0.1]
     .find(/** 중앙과 양옆 후보 중 근접 판정이 닿는 첫 각을 택한다. */ candidate => hit(candidate, view.meleeArc));
   if (angle !== undefined) return [{ ...input, intent: { kind: 'aim', attack: 'melee', yaw: angle } }];
   // 적이 벽 너머에서 기다리는 경우 같은 벽을 향해 계속 걷지 않는다.
-  if (view.ground || state.rules >= 7 && !clearPath(view.tiles, view.position, enemy.pos)) {
+  if (blockedShot || view.ground || state.rules >= 7 && !clearPath(view.tiles, view.position, enemy.pos)) {
     const goal = cell(enemy.pos);
     const next = findKnownPath(obs, goal, 'body')?.[0];
     const dir = next && !sameCoord(next, goal) && directionBetween(obs.player.pos, next);

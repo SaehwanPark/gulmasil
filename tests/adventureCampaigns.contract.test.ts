@@ -155,3 +155,14 @@ it('규칙 28 이후 공개 정책은 교전 중 해금한 기술을 안전해�
     expect(trial.metrics.learned).toBeGreaterThan(0);
     expect(trial.metrics.floor).toBeGreaterThan(1);
   });
+
+it('사냥꾼이 16층에서 보이는 적과 투사체가 닿는 적을 구별해 보고를 탈출한다',
+  { timeout: 30_000 },
+  /** 적만 보이고 중간 사선이 끊긴 곳에 조준 사격을 반복하던 공개 정책의 재현이다. */
+  () => {
+    const { metrics } = simulateAdventure({
+      scenario: 'golden_abyss', hero: 'ranger', seed: 'audit-22', policy: 'defensive', delay: 0, rules: 37,
+    }, content, 6000);
+    expect(metrics.status).toBe('victory');
+    expect(metrics.shots).toBeGreaterThan(0);
+  });
