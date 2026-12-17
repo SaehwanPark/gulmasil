@@ -1,15 +1,17 @@
-import { deepStrictEqual, equal } from 'node:assert/strict';
+import { deepStrictEqual, equal, ok } from 'node:assert/strict';
 import type { Mode } from '../src/application/chronicle.ts';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { ENGINE_VERSION } from '../src/engine/step.ts';
-import { simulateAdventure } from './clockPolicy.ts';
+import { simulateAdventure, type Trial } from './clockPolicy.ts';
 import { simulateRun, type PolicyName } from './playtest.ts';
 
 const pack = getNodeContentPack();
 const scenario = 'seven_citadels';
 const limit = 6000;
-type Route = [mode: Mode, hero: string, seed: string, order: [string, string, string, string], policy?: PolicyName];
+type Timing = 'react' | 'run';
+type Route = [mode: Mode, hero: string, seed: string, order: [string, string, string, string],
+  policy?: PolicyName, timing?: Timing];
 
 // 탈출 사례를 선별한 재현 목록이다. 생존율이나 직업 간 강약을 추정하는 표본으로 쓰지 않는다.
 const routes: Route[] = [
@@ -19,7 +21,7 @@ const routes: Route[] = [
   ['classic', 'ranger', 'audit-0', ['steel', 'storm', 'flame', 'bone']],
   ['adventure', 'warrior', 'siege-0', ['viper', 'flame', 'bone', 'steel']],
   ['classic', 'warrior', 'audit-1', ['steel', 'bone', 'viper', 'flame']],
-  ['adventure', 'warrior', 'storm-1', ['flame', 'bone', 'storm', 'viper']],
+  ['adventure', 'warrior', 'storm-1', ['flame', 'bone', 'storm', 'viper'], 'defensive', 'react'],
   ['classic', 'ranger', 'journey-2', ['bone', 'viper', 'flame', 'storm']],
   ['adventure', 'ranger', 'journey-2', ['steel', 'storm', 'viper', 'flame']],
   ['classic', 'warrior', 'audit-1', ['steel', 'storm', 'viper', 'flame']],
@@ -41,13 +43,13 @@ const routes: Route[] = [
   ['classic', 'pyromancer', 'journey-2', ['bone', 'viper', 'flame', 'wraith']],
   ['adventure', 'ranger', 'journey-2', ['viper', 'flame', 'wraith', 'steel']],
   ['classic', 'ranger', 'siege-3', ['viper', 'flame', 'wraith', 'steel']],
-  ['adventure', 'warrior', 'storm-1', ['flame', 'wraith', 'storm', 'viper']],
+  ['adventure', 'warrior', 'storm-1', ['flame', 'wraith', 'storm', 'viper'], 'defensive', 'react'],
   ['classic', 'ranger', 'storm-1', ['viper', 'wraith', 'storm', 'flame'], 'aggressive'],
   ['adventure', 'warrior', 'siege-2', ['gold', 'bone', 'steel', 'storm']],
   ['classic', 'pyromancer', 'audit-6', ['gold', 'steel', 'bone', 'storm']],
   ['adventure', 'warrior', 'storm-1', ['bone', 'steel', 'viper', 'gold']],
   ['classic', 'rogue', 'siege-4', ['bone', 'steel', 'viper', 'gold']],
-  ['adventure', 'warrior', 'siege-7', ['storm', 'viper', 'gold', 'bone']],
+  ['adventure', 'warrior', 'siege-7', ['storm', 'viper', 'gold', 'bone'], 'defensive', 'run'],
   ['classic', 'pyromancer', 'journey-2', ['storm', 'viper', 'gold', 'bone']],
   ['adventure', 'ranger', 'journey-2', ['viper', 'gold', 'steel', 'storm']],
   ['classic', 'ranger', 'audit-0', ['viper', 'gold', 'steel', 'storm']],
@@ -55,13 +57,13 @@ const routes: Route[] = [
   ['classic', 'warrior', 'storm-1', ['steel', 'bone', 'flame', 'gold']],
   ['adventure', 'warrior', 'siege-3', ['bone', 'storm', 'flame', 'gold']],
   ['classic', 'ranger', 'audit-0', ['bone', 'storm', 'gold', 'flame']],
-  ['adventure', 'warrior', 'siege-7', ['storm', 'flame', 'gold', 'steel']],
+  ['adventure', 'warrior', 'siege-7', ['storm', 'flame', 'gold', 'steel'], 'defensive', 'run'],
   ['classic', 'ranger', 'journey-2', ['steel', 'storm', 'gold', 'flame']],
-  ['adventure', 'warrior', 'storm-1', ['flame', 'gold', 'bone', 'viper']],
+  ['adventure', 'warrior', 'storm-1', ['flame', 'gold', 'bone', 'viper'], 'defensive', 'react'],
   ['classic', 'ranger', 'journey-10', ['bone', 'viper', 'flame', 'gold']],
   ['adventure', 'warrior', 'siege-2', ['gold', 'steel', 'viper', 'flame']],
   ['classic', 'ranger', 'audit-0', ['steel', 'viper', 'gold', 'flame']],
-  ['adventure', 'warrior', 'siege-4', ['storm', 'viper', 'flame', 'gold']],
+  ['adventure', 'warrior', 'siege-4', ['storm', 'viper', 'flame', 'gold'], 'defensive', 'run'],
   ['classic', 'pyromancer', 'audit-1', ['viper', 'storm', 'flame', 'gold']],
   ['adventure', 'warrior', 'storm-1', ['steel', 'wraith', 'gold', 'bone']],
   ['classic', 'ranger', 'journey-2', ['steel', 'wraith', 'gold', 'bone']],
@@ -89,8 +91,8 @@ const routes: Route[] = [
   ['classic', 'pyromancer', 'torch-49', ['flame', 'steel', 'viper', 'wraith']],
 ];
 
-/** 경로 순서만 지정하고 전투와 보상은 같은 공개 정책으로 결정한다. 종료 뒤에 실제 방문과 인장을 대조한다. */
-function run([mode, hero, seed, order, policy = 'defensive']: Route) {
+/** 경로 순서는 지정한다. 전투와 보상은 공개 관찰로 고르고 반응 지연은 회복 시간과 겹쳐 센다. */
+function run([mode, hero, seed, order, policy = 'defensive']: Route, rules: Trial['rules'], timing?: Timing) {
   const citadelOrder = order.map(/** 거점에서 공개된 성채 외곽 ID를 만든다. */ name => 'sc_' + name + '_1');
   const base = { version: ENGINE_VERSION, scenario, mode, seed, hero, order, policy };
   if (mode === 'classic') {
@@ -98,9 +100,20 @@ function run([mode, hero, seed, order, policy = 'defensive']: Route) {
     return { ...base, status: result.status, turns: result.turns, nodes: result.visitedNodeIds,
       seals: result.collectedSealCount };
   }
-  const { state, metrics } = simulateAdventure({ seed, hero, scenario, policy, rules: currentClockRules, delay: 0, citadelOrder }, pack, limit);
-  return { ...base, status: metrics.status, actions: metrics.actions, ms: metrics.ms, nodes: state.game.visitedNodeIds ?? [],
-    seals: state.game.collectedSeals?.length };
+  const controls = timing === 'react' ? { delay: 100, overlap: true } :
+    timing === 'run' ? { delay: 0, pace: 'run' as const } : { delay: 0 };
+  const { state, metrics } = simulateAdventure({ seed, hero, scenario, policy, rules, ...controls, citadelOrder }, pack, limit);
+  return { ...base, rules, ...controls, status: metrics.status, actions: metrics.actions, ms: metrics.ms,
+    nodes: state.game.visitedNodeIds ?? [], seals: state.game.collectedSeals?.length, cause: metrics.cause };
+}
+
+/** 실제 진입 순서와 인장까지 구 규칙과 현재의 탈출 사례에 똑같이 요구한다. */
+function verify(result: ReturnType<typeof run>) {
+  equal(result.status, 'victory');
+  equal(result.seals, 4);
+  equal(new Set(result.order).size, 4);
+  const visited = result.order.flatMap(name => ['sc_' + name + '_1', 'sc_' + name + '_2']);
+  deepStrictEqual(result.nodes, ['sc_hub', ...visited, 'sc_demon_gate', 'sc_demon_throne']);
 }
 
 for (const mode of ['adventure', 'classic'] as const) {
@@ -108,15 +121,16 @@ for (const mode of ['adventure', 'classic'] as const) {
   const first = new Set<string>();
   for (const route of routes) {
     if (route[0] !== mode) continue;
-    const result = run(route);
-    console.log(JSON.stringify(result));
-    equal(result.status, 'victory');
-    equal(result.seals, 4);
+    const prior = mode === 'adventure' ? run(route, 38) : undefined;
+    if (prior) verify(prior);
+    // 6개 경로는 같은 시드·순서·직업으로 즉시 반응한 결과도 유지한다. 정체나 미지원은 허용하지 않는다.
+    const timing = route[5];
+    const immediate = timing ? run(route, currentClockRules) : undefined;
+    if (immediate) ok(immediate.status === 'victory' || immediate.status === 'defeat');
+    const result = run(route, currentClockRules, timing);
+    console.log(JSON.stringify({ ...result, prior, immediate }));
+    verify(result);
     const { order } = result;
-    equal(new Set(order).size, 4);
-    const visited = order.flatMap(/** 성채마다 외곽과 군주의 방에 실제로 들어갔는지 검사한다. */
-      name => ['sc_' + name + '_1', 'sc_' + name + '_2']);
-    deepStrictEqual(result.nodes, ['sc_hub', ...visited, 'sc_demon_gate', 'sc_demon_throne']);
     first.add(order[0]);
     combinations.add([...order].sort().join(','));
   }
