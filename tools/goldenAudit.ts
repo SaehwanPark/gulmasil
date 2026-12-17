@@ -1,4 +1,5 @@
 import { GameSession } from '../src/application/session.ts';
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { ENGINE_VERSION } from '../src/engine/step.ts';
 import { simulateAdventure } from './clockPolicy.ts';
@@ -24,7 +25,7 @@ function durations(entries: readonly number[]) {
 /** 같은 시드·직업에서 선택 장비, 동선상 자동 착용, 시작 장비 복귀를 대조한다. */
 function adventure(seed: string, hero: string, gearPolicy?: 'initial' | 'incidental') {
   const { metrics, inputs, state } = simulateAdventure({
-    scenario, seed, hero, policy, rules: 37, delay: 0, ...(gearPolicy && { gearPolicy }),
+    scenario, seed, hero, policy, rules: currentClockRules, delay: 0, ...(gearPolicy && { gearPolicy }),
   }, pack, limit);
   const entries = [0];
   for (const [i, input] of inputs.entries()) {

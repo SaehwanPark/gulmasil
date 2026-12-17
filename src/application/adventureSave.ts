@@ -1,5 +1,5 @@
 import { noticeLimit, recoveryMs } from './awareness.ts';
-import { initialLoadout, loadoutSchema, validLoadout } from './loadout.ts';
+import { initialLoadout, loadoutSchema, restoreBelt, validLoadout } from './loadout.ts';
 import { clockRules } from './clockRules.ts';
 import { boltSchema, pointSchema } from './volley.ts';
 import { fieldCompanies } from './stroll.ts';
@@ -15,7 +15,7 @@ import { launch } from './pulse.ts';
 import { z } from 'zod';
 import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
 import { GameEventSchema } from '../engine/events.ts';
-import { deserializeSave, serializeSave } from '../engine/save.ts';
+import { readStoredGame, separateGraphItems, serializeSave } from '../engine/save.ts';
 import type { GameState } from '../engine/types.ts';
 import { direction, field, intent, portal, ranged, travel } from './clockReplay.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
@@ -189,7 +189,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const parsed = envelope.safeParse(value);
   if (!parsed.success) return undefined;
   const { clock, yaw, pitch } = parsed.data;
-  const decoded = deserializeSave(parsed.data.game);
+  const decoded = readStoredGame(parsed.data.game);
   if (!decoded.ok) return undefined;
   if (!compatibleAdventurePack(decoded.state.contentVersion, content.version,
     decoded.state.scenarioId, parsed.data.rules)) return undefined;
@@ -331,5 +331,18 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     ...clock, loadout, rules: parsed.data.rules, game, pendingAction: clock.pendingAction, queued: clock.queued, respawnTickAt: clock.respawnTickAt,
     lastMeleeOutcome: clock.lastMeleeOutcome, lastRangedOutcome: clock.lastRangedOutcome,
   };
-  return { state, yaw, pitch };
+  // 손상된 참조를 정상 물품으로 바꾸지 않도록 원본의 모든 연결을 검사한 뒤에만 이관한다.
+  // 명시적으로 이전 입력을 재생하다 정지한 경우에만 이후의 물품 명령도 같은 ID를 가리켜야 한다.
+  if (game.replayDepthItems) return parsed.data.rules < 38 && scenario.graph ? { state, yaw, pitch } : undefined;
+  const distinct = separateGraphItems(game);
+  if (distinct === game) return { state, yaw, pitch };
+  const index = game.currentFloor - 1;
+  const lootIds = clock.lootIds?.map(/** 같은 바닥 항목이 유지된 순번으로 교환 대상을 다시 연결한다. */ id => {
+    const position = game.floors[index]?.groundItems.findIndex(
+      /** 다른 위치에서 같은 번호로 발견된 물건과 구별한다. */
+      entry => entry.item.id === id && sameCoord(entry.pos, game.player.pos));
+    return distinct.floors[index]?.groundItems[position ?? -1]?.item.id ?? id;
+  });
+  const belt = restoreBelt(loadout.belt, game.player.inventory, distinct.player.inventory);
+  return { state: { ...state, game: distinct, lootIds, loadout: { ...loadout, belt } }, yaw, pitch };
 }

@@ -196,7 +196,11 @@ function entryGaze(game: GameState, first: boolean) {
 export function createExperimentalClock(game: GameState, rules: ClockRules = currentClockRules): ExperimentalClockState {
   const initial: ExperimentalClockState = {
     loadout: initialLoadout(game),
-    game: rules >= 10 ? { ...game, unlimitedInventory: true } : game,
+    game: {
+      ...game,
+      ...(rules >= 10 && { unlimitedInventory: true }),
+      replayDepthItems: rules < 38 && game.visitedNodeIds ? true : undefined,
+    },
     rules,
     ...(rules >= 15 && { gaze: entryGaze(game, true) }),
     frozen: [],

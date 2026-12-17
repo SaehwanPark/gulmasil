@@ -521,6 +521,8 @@ export interface GameState {
   readonly collectedSeals?: readonly string[] | undefined;
   readonly citadelStages?: Readonly<Record<string, number>> | undefined;
   readonly visitedNodeIds?: readonly string[] | undefined;
+  /** 과거 입력을 처음부터 재생할 때만 깊이 기반 물품 ID를 쓴다. 상태 저장은 복원 시 중복을 분리한다. */
+  readonly replayDepthItems?: true | undefined;
   readonly enhancedFinalChallenge?: boolean | undefined;
   readonly deathCause?: DeathCause | undefined;
   readonly observedBoss?: ObservedBossSnapshot | undefined;

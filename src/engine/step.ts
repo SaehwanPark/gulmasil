@@ -68,7 +68,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.80.0';
+export const ENGINE_VERSION = '2.80.1';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -174,16 +174,20 @@ function isBossActor(actor: Actor): boolean {
   return Boolean(actor.isBoss || actor.kind === 'abyss_warden');
 }
 
+/** 같은 깊이의 다른 지역이 생기면 물품에 지역 번호를 붙인다. 이전 입력의 재생은 원래 번호를 유지한다. */
+function sharedDepth(state: GameState, node: string, depth: number) {
+  return !state.replayDepthItems && state.floors.some(/** 현재 지역의 재방문 자체는 충돌이 아니다. */
+    floor => floor.depth === depth && floor.nodeId !== node);
+}
+
 /** 처치 보상을 추첨해 바닥 아이템과 이벤트를 추가하고 다음 난수·선택 상태를 돌려준다. 공개 보상 ID는 보스 순번으로 만든다. */
 function handleEnemyDefeated(
   dead: Actor,
   bossOrdinal: number,
   player: Actor,
-  classId: string,
-  reforgeEnabled: boolean,
+  state: GameState,
   content: ContentPack,
   groundItems: GroundItem[],
-  equipmentStage: number,
   rng: RngState,
   pendingRewards: PendingMajorRewardState,
   rewardHistory: MajorRewardHistory,
@@ -197,6 +201,9 @@ function handleEnemyDefeated(
   let nextRng = rng;
   let nextPendingRewards = pendingRewards;
   let nextRewardHistory = rewardHistory;
+  const { classId, reforgeEnabled } = state;
+  const floor = getCurrentFloorState(state);
+  const equipmentStage = getEquipmentStage(floor);
 
   if (isBossActor(dead)) {
     const def = content.enemies.get(dead.kind);
@@ -256,7 +263,7 @@ function handleEnemyDefeated(
         content,
         pickedDef,
         equipmentStage,
-        `elite-drop-${dead.id}`,
+        (floor.nodeId && sharedDepth(state, floor.nodeId, floor.depth) ? floor.nodeId + '-' : '') + 'elite-drop-' + dead.id,
         rarityRoll.value < ELITE_RARE_DROP_CHANCE ? 'rare' : 'magic',
       );
       nextRng = rolled.nextRng;
@@ -293,10 +300,7 @@ function resolvePlayerEnemyKill(ctx: {
   pendingRewards: PendingMajorRewardState;
   rewardHistory: MajorRewardHistory;
   content: ContentPack;
-  classId: string;
-  equipmentStage: number;
-  scenarioId?: string | undefined;
-  reforgeEnabled: boolean;
+  state: GameState;
   repeatWeighting: MajorRewardRepeatWeighting;
   turnEvents: GameEvent[];
 }): {
@@ -307,7 +311,8 @@ function resolvePlayerEnemyKill(ctx: {
   readonly pendingRewards: PendingMajorRewardState;
   readonly rewardHistory: MajorRewardHistory;
 } {
-  const { dead, content, groundItems, classId, turnEvents } = ctx;
+  const { dead, content, groundItems, state, turnEvents } = ctx;
+  const { classId, scenarioId } = state;
   turnEvents.push({
     type: 'actor_died',
     actorId: dead.id,
@@ -319,18 +324,16 @@ function resolvePlayerEnemyKill(ctx: {
     dead,
     defeatedBossIds.length,
     ctx.player,
-    ctx.classId,
-    ctx.reforgeEnabled,
+    state,
     content,
     groundItems,
-    ctx.equipmentStage,
     ctx.rng,
     ctx.pendingRewards,
     ctx.rewardHistory,
     ctx.repeatWeighting,
     turnEvents,
   );
-  const scenario = ctx.scenarioId ? content.scenarios.get(ctx.scenarioId) : undefined;
+  const scenario = content.scenarios.get(scenarioId);
   const goldMult = scenario?.goldMultiplier ?? 1;
   const xpMult = scenario?.xpMultiplier ?? 1;
   const enemies = ctx.enemies.filter(/** 처리 후 전장에 남길 생존 적만 추린다. */ (e) => e.hp > 0);
@@ -732,6 +735,7 @@ function buildGraphNodeFloor(params: {
   readonly content: ContentPack;
   readonly scenario: ScenarioDefinition;
   readonly node: ScenarioNodeDefinition;
+  readonly scopeItems?: boolean;
   readonly citadelStage?: number | undefined;
   readonly classId: string;
   readonly encounterCounts?: ReadonlyMap<string, number> | undefined;
@@ -913,14 +917,17 @@ function buildGraphNodeFloor(params: {
       tiles,
     },
     enemies: scaledEnemies,
-    // 같은 깊이의 조합형 지역에서 얻은 물건도 가방에서 서로 구별한다.
-    groundItems: node.rooms ? generated.groundItems.map(
-      /** 지점별 상점 물품 ID가 다른 지역의 같은 상품과 겹치지 않게 한다. */
+    groundItems: node.rooms || params.scopeItems ? generated.groundItems.map(
+      /** 지역별 바닥 물품을 구분한다. 조합형 전장은 이전 입력도 이 형식을 쓴다. */
       entry => ({
         ...entry, item: { ...entry.item, id: node.id + '-' + entry.item.id },
       })) : generated.groundItems,
     encounters: generated.encounters,
-    shop: generated.shop,
+    shop: params.scopeItems && generated.shop ? {
+      ...generated.shop,
+      stock: generated.shop.stock.map(/** 다른 도시의 같은 깊이·재고 순번과 구분한다. */
+        entry => ({ ...entry, item: { ...entry.item, id: node.id + '-' + entry.item.id } })),
+    } : generated.shop,
     forge: generated.forge,
     relicPos: generated.relicPos,
     explored: createEmptyExplored(generated.map.width, generated.map.height),
@@ -1274,8 +1281,8 @@ export function tickSingleEnemy(
   events.push({ type: 'actor_died', actorId: dead.id, actorName: dead.name, byActorId: 'status' });
   const groundItems = [...current.groundItems];
   const drop = handleEnemyDefeated(
-    dead, current.defeatedBossIds.length + 1, current.player, state.classId, Boolean(state.reforgeEnabled), content,
-    groundItems, getEquipmentStage(getCurrentFloorState(state)), current.rng,
+    dead, current.defeatedBossIds.length + 1, current.player, state, content,
+    groundItems, current.rng,
     current.pendingRewards, current.rewardHistory, repeatWeighting, events,
   );
   let player = applyEquipmentOnKill(current.player);
@@ -1743,11 +1750,9 @@ export function runSingleEnemyTurn(
         movedEnemy,
         defeatedBossIds.length,
         player,
-        state.classId,
-        Boolean(state.reforgeEnabled),
+        state,
         content,
         groundItems,
-        getEquipmentStage(floor),
         rng,
         pendingRewards,
         rewardHistory,
@@ -2578,6 +2583,7 @@ function resolvePlayerAction(
       content,
       scenario,
       node: targetNode,
+      scopeItems: sharedDepth(state, targetNode.id, targetNode.depthLevel),
       classId: state.classId,
       citadelStage: lockedStage,
       encounterCounts,
@@ -3224,10 +3230,7 @@ function resolvePlayerAction(
           pendingRewards,
           rewardHistory,
           content,
-          classId: state.classId,
-          equipmentStage: getEquipmentStage(floor),
-          scenarioId: state.scenarioId,
-          reforgeEnabled: Boolean(state.reforgeEnabled),
+          state,
           repeatWeighting,
           turnEvents,
         });
@@ -3314,10 +3317,7 @@ function resolvePlayerAction(
           pendingRewards,
           rewardHistory,
           content,
-          classId: state.classId,
-          equipmentStage: getEquipmentStage(floor),
-          scenarioId: state.scenarioId,
-          reforgeEnabled: Boolean(state.reforgeEnabled),
+          state,
           repeatWeighting,
           turnEvents,
         });
@@ -3379,10 +3379,7 @@ function resolvePlayerAction(
           pendingRewards,
           rewardHistory,
           content,
-          classId: state.classId,
-          equipmentStage: getEquipmentStage(floor),
-          scenarioId: state.scenarioId,
-          reforgeEnabled: Boolean(state.reforgeEnabled),
+          state,
           repeatWeighting,
           turnEvents,
         });
@@ -3428,10 +3425,7 @@ function resolvePlayerAction(
               pendingRewards,
               rewardHistory,
               content,
-              classId: state.classId,
-              equipmentStage: getEquipmentStage(floor),
-              scenarioId: state.scenarioId,
-              reforgeEnabled: Boolean(state.reforgeEnabled),
+              state,
               repeatWeighting,
               turnEvents,
             });
