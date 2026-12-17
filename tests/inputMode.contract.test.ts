@@ -12,6 +12,7 @@ import {
   type KeyInputEvent,
 } from '../src/ui/inputMode.ts';
 
+/** 수정 키·반복·조합이 없는 본문 키 입력에 사례별 차이만 덮어쓴다. */
 function makeKey(overrides: Partial<KeyInputEvent>): KeyInputEvent {
   return {
     code: '',
@@ -27,7 +28,7 @@ function makeKey(overrides: Partial<KeyInputEvent>): KeyInputEvent {
   };
 }
 
-describe('UI 입력 모드 및 타겟팅 계약 (#23)', () => {
+describe('UI 입력 모드 및 타겟팅 계약 (#23)', /** 모드별 키 해석과 표적 순환·커서 경계를 함께 검증한다. */ () => {
   it.each<{
     name: string;
     mode: InteractionMode;
@@ -190,66 +191,72 @@ describe('UI 입력 모드 및 타겟팅 계약 (#23)', () => {
       event: { code: 'KeyV', key: 'v' },
       expectedKind: 'open_character',
     },
-  ])('$name', ({ mode, event, expectedKind }) => {
+  ])('$name', /** 모드와 실제 키 조합에서 나온 의도 종류를 기대값과 비교한다. */ ({ mode, event, expectedKind }) => {
     const intent = resolveKeyIntent(mode, makeKey(event));
     expect(intent.kind).toBe(expectedKind);
   });
 
-  it('타겟 후보 정렬은 거리 → y → x 순으로 결정적이며, Tab 순환 및 경계 클램프가 정확하다', () => {
-    const content = getBrowserContentPack();
-    const session = new GameSession('target-test', content, undefined, 'crypt_relic', 'pyromancer');
-    const obs = session.observe();
-    const skill = obs.skills.find((s) => s.target !== 'self');
-    expect(skill).toBeDefined();
+  it('타겟 후보 정렬은 거리 → y → x 순으로 결정적이며, Tab 순환 및 경계 클램프가 정확하다',
+    /** 등거리 표적의 순서와 Tab 순환, 지도 끝에서 커서가 멈추는지 확인한다. */
+    () => {
+      const content = getBrowserContentPack();
+      const session = new GameSession('target-test', content, undefined, 'crypt_relic', 'pyromancer');
+      const obs = session.observe();
+      const skill = obs.skills.find(/** 자신 이외의 대상을 겨눌 기술을 고른다. */ (s) => s.target !== 'self');
+      expect(skill).toBeDefined();
 
-    // 가시 적 목록을 인위적으로 구성해 순수 타겟팅 계약 검증
-    const p = obs.player.pos;
-    const mockObs = {
-      ...obs,
-      visible: obs.visible.map((row) => row.map(() => true)),
-      visibleEnemies: [
-        {
-          ...obs.player,
-          id: 'e-far',
-          kind: 'goblin' as const,
-          name: '먼 고블린',
-          pos: { x: p.x + 2, y: p.y },
-          hp: 10,
-          maxHp: 10,
-          attack: 3,
-          statuses: [],
-        },
-        {
-          ...obs.player,
-          id: 'e-near',
-          kind: 'goblin' as const,
-          name: '가까운 고블린',
-          pos: { x: p.x + 1, y: p.y },
-          hp: 10,
-          maxHp: 10,
-          attack: 3,
-          statuses: [],
-        },
-      ],
-    };
+      // 가시 적 목록을 인위적으로 구성해 순수 타겟팅 계약 검증
+      const p = obs.player.pos;
+      const mockObs = {
+        ...obs,
+        visible: obs.visible.map(
+          /** 후보를 모두 비교할 시야를 행별로 만든다. */
+          (row) => row.map(
+            /** 어떤 칸도 시야로 제외하지 않는다. */
+            () => true)),
+        visibleEnemies: [
+          {
+            ...obs.player,
+            id: 'e-far',
+            kind: 'goblin' as const,
+            name: '먼 고블린',
+            pos: { x: p.x + 2, y: p.y },
+            hp: 10,
+            maxHp: 10,
+            attack: 3,
+            statuses: [],
+          },
+          {
+            ...obs.player,
+            id: 'e-near',
+            kind: 'goblin' as const,
+            name: '가까운 고블린',
+            pos: { x: p.x + 1, y: p.y },
+            hp: 10,
+            maxHp: 10,
+            attack: 3,
+            statuses: [],
+          },
+        ],
+      };
 
-    const candidates = getValidTargetCandidates(mockObs, skill!);
-    expect(candidates.map((c) => c.enemy.id)).toEqual(['e-near', 'e-far']);
+      const candidates = getValidTargetCandidates(mockObs, skill!);
+      expect(candidates.map(/** 정렬된 후보를 적 ID 순서로 대조한다. */ (c) => c.enemy.id)).toEqual(['e-near', 'e-far']);
 
-    const init = getInitialTargetCursor(mockObs, skill!);
-    expect(init.hasValidTarget).toBe(true);
-    expect(init.cursor).toEqual({ x: p.x + 1, y: p.y });
+      const init = getInitialTargetCursor(mockObs, skill!);
+      expect(init.hasValidTarget).toBe(true);
+      expect(init.cursor).toEqual({ x: p.x + 1, y: p.y });
 
-    const next = cycleTargetCursor(mockObs, skill!, init.cursor, 1);
-    expect(next).toEqual({ x: p.x + 2, y: p.y });
+      const next = cycleTargetCursor(mockObs, skill!, init.cursor, 1);
+      expect(next).toEqual({ x: p.x + 2, y: p.y });
 
-    const prev = cycleTargetCursor(mockObs, skill!, next!, -1);
-    expect(prev).toEqual({ x: p.x + 1, y: p.y });
+      const prev = cycleTargetCursor(mockObs, skill!, next!, -1);
+      expect(prev).toEqual({ x: p.x + 1, y: p.y });
 
-    const invalidCheck = validateTargetCursor(mockObs, skill!, p);
-    expect(invalidCheck.valid).toBe(false);
+      const invalidCheck = validateTargetCursor(mockObs, skill!, p);
+      expect(invalidCheck.valid).toBe(false);
 
-    const clamped = moveCursorInBounds({ x: 0, y: 0 }, 'w', obs.mapWidth, obs.mapHeight);
-    expect(clamped).toEqual({ x: 0, y: 0 });
-  });
+      const clamped = moveCursorInBounds({ x: 0, y: 0 }, 'w', obs.mapWidth, obs.mapHeight);
+      expect(clamped).toEqual({ x: 0, y: 0 });
+    });
 });
