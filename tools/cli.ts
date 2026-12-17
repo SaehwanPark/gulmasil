@@ -85,7 +85,9 @@ function main(): void {
     classId,
   );
   const tokens = commandsRaw
-    ? commandsRaw.split(',').map(/** 쉼표로 분리한 명령마다 양끝 공백을 제거해 빈 항목을 걸러낼 수 있게 한다. */ (s) => s.trim()).filter(Boolean)
+    ? commandsRaw.split(',').map(
+      /** 쉼표로 분리한 명령마다 양끝 공백을 제거해 빈 항목을 걸러낼 수 있게 한다. */
+      (s) => s.trim()).filter(Boolean)
     : [];
 
   const rejections: Array<{ token: string; reason: string; message: string }> = [];

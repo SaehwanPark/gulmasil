@@ -5,6 +5,7 @@ import { core, size } from '../../src/engine/stature.ts';
 
 type Frame = ReturnType<typeof observeExperimentalClock>;
 type Input = Parameters<typeof replayClock>[1][number];
+/** 150ms 한 표본에서 각 축의 회전량을 ±0.45라디안으로 제한한다. */
 const clamp = (x: number) => Math.max(-.45, Math.min(.45, x));
 
 /** 150ms 관찰, 120ms 지연, 축당 3rad/s. 공개 방향과 신체를 사용하며 중앙 통로를 미리 아는 진단이다. */
@@ -13,8 +14,12 @@ function duel(frame: Frame, entry: Frame['observation']['position'], precise: bo
   const at = timeMs + 120;
   const { position, gaze } = view;
   const melee = view.classId === 'orc';
-  const boss = view.visibleEnemies.find(e => e.id === view.visibleBoss?.id);
-  const scout = view.visibleEnemies.find(e => e.rank && Math.hypot(e.pos.x - position.x, e.pos.y - position.y) < 3);
+  const boss = view.visibleEnemies.find(
+    /** 공개된 보스와 같은 ID의 몸체에서 조준 좌표를 얻는다. */
+    e => e.id === view.visibleBoss?.id);
+  const scout = view.visibleEnemies.find(
+    /** 3칸 안의 계급 보유 적을 보스보다 먼저 상대한다. */
+    e => e.rank && Math.hypot(e.pos.x - position.x, e.pos.y - position.y) < 3);
   const enemy = scout ?? boss;
   const dx = (enemy?.pos.x ?? entry.x) - position.x;
   const dy = position.y - (enemy?.pos.y ?? entry.y - 8);
@@ -89,6 +94,8 @@ export function challenge(initial: ExperimentalClockState, pack: ContentPack, pr
   }
   inputs.push({ command: 'advance', at: state.timeMs });
   const summary = { id, start, precise, phases, firstHit: hits[0]?.at, killedAt, hits: hits.length,
-    damage: [...new Set(hits.map(hit => hit.damage))], hp: state.game.player.hp, duration: state.timeMs - start };
+    damage: [...new Set(hits.map(
+      /** 명중마다 가한 피해량을 추려 서로 다른 값만 보고할 수 있게 한다. */
+      hit => hit.damage))], hp: state.game.player.hp, duration: state.timeMs - start };
   return { state, summary, inputs };
 }

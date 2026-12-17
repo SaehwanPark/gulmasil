@@ -21,14 +21,26 @@ function inspect(id: string, seed: string, classId: string) {
   const start = startAdventure(createNewRun(seed, pack, undefined, id, classId), pack);
   const field = getCurrentFloorState(start.game);
   const { startPos } = field.map;
+  /**
+   * 입력 조합마다 같은 시작 상태에서 독립적으로 재생한다.
+   * @throws Error - 입력이 거부되면 조건과 거부 위치를 함께 보고한다.
+   */
   function play(inputs: readonly Input[]) {
     const result = replayClock(start, inputs, pack);
     if (!result.ok) throw new Error([id, classId, seed, result.index, result.reason].join(' '));
     return result.state;
   }
   const first = play([{ command: 'steer', at: 0, yaw: 0 }, { command: 'advance', at: 1800 }]);
-  const active = new Set(first.enemies.filter(e => e.sighting || e.support || e.commander).map(e => e.id));
-  const groups = new Set(field.enemies.filter(e => active.has(e.id)).map(e => e.company?.band ?? e.id));
+  const active = new Set(first.enemies.filter(
+    /** 첫 접근 후 내부의 목격·지원·지휘 반응 중 하나라도 있는 적을 고른다. */
+    e => e.sighting || e.support || e.commander).map(
+    /** 초기 부대 배치와 대조할 개체 ID만 모은다. */
+    e => e.id));
+  const groups = new Set(field.enemies.filter(
+    /** 초기에 배치된 적 중 접근에 반응한 개체만 남긴다. */
+    e => active.has(e.id)).map(
+    /** 같은 부대의 반응을 하나로 묶고 단독 개체는 ID로 구별한다. */
+    e => e.company?.band ?? e.id));
   // 봉인을 풀고 북쪽으로 떠나는 대신 남쪽 입구까지 돌아오면 양쪽 보관소 지름길이 열린다.
   const returnTrip: Input[] = course === 'doors' ? [
     { command: 'steer', at: 0, yaw: 0 }, { command: 'steer', at: 2400, yaw: null },
@@ -37,7 +49,9 @@ function inspect(id: string, seed: string, classId: string) {
   ] : [];
   const routes = [];
   for (const kind of ['weapon', 'armor'] as const) {
-    const prize = field.groundItems.find(e => e.item.kind === kind && e.item.rarity === 'rare');
+    const prize = field.groundItems.find(
+      /** 사전 배치에서 무기 또는 방어구 보관소의 희귀 보상 위치를 얻는다. */
+      e => e.item.kind === kind && e.item.rarity === 'rare');
     if (!prize) throw new Error(course + ' 보관소 누락');
     const plan = raidInputs(returnTrip.at(-1)?.at ?? 0, startPos, prize.pos, course, lane);
     for (const path of ['inputs', 'retreat'] as const) {

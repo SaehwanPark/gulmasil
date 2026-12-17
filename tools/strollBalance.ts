@@ -34,12 +34,18 @@ function report({ state, inputs, summary }: ReturnType<typeof travel>) {
   const { version, rules, pack, classId, route, seed, movement, stop, interrupted, duels } = summary;
   const end = summary.stages.at(-1);
   return { version, rules, pack, seed, classId, route, movement, stop, interrupted, floor: state.game.currentFloor,
-    time: state.timeMs, inputs: inputs.length, jumps: inputs.filter(i => i.command === 'jump' && i.down).length,
+    time: state.timeMs, inputs: inputs.length, jumps: inputs.filter(
+      /** 해제 입력을 제외하고 실제 점프 누름 횟수를 센다. */
+      i => i.command === 'jump' && i.down).length,
     opponents: opponents.size, hits, kills, taken, hp: end?.hp, gear, weapon: end?.weapon, armor: end?.armor,
-    power: end?.power, defense: end?.defense, duels: duels.map(d => ({ id: d.id, time: d.killedAt, hits: d.hits })) };
+    power: end?.power, defense: end?.defense, duels: duels.map(
+      /** 결투별 상대와 처치까지 걸린 시간, 명중 횟수만 요약한다. */
+      d => ({ id: d.id, time: d.killedAt, hits: d.hits })) };
 }
 
-const routes = scope === 'practice' ? practices.map(p => p.id) : journey.options;
+const routes = scope === 'practice' ? practices.map(
+  /** 연습 범위에서는 전편 경로명 대신 각 연습 전장의 ID를 사용한다. */
+  p => p.id) : journey.options;
 for (const route of routes) {
   for (const classId of hero.options) {
     console.log(JSON.stringify(report(travel({ classId, route, seed, aim: 'body' }, pack, pace))));

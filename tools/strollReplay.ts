@@ -26,6 +26,10 @@ const cli: unknown = JSON.parse(execFileSync(process.execPath, ['--import', 'tsx
 deepStrictEqual(cli, JSON.parse(JSON.stringify(observeExperimentalClock(state, pack))));
 
 // 장비에 값이 없는 선택 속성은 JSON에서 사라진다. CLI·MCP와 같은 공개 형식으로 비교한다.
+/**
+ * 층 전환마다 저장·복원·재개하고 마지막 관찰과 공개 사건이 연속 재생과 같은지 확인해 저장 문자열 길이를 돌려준다.
+ * @throws Error - 층 전환, 재생, 복원 또는 결과 대조가 실패한 경우.
+ */
 function checkResumes() {
   let current = initial;
   let start = 0;
@@ -55,6 +59,10 @@ function checkResumes() {
 const saves = spec.scenarioId === 'hell_stroll' ? checkResumes() : undefined;
 
 const client = new Client({ name: 'stroll-replay', version: '1.0' });
+/**
+ * 실제 MCP 전송으로 받은 단일 텍스트 응답을 JSON으로 읽는다.
+ * @throws Error - 도구 오류 또는 예상하지 않은 응답 형식인 경우.
+ */
 async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
   const response = await client.callTool({ name, arguments: args });
   const text = z.object({ content: z.tuple([z.object({ text: z.string() })]) }).parse(response).content[0].text;

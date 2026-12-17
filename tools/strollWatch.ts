@@ -24,14 +24,15 @@ function inspect(initial: ExperimentalClockState, inputs: Inputs) {
     const result = replayClock(state, [...inputs.slice(start, cursor), { at, command: 'advance' }], pack);
     if (!result.ok) throw new Error([at, start + result.index, result.reason].join(' '));
     state = result.state;
-    const tracking = state.enemies.filter(e => pursuing(e.sighting));
+    const tracking = state.enemies.filter(/** 남아 있는 목격 단서 중 실제 추격에 해당하는 적만 고른다. */ e => pursuing(e.sighting));
     if (tracking.length) {
       first ??= at;
       last = at;
       peak = Math.max(peak, tracking.length);
     } else if (first !== undefined) firstLoss ??= at;
-    if (state.enemies.some(e => e.sighting)) lastClue = at;
+    if (state.enemies.some(/** 추격 해제 뒤에도 수색 단서가 있는지 확인한다. */ e => e.sighting)) lastClue = at;
   }
+  /** 마지막 양성 표본 다음 시각을 종료 상한으로 삼되 끝까지 남거나 관찰되지 않으면 null을 쓴다. */
   const cleared = (t: number | undefined) => t !== undefined && t < end ? Math.min(t + 100, end) : null;
   return { state, report: {
     version: ENGINE_VERSION, rules: initial.rules, seed: initial.game.seed, scene: initial.game.scenarioId,
@@ -53,7 +54,9 @@ const routes = [
 
 for (const [id, route, steps] of routes) {
   const initial = startAdventure(createNewRun('court-1', pack, undefined, id, 'orc'), pack);
-  const inputs: Inputs = [...steps.map(([at, yaw]) => ({ at, command: 'steer' as const, yaw })), { command: 'advance', at: 12000 }];
+  const inputs: Inputs = [...steps.map(
+    /** 고정된 시각·방향 쌍을 이동 입력으로 바꿔 같은 경로를 재생한다. */
+    ([at, yaw]) => ({ at, command: 'steer' as const, yaw })), { command: 'advance', at: 12000 }];
   console.log(JSON.stringify({ route, inputs, ...inspect(initial, inputs).report }));
 }
 

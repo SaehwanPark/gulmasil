@@ -30,9 +30,13 @@ export function settings(mode: Trial['policy']) {
 }
 
 type Settings = ReturnType<typeof settings>;
+/** 두 공개 좌표 사이의 직선거리를 칸 단위로 구한다. */
 const distance = (a: Coord, b: Coord) => Math.hypot(b.x - a.x, b.y - a.y);
+/** 북쪽을 0으로 시계 방향의 목표 방위각을 라디안으로 구한다. */
 const bearing = (a: Coord, b: Coord) => Math.atan2(b.x - a.x, a.y - b.y);
+/** 한 바퀴 경계를 넘는 각도 차를 짧은 회전 방향으로 정규화한다. */
 const angle = (value: number) => Math.atan2(Math.sin(value), Math.cos(value));
+/** 축별 회전량을 양방향에서 같은 한도로 제한한다. */
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
 
 /** 화면 근사는 공개 몸체 중심의 방위와 고도만 거른다. 윤곽에는 ID·역할을 붙이지 않는다. */
@@ -40,7 +44,7 @@ export function perceive(v: View, config: Settings) {
   const gaze = v.gaze ?? { yaw: 0, pitch: 0 };
   const height = groundHeight(v.ground, v.position) + eyeHeight;
   const bodies = [...v.visibleEnemies, ...(v.outlines ?? [])];
-  return bodies.flatMap(body => {
+  return bodies.flatMap(/** 몸체 중심의 방위와 고도를 시야 범위와 대조하고 식별된 적에만 위협 우선순위를 준다. */ body => {
     const d = distance(v.position, body.pos);
     const yaw = bearing(v.position, body.pos);
     const foot = 'foot' in body ? body.foot : groundHeight(v.ground, body.pos) + (body.lift ?? 0);
@@ -50,7 +54,7 @@ export function perceive(v: View, config: Settings) {
     const enemy = 'id' in body ? body : undefined;
     const danger = enemy?.warning?.danger || enemy?.role === 'ranged';
     return [{ pos: body.pos, d, yaw, pitch, enemy, priority: config.mode === 'tactical' && danger ? 0 : 1 }];
-  }).sort((a, b) => a.priority - b.priority || a.d - b.d);
+  }).sort(/** 우선순위가 같으면 가까운 몸체부터 조준한다. */ (a, b) => a.priority - b.priority || a.d - b.d);
 }
 
 /** 알려진 지상 칸만 탐색한다. 목표가 아직 멀면 도달 가능한 가장 가까운 지점으로 향한다. */
@@ -62,8 +66,10 @@ function detour(v: View, goal: Coord) {
   for (const step of steps) {
     if (!best || distance(step.pos, goal) < distance(best.pos, goal)) best = step;
     if (distance(step.pos, goal) < .5) break;
-    const neighbors = DIRECTIONS.map(dir => offsetCoord(step.pos, dir))
-      .sort((a, b) => distance(a, goal) - distance(b, goal));
+    const neighbors = DIRECTIONS.map(
+      /** 현재 탐색 칸에서 한 걸음씩 갈 수 있는 이웃 좌표를 만든다. */
+      dir => offsetCoord(step.pos, dir))
+      .sort(/** 우회 후보 중 목표와 가까운 이웃부터 검사한다. */ (a, b) => distance(a, goal) - distance(b, goal));
     for (const next of neighbors) {
       if (v.tiles[next.y]?.[next.x] === 'fire_trap') continue;
       const key = next.x + ',' + next.y;
@@ -88,8 +94,14 @@ export function decide(frame: Frame, memory: Memory, config: Settings) {
   const targets = perceive(v, config);
   const enemy = targets[0];
   const p = v.position;
-  const exit = v.tiles.flatMap((row, y) => row.flatMap((tile, x) => tile === 'stairs_exit' ? [{ x, y }] : []))[0];
-  const landmark = v.court?.find(c => c.kind === (v.relicCollected ? 'gate' : 'bell'));
+  const exit = v.tiles.flatMap(
+    /** 관찰된 지도에서 출구가 있는 행을 탐색한다. */
+    (row, y) => row.flatMap(
+      /** 공개된 탈출 계단만 목표 좌표로 바꾼다. */
+      (tile, x) => tile === 'stairs_exit' ? [{ x, y }] : []))[0];
+  const landmark = v.court?.find(
+    /** 유물 획득 전에는 종을, 획득 후에는 문을 이정표로 삼는다. */
+    c => c.kind === (v.relicCollected ? 'gate' : 'bell'));
   const objective = v.relicCollected ? exit ?? landmark ?? (v.street === 'market' || v.hall === 'heart' ? memory.home : undefined)
     : v.visibleRelicPos ?? landmark ?? memory.objective;
   const action = v.relicHere ? 'pickup' : v.relicCollected && v.onStairs === 'exit' ? 'use_exit' : undefined;
@@ -109,7 +121,9 @@ export function decide(frame: Frame, memory: Memory, config: Settings) {
     if (timeMs >= frame.playerReadyAt) {
       if (action && v.heading === null) inputs.push({ command: 'submit', intent: { kind: action }, at });
       else if (!action && enemy && Math.abs(angle(yaw - enemy.yaw)) < .15 && (!melee || enemy.d < 2.6)) {
-        const skill = v.skills.find(s => config.skills.includes(s.id) && s.usableNow && enemy.d <= s.range);
+        const skill = v.skills.find(
+          /** 정책이 허용한 기술 중 즉시 사용 가능하며 목표가 사거리 안인 첫 기술을 고른다. */
+          s => config.skills.includes(s.id) && s.usableNow && enemy.d <= s.range);
         if (skill?.id === 'flame_nova') {
           const target = { x: p.x + Math.sin(yaw) * enemy.d, y: p.y - Math.cos(yaw) * enemy.d };
           inputs.push({ command: 'submit', intent: { kind: 'cast', skillId: skill.id, target }, at });

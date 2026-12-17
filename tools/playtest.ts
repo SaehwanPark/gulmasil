@@ -98,13 +98,16 @@ export interface PlaytestExperienceMetric {
   readonly goldEarned: number;
 }
 
+/** 공개된 장착 전후 수치의 차이에 직업별 가중치를 적용한다. 맞지 않는 무기나 비교 정보가 없는 후보에는 -999를 준다. */
 function scoreEquipmentUpgrade(
   candidate: NonNullable<PlayerObservation['player']['equippedWeapon']>,
   obs: PlayerObservation,
 ): number {
   if (obs.classId === 'ranger') {
     if (candidate.kind === 'weapon' && candidate.weaponType !== 'bow') return -999;
-    const preview = obs.equipmentPreviews.find((item) => item.itemId === candidate.id);
+    const preview = obs.equipmentPreviews.find(
+      /** 사냥꾼의 원거리 위력과 스태미나 비교에 쓸 미리보기를 찾는다. */
+      (item) => item.itemId === candidate.id);
     if (!preview) return -999;
     return (
       (preview.after.rangedPower - preview.before.rangedPower) * 10 +
@@ -115,7 +118,9 @@ function scoreEquipmentUpgrade(
   }
   if (obs.classId === 'pyromancer') {
     if (candidate.kind === 'weapon' && candidate.weaponType !== 'staff') return -999;
-    const preview = obs.equipmentPreviews.find((item) => item.itemId === candidate.id);
+    const preview = obs.equipmentPreviews.find(
+      /** 화염술사의 주문 위력과 마나 비교에 쓸 미리보기를 찾는다. */
+      (item) => item.itemId === candidate.id);
     if (!preview) return -999;
     return (
       (preview.after.spellPower - preview.before.spellPower) * 10 +
@@ -130,7 +135,9 @@ function scoreEquipmentUpgrade(
   ) {
     return -999;
   }
-  const preview = obs.equipmentPreviews.find((item) => item.itemId === candidate.id);
+  const preview = obs.equipmentPreviews.find(
+    /** 근접 위력과 방어, 성기사 주문 위력을 대조할 개체를 찾는다. */
+    (item) => item.itemId === candidate.id);
   if (!preview) return -999;
   return (
     (preview.after.meleePower - preview.before.meleePower) * 10 +
@@ -141,6 +148,7 @@ function scoreEquipmentUpgrade(
   );
 }
 
+/** 가방에 자리가 있을 때 구매 가능한 장비 중 직업에 맞는 최고 개선 후보를 고른다. 없으면 null이다. */
 function bestAffordableShopUpgrade(
   observation: PlayerObservation,
 ): NonNullable<PlayerObservation['visibleShop']>['stock'][number] | null {
@@ -154,6 +162,7 @@ function bestAffordableShopUpgrade(
   return (
     shop.stock
       .filter(
+        /** 팔리지 않았고 감당할 수 있는 가격에 개선 점수가 양수인 장비만 남긴다. */
         (stock) =>
           !stock.sold &&
           observation.gold >= stock.price &&
@@ -161,6 +170,7 @@ function bestAffordableShopUpgrade(
           scoreEquipmentUpgrade(stock.item, observation) > 0,
       )
       .sort(
+        /** 효과가 큰 장비를 앞에 두고 동점이면 재고 순서를 보존한다. */
         (left, right) =>
           scoreEquipmentUpgrade(right.item, observation) -
           scoreEquipmentUpgrade(left.item, observation),
@@ -168,6 +178,7 @@ function bestAffordableShopUpgrade(
   );
 }
 
+/** 고유 등급 중 실제로 발동이나 범위·타격 변화가 있는 장비만 계측한다. */
 function hasUniqueEquipmentEffect(item: ItemInstance | null): boolean {
   return Boolean(
     item?.rarity === 'unique' &&
@@ -180,6 +191,7 @@ function hasUniqueEquipmentEffect(item: ItemInstance | null): boolean {
   );
 }
 
+/** 보유 성능과 겹치지 않고 무기 역할·수치·사거리·효과 중 한 곳이라도 이점이 있으면 유용한 후보로 본다. */
 function majorRewardCandidateHasValue(
   item: ItemInstance,
   observation: PlayerObservation,
@@ -187,6 +199,7 @@ function majorRewardCandidateHasValue(
 ): boolean {
   if (ownedSignatures.has(itemPerformanceSignature(item))) return false;
   const preview = observation.equipmentPreviews.find(
+    /** 보상 후보의 판정에 필요한 장착 미리보기를 ID로 연결한다. */
     (candidate) => candidate.itemId === item.id,
   );
   if (!preview) return false;
@@ -208,9 +221,9 @@ function majorRewardCandidateHasValue(
     after.poisonResist - before.poisonResist,
   ];
   return (
-    numericGains.some((gain) => gain > 0) ||
+    numericGains.some(/** 모든 수치의 순증을 요구하지 않고 한 지표라도 이득인지 검사한다. */ (gain) => gain > 0) ||
     after.shootRange > before.shootRange ||
-    preview.effectChanges.some((effect) => effect.kind !== 'lost')
+    preview.effectChanges.some(/** 기존 효과의 상실만으로는 유용한 보상으로 세지 않는다. */ (effect) => effect.kind !== 'lost')
   );
 }
 
@@ -291,6 +304,7 @@ export class PlaytestExperienceRecorder {
   private worthlessRewardStreak = 0;
   private previousObservation: PlayerObservation | null = null;
 
+  /** 한 관찰과 그 사이 발생한 사건을 차례로 누적하고 다음 비교를 위해 이번 관찰을 보관한다. */
   public record(
     observation: PlayerObservation,
     events: readonly GameEvent[] = [],
@@ -305,32 +319,39 @@ export class PlaytestExperienceRecorder {
     this.previousObservation = observation;
   }
 
+  /** 수락한 위험 조우와 보상 발생의 교집합을 포함한 계측 사본을 반환한다. */
   public result(): PlaytestExperienceMetric {
     return {
       ...this.metrics,
-      riskyEncountersWithMajorReward: [...this.rewardedRiskEncounters].filter((id) =>
-        this.acceptedRiskEncounters.has(id),
+      riskyEncountersWithMajorReward: [...this.rewardedRiskEncounters].filter(
+        /** 실제로 선택했던 위험 조우의 보상만 집계에 남긴다. */
+        (id) =>
+          this.acceptedRiskEncounters.has(id),
       ).length,
     };
   }
 
+  /** 종료 시점까지 관찰을 끝낸 보상만 반영한 뒤 최종 수치를 읽는다. */
   public finish(observation: PlayerObservation): PlaytestExperienceMetric {
     this.observeRewardWindows(observation);
     return this.result();
   }
 
+  /** 이미 본 물품을 사건 ID로 해석할 수 있게 저장하고 보유한 고유 장비 정의를 누적한다. */
   private rememberObservedItems(observation: PlayerObservation): void {
     const ownedItems = [
       observation.player.equippedWeapon,
       observation.player.equippedArmor,
       ...observation.player.inventory,
-    ].filter((item): item is ItemInstance => item !== null);
+    ].filter(/** 비어 있는 장착 부위는 보유 물품에서 제외한다. */ (item): item is ItemInstance => item !== null);
     const visibleItems = [
       ...observation.itemsHere,
-      ...observation.visibleGroundItems.map((ground) => ground.item),
+      ...observation.visibleGroundItems.map(/** 알려진 바닥 물품의 개체 정보를 기억한다. */ (ground) => ground.item),
       ...(observation.pendingBossReward?.choices ?? []),
-      ...(observation.shopHere?.stock.map((stock) => stock.item) ?? []),
-      ...(observation.visibleShop?.stock.map((stock) => stock.item) ?? []),
+      ...(observation.shopHere?.stock.map(/** 발밑 상점에서 본 상품을 가격 정보와 분리한다. */ (stock) => stock.item) ?? []),
+      ...(observation.visibleShop?.stock.map(
+        /** 관찰에 드러난 다른 상점의 재고에서도 개체를 읽는다. */
+        (stock) => stock.item) ?? []),
     ];
     for (const item of [...ownedItems, ...visibleItems]) {
       this.knownItems.set(item.id, item);
@@ -340,6 +361,7 @@ export class PlaytestExperienceRecorder {
     }
   }
 
+  /** 직전 장비 수에 경과 턴을 곱해 누적하고 보상의 10턴 이내 최초 착용을 개체당 한 번 기록한다. */
   private recordEquippedTurns(observation: PlayerObservation): void {
     const previousTurn = this.previousTurn;
     const elapsedTurns =
@@ -353,7 +375,7 @@ export class PlaytestExperienceRecorder {
     this.previousEquippedIds = [
       observation.player.equippedWeapon?.id,
       observation.player.equippedArmor?.id,
-    ].filter((id): id is string => id !== undefined);
+    ].filter(/** 실제 장착된 무기와 방어구의 ID만 유지한다. */ (id): id is string => id !== undefined);
     const equippedIds = new Set(this.previousEquippedIds);
     this.metrics.rewardItemEquippedTurns += elapsedTurns * this.previousRewardEquippedCount;
     for (const [itemId, deadline] of this.rewardEquipDeadlines) {
@@ -367,7 +389,7 @@ export class PlaytestExperienceRecorder {
       }
     }
     this.observeRewardWindows(observation);
-    this.previousRewardEquippedCount = this.previousEquippedIds.filter((id) =>
+    this.previousRewardEquippedCount = this.previousEquippedIds.filter(/** 다음 경과 턴에 반영할 장착 보상 수를 구한다. */ (id) =>
       this.rewardItemIds.has(id),
     ).length;
     this.previousUniqueEffectItemCount = [
@@ -376,10 +398,13 @@ export class PlaytestExperienceRecorder {
     ].filter(hasUniqueEquipmentEffect).length;
   }
 
+  /** 같은 제안은 한 번만 계측하며 성능·고유 정의의 재등장과 무가치한 제안의 연속 길이를 구분한다. */
   private recordRewardOffer(observation: PlayerObservation): void {
     const reward = observation.pendingBossReward;
     if (!reward) return;
-    const offerKey = `${reward.bossId}:${reward.choices.map((item) => item.id).sort().join('|')}`;
+    const offerKey = `${reward.bossId}:${reward.choices.map(
+      /** 같은 보상창 재관찰을 구별할 후보 ID 목록을 만든다. */
+      (item) => item.id).sort().join('|')}`;
     if (this.seenRewardOffers.has(offerKey)) return;
     this.seenRewardOffers.add(offerKey);
     this.metrics.majorRewardOffers += 1;
@@ -390,16 +415,16 @@ export class PlaytestExperienceRecorder {
         observation.player.equippedArmor,
         ...observation.player.inventory,
       ]
-        .filter((item): item is ItemInstance => item !== null)
-        .map((item) => item.defId),
+        .filter(/** 보유 정의를 모으기 전에 빈 장착 자리를 거른다. */ (item): item is ItemInstance => item !== null)
+        .map(/** 같은 고유 장비의 보유 여부를 대조할 정의 ID를 뽑는다. */ (item) => item.defId),
     );
     const ownedItems = [
       observation.player.equippedWeapon,
       observation.player.equippedArmor,
       ...observation.player.inventory,
-    ].filter((item): item is ItemInstance => item !== null);
+    ].filter(/** 실제로 소유한 개체만 성능 서명 비교에 포함한다. */ (item): item is ItemInstance => item !== null);
     const ownedSignatures = new Set(ownedItems.map(itemPerformanceSignature));
-    const worthwhile = reward.choices.filter((item) =>
+    const worthwhile = reward.choices.filter(/** 직업과 현재 보유 성능에 비춰 쓸모가 있는 후보를 남긴다. */ (item) =>
       majorRewardCandidateHasValue(item, observation, ownedSignatures),
     ).length;
     this.metrics.majorRewardCandidates += reward.choices.length;
@@ -444,6 +469,7 @@ export class PlaytestExperienceRecorder {
     }
   }
 
+  /** 조우를 처음 만난 시점에 위험을 감수할 기회와 해당 선택지 ID를 저장한다. */
   private recordEncounterOpportunity(observation: PlayerObservation): void {
     const encounter = observation.encounterHere;
     if (!encounter || this.seenEncounters.has(encounter.id)) return;
@@ -451,13 +477,14 @@ export class PlaytestExperienceRecorder {
     const riskyChoiceIds = new Set(
       observation.encounterChoicesHere
         .filter(
+          /** 무시를 제외하고 체력 대가·상태 이상·적 등장이 있는 선택을 위험으로 본다. */
           (choice) =>
             choice.id !== 'ignore' &&
             ((choice.hpCost ?? 0) > 0 ||
               Boolean(choice.inflictStatusId) ||
               Boolean(choice.spawnEnemyIds?.length)),
         )
-        .map((choice) => choice.id),
+        .map(/** 실제 선택 사건과 대조할 위험 선택지 키를 추린다. */ (choice) => choice.id),
     );
     if (riskyChoiceIds.size > 0) {
       this.metrics.riskyEncounterOpportunities += 1;
@@ -465,6 +492,7 @@ export class PlaytestExperienceRecorder {
     }
   }
 
+  /** 실제 상점 방문과 화면에 드러난 미판매 장비 제시를 각각 한 번씩 센다. */
   private recordShopObservation(observation: PlayerObservation): void {
     const shop = observation.shopHere ?? observation.visibleShop;
     if (!shop) return;
@@ -487,6 +515,7 @@ export class PlaytestExperienceRecorder {
     }
   }
 
+  /** 대장간 발견·방문과 실제 허용된 등급별 제작 기회를 독립적으로 중복 제거한다. */
   private recordForgeObservation(observation: PlayerObservation): void {
     const forge = observation.visibleForge;
     const forgeKey = forge
@@ -509,6 +538,7 @@ export class PlaytestExperienceRecorder {
     }
   }
 
+  /** 행동 전후 관찰과 사건을 대조해 물품·재화 거래와 위험 선택, 고유 효과의 발동 근거를 누적한다. */
   private recordEvents(
     observation: PlayerObservation,
     events: readonly GameEvent[],
@@ -517,14 +547,16 @@ export class PlaytestExperienceRecorder {
     const uniqueItems = [
       observation.player.equippedWeapon,
       observation.player.equippedArmor,
-    ].filter((item): item is ItemInstance => hasUniqueEquipmentEffect(item));
+    ].filter(
+      /** 현재 착용 중인 장비에서 계측 대상 고유 효과를 추린다. */
+      (item): item is ItemInstance => hasUniqueEquipmentEffect(item));
     const uniqueHitStatuses = new Set(
       uniqueItems
-        .map((item) => item.onHitStatusId)
-        .filter((id): id is string => id !== undefined),
+        .map(/** 명중 시 부여할 수 있는 상태 ID를 읽는다. */ (item) => item.onHitStatusId)
+        .filter(/** 상태 부여 효과가 없는 장비의 빈 값을 제거한다. */ (id): id is string => id !== undefined),
     );
     const attackedTargetIds = new Set(
-      events.flatMap((event) =>
+      events.flatMap(/** 플레이어가 실제로 공격한 대상 ID만 모아 상태 적용과 연결한다. */ (event) =>
         event.type === 'attacked' && event.attackerId === observation.player.id
           ? [event.targetId]
           : [],
@@ -599,6 +631,7 @@ export class PlaytestExperienceRecorder {
             event.byActorId === observation.player.id &&
             previousObservation &&
             uniqueItems.some(
+              /** 처치 회복 효과와 해당 자원의 실제 증가가 함께 확인되는지 검사한다. */
               (item) =>
                 ((item.onKillHealHp ?? 0) > 0 &&
                   previousObservation.player.hp < previousObservation.player.maxHp &&
@@ -626,11 +659,13 @@ export class PlaytestExperienceRecorder {
     }
   }
 
+  /** 기억한 물품 중 무기와 방어구를 장비로 분류한다. */
   private isEquipment(itemId: string): boolean {
     const item = this.knownItems.get(itemId);
     return item?.kind === 'weapon' || item?.kind === 'armor';
   }
 
+  /** 이미 관찰한 장비를 희귀도별 획득 수에 더하고 고유 정의는 보유 이력에 남긴다. */
   private recordEquipmentAcquisition(itemId: string): void {
     const item = this.knownItems.get(itemId);
     if (!item || (item.kind !== 'weapon' && item.kind !== 'armor')) return;
@@ -651,6 +686,7 @@ export class PlaytestExperienceRecorder {
     }
   }
 
+  /** 장착이 확인되거나 10턴 기한이 지난 보상만 한 번씩 장착률 분모에 추가한다. */
   private observeRewardWindows(observation: PlayerObservation): void {
     for (const [itemId, deadline] of this.rewardEquipDeadlines) {
       const windowEnded =
@@ -673,6 +709,7 @@ const SEVEN_CITADELS_LORDS_BY_NODE: Readonly<Record<string, string>> = {
   sc_gold_2: 'sc_lord_gold',
 };
 
+/** 일곱 성채의 현재 군주 구역에서 대응하는 군주의 처치 기록이 없는지 확인한다. */
 function hasUndefeatedCitadelLord(observation: PlayerObservation): boolean {
   if (observation.scenarioId !== 'seven_citadels') return false;
   const lordId = observation.currentNodeId
@@ -681,11 +718,13 @@ function hasUndefeatedCitadelLord(observation: PlayerObservation): boolean {
   return Boolean(
     lordId &&
       !observation.defeatedBossIds.some(
+        /** 군주의 정의 ID와 접두어가 붙은 개체 ID를 모두 처치로 인정한다. */
         (id) => id === lordId || id.endsWith(`-${lordId}`),
       ),
   );
 }
 
+/** 성채 첫 구역에서 대응하는 군주 구역을 아직 방문하지 않았는지 확인한다. */
 function hasUnvisitedCitadelLordStage(observation: PlayerObservation): boolean {
   const currentNodeId = observation.currentNodeId;
   if (
@@ -698,6 +737,7 @@ function hasUnvisitedCitadelLordStage(observation: PlayerObservation): boolean {
   return !observation.visitedNodeIds.includes(lordNodeId);
 }
 
+/** 허브 밖에서 처음 가는 군주 구역이나 마왕의 옥좌로 향하는 공개 관문을 찾는다. */
 function findUnvisitedCitadelForwardPortal(
   observation: PlayerObservation,
 ): PlayerObservation['visiblePortals'][number] | null {
@@ -706,6 +746,7 @@ function findUnvisitedCitadelForwardPortal(
   }
   return (
     observation.visiblePortals.find(
+      /** 이미 방문한 목적지와 허브 귀환로를 전진 후보에서 뺀다. */
       (portal) =>
         (portal.targetNodeId.endsWith('_2') || portal.targetNodeId === 'sc_demon_throne') &&
         !observation.visitedNodeIds.includes(portal.targetNodeId),
@@ -713,6 +754,7 @@ function findUnvisitedCitadelForwardPortal(
   );
 }
 
+/** 현재 칸을 제외한 탐색 경계까지 알려진 안전 칸으로 너비 우선 탐색한다. 갈 곳이 없으면 null이다. */
 function findKnownExplorationPath(
   observation: PlayerObservation,
 ): PlayerObservation['player']['pos'][] | null {
@@ -725,7 +767,7 @@ function findKnownExplorationPath(
 
   while (queue.length > 0) {
     const current = queue.shift()!;
-    const touchesUnknown = DIRECTIONS.some((direction) => {
+    const touchesUnknown = DIRECTIONS.some(/** 인접 칸에 미탐색 영역이 있는지 공개 타일로만 판단한다. */ (direction) => {
       const next = offsetCoord(current.position, direction);
       return observation.tiles[next.y]?.[next.x] === 'unknown';
     });
@@ -752,7 +794,9 @@ function findKnownExplorationPath(
       if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile)) {
         continue;
       }
-      if (observation.visibleEnemies.some((enemy) => enemy.pos.x === next.x && enemy.pos.y === next.y)) {
+      if (observation.visibleEnemies.some(
+        /** 경로가 현재 보이는 적의 칸을 통과하지 않게 한다. */
+        (enemy) => enemy.pos.x === next.x && enemy.pos.y === next.y)) {
         continue;
       }
       visited.add(key);
@@ -763,6 +807,7 @@ function findKnownExplorationPath(
   return null;
 }
 
+/** 공개 관찰과 정책에 따라 전달된 세션에 직접 행동·휴식·자동 탐색을 요청한다. 반환값은 선택한 처리 경로이며 명령의 성공 여부는 세션이 결정한다. */
 export function chooseActionForPolicy(
   obs: PlayerObservation,
   policy: PolicyName,
@@ -775,7 +820,7 @@ export function chooseActionForPolicy(
 ): 'done' | 'auto_explore' | 'rest' | 'acted' {
   if (obs.status !== 'playing') return 'done';
 
-  // 공통: 주요 보상(보스/보물함) 후보가 있으면 직업 적합도 기준으로 선택 (가방 만석 시 소모품 외 하위 장비 1개 버리기)
+  // 공통: 주요 보상(보스/보물함) 후보가 있으면 직업 적합도 기준으로 선택 (가방 만석 시 가방의 첫 장비를 우선 버리기)
   if (obs.pendingBossReward) {
     if (
       options.forgePolicy === 'opportunistic' &&
@@ -789,11 +834,13 @@ export function chooseActionForPolicy(
           obs.player.equippedArmor,
           ...obs.player.inventory,
         ]
-          .filter((item): item is ItemInstance => item !== null)
+          .filter(/** 이미 가진 장비의 성능과 비교할 때 비어 있는 부위를 뺀다. */ (item): item is ItemInstance => item !== null)
           .map(itemPerformanceSignature),
       );
-      const hasUsefulChoice = obs.pendingBossReward.choices.some((item) =>
-        majorRewardCandidateHasValue(item, obs, ownedSignatures),
+      const hasUsefulChoice = obs.pendingBossReward.choices.some(
+        /** 조각 대안을 고르기 전에 유용한 보상 선택지가 하나라도 있는지 확인한다. */
+        (item) =>
+          majorRewardCandidateHasValue(item, obs, ownedSignatures),
       );
       if (!hasUsefulChoice) {
         session.act({ type: 'claim_boss_reward_shards' });
@@ -801,13 +848,16 @@ export function chooseActionForPolicy(
       }
     }
     if (!obs.unlimitedInventory && obs.player.inventory.length >= 12) {
-      const dropCandidate = obs.player.inventory.find((i) => i.kind !== 'consumable') ?? obs.player.inventory[0];
+      const dropCandidate = obs.player.inventory.find(
+        /** 가방이 찼을 때 공간 확보를 위해 첫 장비를 먼저 고른다. */
+        (i) => i.kind !== 'consumable') ?? obs.player.inventory[0];
       if (dropCandidate) {
         session.act({ type: 'drop_item', itemId: dropCandidate.id });
         return 'acted';
       }
     }
     const scored = [...obs.pendingBossReward.choices].sort(
+      /** 직업별 개선 점수가 가장 높은 보상을 우선한다. */
       (a, b) => scoreEquipmentUpgrade(b, obs) - scoreEquipmentUpgrade(a, obs),
     );
     const pickReward = scored[0];
@@ -818,10 +868,12 @@ export function chooseActionForPolicy(
   }
 
   const hasHealingItem = obs.player.inventory.some(
+    /** 허브에서 추가 구매할 필요가 없도록 HP 회복 소모품 소지 여부를 확인한다. */
     (item) => item.kind === 'consumable' && (item.healAmount ?? 0) > 0,
   );
   const shopUpgrade = bestAffordableShopUpgrade(obs);
   const healStock = obs.visibleShop?.stock.find(
+    /** 살 수 있는 미판매 회복 물품 중 첫 재고를 고른다. */
     (stock) =>
       !stock.sold &&
       stock.item.kind === 'consumable' &&
@@ -838,6 +890,7 @@ export function chooseActionForPolicy(
     shopPurchase &&
     obs.visibleEnemies.length === 0 &&
     obs.legalActions.some(
+      /** 가격 조건 외에 실제 허용 목록에도 같은 구매 명령이 있는지 확인한다. */
       ({ action }) =>
         action.type === 'buy_item' && action.itemId === shopPurchase.item.id,
     )
@@ -847,7 +900,7 @@ export function chooseActionForPolicy(
   }
 
   if (options.forgePolicy === 'opportunistic' && obs.reforgeEnabled) {
-    const craftActions = obs.legalActions.flatMap((entry) =>
+    const craftActions = obs.legalActions.flatMap(/** 세션이 허용한 제작 명령만 후보로 모은다. */ (entry) =>
       entry.action.type === 'craft_forge_item' ? [entry.action] : [],
     );
     const ownedIds = new Set(
@@ -856,19 +909,21 @@ export function chooseActionForPolicy(
         obs.player.equippedArmor,
         ...obs.player.inventory,
       ]
-        .filter((item): item is ItemInstance => item !== null)
-        .map((item) => item.id),
+        .filter(/** 장착과 가방 목록에서 비어 있는 부위를 제외한다. */ (item): item is ItemInstance => item !== null)
+        .map(/** 기존 소유품과 제작 후보를 대조할 개체 ID를 모은다. */ (item) => item.id),
     );
     const worthwhileCraft = craftActions
-      .map((action) => {
+      .map(/** 현재 제안에 남아 있고 아직 보유하지 않은 제작 후보에 개선 점수를 매긴다. */ (action) => {
         const item = obs.forgeHere?.offers
-          .find((offer) => offer.tier === action.tier)
-          ?.choices.find((choice) => choice.id === action.itemId);
+          .find(/** 요청한 제작 등급과 같은 제안 묶음을 찾는다. */ (offer) => offer.tier === action.tier)
+          ?.choices.find(/** 해당 제안에서 명령의 물품 ID에 맞는 장비를 찾는다. */ (choice) => choice.id === action.itemId);
         if (!item || ownedIds.has(item.id)) return null;
         return { action, score: scoreEquipmentUpgrade(item, obs) };
       })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null && entry.score > 0)
-      .sort((left, right) => right.score - left.score)[0];
+      .filter(
+        /** 실제 후보 중 개선 점수가 양수인 제작만 허용한다. */
+        (entry): entry is NonNullable<typeof entry> => entry !== null && entry.score > 0)
+      .sort(/** 가장 큰 향상을 주는 제작을 먼저 시도한다. */ (left, right) => right.score - left.score)[0];
     if (worthwhileCraft) {
       session.act(worthwhileCraft.action);
       return 'acted';
@@ -876,6 +931,7 @@ export function chooseActionForPolicy(
 
     if (obs.player.inventory.length >= 10 && (obs.reforgeShards ?? 0) < 5) {
       const salvage = obs.player.inventory.find(
+        /** 고유 장비와 소모품을 보존하며 현재보다 낫지 않은 장비만 분해 후보로 삼는다. */
         (item) =>
           item.kind !== 'consumable' &&
           item.rarity !== 'unique' &&
@@ -924,10 +980,15 @@ export function chooseActionForPolicy(
   // 공통: 조우 타일 위면 정책에 따라 선택 (aggressive는 위험 감수, 그 외는 안전 선택 우선)
   if (obs.encounterHere && obs.encounterChoicesHere.length > 0) {
     const safeChoice = obs.encounterChoicesHere.find(
+      /** 체력 대가나 상태 이상·추가 적이 없는 적극적 선택을 찾는다. */
       (c) => c.id !== 'ignore' && c.hpCost === 0 && !c.inflictStatusId && !c.spawnEnemyIds?.length,
     );
-    const riskyChoice = obs.encounterChoicesHere.find((c) => c.id !== 'ignore');
-    const ignoreChoice = obs.encounterChoicesHere.find((c) => c.id === 'ignore');
+    const riskyChoice = obs.encounterChoicesHere.find(
+      /** 공격적 정책에서는 무시를 제외한 첫 선택지를 우선한다. */
+      (c) => c.id !== 'ignore');
+    const ignoreChoice = obs.encounterChoicesHere.find(
+      /** 다른 정책에 안전한 선택이 없을 때 조우를 넘기는 대안을 찾는다. */
+      (c) => c.id === 'ignore');
     const chosen =
       policy === 'aggressive'
         ? (riskyChoice ?? obs.encounterChoicesHere[0]!)
@@ -959,6 +1020,7 @@ export function chooseActionForPolicy(
   // 예고 공격 범위 내에 서 있으면 안전 타일로 회피 (aggressive 제외 시 우선 회피)
   if (policy !== 'aggressive' && obs.visibleTelegraphs.length > 0) {
     const inDanger = obs.visibleTelegraphs.some(
+      /** 현재 칸이 공개된 공격 예고 반경에 들었는지 확인한다. */
       (t) => chebyshevDistance(obs.player.pos, t.targetPos) <= t.radius,
     );
     if (inDanger) {
@@ -966,10 +1028,11 @@ export function chooseActionForPolicy(
         const dest = offsetCoord(obs.player.pos, dir);
         const tile = obs.tiles[dest.y]?.[dest.x];
         if (!tile || tile === 'unknown' || tile === 'wall') continue;
-        if (obs.visibleEnemies.some((e) => e.pos.x === dest.x && e.pos.y === dest.y)) {
+        if (obs.visibleEnemies.some(/** 적이 차지한 칸을 회피 목적지에서 뺀다. */ (e) => e.pos.x === dest.x && e.pos.y === dest.y)) {
           continue;
         }
         const safe = !obs.visibleTelegraphs.some(
+          /** 다른 예고의 범위 안으로 이동하는 것을 피한다. */
           (t) => chebyshevDistance(dest, t.targetPos) <= t.radius,
         );
         if (safe) {
@@ -990,10 +1053,12 @@ export function chooseActionForPolicy(
     return 'rest';
   }
 
-  // 체력 35% 이하이고 물약이 있으면 사용 (resource_conserving은 25% 이하일 때만)
+  // 체력 40% 이하이고 소모품이 있으면 사용 (resource_conserving은 25% 이하일 때만)
   const hpThreshold = policy === 'resource_conserving' ? 0.25 : 0.4;
   if (obs.player.hp <= obs.player.maxHp * hpThreshold) {
-    const potion = obs.player.inventory.find((i) => i.kind === 'consumable');
+    const potion = obs.player.inventory.find(
+      /** 체력이 정책 임계값 이하이면 가방의 첫 소모품을 찾는다. */
+      (i) => i.kind === 'consumable');
     if (potion) {
       session.act({ type: 'use_item', itemId: potion.id });
       return 'acted';
@@ -1011,6 +1076,7 @@ export function chooseActionForPolicy(
   // 대기 중인 보스 고유 보상 수령 (0턴)
   if (obs.pendingBossReward && obs.pendingBossReward.choices.length > 0) {
     const bestReward = [...obs.pendingBossReward.choices].sort(
+      /** 보류된 보상 중 현재 직업에 이득이 큰 후보부터 나열한다. */
       (a, b) => scoreEquipmentUpgrade(b, obs) - scoreEquipmentUpgrade(a, obs),
     )[0]!;
     session.act({
@@ -1021,6 +1087,7 @@ export function chooseActionForPolicy(
 
   // 가방에 현재 장착 장비보다 더 좋은 장비가 있으면 장착
   const gear = obs.player.inventory.find(
+    /** 가방 순서대로 보아 처음 개선되는 장비를 고른다. */
     (i) =>
       (i.kind === 'weapon' || i.kind === 'armor') &&
       scoreEquipmentUpgrade(i, obs) > 0,
@@ -1033,6 +1100,7 @@ export function chooseActionForPolicy(
   // 시야 내 적 처리
   if (obs.visibleEnemies.length > 0) {
     const nearest = [...obs.visibleEnemies].sort(
+      /** 공개 적 중 체비쇼프 거리가 가장 짧은 적을 우선한다. */
       (a, b) =>
         chebyshevDistance(obs.player.pos, a.pos) -
         chebyshevDistance(obs.player.pos, b.pos),
@@ -1044,10 +1112,14 @@ export function chooseActionForPolicy(
       const mapStub = {
         width: obs.mapWidth,
         height: obs.mapHeight,
-        tiles: obs.tiles.map((row) => row.map((t) => (t === 'unknown' ? 'wall' : t))),
+        tiles: obs.tiles.map(
+          /** 범위 기술 판정에 쓸 지형을 플레이어 관찰에서 복사한다. */
+          (row) => row.map(
+            /** 보이지 않는 타일은 벽으로 처리해 숨은 공간을 추정하지 않는다. */
+            (t) => (t === 'unknown' ? 'wall' : t))),
         startPos: obs.player.pos,
       };
-      const usableSkills = obs.skills.filter((s) => s.usableNow);
+      const usableSkills = obs.skills.filter(/** 현재 발동할 수 있는 기술로 공격 후보를 제한한다. */ (s) => s.usableNow);
       let bestSkill: { skill: (typeof obs.skills)[number]; hits: number } | null = null;
       for (const sk of usableSkills) {
         if (sk.target === 'self' && !sk.aoe) {
@@ -1087,7 +1159,7 @@ export function chooseActionForPolicy(
 
     // 원거리 활 장착 시 유효한 사격 대상이 있으면 0 STA 사격 우선
     if (obs.canShoot) {
-      const shootAction = obs.legalActions.find((a) => a.action.type === 'shoot');
+      const shootAction = obs.legalActions.find(/** 허용 행동 목록에 있는 첫 사격을 고른다. */ (a) => a.action.type === 'shoot');
       if (shootAction) {
         const res = session.act(shootAction.action);
         if (res.ok) return 'acted';
@@ -1142,7 +1214,7 @@ export function chooseActionForPolicy(
   const firstRoute =
     obs.visitedNodeIds.length === 1 ? options.firstRouteNodeId : undefined;
   const firstPortal = firstRoute
-    ? obs.visiblePortals.find((portal) => portal.targetNodeId === firstRoute)
+    ? obs.visiblePortals.find(/** 실험에서 지정한 첫 경로와 연결된 관문을 찾는다. */ (portal) => portal.targetNodeId === firstRoute)
     : undefined;
   if (firstRoute) {
     if (firstPortal && !obs.gateSealed) {
@@ -1169,12 +1241,16 @@ export function chooseActionForPolicy(
 
   if (obs.isHub && obs.visiblePortals.length > 0) {
     const unlocked = obs.visiblePortals.filter(
+      /** 인장 수가 충족되었거나 봉인 조건이 없는 목적지만 남긴다. */
       (p) =>
         p.requiredSealCount === undefined ||
         obs.collectedSeals.length >= p.requiredSealCount,
     );
-    const demonPortal = unlocked.find((p) => p.targetNodeId === 'sc_demon_gate');
+    const demonPortal = unlocked.find(
+      /** 최종 관문 진입 조건을 만족하면 마왕성으로 이어지는 길을 우선한다. */
+      (p) => p.targetNodeId === 'sc_demon_gate');
     const unvisited = unlocked.find(
+      /** 허브에서 아직 방문하지 않은 지역을 찾는다. */
       (p) => !obs.visitedNodeIds.includes(p.targetNodeId),
     );
     const chosenPortal = demonPortal ?? unvisited ?? unlocked[0];
@@ -1196,6 +1272,7 @@ export function chooseActionForPolicy(
     !findUnvisitedCitadelForwardPortal(obs)
   ) {
     const hubPortal = obs.visiblePortals.find(
+      /** 성채에서 봉인을 마친 뒤 거점으로 돌아갈 길을 찾는다. */
       (portal) => portal.targetNodeId === 'sc_hub',
     );
     if (hubPortal && obs.portalHere?.id !== hubPortal.id) {
@@ -1240,8 +1317,8 @@ export function chooseActionForPolicy(
       p.requiredSealCount === undefined ||
       obs.collectedSeals.length >= p.requiredSealCount;
     const isUnvisitedForward = !obs.visitedNodeIds.includes(p.targetNodeId);
-    const hasUnexploredTiles = obs.tiles.some((row) =>
-      row.some((t) => t === 'unknown'),
+    const hasUnexploredTiles = obs.tiles.some(/** 각 행을 확인해 현재 구역에서 더 탐색할 곳이 남았는지 판단한다. */ (row) =>
+      row.some(/** 미확인 칸을 탐색 여지로 간주한다. */ (t) => t === 'unknown'),
     );
     const shouldReturn =
       !isUnvisitedForward &&
@@ -1291,7 +1368,7 @@ export function chooseActionForPolicy(
 
   // 이미 돌아온 곁길 입구를 일반 하행 계단처럼 다시 밟지 않는다.
   if (obs.scenarioId === 'forgotten_kingdom' && !obs.gateSealed) {
-    const forward = obs.visiblePortals.find((portal) =>
+    const forward = obs.visiblePortals.find(/** 잊힌 왕국에서 다녀온 곁길보다 새로운 목적지를 우선한다. */ (portal) =>
       !obs.visitedNodeIds.includes(portal.targetNodeId),
     );
     const next = forward && findKnownPath(obs, forward.pos)?.[0];
@@ -1309,7 +1386,9 @@ export function chooseActionForPolicy(
           (t === 'stairs_exit' && (!obs.relicRequired || obs.relicCollected))
         ) {
           if (
-            obs.visiblePortals.some((portal) => portal.pos.x === x && portal.pos.y === y)
+            obs.visiblePortals.some(
+              /** 같은 표시를 쓰는 관문을 일반 하행 계단 탐색에서 제외한다. */
+              (portal) => portal.pos.x === x && portal.pos.y === y)
           ) {
             continue;
           }
@@ -1336,6 +1415,7 @@ export function chooseActionForPolicy(
     obs.visibleEnemies.length === 0
   ) {
     const back = obs.visiblePortals.find(
+      /** 막다른 곁길에서는 이미 방문한 지역으로 돌아갈 양방향 관문을 찾는다. */
       (portal) => portal.bidirectional && obs.visitedNodeIds.includes(portal.targetNodeId),
     );
     if (back && obs.portalHere?.id === back.id) {
@@ -1419,10 +1499,12 @@ export function simulateRun(
   };
 }
 
+/** 여러 실행의 장비·조우·보상 경험을 전체 누적값으로 묶는다. */
 function sumExperienceMetrics(
   runs: readonly RunMetric[],
 ): PlaytestExperienceMetric {
   return runs.reduce(
+    /** 최장 무가치 보상 연속 길이는 최댓값을 취하고 횟수와 턴은 합산한다. */
     (acc, run) => {
       for (const key of Object.keys(acc) as (keyof PlaytestExperienceMetric)[]) {
         if (key === 'longestWorthlessRewardStreak') {
@@ -1482,6 +1564,7 @@ function sumExperienceMetrics(
   );
 }
 
+/** 명령줄의 시드 수와 행동 한도를 적용해 직업·정책 조합별 결과와 총계를 표준 출력에 남긴다. */
 function runBatchCli(): void {
   const args = process.argv.slice(2);
   let scenarioId = 'crypt_relic';
@@ -1506,7 +1589,9 @@ function runBatchCli(): void {
     }
   }
 
-  const seeds = Array.from({ length: seedCount }, (_, i) => `${prefix}-${i + 1}`);
+  const seeds = Array.from({ length: seedCount },
+    /** 주어진 접두어에 1부터 순번을 붙여 재현 가능한 시드를 만든다. */
+    (_, i) => `${prefix}-${i + 1}`);
   const policies: PolicyName[] = [
     'aggressive',
     'defensive',
@@ -1521,28 +1606,32 @@ function runBatchCli(): void {
   );
   for (const cls of classes) {
     for (const pol of policies) {
-      const results = seeds.map((s) =>
+      const results = seeds.map(/** 직업과 정책을 고정하고 각 시드에서 독립된 탐험을 실행한다. */ (s) =>
         simulateRun(s, cls, pol, maxSteps, scenarioId),
       );
       allResults.push(...results);
-      const wins = results.filter((r) => r.status === 'victory').length;
-      const defeats = results.filter((r) => r.status === 'defeat').length;
-      const timeouts = results.filter((r) => r.status === 'playing').length;
+      const wins = results.filter(/** 해당 조합으로 완주한 실행을 센다. */ (r) => r.status === 'victory').length;
+      const defeats = results.filter(/** 시드 묶음에서 사망한 실행을 구분한다. */ (r) => r.status === 'defeat').length;
+      const timeouts = results.filter(/** 행동 한도까지 종료하지 못한 실행을 별도로 센다. */ (r) => r.status === 'playing').length;
       const avgTurns = Math.round(
-        results.reduce((acc, r) => acc + r.turns, 0) / results.length,
+        results.reduce(/** 시드당 평균 소요 턴을 구할 누적 턴을 계산한다. */ (acc, r) => acc + r.turns, 0) / results.length,
       );
       const avgFloor = (
-        results.reduce((acc, r) => acc + r.maxFloorReached, 0) / results.length
+        results.reduce(/** 실행마다 도달한 최대 층을 더한다. */ (acc, r) => acc + r.maxFloorReached, 0) / results.length
       ).toFixed(1);
       const avgLv = (
-        results.reduce((acc, r) => acc + r.level, 0) / results.length
+        results.reduce(/** 시드별 종료 레벨을 평균의 분자로 모은다. */ (acc, r) => acc + r.level, 0) / results.length
       ).toFixed(1);
       const avgGold = Math.round(
-        results.reduce((acc, r) => acc + r.gold, 0) / results.length,
+        results.reduce(/** 탐험이 끝났을 때의 소지금을 누적한다. */ (acc, r) => acc + r.gold, 0) / results.length,
       );
       const experience = sumExperienceMetrics(results);
-      const uniqueVisitedNodes = new Set(results.flatMap((r) => r.visitedNodeIds)).size;
-      const maxCollectedSeals = Math.max(...results.map((r) => r.collectedSealCount));
+      const uniqueVisitedNodes = new Set(results.flatMap(
+        /** 조합 전체에서 중복 없이 방문한 지역 수를 구하도록 방문 이력을 펼친다. */
+        (r) => r.visitedNodeIds)).size;
+      const maxCollectedSeals = Math.max(...results.map(
+        /** 한 실행에서 최대로 모은 인장 수를 비교할 표본을 읽는다. */
+        (r) => r.collectedSealCount));
       process.stdout.write(
         `- 직업=${cls.padEnd(10)} | 정책=${pol.padEnd(20)} | 승=${wins} 패=${defeats} 제한=${timeouts} | 평균턴=${avgTurns} | 평균층=${avgFloor} | Lv=${avgLv} | 골드=${avgGold}G\n`,
       );
@@ -1552,9 +1641,9 @@ function runBatchCli(): void {
     }
   }
   const totalExperience = sumExperienceMetrics(allResults);
-  const totalWins = allResults.filter((run) => run.status === 'victory').length;
-  const totalDefeats = allResults.filter((run) => run.status === 'defeat').length;
-  const totalLimited = allResults.filter((run) => run.status === 'playing').length;
+  const totalWins = allResults.filter(/** 전체 직업과 정책을 합친 승리 수를 구한다. */ (run) => run.status === 'victory').length;
+  const totalDefeats = allResults.filter(/** 전체 결과에서 패배로 끝난 사례를 센다. */ (run) => run.status === 'defeat').length;
+  const totalLimited = allResults.filter(/** 총계에서도 한도 도달을 사망과 분리한다. */ (run) => run.status === 'playing').length;
   process.stdout.write(
     `[실행 결과 총계] 승=${totalWins}/${allResults.length} 패=${totalDefeats}/${allResults.length} 제한=${totalLimited}/${allResults.length}\n`,
   );
