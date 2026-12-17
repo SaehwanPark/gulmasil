@@ -1,6 +1,6 @@
 # 실행 도구와 재현 진입점
 
-[상위 안내](../README.md) · [프로젝트](../README.md)
+[프로젝트](../README.md)
 
 저장소 루트에서 실행한다. 게임 명령은 [애플리케이션 세션](../src/application/README.md)에 보낸다. 플레이어 관찰을 쓰는 정책, 경로를 제공한 진단, 실행 뒤 내부 상태 집계를 구분한다. [시나리오 감사](../docs/audit/scenario-coverage.md)와 [지옥 마실 실험 절차](../docs/hell-stroll/EXPERIMENTS.md)에 재현 조건이 있다.
 

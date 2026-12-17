@@ -1,6 +1,6 @@
 # 브라우저 상호작용 검사
 
-[상위 안내](../README.md) · [프로젝트](../README.md)
+[프로젝트](../README.md)
 
 저장소 루트에서 `.agents/check.sh browser`가 빌드와 새 서버를 준비한다. 한 파일은 `.agents/check.sh browser e2e/language.spec.ts`처럼 고른다. [Playwright 설정](../playwright.config.ts)이 [앱](../src/main.tsx)을 Chromium에 열고, 일부 검사는 [시험 장면](../tests/fixtures/README.md)이나 실제 저장을 사용한다.
 

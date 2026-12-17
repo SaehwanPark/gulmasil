@@ -118,6 +118,27 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class orc --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
 
+## 저장소 길잡이
+
+|경로|역할|
+|---|---|
+|[src](src/README.md)|모험 HUD와 실시간 시계, 클래식 턴, 콘텐츠·표시 언어의 진입점|
+|[content](content/README.md)|기본 YAML 정의와 저작 기준|
+|[tools](tools/README.md)|CLI·MCP, 시나리오 재현과 정책 비교|
+|[tests](tests/README.md)|엔진·공개 세션 계약과 시험 장면|
+|[e2e](e2e/README.md)|브라우저 조작과 화면·저장 회귀 검사|
+|[.agents](.agents/README.md)|[check.sh](.agents/check.sh) 검사 명령과 작업별 스킬|
+|[.github/workflows](.github/workflows/README.md)|CI와 Pages 배포 절차, [PR 작성 양식](.github/pull_request_template.md)|
+|[docs](docs/PROJECT_PROPOSAL.md)|제품 의도와 [모험 스펙](docs/v2/README.md), [검증 결과](docs/audit/scenario-coverage.md)|
+|[public](public/)|정적 애셋과 [출처·라이선스](docs/ASSET_PROVENANCE.md)|
+
+- [index.html](index.html)은 앱을 마운트할 요소와 모듈 진입점을 제공한다. [vite.config.ts](vite.config.ts)는 React 플러그인과 정적 빌드 경로를 설정한다.
+- [package.json](package.json)은 실행 명령과 의존성을 선언하고 [package-lock.json](package-lock.json)은 설치 버전을 고정한다.
+- [tsconfig.json](tsconfig.json)은 타입 검사 범위와 옵션, [vitest.config.ts](vitest.config.ts)는 Node 계약 검사, [playwright.config.ts](playwright.config.ts)는 브라우저와 테스트 서버를 설정한다.
+- [.editorconfig](.editorconfig)는 들여쓰기와 줄바꿈을 맞추고 [.gitignore](.gitignore)는 생성물·캐시를 추적 대상에서 제외한다.
+
+파일을 추가·이동·삭제하면 같은 PR에서 해당 디렉터리의 README와 상위 링크를 갱신한다. 루트에서 `git ls-files`와 대조하고 상대 링크와 한 줄 설명을 확인한다. 생성물과 외부 의존성은 목록에서 제외한다. `.agents/check.sh docs`는 공백과 개발 지침·스킬의 참조를 따로 확인한다.
+
 ## 지향점
 
 DCSS의 RPG적 깊이, Barony의 1인칭 공간적 몰입, Minecraft Dungeons의 접근성과 시청각 완성도를 장기 품질 기준으로 삼는다. 게임의 깊이가 아니라 플레이의 불필요한 마찰을 줄이는 것이 목표다. [품질 기준](docs/v2/QUALITY_BENCHMARKS.md) · [MVP 이후 개선 방향](docs/v2/POST_MVP_DIRECTION.md).
