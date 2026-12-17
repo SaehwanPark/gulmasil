@@ -15,7 +15,7 @@ Choose [English](https://saehwanpark.github.io/gulmasil/?lang=en) or [한국어]
 |Mode|Play and available scenarios|
 |---|---|
 |Adventure (모험)|First-person real-time play with WebGL 2. Play all six episodes with any of five classes. [Hell Stroll](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1) supports the same five classes. [Start Episode 1 as a Shield Warrior](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure).|
-|Classic (클래식)|Top-down turn-based play. Play Episodes 1, 2, 3 and 5. Episodes 4 and 6 are exclusive to Adventure. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
+|Classic (클래식)|Top-down turn-based play. [Start Episode 1](https://saehwanpark.github.io/gulmasil/?mode=classic&lang=en) or choose Episode 2, 3 or 5. Episodes 4 and 6 are exclusive to Adventure. Move with arrows, open the menu and saves with M, help with ? and grouped records with Shift+H.|
 
 Select **New adventure** to start at Episode 1 or pick any entry under **Episodes**. From Episode 2 onward, expand **Previously** for an optional recap. In Classic, Episode 5 recaps Episode 4. Clear Episode 5 to read **After Episode 5**. Save to enable **Resume** on the start screen. Replacing another expedition’s save requires confirmation.
 
@@ -32,10 +32,10 @@ In Classic, press F to review an encounter. Choices you cannot afford keep their
 - The upper left shows your level, XP to the next level, weapon, armor, class attack power and defense. On the minimap, yellow shows your facing and the teal chevron suggests your next step. Explore points toward the edge of explored terrain.
 - In branching campaigns, open I → Region routes to review visited areas and known gates. Select an unlocked local gate for directions. Select it again or leave the area to clear it. In the Citadels hub you can depart from anywhere.
 
-- [The Mist March (안개 너머의 영지)](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=mist_march&seed=survey-3) is exclusive to Adventure. Press I in the village for a briefing. Break one seal along the road, forest or hills route. Clear the northern fort or pass, defeat the lord and escape. The survey map and four side areas are optional.
+- [March Beyond the Mist (안개 너머의 영지)](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=mist_march&seed=survey-3) is exclusive to Adventure. Press I in the village for a briefing. Break one seal along the road, forest or hills route. Clear the northern fort or pass, defeat the lord and escape. The survey map and four side areas are optional.
 - [Golden Abyss](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=golden_abyss) spans 20 floors. In all four extended campaigns, press I to salvage spare gear or take shards instead of a reward. Press E at an anvil to craft gear.
 - In [Forgotten Kingdom](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=forgotten_kingdom), press I to review discovered routes. Press E on a diamond portal to travel. For one-way trips, read the warning and press Enter to confirm or Esc to cancel.
-- In [Seven Citadels](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
+- In [Seven Citadels of the Demon King](https://saehwanpark.github.io/gulmasil/?lang=en&mode=adventure&scenario=seven_citadels), walk into the shop on the left or the forge on the right and press E to trade or craft. The gate list is available anywhere in the hub with E. Press Esc to close it. Defeat four lords to open the final castle, defeat the Demon King and escape. Conquering all seven citadels and empowering the final boss are optional.
 - In new Adventures, approach the Storm Citadel along the exposed ridge or through the sheltered valley. Climb the sanctuary dais via the western steps or the eastern ramp. The gate by the entrance lets you retreat before defeating the lord.
 - When a diving wraith marks its landing, step outside the mark and strike during recovery. Rangers can also aim up at the airborne target.
 
@@ -76,7 +76,7 @@ In Classic, press F to review an encounter. Choices you cannot afford keep their
 
 During attacks, watch the visible target’s HP alongside windup and recovery progress. An arrow shows the direction of a visible attacker at the moment of impact. [Visual and audio comparison (Korean)](docs/audit/adventure-presence.md)
 
-[Adventure design](docs/v2/README.md) · [Release checks and limits](docs/audit/v2-release.md) · [Browser captures and performance](docs/audit/v2-gui.md) · [Policy results](docs/audit/v2-clock.md) · [Continuous space checks](docs/audit/adventure-space.md) (Korean)
+[Adventure design](docs/v2/README.md) · [Chronicle clears by class and save compatibility](docs/audit/chronicle.md) · [Release checks and limits](docs/audit/v2-release.md) · [Browser captures and performance](docs/audit/v2-gui.md) · [Policy results](docs/audit/v2-clock.md) · [Continuous space checks](docs/audit/adventure-space.md) (Korean)
 
 To play offline, extract the web bundle and run `python3 -m http.server 8000 --bind 127.0.0.1` in the directory containing index.html. Open the [local site](http://127.0.0.1:8000/). Each site origin has its own browser storage.
 
@@ -102,6 +102,7 @@ npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 2
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
 npm run mcp        # Start stdio MCP server
+node --import tsx tools/chronicleAudit.ts --stdio  # Replay 50 clears through MCP, check CLI and compare optional rewards
 npm run playtest   # Run paired-seed policy balance simulation
 ```
 

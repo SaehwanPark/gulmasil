@@ -15,7 +15,7 @@
 |방식|플레이와 지원 범위|
 |---|---|
 |모험|WebGL 2가 필요한 1인칭 실시간 모드입니다. 다섯 직업으로 여섯 화를 자유롭게 선택합니다. [지옥 마실](https://saehwanpark.github.io/gulmasil/?mode=adventure&scenario=hell_stroll&hero=warrior&seed=route-1)도 같은 다섯 직업으로 진행합니다. 빠르게 시작하려면 [전사로 1화 시작](https://saehwanpark.github.io/gulmasil/?mode=adventure)를 선택하세요.|
-|클래식|탑다운 턴제. 1·2·3·5화를 지원합니다. 4·6화는 모험 전용입니다. 방향키로 이동하고 M으로 메뉴와 저장을 열며 ?로 도움말을 봅니다. Shift+H로 규칙별 탐험 기록을 확인합니다.|
+|클래식|탑다운 턴제입니다. [1화부터 시작](https://saehwanpark.github.io/gulmasil/?mode=classic&lang=ko)하거나 2·3·5화를 선택하세요. 4·6화는 모험 전용입니다. 방향키로 이동하고 M으로 메뉴와 저장을 열며 ?로 도움말을 봅니다. Shift+H로 규칙별 탐험 기록을 확인합니다.|
 
 **새로운 모험**으로 1화를 고르거나 **에피소드 선택**에서 원하는 화를 누르세요. 2화부터는 **앞 이야기**를 펼쳐 볼 수 있습니다. 클래식은 5화에서 4화의 줄거리를, 5화 완주 뒤에는 **5화 그 뒤**에서 6화의 출발점을 읽을 수 있습니다. 저장하면 시작 화면에 **이어하기**가 나타납니다. 다른 원정이 저장된 슬롯을 교체하기 전에는 확인을 받습니다.
 
@@ -76,7 +76,7 @@
 
 공격 중에는 보이는 대상의 HP와 준비·회복 진행률이 함께 표시됩니다. 보이는 적에게 맞으면 피격 당시의 방향을 화살표로 표시합니다. [화면·음향 비교 기록](docs/audit/adventure-presence.md)
 
-[모험 설계](docs/v2/README.md) · [출시 검증과 한계](docs/audit/v2-release.md) · [실제 화면과 성능](docs/audit/v2-gui.md) · [시드별 정책 비교](docs/audit/v2-clock.md) · [연속 공간 검증](docs/audit/adventure-space.md)
+[모험 설계](docs/v2/README.md) · [연대기 전 직업 완주와 이전 저장 검증](docs/audit/chronicle.md) · [출시 검증과 한계](docs/audit/v2-release.md) · [실제 화면과 성능](docs/audit/v2-gui.md) · [시드별 정책 비교](docs/audit/v2-clock.md) · [연속 공간 검증](docs/audit/adventure-space.md)
 
 정적 번들은 압축을 풀고 index.html이 있는 폴더에서 `python3 -m http.server 8000 --bind 127.0.0.1`을 실행한 뒤 [로컬 주소](http://127.0.0.1:8000/)를 여세요. 브라우저 저장은 사이트 주소별로 분리됩니다.
 
@@ -102,6 +102,7 @@ npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 2
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
 npm run mcp        # stdio MCP 서버 실행
+node --import tsx tools/chronicleAudit.ts --stdio  # 연대기 50개 완주와 생략·장비 비교, CLI·MCP 재생
 npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
 npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
 ```

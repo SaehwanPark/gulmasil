@@ -5,6 +5,7 @@
 저장소 루트에서 실행한다. 게임 명령은 [애플리케이션 세션](../src/application/README.md)에 보낸다. 플레이어 관찰을 쓰는 정책, 경로를 제공한 진단, 실행 뒤 내부 상태 집계를 구분한다. [시나리오 감사](../docs/audit/scenario-coverage.md)와 [지옥 마실 실험 절차](../docs/hell-stroll/EXPERIMENTS.md)에 재현 조건이 있다.
 
 - [stroll](stroll/README.md) — 전장별 정책·경로·계측을 구현한다.
+- `node --import tsx tools/chronicleAudit.ts --stdio`는 [모험 30개·클래식 20개 완주](../docs/audit/chronicle.md)와 선택 보상 생략·장비 제한을 비교한다. 옵션을 빼면 외부 CLI와 MCP 대조만 생략한다.
 - `node --import tsx tools/scenarioAudit.ts`는 모험 18종의 복원과 완주를 검사한다.
 - `node --import tsx tools/strollReplay.ts hell_stroll orc bonus route-1 clear`는 보상 경유 전편을 재생한다.
 
@@ -24,6 +25,9 @@
 - [check-tsdoc.ts](check-tsdoc.ts) — 추적 TypeScript 함수와 선언의 TSDoc 연결을 경로별로 검사한다. [사용법과 기준](../docs/audit/function-docs.md)
 - [check-quality.ts](check-quality.ts) — TypeScript 프로그램에서 품질 규범 위반 후보를 찾아 기준표와 대조한다.
 - [classic-enemy-trace.ts](classic-enemy-trace.ts) — 클래식 정책의 결정별 상태·관찰을 기록해 버전 간 차이를 추적한다.
+- [chronicleAudit.ts](chronicleAudit.ts) — 정규 화별 공개 입력과 중간 저장, 구간별 시간 또는 턴, 종료 사유를 한 실행당 한 줄의 JSON으로 출력한다.
+- [verifyAdventure.ts](verifyAdventure.ts) — 모험의 입력 저장과 브라우저 상태 저장을 각각 복원해 전체 재생과 대조한다.
+- [verifyTransport.ts](verifyTransport.ts) — CLI와 stdio MCP에 별도 프로세스로 입력을 보내고 관찰·공개 사건을 확인한다.
 - [scenarioAudit.ts](scenarioAudit.ts) — 정식 모험별 입력·브라우저 저장과 공개 세션 재생의 종료 결과를 대조한다.
 - [loot-qa.ts](loot-qa.ts) — 보상 가중치와 기준 콘텐츠를 바꿔 캠페인별 장비 결과를 집계한다.
 - [expeditionAudit.ts](expeditionAudit.ts) — 폭풍 성채의 능선과 골짜기를 통과하며 교전·퇴각과 입력을 기록한다.

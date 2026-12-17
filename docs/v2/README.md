@@ -2,6 +2,7 @@
 
 v2.0.0의 지원 범위는 [출시 판정](../audit/v2-release.md)과 [화면·성능 검증](../audit/v2-gui.md)에 정리했다. 아래 설계에는 이후 확장 목표도 포함한다. 이 문서군은 v2 모험 모드에 한해 기존 [프로젝트 제안서](../PROJECT_PROPOSAL.md)의 실시간 전투 제외 전제를 확장한다. 클래식 모드의 계약과 기존 [AGENTS.md](../../AGENTS.md), [코드 품질 규범](../engineering/CODE_QUALITY.md)은 유지한다.
 
+- [심연의 연대기](../CHRONICLE.md)와 [전 직업 완주·저장 검증](../audit/chronicle.md)에서 현재 정규 모험 여섯 화와 클래식 지원 범위를 확인한다.
 - [ENGINE.md](ENGINE.md): 공통 RPG 도메인, 모드별 권위 공간·시간, 관찰, 저장 및 재현 계약.
 - [QUALITY_BENCHMARKS.md](QUALITY_BENCHMARKS.md): DCSS·Barony·Minecraft Dungeons 장기 품질 기준.
 - [POST_MVP_DIRECTION.md](POST_MVP_DIRECTION.md): v2.0.3 플레이 피드백 및 후속 개선 방향.
