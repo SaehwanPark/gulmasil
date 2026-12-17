@@ -25,6 +25,7 @@ scenarios:
       - blood_shrine
       - captive_alchemist
   - id: deep_campaign
+    adventureIntro: wild_hound
     adventureAttackRecoveryMs: 1600
     classic: true
     adventure: true

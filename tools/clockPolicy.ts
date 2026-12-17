@@ -1,7 +1,8 @@
 import { heroFor } from '../src/content/heroes.ts';
 import { sneakScale } from '../src/application/awareness.ts';
 import { groundWaypoint } from '../src/application/ground.ts';
-import { groundHeight } from '../src/engine/elevation.ts';
+import { forms } from '../src/engine/stature.ts';
+import { eyeHeight, groundHeight } from '../src/engine/elevation.ts';
 import { z } from 'zod';
 import { projectilePath } from '../src/application/projectile.ts';
 import { clearPath, contacts, type Direct } from '../src/application/direct.ts';
@@ -266,8 +267,8 @@ function spatialCommands(
     contacts(view.tiles, view.position, angle, arc, view.visibleEnemies, view.ground).length > 0;
   let blockedShot = false;
   if (intent.kind !== 'cast' && hit(yaw, shape)) {
-    const pitch = view.ground ? Math.atan2(groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0) -
-      groundHeight(view.ground, view.position), Math.hypot(dx, dy)) : undefined;
+    const pitch = view.ground || enemy.form ? Math.atan2(groundHeight(view.ground, enemy.pos) + (enemy.lift ?? 0) -
+      groundHeight(view.ground, view.position) + (enemy.form ? forms[enemy.form].height / 2 - eyeHeight : 0), Math.hypot(dx, dy)) : undefined;
     const aim = pitch === undefined ? { yaw } : { yaw, pitch };
     const direct: Direct = intent.kind === 'skill'
       ? { kind: 'aim', attack: 'skill', skillId: intent.skillId, ...aim }

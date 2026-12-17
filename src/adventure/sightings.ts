@@ -1,3 +1,4 @@
+import { forms } from '../engine/stature.ts';
 import { clearPath } from '../application/direct.ts';
 import { bodyRadius } from '../application/motion.ts';
 import { enemyScale } from '../application/projectile.ts';
@@ -39,7 +40,7 @@ export function identified(view: Pick<View, 'visibleEnemies' | 'position' | 'til
     const x = pos.x - origin.x, y = pos.y - origin.y;
     const length = Math.hypot(x, y);
     if (x * sin - y * cos <= 0) return false;
-    const shoulder = .75 * bodyRadius * scale / length;
+    const shoulder = .75 * (enemy.form ? forms[enemy.form].radius : bodyRadius * scale) / length;
     // 앞줄과 겹친 몸체는 중앙선으로 식별한다. 벽이 중앙을 가릴 때는 모서리로 드러난 양쪽도 확인한다.
     const offsets = clearPath(view.tiles, origin, pos) ? [0] : [shoulder, -shoulder];
     return offsets.some(/** 중앙 또는 어깨까지의 수평 경로별로 가림 여부를 판정한다. */ offset => {
@@ -57,11 +58,11 @@ export function identified(view: Pick<View, 'visibleEnemies' | 'position' | 'til
           const ox = other.pos.x - origin.x, oy = other.pos.y - origin.y;
           const t = (ox * dx + oy * dy) / (distance * distance);
           const size = enemyScale(other);
-          if (t <= 0 || t >= 1 || Math.abs(ox * dy - oy * dx) >= bodyRadius * size * distance) return [];
-          return [{ t, base: groundHeight(view.ground, other.pos) + (other.lift ?? 0), height: 1.29 * size }];
+          if (t <= 0 || t >= 1 || Math.abs(ox * dy - oy * dx) >= (other.form ? forms[other.form].radius : bodyRadius * size) * distance) return [];
+          return [{ t, base: groundHeight(view.ground, other.pos) + (other.lift ?? 0), height: other.form ? forms[other.form].height : 1.29 * size }];
         });
       return [.65, 1.29, .15].some(/** 발밑 기준 표본 높이를 원근 투영하고 다른 몸체와 지형에 가려지는지 검사한다. */ height => {
-        const end = foot + height * scale;
+        const end = foot + height * (enemy.form ? forms[enemy.form].height / 1.3 : scale);
         const rise = end - eye;
         const depth = front * level + rise * tilt;
         return depth > .025 && Math.abs(across) <= depth * limit * aspect &&

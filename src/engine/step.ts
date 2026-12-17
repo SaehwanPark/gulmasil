@@ -69,7 +69,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.80.2';
+export const ENGINE_VERSION = '2.81.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -1911,7 +1911,7 @@ export function maybeRespawnMinions(
   const poolSet = zone?.enemyPool ? new Set(zone.enemyPool) : null;
   const eligibleEnemies = [...content.enemies.values()].filter(
     /** 보스를 배제하고 지역 지정 목록이나 깊이 제한을 적용한다. */
-    (e) => !e.isBoss && (poolSet ? poolSet.has(e.id) : e.minDepth <= floor.depth),
+    (e) => !e.adventureForm && !e.isBoss && (poolSet ? poolSet.has(e.id) : e.minDepth <= floor.depth),
   );
   if (eligibleEnemies.length === 0) {
     return {

@@ -1,4 +1,4 @@
-import { stature } from './stature.ts';
+import { formSchema, stature } from './stature.ts';
 import { companySchema } from './company.ts';
 import { z } from 'zod';
 import { GameEventSchema } from './events.ts';
@@ -98,6 +98,7 @@ const ActiveStatusSchema = z.object({
 });
 
 const ActorSchema = z.object({
+  form: formSchema.optional(),
   stature: stature.optional(),
   company: companySchema.optional(),
   flight: z.enum(['hover', 'dive']).optional(),

@@ -377,6 +377,7 @@ export const english = {
   "· 핵 노출 ×2": "· Core exposed ×2",
   "· 균열": "· Cracked",
   "· 장갑": "· Armored",
+  "도약 물기 · 옆으로": "Pounce · sidestep",
   "· 반격 기회": "· Counter now",
   "· 갑옷 파괴": "· Armor broken",
   "순찰": "Patrol",

@@ -1,3 +1,4 @@
+import { formSchema } from '../engine/stature.ts';
 import { clues, clueError } from './clues.ts';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
@@ -87,6 +88,7 @@ export const MajorRewardOptionSchema = z.object({
 });
 
 export const EnemyDefinitionSchema = z.object({
+  adventureForm: formSchema.optional(),
   silhouette: z.enum(['guardian', 'queen', 'overlord', 'spider', 'cap', 'ooze', 'beast', 'spirit', 'flame', 'archer', 'mage', 'shield', 'soldier']).optional(),
   material: z.enum(['organic', 'bone', 'metal', 'stone', 'ethereal', 'slime']).optional(),
   id: z.string().min(1),
@@ -334,6 +336,7 @@ export const ScenarioDefinitionSchema = z.object({
   adventureCourse: z.enum(['ledge', 'court', 'pulse', 'bridge', 'market', 'route', 'depths', 'stroll']).optional(),
   classic: z.boolean().optional(),
   adventure: z.boolean().optional(),
+  adventureIntro: z.string().min(1).optional(),
   adventureAttackRecoveryMs: z.number().int().min(400).max(2400).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
@@ -834,6 +837,12 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
 
   for (let i = 0; i < scenariosDoc.scenarios.length; i += 1) {
     const sc = scenariosDoc.scenarios[i]!;
+    if (sc.adventureIntro) {
+      const intro = enemies.get(sc.adventureIntro);
+      if (!sc.adventure || !intro?.adventureForm || intro.isBoss || intro.role !== 'melee' || intro.rangedRange) {
+        throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].adventureIntro`, '모험 전용 일반 근접 체형이 필요합니다.');
+      }
+    }
     if (sc.classic === false && !sc.adventure) {
       throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].classic`, '지원하는 모드가 없습니다.');
     }
