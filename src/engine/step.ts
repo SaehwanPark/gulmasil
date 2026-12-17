@@ -68,7 +68,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.68.1';
+export const ENGINE_VERSION = '2.69.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -599,6 +599,18 @@ function awardGold(
   return { ...player, gold: totalGold };
 }
 
+/** 해당 레벨에 머무는 동안 다음 승급에 필요한 XP 구간의 길이. */
+function levelCost(level: number) {
+  return level * 30;
+}
+
+/** 플레이어의 저장된 누적 문턱에서 구간을 역산한다. 보상으로 여러 번 승급해도 최종 레벨 기준이다. */
+export function experienceProgress({ xp: total, nextLevelXp: next, level }: Actor) {
+  const required = levelCost(level);
+  const start = next - required;
+  return { total, start, next, earned: total - start, required, remaining: next - total };
+}
+
 /** 공통 성장 전이. 획득과 레벨 상승 사건을 호출자의 사건 목록에 덧붙인다. */
 export function awardXp(
   player: Actor,
@@ -646,7 +658,7 @@ export function awardXp(
       baseMaxStamina: nextBaseMaxStamina,
       baseMaxMana: nextBaseMaxMana,
       stats: nextStats,
-      nextLevelXp: updated.nextLevelXp + newLevel * 30,
+      nextLevelXp: updated.nextLevelXp + levelCost(newLevel),
       pendingSkillChoices: nextPending,
     };
     const caps = computeDerivedResourceCaps(withNewBase);
@@ -1100,7 +1112,7 @@ export function createNewRun(
     fovRadius: 7,
     level: 1,
     xp: 0,
-    nextLevelXp: 30,
+    nextLevelXp: levelCost(1),
     gold: 0,
     skills: (
       classDef?.skillIds ?? [
