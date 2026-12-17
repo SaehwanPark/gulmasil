@@ -374,7 +374,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     clock.air.graceUntil !== undefined && (clock.air.graceUntil > time + 100 || clock.air.launch !== undefined) ||
     clock.air.bufferUntil !== undefined && clock.air.bufferUntil > time + 100 || clock.lootIds)) return undefined;
   if (clock.position && (parsed.data.rules < 3 || !sameCoord(cell(clock.position), game.player.pos) ||
-    !fits(game, clock.position, ledge ? clock.air?.foot ?? level : undefined))) return undefined;
+    !fits(game, clock.position, ledge ? clock.air?.foot ?? level : undefined, parsed.data.rules))) return undefined;
   if (clock.trail?.some(/** 방문한 층의 탐색된 비벽 칸만 이동 흔적으로 복원한다. */ ({ depth, x, y }) => {
     const floor = game.floors[depth - 1];
     return !floor?.explored[y]?.[x] || floor.map.tiles[y]?.[x] === 'wall';

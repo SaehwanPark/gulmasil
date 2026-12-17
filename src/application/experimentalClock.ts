@@ -34,7 +34,7 @@ import { exposed, eyeHeight, groundHeight, type Ground } from '../engine/elevati
 import { visibleSamples, sightLane } from './distantBodies.ts';
 import { contactDistance, enemyScale, projectilePath } from './projectile.ts';
 import { arcs, clearPath, contacts, inBlast, type Direct } from './direct.ts';
-import { bodyRadius, cell, crossCell, follow, motionMs, separation, stride, waypoint } from './motion.ts';
+import { bodyRadius, cell, crossCell, follow, motionMs, pursuitGap, separation, stride, waypoint } from './motion.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { clockMovement, projectObservation } from './session.ts';
 import { publicExperimentalEvents } from './experimentalObservation.ts';
@@ -1706,6 +1706,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
   const bodies = [player, ...occupied.map(
     /** 점유 칸과 별개로 이동 중인 개체의 실제 중심을 수집한다. */
     other => enemyCenter(state, other))];
+  const gap = pursuitGap(actor, state.rules);
   /** 추격할 첫 보폭의 경유점과 종점에서 플레이어·다른 적과의 간격을 검사한다. */
   const clear = (to: GameState['player']['pos']) => {
     const middle = waypoint(state.game, actor.pos, to, lift);
@@ -1714,8 +1715,8 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
       e => sameCoord(e.pos, to)) &&
       !bodies.some(
         /** 몸체 중심이 경유점이나 도착점에 두 반경보다 가까우면 진입을 막는다. */
-        point => Math.hypot(middle.x - point.x, middle.y - point.y) < separation(undefined, actor.form) ||
-          Math.hypot(to.x - point.x, to.y - point.y) < separation(undefined, actor.form));
+        point => Math.hypot(middle.x - point.x, middle.y - point.y) < gap ||
+          Math.hypot(to.x - point.x, to.y - point.y) < gap);
   };
   // 열린 방에서만 측면 한 걸음. 거리가 줄어드는 후보가 없으면 정면 경로를 쓴다.
   if (actor.form && actor.form !== 'beetle' && visible) {

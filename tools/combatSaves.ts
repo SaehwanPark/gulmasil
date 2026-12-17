@@ -29,6 +29,8 @@ const scenes: Scene[] = [
     [steer(1100, Math.PI / 2), steer(1400, null), ...hit(2450)], 3600],
   ['wing-1', 'practice_09', 'warrior', [look(0, 0, .31)], 1410,
     [steer(1450, Math.PI / 2), steer(1850, null), look(2100, -.5, -.15), ...hit(2300)], 3400],
+  ['court-1', 'practice_08', 'pyromancer', [steer(0, 0), steer(1450, Math.PI / 4), steer(1750, null)], 4800,
+    [], 5600],
 ];
 
 /** JSON 전송 뒤 엔진 자체의 버전명만 뺀다. 규칙 번호·관찰·사건·난수·전투 시각은 모두 대조한다. */

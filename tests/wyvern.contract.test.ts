@@ -64,7 +64,7 @@ it('기둥과 낮은 천장을 통과하는 활공, 다른 단계에 붙인 목�
   const ground = map.ground?.map((row, y) => row.map((g, x) => x === 31 && y === 17 ? { ...g, ceiling: 5 } : g));
   expect(roomToFly({ ...map, ground }, { x: 31, y: 15 }, { x: 31, y: 19 })).toBe(false);
   expect(decodeAdventure(encodeAdventure(square).replace('"phase":"rise"', '"phase":"rest"'), pack)).toBeUndefined();
-  const old = encodeAdventure(play(square, advance(13250))).replace('"rules":45', '"rules":44');
+  const old = encodeAdventure({ ...play(square, advance(13250)), rules: 44 });
   expect(decodeAdventure(old, pack)).toBeUndefined();
 });
 
