@@ -4,7 +4,7 @@ import { keyName } from './options.ts';
 import { lockReason } from './guidance.ts';
 import { MarchMap } from './MarchMap.tsx';
 import { useEffect, useRef, useState } from 'react';
-import { getReforgeShardValue, getItemSellPrice, itemPerformanceSignature, MAX_INVENTORY_SIZE, type ItemInstance } from '../engine/index.ts';
+import { encounterCostError, getReforgeShardValue, getItemSellPrice, itemPerformanceSignature, MAX_INVENTORY_SIZE, type ItemInstance } from '../engine/index.ts';
 import { ItemPresentation } from '../ui/ItemPresentation.tsx';
 import type { connect, Hud } from './controller.ts';
 import type { View } from './crypt.ts';
@@ -20,7 +20,7 @@ export function Encounter({ view, reserve, onChoice }: {
     /** 소지 한도와 지불 후 생존 여부, 스태미나와 진행 조건을 반영해 버튼을 비활성화한다. */
     choice => ({
       ...choice,
-      disabled: choice.unavailable || (full && !!choice.slots) || choice.hpCost >= view.player.hp || choice.staminaCost > view.player.stamina,
+      disabled: choice.unavailable || (full && !!choice.slots) || Boolean(encounterCostError(view.player, choice)),
     }));
   const first = choices.find(/** 현장 선택 창에서 포커스를 받을 첫 실행 가능 항목을 찾는다. */ choice => !choice.disabled);
   return <>

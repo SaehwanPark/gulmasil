@@ -25,6 +25,7 @@ import {
   effectiveRangedPower,
   effectiveSpellPower,
   effectiveStats,
+  encounterCostError,
   findPath,
   getCurrentFloorState,
   getEffectiveSkillAoe,
@@ -694,6 +695,8 @@ export function projectObservation(
 
     if (encounterHere) {
       for (const ch of encounterChoicesHere) {
+        // 비용과 단축키 번호는 선택지 원문에 남기고, 지금 낼 수 없는 비용은 허용 행동에서만 제외한다.
+        if (encounterCostError(state.player, ch)) continue;
         legalActions.push({
           action: { type: 'interact', choiceId: ch.id },
           kind: 'interact',

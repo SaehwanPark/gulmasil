@@ -610,6 +610,17 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
     [executeSingleAction],
   );
 
+  const confirmEncounter = useCallback(
+    /** 지불 불가 항목도 원래 번호로 가리켜 사유를 읽되, Enter와 숫자 키로 실행하지 않는다. */
+    (choiceId: string) => {
+      const available = observation.legalActions.some(/** 화면과 같은 공개 선택을 확인한다. */
+        ({ action }) => action.type === 'interact' && action.choiceId === choiceId);
+      if (available) dispatchAction({ type: 'interact', choiceId });
+      else transitionMode({ kind: 'encounter', selectedChoiceId: choiceId });
+    },
+    [dispatchAction, observation, transitionMode],
+  );
+
   const requestSalvage = useCallback(
     /** 소모품 분해를 막고 같은 장비를 다시 확인했을 때만 분해 명령을 보낸다. */
     (item: ItemInstance) => {
@@ -1115,7 +1126,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
           if (mode.kind === 'encounter') {
             const choice = observation.encounterChoicesHere[intent.index];
             if (choice) {
-              dispatchAction({ type: 'interact', choiceId: choice.id });
+              confirmEncounter(choice.id);
             }
           } else if (mode.kind === 'portal') {
             const portals = observation.isHub
@@ -1156,7 +1167,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
                 /** 확정할 조우 선택지를 현재 칸의 목록과 다시 대조한다. */
                 (c) => c.id === mode.selectedChoiceId) ?? choices[0];
             if (choice) {
-              dispatchAction({ type: 'interact', choiceId: choice.id });
+              confirmEncounter(choice.id);
             }
           } else if (mode.kind === 'portal') {
             const portals = observation.isHub
@@ -1325,6 +1336,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
     handleAutoExplore,
     handleRest,
     dispatchAction,
+    confirmEncounter,
     requestSalvage,
     historyView,
   ]);
@@ -1950,9 +1962,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
           onSelectChoice={/** 결과를 적용하기 전 조우창의 강조 행을 바꾼다. */ (choiceId) =>
             transitionMode({ kind: 'encounter', selectedChoiceId: choiceId })
           }
-          onConfirmChoice={/** 확인한 선택지 ID로 조우 상호작용을 요청한다. */ (choiceId) =>
-            dispatchAction({ type: 'interact', choiceId })
-          }
+          onConfirmChoice={confirmEncounter}
           onClose={/** 조우를 해결하지 않고 플레이로 돌아간다. */ () => transitionMode({ kind: 'play' })}
         />
       )}

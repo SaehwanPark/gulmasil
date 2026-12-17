@@ -62,6 +62,7 @@ export {
   type FloorTransition,
   createNewRun,
   createEnemyTurnState,
+  encounterCostError,
   ENGINE_VERSION,
   getCurrentFloorState,
   MAX_EQUIPPED_SKILLS,
