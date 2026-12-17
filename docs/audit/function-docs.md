@@ -34,3 +34,4 @@ TypeScript 언어 서비스의 getQuickInfoAtPosition으로 선언과 변수 위
 |[adventure](../../src/adventure/README.md)|523|342|0|실시간 입력 예약·정지와 포커스, 현재 목격과 기억, 예고와 연출 시간, WebGL·오디오 해제|
 |[ui](../../src/ui/README.md)|363|310|0|언어·시드·모드, 턴과 연출 완료, 조준·관찰, 거래 후 초점과 기록 그룹|
 |[tools](../../tools/README.md)와 [stroll](../../tools/stroll/README.md)|534|380|0|CLI·MCP 세션, 감사 도구의 공개 관찰과 내부 집계, 계측 단위와 분모, 재생과 실패|
+|[tests](../../tests/README.md) 실행 경계·저장 및 클래식과 공통 RPG|581|566|0|실제 세션·MCP·CLI, 가상 시계와 턴, 저장 이관, 경험치·장비와 보상 이력|
