@@ -26,32 +26,33 @@ test('무음·동작 감소에서도 비룡의 불길을 벗어나 착지 때 �
   await page.keyboard.press('p');
   const warning = page.locator('.warning');
   const phase = page.locator('.elites');
-  const tick = async (steps: number) => {
-    for (let i = 0; i < steps; i++) await page.clock.fastForward(50);
+  // 입력·판독 시각은 그대로 맞추고, 사이 구간은 500ms 지연 정지보다 짧게 나눈다.
+  const tick = async (ms: number) => {
+    for (let left = ms; left > 0; left -= 300) await page.clock.fastForward(Math.min(left, 300));
   };
-  await tick(21);
+  await tick(1050);
   await expect(warning).toContainText('Fire breath');
   await expect(phase).toContainText('Gliding');
   await page.keyboard.down('d');
-  await tick(9);
+  await tick(450);
   await page.keyboard.up('d');
-  await tick(16);
+  await tick(800);
   await expect(warning).toContainText('Embers');
   await page.keyboard.down('w');
-  await tick(15);
+  await tick(750);
   await page.keyboard.up('w');
   await expect(phase).toContainText('Counter now');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('f');
-  await tick(6);
+  await tick(300);
   await expect(phase).toContainText('51/58');
-  await tick(54);
+  await tick(2700);
   await expect(warning).toContainText('Bite');
   await page.keyboard.down('d');
-  await tick(14);
+  await tick(700);
   await page.keyboard.up('d');
-  await tick(6);
+  await tick(300);
   await expect(phase).toContainText('Turning');
   await expect(page.getByText('HP 32 / 32')).toBeVisible();
 });
