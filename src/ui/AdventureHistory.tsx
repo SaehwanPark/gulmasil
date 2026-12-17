@@ -14,6 +14,7 @@ export function AdventureHistory({ language, content }: { language: Language; co
   const suffix = '&lang=' + language;
   const names = language === 'en' ? launchNames(content) : new Map<string, string>();
 
+  /** 기록의 방문 지역 수 또는 층수와 0.1초 단위 경과 시간을 현재 언어로 표시한다. */
   function row(record: AdventureRecord) {
     const hero = names.get(record.hero) ?? record.hero;
     const scenario = names.get(record.scenario) ?? record.scenario;
@@ -36,9 +37,13 @@ export function AdventureHistory({ language, content }: { language: Language; co
     <details>
       <summary>{t('모험 기록 · 클래식 기록은 게임 안에서 Shift+H')}</summary>
       {!records ? <p>{t('모험 기록을 읽을 수 없습니다.')}</p> : records.length === 0 ? <p>{t('완료한 모험이 없습니다.')}</p> :
-        [...new Set(records.map(record => record.rules))].map(rules =>
-          <div key={rules}><h3>{t('모험 규칙 {0}', rules)}</h3>
-            <ol>{records.filter(record => record.rules === rules).map(row)}</ol>
+        [...new Set(records.map(
+          /** 기록 순서대로 모험 규칙 번호를 추출한다. */
+          record => record.rules))].map(
+          /** 규칙이 다른 완주 기록을 별도 목록으로 나눈다. */
+          rules =>
+            <div key={rules}><h3>{t('모험 규칙 {0}', rules)}</h3>
+            <ol>{records.filter(/** 해당 규칙으로 진행한 기록만 남긴다. */ record => record.rules === rules).map(row)}</ol>
           </div>)}
     </details>
   </div>;
