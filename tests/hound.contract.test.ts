@@ -69,3 +69,33 @@ it.each([0, 950, 2100, 2890])('%ims에 움직이는 몸통과 등 위가 구분�
   expect(projectilePath(view, shot)?.targets).toEqual([]);
   expect(projectilePath(view, { ...shot, pitch })?.targets).toEqual([enemy]);
 });
+
+it.each(['wall', 'body'])('목표가 비어도 %s 너머로 도약하지 않는다', obstacle => {
+  const ready = play(startAdventure(game(), pack), [
+    { command: 'steer', at: 2250, yaw: 0 }, { command: 'steer', at: 2550, yaw: null },
+  ]);
+  const floor = getCurrentFloorState(ready.game);
+  const other = floor.enemies.find(e => !e.form);
+  if (!other) throw new Error('점유 진단용 적 누락');
+  const pos = { x: 5, y: 24 };
+  const enemies = floor.enemies.map(e => e === other && obstacle === 'body' ? { ...e, pos } : e);
+  const tiles = floor.map.tiles.map((row, y) => row.map((tile, x) =>
+    obstacle === 'wall' && y === pos.y && x === pos.x ? 'wall' : tile));
+  const floors = ready.game.floors.map(f => f === floor ? { ...f, enemies, map: { ...f.map, tiles } } : f);
+  const after = play({ ...ready, game: { ...ready.game, floors } }, [{ command: 'advance', at: 3000 }]);
+  expect(getCurrentFloorState(after.game).enemies.find(e => e.form)?.pos).toEqual({ x: 6, y: 24 });
+});
+
+it.each([0, .25])('문턱과 단차 %s에서 낮은 옆구리만 맞는다', level => {
+  const view = observe(play(startAdventure(game('hound-1', 'ranger'), pack), [{ command: 'advance', at: 950 }]));
+  const enemy = view.visibleEnemies[0];
+  if (!enemy) throw new Error('야생견이 보이지 않음');
+  const ground = view.tiles.map(row => row.map((_, x) => ({
+    level: x >= 6 ? level : 0, riseX: 0, riseY: 0, ceiling: 2,
+  })));
+  const dx = enemy.pos.x - view.position.x, dy = enemy.pos.y - view.position.y;
+  const shoot = (height: number) => projectilePath({ ...view, ground }, { kind: 'aim', attack: 'shoot',
+    yaw: Math.atan2(dx, -dy), pitch: Math.atan2(level + height - eyeHeight, Math.hypot(dx, dy)) });
+  expect(shoot(.4)?.targets).toEqual([enemy]);
+  expect(shoot(1.1)?.targets).toEqual([]);
+});
