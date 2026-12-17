@@ -49,6 +49,8 @@ export function JourneyLinks({ mode, scenario, view, reading }: Visit & { readin
   return <>
     <StoryPanel scenario={scenario} view={view} reading={reading}/>
     <nav className="journey-links">
+      {mode === 'classic' && id === 'forgotten_kingdom' && view.status === 'victory' &&
+        <details><summary>{t('4화 줄거리')}</summary><p>{chapters[lang].seven_citadels.previously}</p></details>}
       {mode === 'classic' && id === 'seven_citadels' && view.status === 'victory' &&
         <details><summary>{t('5화 그 뒤')}</summary><p>{chapters[lang].hell_stroll.previously}</p></details>}
       {view.status === 'victory' && next && <a href={choose(next)}>{t('다음 화로')} · {episodeTitle(next, lang)}</a>}

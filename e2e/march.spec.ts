@@ -217,6 +217,7 @@ test('영주에게 마지막 일격을 넣은 뒤에도 탈출 전에는 승리�
     if (!before.ok) throw new Error(before.reason);
     await resume(page, before.state);
     await expect(page.locator('.boss')).toContainText('안개의 영주');
+    await expect(page.locator('.story')).not.toContainText('이송장');
     await page.keyboard.press('p');
     await test.info().attach('lord', { body: await page.screenshot(), contentType: 'image/png' });
     await page.keyboard.press('f');
@@ -229,10 +230,14 @@ test('영주 처치 후 E로 탈출하고 첫 방문 순서를 기록한다',
   /** 영주 처치 후 E로 나가 승리와 첫 방문 경로의 기록을 확인한다. */
   async ({ page }) => {
     await resume(page, marchRoute('survey-3', 'warrior', 'silver', 'fort').checkpoints.at(-1));
+    await expect(page.locator('.story')).toContainText('인간 요새');
+    await expect(page.locator('.story')).not.toContainText('봉화 일곱');
     await page.keyboard.press('p');
     await page.keyboard.press('e');
     await page.clock.fastForward(300);
     await expect(page.getByRole('heading', { name: '탈출 성공' })).toBeVisible();
+    await expect(page.locator('.story')).toContainText('봉화 일곱');
+    await expect(page.locator('.journey-links')).toContainText('5화');
     await page.clock.resume();
     await page.getByText('시작 화면').click();
     await page.getByText(/모험 기록 ·/).click();
