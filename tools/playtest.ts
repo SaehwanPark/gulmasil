@@ -1024,16 +1024,19 @@ export function chooseActionForPolicy(
   }
 
   // 공통: 조우 타일 위면 정책에 따라 선택 (aggressive는 위험 감수, 그 외는 안전 선택 우선)
-  const firstEncounter = obs.encounterChoicesHere[0];
+  const available = obs.encounterChoicesHere.filter(/** 비용을 낼 수 없으면 같은 명령을 반복하지 않는다. */
+    choice => obs.legalActions.some(/** 허용된 조우 명령과 선택지 ID를 대조한다. */
+      ({ action }) => action.type === 'interact' && action.choiceId === choice.id));
+  const firstEncounter = available[0];
   if (obs.encounterHere && firstEncounter) {
-    const safeChoice = obs.encounterChoicesHere.find(
+    const safeChoice = available.find(
       /** 체력 대가나 상태 이상·추가 적이 없는 적극적 선택을 찾는다. */
       (c) => c.id !== 'ignore' && c.hpCost === 0 && !c.inflictStatusId && !c.spawnEnemyIds?.length,
     );
-    const riskyChoice = obs.encounterChoicesHere.find(
+    const riskyChoice = available.find(
       /** 공격적 정책에서는 무시를 제외한 첫 선택지를 우선한다. */
       (c) => c.id !== 'ignore');
-    const ignoreChoice = obs.encounterChoicesHere.find(
+    const ignoreChoice = available.find(
       /** 다른 정책에 안전한 선택이 없을 때 조우를 넘기는 대안을 찾는다. */
       (c) => c.id === 'ignore');
     const preferred = policy === 'aggressive' ? riskyChoice : safeChoice ?? ignoreChoice;

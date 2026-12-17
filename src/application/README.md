@@ -6,6 +6,8 @@
 
 ## 진입·관찰·저장
 
+클래식의 `encounterChoicesHere`는 번호와 지불 비용을 포함해 현재 칸의 모든 조우 선택지를 제공한다. `legal_actions`와 `legalActions`에는 체력이나 스태미나 비용을 낼 수 없는 선택을 넣지 않는다. 체력은 지불 뒤 1 이상, 스태미나는 0 이상이어야 한다. [엔진](../engine/step.ts)은 요청 때 다시 확인하고 부족하면 `insufficient_resource`로 거절한다. 거절은 턴을 쓰거나 조우를 끝내지 않는다.
+
 - [launch.ts](launch.ts) — URL의 모드·시나리오·직업·시드를 검사해 시작 설정으로 바꾼다.
 - [scenarioAccess.ts](scenarioAccess.ts) — 지원 모드와 과거 팩의 규칙별 호환 여부를 판정한다.
 - [session.ts](session.ts) — 클래식 행동·자동 행동·저장과 플레이어 관찰, 알려진 경로 조회를 제공한다.

@@ -1,5 +1,6 @@
 import { tr, label as localText } from '../i18n/presentation.ts';
 import { useEffect, useRef } from 'react';
+import { encounterCostError } from '../engine/index.ts';
 import type { PlayerObservation } from '../application/session.ts';
 
 interface EncounterModalProps {
@@ -76,6 +77,7 @@ export function EncounterModal({
         >
           {choices.map(/** 각 선택지의 순번과 강조 상태를 현재 선택 ID에 맞춘다. */ (ch, idx) => {
             const isSelected = activeChoice?.id === ch.id;
+            const reason = encounterCostError(observation.player, ch);
             return (
               <li
                 key={ch.id}
@@ -83,10 +85,11 @@ export function EncounterModal({
                 ref={isSelected ? selectedRowRef : undefined}
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={Boolean(reason)}
                 className={`modal-item-row ${isSelected ? 'selected' : ''}`}
                 onClick={/** 한 번 누르면 적용하지 않고 선택 ID만 바꾼다. */ () => onSelectChoice(ch.id)}
                 onDoubleClick={/** 진행 중인 탐험에서만 두 번 누른 선택지를 확정한다. */ () => {
-                  if (observation.status === 'playing') {
+                  if (!reason && observation.status === 'playing') {
                     onConfirmChoice(ch.id);
                   }
                 }}
@@ -95,6 +98,7 @@ export function EncounterModal({
                   <span className="slot-letter">[{idx + 1}]</span>
                   <strong>{localText(ch.label)}</strong>
                 </div>
+                {reason && <small>{localText(reason)}</small>}
               </li>
             );
           })}
@@ -106,7 +110,7 @@ export function EncounterModal({
             </span>
             <button
               type="button"
-              disabled={observation.status !== 'playing'}
+              disabled={observation.status !== 'playing' || Boolean(encounterCostError(observation.player, activeChoice))}
               onClick={/** 확인 버튼은 현재 강조된 선택지 ID를 보낸다. */ () => onConfirmChoice(activeChoice.id)}
             >
               {tr('선택 확정 (Enter)')}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseActionForPolicy } from '../tools/playtest.ts';
 import { GameSession } from '../src/application/session.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { deserializeSave, type GameState } from '../src/engine/index.ts';
@@ -44,4 +45,38 @@ test('브라우저 명령과 공통 세션은 거부와 대기 뒤 같은 상태
     await page.keyboard.press('Period');
     await expect(viewport).toHaveAttribute('data-rendered-turn', String(initial.turn + 2));
     expect(await saveRun(page)).toEqual(session.exportState());
+  });
+
+test('비용이 부족한 조우도 번호와 사유를 유지하고 두 번째 선택으로 진행한다',
+  /** 실제 4층 조우를 저장한 뒤 두 번 누르기와 Enter·숫자 키가 턴과 선택을 바꾸는 범위를 확인한다. */
+  async ({ page }) => {
+    const session = new GameSession('audit-7', getNodeContentPack(), undefined, 'deep_campaign', 'warrior');
+    const options = { pursuit: {} };
+    let view = session.observe();
+    for (let i = 0; i < 400 && view.status === 'playing' && view.encounterHere?.defId !== 'abandoned_forge'; i++) {
+      chooseActionForPolicy(view, 'defensive', session, options);
+      view = session.observe();
+    }
+    expect(view.encounterHere?.defId).toBe('abandoned_forge');
+    await page.goto('/');
+    await page.evaluate(/** 현재 조우까지 실행한 저장 원문만 옮긴다. */
+      raw => localStorage.setItem('gulmasil:save:v1', raw), session.exportSave());
+    await page.goto('/?mode=classic&resume=1&lang=en');
+    const viewport = page.locator('.dungeon-viewport-frame');
+    await expect(viewport).toHaveAttribute('data-rendered-turn', String(view.turn));
+    await page.keyboard.press('f');
+    const choices = page.getByRole('listbox', { name: 'Encounter options' }).getByRole('option');
+    await expect(choices.first()).toContainText('Not enough stamina');
+    await expect(choices.first()).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('button', { name: 'Confirm (Enter)' })).toBeDisabled();
+    await choices.first().dblclick({ force: true });
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(choices.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('1');
+    await expect(choices.first()).toHaveAttribute('aria-selected', 'true');
+    await expect(viewport).toHaveAttribute('data-rendered-turn', String(view.turn));
+    await page.keyboard.press('2');
+    await expect(choices).toHaveCount(0);
+    await expect(viewport).toHaveAttribute('data-rendered-turn', String(view.turn + 1));
   });
