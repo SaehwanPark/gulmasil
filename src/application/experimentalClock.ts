@@ -201,10 +201,16 @@ export function turnView(state: ExperimentalClockState, yaw: number, pitch: numb
 }
 
 /** 첫 입장과 층 이동에 맞춘 시선 각도를 라디안으로 구한다. 수호자 정보는 공개하지 않는다. */
-function entryGaze(game: GameState, first: boolean) {
+function entryGaze(game: GameState, first: boolean, rules: ClockRules) {
   const floor = getCurrentFloorState(game);
   const intro = first && !isRoute(game.scenarioId) && floor.enemies.find(e => e.form && game.visible[e.pos.y]?.[e.pos.x]);
-  if (intro) return { yaw: Math.atan2(intro.pos.x - game.player.pos.x, game.player.pos.y - intro.pos.y), pitch: -.17 };
+  if (intro) {
+    const dx = intro.pos.x - game.player.pos.x, north = game.player.pos.y - intro.pos.y;
+    // 열린 현관은 여섯 칸이다. 낮은 몸체보다 앞의 바닥을 겨누지 않도록 첫 화살을 몸통 높이에 맞춘다.
+    const aim = rules >= 59 && game.classId === 'ranger' && intro.form === 'hound';
+    return { yaw: Math.atan2(dx, north),
+      pitch: aim ? Math.atan2(forms.hound.height / 2 - eyeHeight, Math.hypot(dx, north)) : -.17 };
+  }
   const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
   const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
   // 첫 시선에는 수호자의 윤곽만 담는다. 이름과 단계는 실제로 관찰할 때 공개한다.
@@ -226,7 +232,7 @@ export function createExperimentalClock(game: GameState, rules: ClockRules = cur
       replayDepthItems: rules < 38 && game.visitedNodeIds ? true : undefined,
     },
     rules,
-    ...(rules >= 15 && { gaze: entryGaze(game, true) }),
+    ...(rules >= 15 && { gaze: entryGaze(game, true, rules) }),
     frozen: [],
     publicEvents: publicExperimentalEvents(game, game, game.eventLog),
     timeMs: 0,
@@ -1471,7 +1477,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
   return {
     ...state, game, frozen, webs: undefined, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined,
-    ...(state.rules >= 15 && (floor.map.ground || opening) && { gaze: entryGaze(game, opening) }),
+    ...(state.rules >= 15 && (floor.map.ground || opening) && { gaze: entryGaze(game, opening, state.rules) }),
     flames: source.flames && { ...source.flames, at: source.flames.at + elapsed },
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(/** 적 행동과 시야 상실·소리·경계 기억의 시각을 함께 옮긴다. */ entry => ({
