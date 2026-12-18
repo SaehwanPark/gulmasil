@@ -15,6 +15,7 @@ import { position, reactionPose, walkingPose, type Reactions, type Walks } from 
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
 import { breath, jet, wyvern } from './wyvern.ts';
+import { bladeTrail, duelist } from './masters.ts';
 import { armor, wings, wingBody } from './giant.ts';
 import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
@@ -48,6 +49,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const cube = new THREE.BoxGeometry();
   const rig = createRig(cube, scene);
   const map = stoneMap();
+  const blade = bladeTrail();
   const stone = new THREE.MeshLambertMaterial({ map });
   const glow = new THREE.MeshBasicMaterial();
   const stairs = createStairwell(cube, stone, glow);
@@ -464,6 +466,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       box(x, h + .67 * s, z, .47 * s, .6 * s, .38 * s, 0x754343);
       for (const side of [-1, 1]) box(x + side * .12 * s, h + .2 * s, z, .16 * s, .4 * s, .21 * s, 0x473438);
     }
+    blade(box, view, time);
     let fading = 0;
     for (const mesh of fades) mesh.count = 0;
     for (const enemy of view.visibleEnemies) {
@@ -500,7 +503,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
             .12, i % 4 ? .09 : .45, .12, 0xff8f22, true);
         }
       }
-      if (enemy.warning && enemy.form) {
+      if (enemy.warning && enemy.form && !enemy.cut) {
         for (let d = .65; d <= (enemy.warning.rush ? (enemy.warning.rush - 1) * Math.hypot(Math.round(Math.sin(enemy.warning.yaw)), Math.round(Math.cos(enemy.warning.yaw))) + 1.4 : 1.96); d += .2) {
           const px = pos.x + Math.sin(enemy.warning.yaw) * d, py = pos.y - Math.cos(enemy.warning.yaw) * d;
           if (!view.visible[Math.round(py)]?.[Math.round(px)] || view.tiles[Math.round(py)]?.[Math.round(px)] === 'wall') break;
@@ -549,6 +552,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         actor.rotation.x += .14;
       }
       actor.updateMatrix();
+      if (enemy.form === 'duelist') {
+        duelist(box, enemy, time, mix.level <= .35);
+        continue;
+      }
       if (enemy.wyvern) {
         box(x, .009, y, 1.57, .009, 1.27, 0x342337);
         wyvern(box, enemy.wyvern, enemy.lift ?? 0, now, mix.level <= .35);

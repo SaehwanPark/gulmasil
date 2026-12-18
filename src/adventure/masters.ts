@@ -1,0 +1,99 @@
+import { cutWidth } from '../application/draw.ts';
+import { forms } from '../engine/stature.ts';
+import type { Coord } from '../engine/types.ts';
+import type { View } from './crypt.ts';
+
+type Box = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit?: boolean, local?: boolean) => void;
+type Enemy = View['visibleEnemies'][number];
+
+/** 한 전장에 한 결투자만 있다. 실제로 관찰한 마지막 출발점부터 지나간 거리만 짧게 남긴다. */
+export function bladeTrail() {
+  let start: Coord | undefined;
+  return (box: Box, view: View, time: number) => {
+    const enemy = view.visibleEnemies.find(e => e.form === 'duelist');
+    const left = (enemy?.openingUntil ?? time) - time;
+    if (!enemy || (!enemy.cut && left < forms.duelist.recovery - 800)) {
+      start = undefined;
+      return;
+    }
+    const { pos, cut, facing } = enemy;
+    if (facing === undefined) return;
+    const dx = Math.sin(facing), dz = -Math.cos(facing);
+    const ready = cut && !cut.cutting;
+    if (ready) start = pos;
+    const length = ready ? cut.length : start ? Math.hypot(pos.x - start.x, pos.y - start.y) : 0;
+    const direction = ready ? 1 : -1;
+    for (let i = 1; i * .15 <= length; i++) {
+      const x = pos.x + dx * i * .15 * direction, z = pos.y + dz * i * .15 * direction;
+      if (!view.visible[Math.round(z)]?.[Math.round(x)] || view.tiles[Math.round(z)]?.[Math.round(x)] === 'wall') break;
+      if (ready) {
+        box(x, .025, z, .09, .045, .09, 0xff8a28, true);
+        if (i % 3 === 0) for (const edge of [-cutWidth, cutWidth]) {
+          box(x + dz * edge, .025, z - dx * edge, .075, .04, .075, 0xffda82, true);
+        }
+      } else {
+        box(x, .032, z, .1, .055, .1, 0x8aeafa, true);
+        if (i % 2) box(x, .55 + i * .009, z, .065, .033, .065, 0xe4fcff, true);
+      }
+    }
+  };
+}
+
+/** 발도 전에는 양손이 칼집 입구에 모인다. 납도 중에는 등을 향해도 뽑힌 검과 내려간 어깨가 보인다. */
+export function duelist(box: Box, enemy: Enemy, time: number, reduced: boolean) {
+  const part = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit = false) =>
+    box(x, y, z, w, h, d, color, lit, true);
+  const ink = 0x181829, robe = 0x39476d, plate = 0xe3ecf5, red = 0xdb3826, brass = 0xffb740;
+  const low = enemy.cut ? .18 : enemy.recovering ? .105 : 0;
+  const front = enemy.cut ? .14 : 0;
+  const stride = reduced ? 0 : Math.sin((enemy.stepProgress ?? 0) * Math.PI) * .14;
+  const grip = enemy.cut && !enemy.cut.cutting;
+  const out = enemy.cut?.cutting || enemy.recovering;
+  const drawn = !out ? 0 : reduced || !enemy.openingUntil ? 1 : Math.min(1, (enemy.openingUntil - time) / 1450);
+  for (const side of [-1, 1]) {
+    const z = side * (stride + low);
+    part(side * .12, .22, z, .17, .38, .2, robe);
+    part(side * .12, .08, z + .04, .17, .16, .28, ink);
+    part(side * .12, .16, z, .18, .04, .21, brass);
+    part(side * .118, .42 - low * .4, 0, .22, .26 - low * .45, .34, robe);
+    part(side * .12, .31 - low * .2, 0, .23, .044, .345, plate);
+    part(side * .225, .79 - low, front, .146, .19, .33, plate);
+    part(side * .23, .75 - low, front, .15, .048, .34, ink);
+    part(side * .24, .65 - low, front + .065, .12, .22, .18, robe);
+  }
+  part(0, .706 - low, front, .34, .35, .27, plate);
+  part(0, .66 - low, front, .36, .048, .28, robe);
+  part(0, .535 - low, 0, .425, .098, .35, red);
+  part(.09, .47 - low, -.19, .08, .24, .05, red);
+  part(0, .9 - low, front, .36, .095, .31, red);
+  part(0, 1.058 - low, front, .29, .29, .285, ink);
+  part(0, 1.09 - low, front + .145, .265, .093, .034, 0xe2a569);
+  part(0, 1.16 - low, front, .34, .047, .34, plate);
+  part(0, 1.24 - low, front - .05, .1, .12, .118, ink);
+  part(0, 1.227 - low, front - .05, .11, .036, .126, brass);
+  for (const side of [-1, 1]) part(side * .065, 1.086 - low, front + .168, .064, .03, .016, grip ? brass : ink, Boolean(grip));
+  const h = .58 - low + (grip ? .14 : 0);
+  const hand = .148 - .68 * drawn;
+  // 칼집 끝을 바깥으로 내밀어 정면에서도 길이와 방향을 구별한다.
+  for (let i = 0; i < 9; i++) {
+    part(.253 + .041 * i, h - .022 * i, .18 - .09 * i, .11, .085, .13, i === 8 || i === 5 ? brass : ink);
+  }
+  part(.253, h, .28, .114, .104, .12, brass);
+  part(.25, h, .204, .128, .135, .16, plate);
+  part(-.22, h, .22, .136, .126, .244, plate);
+  if (grip) part(-.074, h, .32, .28, .123, .135, robe);
+  if (out) {
+    part((hand - .18) / 2, h, .292, Math.abs(hand + .18) + .12, .108, .108, plate);
+    const tip = .253 + Math.max(0, drawn - .75) * .96;
+    part((hand + tip) / 2, h, .374, tip - hand, .06, .05, 0x62d8fc, true);
+    part((hand + tip) / 2, h + .039, .374, tip - hand, .022, .04, 0xffffff, true);
+  }
+  part(hand - .144, h, .36, .305, .068, .07, ink);
+  part(hand - .305, h, .36, .046, .079, .082, brass);
+  part(hand - .09, h, .363, .112, .115, .11, 0xc8926d);
+  part(hand, h, .35, .043, .195, .135, brass, Boolean(grip));
+  if (grip) {
+    part(hand + .055, h, .43, .143, .055, .027, 0xfffaaf, true);
+    part(hand, h + .105, .43, .028, .075, .028, 0xfffaaf, true);
+  }
+}

@@ -696,7 +696,7 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
   for (let i = 0; i < enemiesDoc.enemies.length; i += 1) {
     const enemy = enemiesDoc.enemies[i]!;
     const master = masters.find(m => m.kind === enemy.id || m.form === enemy.adventureForm);
-    if (master && (master.kind !== enemy.id || master.form !== enemy.adventureForm || enemy.isBoss ||
+    if (master && (master.kind !== enemy.id || master.form !== enemy.adventureForm || enemy.isBoss || enemy.xpValue ||
       enemy.role !== 'melee' || !enemy.attack || enemy.rangedRange || enemy.rangedDamage)) {
       throw new ContentValidationError('enemies.yaml', `enemies[${i}].adventureForm`, '달인의 전장 명단과 공격 방식이 일치해야 합니다.');
     }

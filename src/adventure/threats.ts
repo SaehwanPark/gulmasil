@@ -79,7 +79,7 @@ export function warning(view: View, now: number, facing: number) {
     if (!attack) return [];
     const ms = Math.max(0, attack.impactAt - now);
     const direction = relativeArrow(view.position, enemy.pos, facing);
-    const label = attack.second ? tr('연타 · 뒤로') : enemy.form === 'wasp' ? tr('독침 · 옆으로') :
+    const label = enemy.cut ? enemy.cut.cutting ? tr('발도') : tr('발도 · 옆으로') : attack.second ? tr('연타 · 뒤로') : enemy.form === 'wasp' ? tr('독침 · 옆으로') :
       enemy.form === 'beetle' ? tr('돌진 · 옆으로') : enemy.form === 'hound' ? tr('도약 물기 · 옆으로') : attack.strike === 'sweep' ? tr('팔 휩쓸기 · 뒤로') : enemy.rank ? attack.ranged ? tr('사격 · 옆으로') : tr('내려찍기 · 뒤로') : attack.ranged ? tr('사격') : tr('근접');
     const time = tr('{0}초', (Math.ceil(ms / 100) / 10).toFixed(1));
     const text = `${attack.danger ? tr('⚠ 위험') : tr('범위 밖')} ${direction} ${localText(enemy.name)} · ${label} ${time}`;

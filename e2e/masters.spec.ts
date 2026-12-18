@@ -1,0 +1,55 @@
+import { expect, test, type Page } from '@playwright/test';
+import { defaults } from '../src/adventure/options.ts';
+import { encodeAdventure } from '../src/application/adventureSave.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { startAdventure } from '../src/application/experimentalClock.ts';
+import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { createNewRun } from '../src/engine/step.ts';
+import { swordDoor } from '../tools/stroll/masters.ts';
+
+/** 정식 팩에서 입력만으로 만든 연습 저장을 작은 무음 화면으로 재개한다. */
+async function resume(page: Page, scenario: string, inputs: Parameters<typeof replayClock>[1]) {
+  const pack = getNodeContentPack();
+  const initial = startAdventure(createNewRun('duel-1', pack, undefined, scenario, 'warrior'), pack);
+  const result = replayClock(initial, inputs, pack);
+  if (!result.ok) throw new Error(result.reason);
+  await page.setViewportSize({ width: 800, height: 480 });
+  await page.addInitScript(({ save, options }) => {
+    localStorage.setItem('gulmasil:adventure:save:v1:practice', save);
+    localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));
+  }, { save: encodeAdventure(result.state), options: { ...defaults(true), volume: 0 } });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&resume=practice&lang=ko');
+  await page.getByText('저장된 모험 · 일시 정지').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+}
+
+test('검사를 한 걸음 옆으로 흘리고 방향키로 돌아서 납도 중 두 번 벤다', async ({ page }) => {
+  await resume(page, 'practice_03', swordDoor);
+  await page.clock.fastForward(300);
+  await expect(page.locator('.warning')).toContainText(/위험 ↑ 백철 검사 · 발도 · 옆으로/);
+  await page.keyboard.down('a');
+  await page.clock.fastForward(300);
+  await page.keyboard.up('a');
+  await expect(page.locator('.warning')).toContainText('범위 밖');
+  await page.clock.fastForward(200);
+  await page.clock.fastForward(300);
+  await expect(page.locator('.elites')).toContainText(/↘ 백철 검사 · 납도.*반격 기회/);
+  for (let i = 0; i < 3; i++) {
+    if (i) await page.clock.fastForward(200);
+    await page.keyboard.press('ArrowRight');
+  }
+  await page.keyboard.down('w');
+  await page.clock.fastForward(400);
+  await page.keyboard.up('w');
+  await page.keyboard.press('ArrowRight');
+  await page.clock.fastForward(50);
+  await page.keyboard.down('q');
+  await page.clock.fastForward(400);
+  await expect(page.locator('.elites')).toContainText(/↑ 백철 검사 10\/20 · 납도/);
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(300);
+  await page.keyboard.up('q');
+  await expect(page.locator('footer p')).toContainText('처치');
+  await expect(page.locator('aside')).toContainText('HP 32 / 32');
+});

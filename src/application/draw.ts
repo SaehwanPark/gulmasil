@@ -75,6 +75,7 @@ export function validDraw(map: DungeonMap, pos: Coord, draw: Draw, yaw: number) 
 
 function gapToSegment(p: Coord, a: Coord, b: Coord) {
   const dx = b.x - a.x, dy = b.y - a.y;
+  if (!dx && !dy) return Math.hypot(p.x - a.x, p.y - a.y);
   const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 }

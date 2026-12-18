@@ -26,7 +26,7 @@ try {
     const view = observeExperimentalClock(state, pack).observation;
     const checkpoint = verifyAdventure(pack, spec, { state, inputs });
     if (client) await checkClockTransport(client, pack, spec, { state, inputs }, checkpoint);
-    const hits = state.publicEvents.filter(e => e.type === 'attacked' || e.type === 'actor_died');
+    const hits = state.publicEvents.filter(e => e.type === 'attacked' || e.type === 'actor_died' || e.type === 'item_picked_up');
     console.log(JSON.stringify({
       ...spec, version: ENGINE_VERSION, rules: state.rules, content: pack.version, trial, inputs, hits,
       at: state.timeMs, position: view.position, hp: view.player.hp, status: view.status, saveMs: checkpoint.saveMs,

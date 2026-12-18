@@ -20,10 +20,9 @@ export function openDuel(start: Coord, pave: Pave) {
 /** 선택 전투는 관문·보스 보상과 독립이다. 승리하거나 지나치면 뒤쪽 보급을 주울 수 있다. */
 export function postMaster(field: FloorState, pack: ContentPack, master: Master, site: ReturnType<typeof openDuel>): FloorState {
   const { kind, form } = master;
-  const def = pack.enemies.get(kind);
   const potion = pack.items.get('greater_healing_potion');
-  if (!potion || !def) throw new Error('결투 보급 또는 적 정의 누락 ' + kind);
-  const actor = { ...guard(pack, kind, site.post), id: kind, tier: 'elite' as const, form, xpValue: def.xpValue };
+  if (!potion) throw new Error('결투 보급 누락 ' + kind);
+  const actor = { ...guard(pack, kind, site.post), id: kind, tier: 'elite' as const, form };
   const item = createBaseItemInstance(potion, kind + '-supply');
   return { ...field, enemies: [...field.enemies, actor], groundItems: [...field.groundItems, { pos: site.supplies, item }] };
 }

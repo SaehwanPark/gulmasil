@@ -13,16 +13,26 @@ export const swordDoor = [
   look(4100, south), walk(4100, south), walk(5600, null), look(5600, south, -.09), wait(5700),
 ];
 
-/** 회전은 한 번에 최대 45도다. 사격과 주문은 종점에서 두 칸 이상 떨어져 쏜다. */
+/** 회피 뒤 회전은 한 번에 최대 45도다. 사격과 주문은 종점에서 두 칸 이상 떨어져 쏜다. */
 export function swordTraces(hero: string) {
   const side = [walk(6000, east), walk(6300, null)];
   const turn = [look(6800, 5 * Math.PI / 4), look(7000, 6 * Math.PI / 4), look(7200, 7 * Math.PI / 4)];
   const finish = hero === 'ranger' || hero === 'pyromancer'
     ? [look(7300, Math.atan2(-1, 2)), attack(7350, true), attack(9050, false)]
     : [walk(7200, -Math.PI / 4), walk(7600, null), look(7600, 0), attack(7650, true), attack(hero === 'paladin' ? 9500 : 9100, false)];
-  return {
+  const counter = [...side, ...turn, ...finish, wait(10000)];
+  const duels = {
     still: [...swordDoor, wait(7000)],
     retreat: [...swordDoor, walk(6000, 0), walk(6800, null), wait(7000)],
-    counter: [...swordDoor, ...side, ...turn, ...finish, wait(10000)],
+    counter: [...swordDoor, ...counter],
+  };
+  if (hero !== 'warrior') return duels;
+  return {
+    ...duels,
+    supplies: [...duels.counter, look(10000, south), walk(10000, south), walk(12400, null), look(12800, 0),
+      walk(12800, 0), walk(16400, null)],
+    // 벌을 먼저 잡는 3.2초를 건너뛰고 나머지는 같은 시점 간격으로 실행한다.
+    pursuit: [walk(0, east), look(900, south), walk(900, south), walk(2400, null),
+      ...counter.map(input => ({ ...input, at: input.at - 3200 }))],
   };
 }

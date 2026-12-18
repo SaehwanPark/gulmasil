@@ -74,8 +74,8 @@ function Awareness({ view, facing, fieldSigns, sightings }: Pick<Hud, 'view' | '
   const distance = (pos: { x: number; y: number }) => Math.hypot(pos.x - view.position.x, pos.y - view.position.y);
   // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
   const alerts = markedEnemies(view, fieldSigns ? sightings : undefined).filter(
-    /** 감지 반응이 있는 표식만 경계 요약에 포함한다. */
-    enemy => enemy.reaction).sort(
+    /** 발도·납도 등 현재 자세가 별도 표시될 때는 추격 문구와 함께 보여 주지 않는다. */
+    enemy => enemy.reaction && !enemy.cut && enemy.openingUntil === undefined).sort(
     /** 추격 상태를 다른 반응보다 우선하며 같은 조건에서는 가까운 적을 앞에 둔다. */
     (a, b) =>
       Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));

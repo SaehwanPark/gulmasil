@@ -10,7 +10,7 @@ enemies:
     attack: 15
     defense: 1
     fovRadius: 8
-    xpValue: 12
+    xpValue: 0
     minDepth: 1
     rangedRange: 0
     rangedDamage: 0
