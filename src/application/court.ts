@@ -120,7 +120,8 @@ export function enterCourt(game: GameState, pack: ContentPack, active: boolean, 
       })));
   const map = { width, height, tiles, ground, startPos };
   const roll = nextInt(createRng('court:' + game.seed), 0, 1);
-  const east = { x: 19 + roll.value, y: 11 };
+  // 안쪽 초소의 사수만 석상 쪽으로 내려와 척후가 가로지르는 사선을 만든다. 외곽 초소와 추첨 순서는 유지한다.
+  const east = rules >= 51 && roll.value === 0 ? { x: 17, y: 16 } : { x: 19 + roll.value, y: 11 };
   const west = { x: 5, y: 13 + nextInt(roll.next, 0, 1).value };
   const tower = rules >= 24 ? 'tower' : undefined;
   const cloister = rules >= 24 ? 'cloister' : undefined;

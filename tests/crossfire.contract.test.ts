@@ -8,7 +8,8 @@ import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
 
 const pack = getNodeContentPack();
-const base = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'warrior'), pack);
+const court = createNewRun('court-1', pack, undefined, 'practice_02', 'warrior');
+const base = startAdventure(court, pack);
 const shooter = { ...makeEnemy('archer', 2, 4), rangedDamage: 9 };
 const guard = makeEnemy('guard', 3, 4, 7);
 
@@ -58,8 +59,27 @@ it('사망한 사수의 두 발은 순서대로 한 번 처치하고 다음 발�
   expect(JSON.stringify(end.publicEvents)).not.toContain(shooter.id);
 });
 
+it('안쪽 계단에서 물러나면 첫 피격 전에 척후가 사수에게 돌아서고 이후에도 다른 공격은 계속된다', () => {
+  const yaw = Math.PI / 4;
+  const first = play(base, { command: 'steer', at: 0, yaw }, { command: 'steer', at: 2100, yaw: null },
+    { command: 'look', at: 2100, yaw: 0, pitch: -.11 }, { command: 'steer', at: 3800, yaw: Math.PI },
+    { command: 'advance', at: 4380 });
+  const view = observeExperimentalClock(first, pack).observation;
+  const bow = 'court-goblin_archer', scout = 'court-18-15';
+  expect(view.player.hp).toBe(32);
+  expect(view.visibleEnemies.find(e => e.id === scout)?.retaliation?.target?.id).toBe(bow);
+  expect(view.recentEvents).toContainEqual(expect.objectContaining({
+    type: 'attacked', attackerId: bow, targetId: scout, damage: 3,
+  }));
+  const end = play(first, { command: 'steer', at: 4700, yaw: null }, { command: 'advance', at: 8000 });
+  expect(end.publicEvents).toContainEqual(expect.objectContaining({
+    type: 'actor_died', actorId: scout, byActorId: bow,
+  }));
+  expect(end.game.player.hp).toBeLessThan(32);
+});
+
 it('중정 사선에서 발사 직후 정지·복원과 분할 진행이 같은 오인 피격을 낸다', () => {
-  const fired = play({ ...base, rules: 47 }, { command: 'look', at: 0, yaw: .55, pitch: -.1 },
+  const fired = play(startAdventure(court, pack, 47), { command: 'look', at: 0, yaw: .55, pitch: -.1 },
     { command: 'steer', at: 0, yaw: .55 }, { command: 'steer', at: 3000, yaw: null },
     { command: 'advance', at: 5900 });
   expect(fired.bolts).toHaveLength(1);
@@ -98,7 +118,7 @@ it('수호자를 유도 처치하면 소환수만 정리하고 마력원으로 �
 });
 
 it('척후와 사수의 실제 추격·맞보복은 같은 기한에 끝나며 정지와 복원으로 연장되지 않는다', () => {
-  const start = play(base, { command: 'steer', at: 0, yaw: .55 }, { command: 'steer', at: 3000, yaw: null },
+  const start = play(startAdventure(court, pack, 50), { command: 'steer', at: 0, yaw: .55 }, { command: 'steer', at: 3000, yaw: null },
     { command: 'advance', at: 6370 });
   const scout = 'court-19-15', bow = 'court-goblin_archer';
   const clash = play(start, { command: 'advance', at: 8600 });

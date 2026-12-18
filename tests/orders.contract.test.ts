@@ -155,10 +155,13 @@ it.each(['court-1', 'court-2'])('%s 광장에 들어선 뒤 사수는 직접 볼
     expect(play(enter(.588, 2500, 27), advance(12000)).game.player.hp).toBeLessThan(32);
   });
 
-it('동쪽 진입 때 선두가 준비하는 동안 후속 척후는 옆으로 벌어진다',
+// 새 안쪽 사수는 집결 전에 직접 목격한다. 이전 안쪽 초소와 현행 바깥 초소의 집결을 각각 보존한다.
+const sentryPosts = [['court-1', 50], ['court-2', undefined]] as const;
+
+it.each(sentryPosts)('%s 동쪽 진입 때 선두가 준비하는 동안 후속 척후는 옆으로 벌어진다',
   /** 동쪽 접근에 척후 하나가 준비하면 다른 척후는 이동 중이어야 한다. */
-  () => {
-    const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+  (seed, rules) => {
+    const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_02', 'orc'), pack, rules);
     const front = play(start, { at: 0, command: 'steer', yaw: .588 }, { at: 2500, command: 'steer', yaw: null }, advance(3000));
     const scouts = observeExperimentalClock(front, pack).observation.visibleEnemies.filter(
       /** 관찰한 적 중 척후만 비교한다. */
@@ -199,10 +202,10 @@ it('규칙 36 집결 중 플레이어가 이탈하면 새 위치를 공유하지
     expect(after.game.player.hp).toBe(32);
   });
 
-it('중정 대장이 열린 길에서는 계속 추격하고 석상 뒤로 서진하면 부대에 위치를 알리지 않고 수색한다',
+it.each(sentryPosts)('%s 중정 대장이 열린 길에서는 계속 추격하고 석상 뒤로 서진하면 부대에 위치를 알리지 않고 수색한다',
   /** 열린 길의 재발견과 석상 뒤의 마지막 목격 위치 수색을 구분한다. */
-  () => {
-    const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack);
+  (seed, rules) => {
+    const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_02', 'orc'), pack, rules);
     const rally = play(start, { at: 0, command: 'steer', yaw: 0 }, { at: 2500, command: 'steer', yaw: Math.PI }, advance(3500));
     /** 경로별로 대장의 목격 기록을 비교한다. */
     const captain = (s: ExperimentalClockState) => s.enemies.find(
@@ -230,10 +233,10 @@ it('중정 대장이 열린 길에서는 계속 추격하고 석상 뒤로 서�
     expect(out.game.player.hp).toBe(32);
   });
 
-it.each(['court-1', 'court-2'])('%s 집결 칸을 대장이 지나가면 사수는 한 번 받은 명령을 마치고 직접 본 뒤에만 쏜다',
+it.each(sentryPosts)('%s 집결 칸을 대장이 지나가면 사수는 한 번 받은 명령을 마치고 직접 본 뒤에만 쏜다',
   /** 대장이 집결 지점을 지나도 사수는 직접 시야를 얻은 뒤에만 발사를 준비해야 한다. */
-  seed => {
-    const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_02', 'orc'), pack);
+  (seed, rules) => {
+    const start = startAdventure(createNewRun(seed, pack, undefined, 'practice_02', 'orc'), pack, rules);
     /** 집결 명령부터 직접 목격까지 사수의 상태를 추적한다. */
     const bow = (s: ExperimentalClockState) => s.enemies.find(
       /** 중정 고블린 사수의 행동 일정을 찾는다. */
