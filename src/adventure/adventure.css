@@ -55,7 +55,7 @@
 .crypt .feel-lab { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); text-align: center; font-size: 14px; background: #11121bea; padding: .5rem; width: min(96vw, 590px); }
 .crypt .feel-lab :is(label,a) { margin: 0 .32rem; }
 .crypt .feel-lab button { padding: .28rem .6rem; }
-.crypt .incoming { margin-top: .5em; width: fit-content; padding: .25rem .65rem; border-left: 4px solid #ff7867; background: #441f22df; color: #ffdbd3; pointer-events: none; }
+.crypt .incoming { margin-top: .5em; width: fit-content; padding: .25rem .65rem; border-left: 4px solid #ff7867; background: #441f22df; color: #ffdbd3; pointer-events: none; word-break: keep-all; overflow-wrap: anywhere; }
 .crypt .tactical { position: absolute; top: 43%; left: 50%; transform: translate(-50%, -50%); display: grid; background: #110f1af7; padding: 8px; }
 .crypt .tactical button { padding: 0; margin: 0; aspect-ratio: 1; background: #60544d; border: 1px solid #1b1623; border-radius: 0; box-shadow: none; color: #fff2a0; font-size: min(2vw, 1.75vh); line-height: 1; }
 .crypt .tactical .wall { background: #342e3a; }

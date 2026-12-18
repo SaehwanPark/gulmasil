@@ -7,15 +7,15 @@ import { boltSteps, entry, nextPoint } from './boltPath.ts';
 import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 import { bodyRadius, motionMs } from './motion.ts';
-import { bearing, guardYaw, sampleMs } from './sentry.ts';
+import { bearing, sampleMs } from './sentry.ts';
 
 type State = ExperimentalClockState;
 type Schedule = State['enemies'][number];
 
 /** 신궁의 활과 표적 눈높이를 잇는 선이 온전히 열려야 조준할 수 있다. 고정 뒤에는 다시 계산하지 않는다. */
-function aim(state: State, actor: Actor, player: Coord) {
+function aim(state: State, actor: Actor, player: Coord, range = actor.rangedRange ?? 0) {
   const distance = Math.hypot(player.x - actor.pos.x, player.y - actor.pos.y);
-  if (!distance || distance > (actor.rangedRange ?? 0) + 1e-9) return;
+  if (!distance || distance > range + 1e-9) return;
   const { ground, tiles } = getCurrentFloorState(state.game).map;
   const foot = groundHeight(ground, player);
   const lift = (state.air?.foot ?? foot) - foot;
@@ -59,16 +59,27 @@ function danger(state: State, actor: Actor, player: Coord, shot: NonNullable<Sch
   return false;
 }
 
-/** at은 다음 자세로 바뀌는 시각(ms)이다. 고정한 화살은 현재 위치의 위험만 알려 준다. */
-export type BowStatus = { stage: 'draw' | 'lock' | 'reload'; at: number; danger: boolean };
+/** 조준·방향 고정 또는 눈에 보이는 장궁 화살 동안만 먼 사격으로 인한 휴식 중단을 적용한다. */
+export function engagedByBow(view: {
+  bow?: { stage: BowStage } | undefined;
+  bolts?: readonly { longbow?: true | undefined }[] | undefined;
+}) {
+  return Boolean(view.bow && view.bow.stage !== 'reload' || view.bolts?.some(bolt => bolt.longbow));
+}
 
-/** 식별된 적과 먼 윤곽에 같은 자세를 준다. 표적이나 이름은 제공하지 않는다. */
-export function bowPose(state: State, actor: Actor, player: Coord, schedule?: Schedule): { facing: number; bow?: BowStatus } {
-  const facing = schedule?.recoveryYaw ?? guardYaw(getCurrentFloorState(state.game).map, actor, schedule);
-  if (!schedule) return { facing };
-  const { at, windup } = schedule;
-  if (schedule.drawingBow) return { facing: bearing(actor.pos, player), bow: { stage: 'draw', at, danger: true } };
-  if (windup?.ranged) return { facing, bow: { stage: 'lock', at, danger: danger(state, actor, player, windup) } };
-  if (schedule.recoveryYaw !== undefined) return { facing, bow: { stage: 'reload', at, danger: false } };
-  return { facing };
+export type BowStage = 'draw' | 'lock' | 'reload';
+
+/** 현재 자세와 여덟 방향만 알린다. 시선 밖으로 돌아서도 열린 사선의 시위 소리는 들린다. */
+export function bowSignal(state: State, player: Coord, visible = false):
+  { direction: number; stage: BowStage; danger: boolean } | undefined {
+  if (state.rules < 55) return;
+  const actor = getCurrentFloorState(state.game).enemies.find(e => e.form === 'longbow');
+  if (!actor) return;
+  const schedule = state.enemies.find(e => e.id === actor.id);
+  if (!schedule) return;
+  const { drawingBow, windup, recoveryYaw } = schedule;
+  const stage = drawingBow ? 'draw' : windup?.ranged ? 'lock' : recoveryYaw !== undefined && visible ? 'reload' : undefined;
+  if (!stage || !aim(state, actor, player, boltSteps * motionMs * longbow.speed)) return;
+  const direction = (Math.round(bearing(player, actor.pos) * 4 / Math.PI) + 8) % 8;
+  return { direction, stage, danger: Boolean(drawingBow || windup?.ranged && danger(state, actor, player, windup)) };
 }

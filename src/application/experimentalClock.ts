@@ -1,4 +1,4 @@
-import { bowPose, breakAim, prepareLongbow } from './longbow.ts';
+import { bowSignal, breakAim, engagedByBow, prepareLongbow } from './longbow.ts';
 import { advanceDraw, drawCenter, drawWarning, planDraw, type Draw } from './draw.ts';
 import { barrierId, directions, nextPattern, patterns, planBarrage, visibleBarrage, type Barrage, type Pattern } from './barrage.ts';
 import { prepareRevenge, provoke, releaseFeud, revengeContact, type Feud } from './retaliation.ts';
@@ -393,8 +393,10 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
       ...(enemy.form === 'wyvern' && { facing: wyvernPose(state, enemy).yaw }) };
     const samples = visibleSamples(floor.map, origin, gaze, outline, state.air?.foot);
     if (!samples.length) return [];
-    const pose = enemy.form === 'longbow' && bowPose(state, enemy, origin, state.enemies.find(e => e.id === enemy.id));
-    return [{ id: enemy.id, outline: { ...outline, ...pose }, samples }];
+    const schedule = enemy.form === 'longbow' ? state.enemies.find(e => e.id === enemy.id) : undefined;
+    return [{ id: enemy.id, outline: { ...outline, ...(schedule && {
+      facing: schedule.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
+    }) }, samples }];
   });
 }
 
@@ -403,6 +405,14 @@ function searchDeadline(state: ExperimentalClockState) {
   if (state.rules < 17 || state.distantHitAt === undefined) return undefined;
   const until = state.distantHitAt + searchMs;
   return state.timeMs < until ? until : undefined;
+}
+
+/** 명령 경계에서도 화면과 같은 목격·사격 단서로 원거리 교전을 판정한다. */
+function rangedThreat(state: ExperimentalClockState) {
+  if (searchDeadline(state)) return true;
+  if (state.rules < 55) return false;
+  const player = playerCenter(state);
+  return engagedByBow({ bow: bowSignal(state, player), bolts: visibleBolts(state, player) });
 }
 
 /** 칸 시야와 현재 눈높이에서 보간한 몸체까지의 차폐를 함께 검사한다. */
@@ -465,6 +475,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const guardian = seen.find(/** 관찰한 특수 체형 중 망령을 제외한 수호자를 찾는다. */ e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
   const outlines = distant.map(/** 원경은 내부 ID를 빼고 윤곽만 남긴다. */ entry => entry.outline);
+  const bow = bowSignal(state, origin, seen.some(e => e.form === 'longbow') || outlines.some(e => e.form === 'longbow'));
+  const underFire = engagedByBow({ bow, bolts });
   const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot,
     state.rules >= 18 ? distant.flatMap(/** 실제로 보이는 몸체 표본을 사선 계산에 제공한다. */ entry => entry.samples) : []) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
@@ -538,6 +550,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
       ...(outlines.length && { outlines, sight }),
+      ...(bow && { bow }),
       ...(state.rules >= 17 && { searchUntil: searchDeadline(state) }),
       ...(state.gaze && { gaze: state.gaze }),
       heading: state.steering?.yaw ?? null,
@@ -616,7 +629,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       itemsHere: observation.itemsHere,
       relicHere: observation.relicHere,
       skillLock: state.pendingAction || state.queued ? '행동 또는 예약을 먼저 마치세요'
-        : searchDeadline(state) ? '원거리 교전 중' : !observation.canSwapSkills ? '적이 보이는 동안 학습·장착 불가' : undefined,
+        : searchDeadline(state) || underFire ? '원거리 교전 중' : !observation.canSwapSkills ? '적이 보이는 동안 학습·장착 불가' : undefined,
       learnedSkills: observation.learnedSkills.map(
         /** 장착 기술의 기본 재사용 시간을 콘텐츠에서 보완한다. */
         skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })),
@@ -626,7 +639,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           choices: tier.choices.map(
             /** 기술 정의가 없으면 비교할 기본 대기 시간을 0으로 둔다. */
             skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })) })),
-      canSwapSkills: observation.canSwapSkills,
+      canSwapSkills: observation.canSwapSkills && !underFire,
       wielded: weapon === 'bow' ? 'bow' as const : weapon === 'staff' ? 'spell' as const : style,
       meleeArc: arcs[style],
       meleeProfiles: state.rules < 3 ? null : {
@@ -696,7 +709,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
-          ...(enemy.form === 'longbow' && bowPose(state, enemy, origin, schedule)),
+          ...(enemy.form === 'longbow' && {
+            facing: schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
+            openingUntil: schedule?.recoveryYaw === undefined ? undefined : schedule.at,
+          }),
           ...(enemy.form === 'mage' && {
             facing: guardYaw(floor.map, enemy, schedule),
             barrier: windup?.barrage ? { remaining: patterns.salvo.shots + 1 - windup.barrage.shot,
@@ -1031,7 +1047,7 @@ export function submitClockIntent(
     } };
   }
   if (intent.kind === 'field') {
-    if (intent.action.type === 'rest_turn' && searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
+    if (intent.action.type === 'rest_turn' && rangedThreat(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
     const preview = applyPlayerAction(state.game, intent.action, content);
     if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
     if (preview.kind !== 'turn') return { ok: false, reason: 'unsupported' };
@@ -1109,7 +1125,7 @@ export function manageClock(
   }
   if (state.lootIds || !state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.pendingAction || state.queued) return { ok: false, reason: 'busy' };
-  if (searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
+  if (rangedThreat(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
   if (action.type === 'bind_skill' || action.type === 'assign_belt' || action.type === 'reset_bindings') {
     const loadout = assign(state.loadout, state.game, action);
     return loadout ? { ok: true, state: { ...state, loadout } } : { ok: false, reason: 'unavailable' };

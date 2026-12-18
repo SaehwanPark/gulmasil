@@ -1,7 +1,6 @@
-import { patterns } from '../application/barrage.ts';
 import { label as localText, tr } from '../i18n/presentation.ts';
 import { bodyRadius } from '../application/motion.ts';
-import { volley } from '../application/volley.ts';
+import { boltSpeed, volley } from '../application/volley.ts';
 import { inBlast } from '../application/direct.ts';
 import type { View } from './crypt.ts';
 import { chebyshevDistance, type Coord } from '../engine/types.ts';
@@ -41,10 +40,12 @@ export function dangerTiles(view: View): Coord[] {
   return result;
 }
 
+const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+
 /** 피격과 위험 예고가 같은 시점 기준 8방향을 사용한다. */
 export function relativeArrow(origin: Coord, source: Coord, facing: number) {
   const angle = Math.atan2(source.x - origin.x, origin.y - source.y);
-  return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][(Math.round(angle * 4 / Math.PI) + 16 - facing) % 8];
+  return arrows[(Math.round(angle * 4 / Math.PI) + 16 - facing) % 8];
 }
 
 /** 공개된 예고와 비행체를 표시 시각(ms) 기준으로 요약한다. 경고가 없으면 undefined다. */
@@ -61,6 +62,12 @@ export function warning(view: View, now: number, facing: number) {
       const time = Number.isFinite(ms) ? tr('최단 {0}초', (Math.ceil(ms / 100) / 10).toFixed(1)) : tr('대기');
       return { danger, ms, brief: `${from.trim()} ${localText(t.label)} ${time}`.trim(), text: `${danger ? tr('⚠ 위험') + from : arrow} · ${localText(t.label)} · ${time}` };
     });
+  if (view.bow && view.bow.stage !== 'reload') {
+    const { stage, direction, danger } = view.bow;
+    const action = stage === 'draw' ? tr('조준 중 · 엄폐') : danger ? tr('고정 · 옆으로') : tr('고정 · 사선 밖');
+    const brief = arrows[(direction + 8 - facing) % 8] + ' ' + tr('장궁') + ' · ' + action;
+    entries.push({ danger, ms: Infinity, brief, text: (danger ? '⚠ ' : '') + brief });
+  }
   const burst = view.barrage;
   if (burst) {
     const ms = Math.max(0, burst.at - now);
@@ -93,8 +100,9 @@ export function warning(view: View, now: number, facing: number) {
       const dx = view.position.x - bolt.pos.x, dy = view.position.y - bolt.pos.y;
       const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
       if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
-      const ms = Math.max(0, (along - bodyRadius - volley.radius) / (bolt.pattern ? patterns[bolt.pattern].speed : volley.speed));
-      const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + (bolt.pattern ? tr('탄막 · 옆으로') : tr('날아오는 화살 · 옆으로'));
+      const ms = Math.max(0, (along - bodyRadius - volley.radius) / boltSpeed(bolt));
+      const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + (bolt.pattern ? tr('탄막 · 옆으로') :
+        bolt.longbow ? tr('장궁 화살 · 옆으로') : tr('날아오는 화살 · 옆으로'));
       return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
     });
   const dragon = view.visibleEnemies.find(e => e.wyvern);

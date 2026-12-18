@@ -1,3 +1,4 @@
+import { engagedByBow } from '../application/longbow.ts';
 import { tr } from '../i18n/presentation.ts';
 import { clockMovement, findKnownPath, findNearestExplorationTarget } from '../application/session.ts';
 import { sameCoord, type Coord } from '../engine/types.ts';
@@ -14,7 +15,7 @@ export function lockReason(view: View, portal: Portal) {
 
 /** 공개된 목적지까지만 안내한다. 목표가 아직 안 보이면 자동 탐색과 같은 경계를 가리킨다. */
 export function guidance(view: View, pin: string | undefined) {
-  if (view.isHub || view.status !== 'playing' || view.visibleEnemies.length || view.visibleTelegraphs.length) return;
+  if (view.isHub || view.status !== 'playing' || engagedByBow(view) || view.visibleEnemies.length || view.visibleTelegraphs.length) return;
   const movement = clockMovement(view.rules);
   const obs = {
     tiles: view.tiles, mapWidth: view.tiles[0]?.length ?? 0, mapHeight: view.tiles.length,
@@ -56,7 +57,7 @@ export function guidance(view: View, pin: string | undefined) {
 /** 같은 칸에서 시점이나 논리 시각만 변하면 경로를 다시 찾지 않는다. */
 export function guidanceChanged(a: View, b: View) {
   return a.currentFloor !== b.currentFloor || !sameCoord(a.player.pos, b.player.pos) ||
-    a.status !== b.status || a.armor?.buoyant !== b.armor?.buoyant || a.relicCollected !== b.relicCollected ||
+    a.status !== b.status || engagedByBow(a) !== engagedByBow(b) || a.armor?.buoyant !== b.armor?.buoyant || a.relicCollected !== b.relicCollected ||
     a.gateSealed !== b.gateSealed || a.collectedSeals.length !== b.collectedSeals.length ||
     a.visibleEnemies.length !== b.visibleEnemies.length || a.visibleTelegraphs.length !== b.visibleTelegraphs.length;
 }

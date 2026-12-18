@@ -67,9 +67,11 @@ export function ThreatHud({ view, facing, fieldSigns, sightings, phase, paused, 
     {marked.map(e => e.barrier &&
       <div key={'barrier-' + e.id}>{relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {e.hp}/{e.maxHp}
         {' · '}{tr('무적 장벽 · {0}발 남음', e.barrier.remaining)}</div>)}
+    {view.bow?.stage === 'reload' && !view.visibleEnemies.some(e => e.form === 'longbow') &&
+      <div>{tr('장궁 · 재장전 중')}</div>}
     {view.visibleEnemies.map(e => e.form && !e.flight && !e.wyvern && e.recovering &&
       <div key={'opening-' + e.id}>{relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {e.openingUntil !== undefined &&
-        <>{marked.includes(e) && <>{e.hp}/{e.maxHp} </>}· {e.form === 'mage' ? tr('탈진') : tr('납도')} {tr('{0}초', (Math.ceil((e.openingUntil - timeMs) / 100) / 10).toFixed(1))} </>}{tr('· 반격 기회')}</div>)}
+        <>{marked.includes(e) && <>{e.hp}/{e.maxHp} </>}· {e.form === 'mage' ? tr('탈진') : e.form === 'longbow' ? tr('재장전') : tr('납도')} {tr('{0}초', (Math.ceil((e.openingUntil - timeMs) / 100) / 10).toFixed(1))} </>}{tr('· 반격 기회')}</div>)}
     {marked.map(/** 표식이 있는 정예 적의 이름과 특성만 표시한다. */ e => e.eliteTrait &&
       <div key={e.id}>✦ {localText(e.name)} · {localText(traits[e.eliteTrait].label)}</div>)}
   </div>;

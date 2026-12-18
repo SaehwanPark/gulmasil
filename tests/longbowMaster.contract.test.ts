@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { openClockSession } from '../src/application/clockSession.ts';
-import type { ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { submitClockIntent, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getCurrentFloorState } from '../src/engine/step.ts';
 import { fortDoor, longbowTraces } from '../tools/stroll/masters.ts';
 import { advance, checkRestores, enter, pack, play, view } from './fixtures/masters.ts';
@@ -33,7 +33,7 @@ it('규칙 54의 벽과 북쪽 두 장치를 보존하고 새 전편과 연습�
   expect(real?.enemies.find(e => e.form === 'longbow')).toEqual(practice.enemies.find(e => e.form === 'longbow'));
   const waiting = advance(play(fresh, ...fortDoor.slice(0, 3)), 12000);
   expect(view(waiting).player.hp).toBe(31);
-  expect(archer(waiting)?.bow).toBeUndefined();
+  expect(view(waiting).bow).toBeUndefined();
 });
 
 it.each(['warrior', 'ranger', 'pyromancer'] as const)('%s는 직진에서만 한 발 맞고 엄폐와 우회로 무피해 처치한다', hero => {
@@ -56,17 +56,25 @@ it.each(['warrior', 'ranger', 'pyromancer'] as const)('%s는 직진에서만 한
 
 it('먼 윤곽은 신원을 숨기고 고정 뒤 횡보 10ms 차이가 경고와 거리 감쇠 피격을 가른다', () => {
   const start = approach();
-  expect(archer(start)).toMatchObject({ foot: .75, bow: { stage: 'draw', at: 7000 } });
+  expect(archer(start)).toMatchObject({ foot: .75 });
+  expect(view(start).bow).toEqual({ stage: 'draw', direction: 4, danger: true });
+  const turned = play(start, { command: 'look', at: 6100, yaw: 0, pitch: 0 });
+  expect(archer(turned)).toBeUndefined();
+  expect(view(turned).bow).toEqual(view(start).bow);
+  expect(submitClockIntent(turned, { kind: 'field', action: { type: 'rest_turn' } }, pack))
+    .toEqual({ ok: false, reason: 'cannot_rest_in_danger' });
   expect(archer(start)).not.toHaveProperty('id');
   expect(archer(start)).not.toHaveProperty('hp');
   for (const [stop, danger, hp] of [[7200, true, 21], [7210, false, 31]] as const) {
     const moved = play(start, { command: 'steer', at: 7100, yaw: Math.PI / 2 }, { command: 'steer', at: stop, yaw: null });
-    expect(archer(moved)?.bow).toEqual({ stage: 'lock', danger, at: 7600 });
+    expect(view(moved).bow).toEqual({ stage: 'lock', danger, direction: 4 });
     expect(view(advance(moved, 9000)).player.hp).toBe(hp);
   }
   const arrow = advance(start, 8100);
-  expect(archer(arrow)?.bow).toMatchObject({ stage: 'reload', at: 10800 });
+  expect(view(arrow).bow?.stage).toBe('reload');
   expect(view(arrow).bolts?.[0]).not.toHaveProperty('owner');
+  expect(view(arrow).skillLock).toBe('원거리 교전 중');
+  expect(view(advance(arrow, 9000)).skillLock).toBeUndefined();
   expect(advance(arrow, 8570).publicEvents.at(-1)).toMatchObject({
     type: 'attacked', attackerId: 'unknown', damage: 10, attenuated: true,
   });
@@ -76,12 +84,14 @@ it('감시 사이에 한 보폭만 가려져도 새 조준이 필요하고 오�
   const start = approach();
   const peek = play(start, { command: 'steer', at: 6500, yaw: Math.PI / 2 },
     { command: 'steer', at: 6680, yaw: -Math.PI / 2 }, { command: 'steer', at: 6860, yaw: null });
-  expect(archer(advance(peek, 7000))?.bow).toMatchObject({ stage: 'draw', at: 8080 });
+  expect(view(advance(peek, 8070)).bow?.stage).toBe('draw');
+  expect(view(advance(peek, 8080)).bow?.stage).toBe('lock');
   const cover = play(start, { command: 'steer', at: 7100, yaw: Math.PI / 2 }, { command: 'steer', at: 7400, yaw: null });
   expect(archer(advance(cover, 12000))).toBeUndefined();
   const back = play(cover, { command: 'steer', at: 12000, yaw: -Math.PI / 2 }, { command: 'steer', at: 12300, yaw: null });
   expect(view(back).player.hp).toBe(31);
-  expect(archer(advance(back, 12400))?.bow).toMatchObject({ stage: 'draw', at: 13700 });
+  expect(view(advance(back, 13690)).bow?.stage).toBe('draw');
+  expect(view(advance(back, 13700)).bow?.stage).toBe('lock');
 });
 
 it('확정한 사선은 엄폐 뒤로 꺾이지 않고 기둥 앞면에서 끝난다', () => {
@@ -90,6 +100,7 @@ it('확정한 사선은 엄폐 뒤로 꺾이지 않고 기둥 앞면에서 끝�
   const ready = play(fort(), ...traces.pillar.filter(input => input.at <= 8300));
   const before = advance(ready, 8350);
   expect(archer(before)).toBeUndefined();
+  expect(view(before).bow).toBeUndefined();
   expect(view(before).bolts).toBeUndefined();
   expect(before.bolts?.[0]?.pos.y).toBeCloseTo(52.58);
   expect(advance(before, 8360).bolts).toBeUndefined();

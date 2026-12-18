@@ -90,17 +90,18 @@ export function longbowTraces(hero: string) {
   const cross = [...fortDoor, walk(7100, east), walk(7400, null), walk(7750, east), walk(8050, south),
     walk(9250, west), walk(9850, null), look(9850, south, .085)];
   const turn = Math.PI * .75;
+  const finish = (at: number) => [attack(at, true), attack(at + (hero === 'rogue' ? 1000 : 1750), false), wait(at + 2050)];
   const runs = {
     still: [...fortDoor, wait(9000)],
     straight: [...fortDoor, walk(5700, south), walk(8400, null), look(8400, south),
-      attack(8450, true), attack(10500, false)],
+      ...finish(8450)],
     cover: [...cross, walk(12200, west), walk(12500, null), walk(12800, west), walk(13100, south),
-      walk(14600, east), walk(15200, null), look(15200, south), attack(15250, true), attack(17300, false)],
+      walk(14600, east), walk(15200, null), look(15200, south), ...finish(15250)],
     flank: [...fortDoor, walk(5700, east), walk(6900, south), walk(9600, west), look(11100, turn),
-      walk(11100, turn), walk(11250, null), attack(11300, true), attack(13350, false)],
+      walk(11100, turn), walk(11250, null), ...finish(11300)],
   };
   if (hero === 'ranger' || hero === 'pyromancer') return {
-    ...runs, range: [...cross, attack(9900, true), attack(12100, false), wait(12500)],
+    ...runs, range: [...cross, attack(9900, true), attack(hero === 'ranger' ? 11650 : 12100, false), wait(12500)],
   };
   if (hero !== 'warrior') return runs;
   return {

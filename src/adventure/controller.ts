@@ -1,3 +1,4 @@
+import { engagedByBow } from '../application/longbow.ts';
 import { allowSave } from '../platform/saveInfo.ts';
 import { message } from '../i18n/messages.ts';
 import { inEnglish, label, tr } from '../i18n/presentation.ts';
@@ -223,7 +224,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const progress = attacking ? (state.timeMs - attacking.start) / (attacking.ready - attacking.start) : undefined;
     const ray = attacking && 'aim' in attacking ? attacking.aim : aim(primary());
     const impact = !enemy && view.outlines && ray ? projectilePath(view, ray)?.impacts[0]?.enemy : undefined;
-    const name = impact && 'index' in impact ? tr('먼 적 · 조준 중') : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
+    const name = impact && 'index' in impact ? view.bow ? tr('내 조준선 · 먼 적') : tr('먼 적 · 조준 중') : enemy && (!enemy.stature || enemy.id !== view.visibleBoss?.id) ? `${enemy.name} · ${roles[enemy.role ?? 'melee']} · HP ${enemy.hp}/${enemy.maxHp}` : '';
     const poise = enemy?.poise === 'staggered' ? ' ' + tr('· 경직 중') :
       enemy?.poise === 'braced' ? ' ' + tr('· 버팀') : '';
     const focus = name + poise;
@@ -262,6 +263,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (view.court && view.relicCollected && !before.observation.relicCollected) {
       sound.bell(mix);
       note = tr('북문 개방 · 중앙 계단과 측면 통로 열림');
+    }
+    if (view.bow && view.bow.stage !== old.bow?.stage && (view.bow.stage !== 'reload' || old.bow?.stage === 'lock')) {
+      sound.longbow(mix, .82 * Math.sin(view.bow.direction * Math.PI / 4 - yaw), view.bow.stage);
     }
     if (view.barrage && view.barrage.at !== old.barrage?.at) {
       sound.barrage(mix, view.barrage.pattern, view.barrage.stage === 'lock');
@@ -419,7 +423,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
           event => event.itemName + (event.type === 'item_equipped' ? ' ' + tr('장착') : ' ' + tr('획득'))).join(' · ');
     }
     if (flight && (state.paused || view.pendingBossReward || view.status !== 'playing' || received ||
-      view.visibleTelegraphs.length || view.visibleEnemies.some(
+      view.bow?.danger || view.visibleTelegraphs.length || view.visibleEnemies.some(
         /** 현재 몸체를 위협하는 공격 예고가 보이면 계단 전환 연출을 중단한다. */
         enemy => enemy.warning?.danger))) flight = undefined;
     if (view.lootChoice) auto = undefined;
@@ -500,7 +504,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   /** 준비가 끝나면 공개 관찰로 자동 행동을 한 단계 실행한다. 교전·위험이나 거절 시 정지한다. */
   function nextAuto() {
     if (!auto || state.paused || state.timeMs < state.playerReadyAt) return;
-    if (view.searchUntil) return pause(tr('원거리 교전 중'));
+    if (view.searchUntil || engagedByBow(view)) return pause(tr('원거리 교전 중'));
     const distant = view.rules >= 17 && view.outlines
       ? { outlines: view.outlines, detailRadius: state.game.player.fovRadius + .5 } : undefined;
     const decision = decideAuto(projectObservation(state.game, pack), auto, distant, clockMovement(state.rules));
@@ -537,7 +541,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       if (action.type === 'claim_boss_reward_shards') return pause(tr('재련 조각 획득'));
       note = tr('변경 완료 · 시간 정지');
     } else note = result.reason === 'busy' ? tr('행동 또는 예약을 먼저 마치세요')
-      : view.searchUntil ? tr('원거리 교전 중') : tr('현재 조건에서는 변경할 수 없습니다');
+      : view.searchUntil || engagedByBow(view) ? tr('원거리 교전 중') : tr('현재 조건에서는 변경할 수 없습니다');
     refresh();
   }
   /** 라디안 단위 시선 변화를 반영하고 피치를 제한한다. 정지 중인 최신 규칙에서는 조준을 바꾸지 않는다. */
@@ -959,7 +963,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (auto) {
       if (view.status !== 'playing' || view.pendingBossReward) auto = undefined;
       else if (didPlayerTakeDamage(state.publicEvents.slice(events)) || view.player.hp < before.player.hp) return pause(tr('피해 감지'));
-      else if (view.bolts?.length || view.searchUntil || view.visibleEnemies.length || view.visibleTelegraphs.length) return pause(tr('위협 발견'));
+      else if (view.bolts?.length || view.searchUntil || engagedByBow(view) || view.visibleEnemies.length || view.visibleTelegraphs.length) return pause(tr('위협 발견'));
       else if (!before.shop && view.shop) return pause(tr('상점 발견'));
       else nextAuto();
     }

@@ -1,3 +1,4 @@
+import { engagedByBow } from '../application/longbow.ts';
 import { message } from '../i18n/messages.ts';
 import { SceneCue, StoryPanel, useReading } from '../ui/Story.tsx';
 import { combatKeys } from './options.ts';
@@ -75,7 +76,7 @@ function Awareness({ view, facing, fieldSigns, sightings }: Pick<Hud, 'view' | '
   // 가까운 경계 표식이 이미 시작된 추격을 가리지 않게 한다.
   const alerts = markedEnemies(view, fieldSigns ? sightings : undefined).filter(
     /** 발도·납도 등 현재 자세가 별도 표시될 때는 추격 문구와 함께 보여 주지 않는다. */
-    enemy => enemy.reaction && !enemy.cut && !enemy.barrier && enemy.openingUntil === undefined).sort(
+    enemy => enemy.reaction && !enemy.cut && !enemy.barrier && !(enemy.form === 'longbow' && view.bow) && enemy.openingUntil === undefined).sort(
     /** 추격 상태를 다른 반응보다 우선하며 같은 조건에서는 가까운 적을 앞에 둔다. */
     (a, b) =>
       Number(b.reaction === '추격') - Number(a.reaction === '추격') || distance(a.pos) - distance(b.pos));
@@ -375,7 +376,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </section> : <footer>
         {!hud.fixture && <SceneCue key={[view.currentFloor, view.currentNodeId, view.gateSealed, view.relicCollected].join('/')}
           scenario={scenario} view={view} reading={reading} timeMs={hud.timeMs}
-          quiet={!hud.choosing && !hud.tactical && !view.visibleEnemies.length && !view.visibleTelegraphs.length && !view.pulse}/>}
+          quiet={!hud.choosing && !hud.tactical && !engagedByBow(view) && !view.visibleEnemies.length && !view.visibleTelegraphs.length && !view.pulse}/>}
         <Warning {...hud}/>
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>{tr('성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐')}</div>}
