@@ -19,8 +19,8 @@ export const poiseMs = 3200;
 export function pushPath(state: State, center: Center) {
   const { map, enemies } = getCurrentFloorState(state.game);
   return (target: Actor, from: Coord, to: Coord) => {
-    // 비행과 발도의 고정 경로를 밀침으로 옮기면 다음 보폭에서 원래 궤적으로 튕긴다.
-    if (target.form === 'wyvern' || target.form === 'duelist') return false;
+    // 비행과 발도는 고정 경로를 유지한다. 마법사는 법구가 놓인 자리를 지킨다.
+    if (target.form === 'wyvern' || target.form === 'duelist' || target.form === 'mage') return false;
     const middle = groundWaypoint(map.tiles, map.ground, from, to);
     if (!middle || !clearPath(map.tiles, from, to)) return false;
     return enemies.every(other => {

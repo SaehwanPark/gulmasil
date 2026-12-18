@@ -1,6 +1,20 @@
 version: 6
 enemies:
   # 지옥 마실 · 선택 결투
+  - id: seal_mage
+    name: 청옥 마법사
+    adventureForm: mage
+    silhouette: mage
+    material: ethereal
+    maxHp: 24
+    attack: 5
+    defense: 0
+    fovRadius: 8
+    xpValue: 0
+    minDepth: 1
+    rangedRange: 8
+    rangedDamage: 12
+    role: ranged
   - id: prison_duelist
     name: 백철 검사
     adventureForm: duelist

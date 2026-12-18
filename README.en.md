@@ -14,6 +14,8 @@ In Hell Stroll, put a pursuer between you and an archer to intercept an arrow. W
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
 
+South of the entrance to Seven Doors, the Jade mage raises a barrier. [Bait each of the four bolts to one side as you close in](docs/audit/media/barrier-mage.mp4). Strike when the orbs drop.
+
 On the way back from the eastern vault, [walk under the twin lanterns or cross to the steps](docs/audit/media/court-return.mp4). The steps shorten the route to the bell tower, but the guards may follow you.
 
 Walk between the orange lines of the final guardian’s fan. For the purple burst, sidestep after each shot locks on or take cover behind a pillar. [Draw fire into a soldier](docs/audit/media/heart-reinforcements.mp4) to buy time to heal. [Watch the Heart comparison](docs/audit/media/heart-barrage.mp4).

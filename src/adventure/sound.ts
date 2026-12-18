@@ -124,6 +124,14 @@ export function createSound() {
       voice(hz, hz * (locked ? .5 : 1.5), locked ? .14 : .37, gain, 0, 'triangle');
       if (pattern === 'fan') voice(264, 352, .36, gain, 0, 'sine');
     },
+    /** 법구가 떠오르거나 떨어질 때는 긴 두 음을, 장벽에 부딪칠 때는 짧은 두 음을 낸다. */
+    orb(mix: Mix, pan: number, stage: 'rise' | 'block' | 'fall') {
+      const gain = level(mix) * .085;
+      const [hz, end, duration] = stage === 'block' ? [1210, 1160, .26] as const :
+        stage === 'rise' ? [290, 670, .62] as const : [520, 98, .68] as const;
+      voice(hz, end, duration, gain, pan, 'sine');
+      voice(hz * 1.48, end * 1.48, duration * .7, gain * .8, pan, 'triangle');
+    },
     /** 칼자루의 금속음, 칼날의 마찰음, 지나가서 발을 딛는 저음을 각 시점의 방향으로 보낸다. */
     sword(mix: Mix, pan: number, stage: 'grip' | 'draw' | 'stop') {
       const gain = level(mix) * .11;

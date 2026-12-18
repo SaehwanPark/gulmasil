@@ -15,7 +15,7 @@ import { position, reactionPose, walkingPose, type Reactions, type Walks } from 
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
 import { breath, jet, wyvern } from './wyvern.ts';
-import { bladeTrail, duelist } from './masters.ts';
+import { bladeTrail, duelist, jadeMage } from './masters.ts';
 import { armor, wings, wingBody } from './giant.ts';
 import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
@@ -187,7 +187,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     }
     if (view.barrage) {
       const locked = view.barrage.stage === 'lock';
-      const tint = view.barrage.pattern === 'fan' ? 0xff9933 : 0xd089ff;
+      const tint = view.barrage.pattern === 'salvo' ? locked ? 0xffbd45 : 0x44f9ed
+        : view.barrage.pattern === 'fan' ? 0xff9933 : 0xd089ff;
       for (const { x, y } of view.barrage.points) {
         box(x, .065, y, locked ? .14 : .075, .025, locked ? .14 : .075, tint, true);
         if (locked) box(x, .096, y, .055, .035, .055, 0xffffff, true);
@@ -195,7 +196,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     }
     for (const bolt of view.bolts ?? []) {
       if (bolt.pattern) {
-        const tint = bolt.pattern === 'fan' ? 0xff7421 : 0xb750ff;
+        const tint = bolt.pattern === 'salvo' ? 0x18f8e0 : bolt.pattern === 'fan' ? 0xff7421 : 0xb750ff;
         worldBox(bolt.pos.x, bolt.height, bolt.pos.y, .2, .2, .2, tint, true);
         worldBox(bolt.pos.x, bolt.height, bolt.pos.y, .22, .08, .22, 0xffffff, true);
         continue;
@@ -552,6 +553,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         actor.rotation.x += .14;
       }
       actor.updateMatrix();
+      if (enemy.form === 'mage') {
+        jadeMage(box, enemy, time, mix.level <= .35);
+        continue;
+      }
       if (enemy.form === 'duelist') {
         duelist(box, enemy, time, mix.level <= .35);
         continue;

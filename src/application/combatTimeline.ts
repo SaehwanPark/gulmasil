@@ -2,10 +2,11 @@ import { z } from 'zod';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
 const index = z.number().int().nonnegative();
+export const attackOutcome = z.enum(['miss', 'hit', 'resolved', 'interrupted', 'blocked']);
 const attack = z.strictObject({
   start: index, kind: z.enum(['melee', 'shoot', 'skill']),
   skillId: z.string().max(256).optional(),
-  outcome: z.enum(['miss', 'hit', 'resolved', 'interrupted']),
+  outcome: attackOutcome,
 });
 const entry = z.strictObject({
   at: index, from: index, to: index, attack: attack.optional(),
@@ -41,7 +42,7 @@ export function recordCombat(before: ExperimentalClockState, after: Experimental
   for (let i = from; i < to; i++) {
     const e = after.publicEvents[i];
     if (!e) continue;
-    if (e.type === 'attacked' || e.type === 'actor_died' || e.type === 'status_applied' ||
+    if (e.type === 'attacked' || e.type === 'barrier_blocked' || e.type === 'actor_died' || e.type === 'status_applied' ||
       e.type === 'status_expired' || e.type === 'status_ticked' || e.type === 'terrain_triggered') relevant = true;
     if (e.type !== 'status_ticked') continue;
     const start = source(before, e.targetId, e.statusId);

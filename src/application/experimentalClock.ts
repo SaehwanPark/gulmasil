@@ -1,5 +1,5 @@
 import { advanceDraw, drawCenter, drawWarning, planDraw, type Draw } from './draw.ts';
-import { directions, nextPattern, patterns, planBarrage, visibleBarrage, type Barrage, type Pattern } from './barrage.ts';
+import { barrierId, directions, nextPattern, patterns, planBarrage, visibleBarrage, type Barrage, type Pattern } from './barrage.ts';
 import { prepareRevenge, provoke, releaseFeud, revengeContact, type Feud } from './retaliation.ts';
 import { tickFlames, type Flames } from './breath.ts';
 import { advanceWyvern, blocksWyvern, syncGlide, visibleFire, wyvernPose, wyvernView, type Wyvern } from './wyvern.ts';
@@ -44,7 +44,7 @@ import { publicExperimentalEvents } from './experimentalObservation.ts';
 import { queenRegeneration } from '../engine/enemyTurn.ts';
 import { computeFov, mergeExplored } from '../engine/fov.ts';
 import { directionBetween, findPath } from '../engine/pathfinding.ts';
-import { isActorStunned, regenerateTurnResources, tickActorStatusesDetailed, tickSelectedCooldowns } from '../engine/tactics.ts';
+import { barrierBlock, isActorStunned, regenerateTurnResources, tickActorStatusesDetailed, tickSelectedCooldowns } from '../engine/tactics.ts';
 import {
   applyAttackEffects, applyPlayerAction,
   createEnemyTurnState,
@@ -139,7 +139,7 @@ type PendingAction =
   | { readonly kind: 'travel'; readonly action: Travel | Portal; readonly impactAt: number }
   | { readonly kind: 'move'; readonly dir: Direction; readonly slowed?: true | undefined; readonly impactAt: number }
   | { readonly kind: 'melee'; readonly targetId: string; readonly impactAt: number };
-type AttackOutcome = { readonly outcome: 'resolved' | 'hit' | 'miss' | 'interrupted'; readonly timeMs: number };
+type AttackOutcome = { readonly outcome: NonNullable<CombatEntry['attack']>['outcome']; readonly timeMs: number };
 type MoveRejection = RejectionReason | 'unavailable' | 'busy' | 'blocked' | 'unsupported';
 type PlayerTimer = { readonly id: string; readonly at: number };
 type EnemyTimer = { readonly id: string; readonly regenAt: number | undefined; readonly telegraphAt: number | undefined; readonly queenRegenAt: number | undefined; readonly stunImmunityAt: number | undefined; readonly statusTicks: readonly PlayerTimer[]; readonly cooldownTicks: readonly PlayerTimer[] };
@@ -290,7 +290,8 @@ function rangedChoices(observation: Observation) {
 }
 
 /** 시전 순간의 장착 기술과 시야로 명령을 재검사한다. 대상이 유효하지 않으면 undefined이고 재사용 시간은 외부 시계가 맡는다. */
-function rangedAction(game: GameState, intent: RangedIntent | CastIntent, content: ContentPack) {
+function rangedAction(state: ExperimentalClockState, intent: RangedIntent | CastIntent, content: ContentPack) {
+  const { game } = state;
   if (intent.kind === 'cast' || intent.kind === 'self') {
     const skill = content.skills.get(intent.skillId);
     if (!skill || !game.player.skills.includes(skill.id)) return undefined;
@@ -299,7 +300,7 @@ function rangedAction(game: GameState, intent: RangedIntent | CastIntent, conten
     } else if (skill.target !== 'self') return undefined;
     return applyPlayerAction(game, {
       type: 'use_skill', skillId: skill.id, target: intent.kind === 'cast' ? intent.target : undefined,
-    }, content, 'normal', 'external');
+    }, content, 'normal', 'external', { barrierId: barrierId(state) });
   }
   const observation = projectObservation(game, content);
   const target = observation.visibleEnemies.find(
@@ -310,7 +311,7 @@ function rangedAction(game: GameState, intent: RangedIntent | CastIntent, conten
     sk.id === intent.skillId && sk.target !== 'self' && !sk.aoe)) return undefined;
   return applyPlayerAction(game, intent.kind === 'shoot'
     ? { type: 'shoot', target: target.pos }
-    : { type: 'use_skill', skillId: intent.skillId, target: target.pos }, content, 'normal', 'external');
+    : { type: 'use_skill', skillId: intent.skillId, target: target.pos }, content, 'normal', 'external', { barrierId: barrierId(state) });
 }
 
 const bufferMs = 150;
@@ -690,6 +691,13 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
+          ...(enemy.form === 'mage' && {
+            facing: guardYaw(floor.map, enemy, schedule),
+            barrier: windup?.barrage ? { remaining: patterns.salvo.shots + 1 - windup.barrage.shot,
+              locked: windup.barrage.stage === 'lock' } : undefined,
+            recovering: Boolean(schedule?.barrageRecovery),
+            openingUntil: schedule?.barrageRecovery ? schedule.at : undefined,
+          }),
           ...(enemy.form === 'duelist' && {
             cut, openingUntil: schedule?.recoveryYaw === undefined ? undefined : schedule.at,
             facing: windup?.yaw ?? schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
@@ -911,7 +919,7 @@ function directImpact(state: ExperimentalClockState, intent: Direct, content: Co
   return applyAttackEffects(state.game, content, intent.attack === 'skill' ? intent : intent.attack,
     targets.slice(0, count).map(
       /** 공격별 명중 한도 안에서 충돌 순서를 유지한 ID를 넘긴다. */
-      target => target.id), cell(first.pos), { weakPointId: arm ? arm.id : path?.coreId, guarded, distances,
+      target => target.id), cell(first.pos), { barrierId: barrierId(state), weakPointId: arm ? arm.id : path?.coreId, guarded, distances,
         canPush: usesPressure(state) ? pushPath(state, enemyCenter) : undefined });
 }
 
@@ -946,7 +954,7 @@ function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastI
         if (area.error || !area.center) return undefined;
         // 공통 사건의 칸 좌표와 시전 중인 소수 조준점을 분리한다.
         return applyAttackEffects(state.game, content, intent, area.targets, cell(area.center), {
-          distances: usesFalloff(state) ? areaDistances(view, area) : undefined,
+          barrierId: barrierId(state), distances: usesFalloff(state) ? areaDistances(view, area) : undefined,
           canPush: usesPressure(state) ? pushPath(state, enemyCenter) : undefined,
         });
       }
@@ -954,7 +962,7 @@ function castEffects(state: ExperimentalClockState, intent: RangedIntent | CastI
       return undefined;
     }
   }
-  return rangedAction(state.game, intent, content);
+  return rangedAction(state, intent, content);
 }
 
 /** 입력을 검증해 즉시 처리하거나 효과와 회복 시각을 예약한다. 행동 불가·진행 중·대상 오류는 사유와 함께 거절한다. */
@@ -1296,7 +1304,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
     /** 차감할 적 기술을 ID로 구분한다. */
     (entry) => entry.id));
   const result = tickSingleEnemy(state.game, phase, index, content, 'normal', {
-    kind: 'timed', statusIds, cooldownIds, regenerate: timer.regenAt === state.timeMs,
+    kind: 'timed', statusIds, cooldownIds, barrier: barrierId(state) === id, regenerate: timer.regenAt === state.timeMs,
     queenRegenerate: timer.queenRegenAt === state.timeMs, stunImmunity: timer.stunImmunityAt === state.timeMs,
   });
   const settled = settleEnemyConsequences(state.game, result.state);
@@ -1385,6 +1393,11 @@ function hitBody(state: ExperimentalClockState, target: GameState['player'], sou
   if (target.id === state.game.player.id) {
     const visible = known.has(source.id);
     return applyVolleyHit(state, visible ? source.id : 'unknown', visible ? source.name : '알 수 없는 적', power, content, true, distance);
+  }
+  if (target.id === barrierId(state)) {
+    const event = barrierBlock(target, 'enemy');
+    const game = { ...state.game, eventLog: [...state.game.eventLog, event] };
+    return { ...state, game, publicEvents: known.has(target.id) ? [...state.publicEvents, event] : state.publicEvents };
   }
   const result = resolveInfighting(state.game, target, source, power, content, distance);
   const game = openSanctum(fracture(result.game, content, state.rules));
@@ -1535,7 +1548,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     : pending.kind === 'ranged'
       ? pending.intent.kind === 'aim' ? directImpact(state, pending.intent, content)
         : castEffects(state, pending.intent, content)
-      : dir && applyPlayerAction(state.game, { type: 'move', dir }, content);
+      : dir && applyPlayerAction(state.game, { type: 'move', dir }, content, 'normal', 'external', { barrierId: barrierId(state) });
   if (result && !('ok' in result) && (result.kind === 'floor_transition' || result.kind === 'victory')) {
     const turn = state.game.turn + 1;
     const events: readonly GameEvent[] = result.kind === 'victory' ? [{ type: 'victory_escaped', turn }] : result.events;
@@ -1615,6 +1628,9 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
     game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...game.eventLog, ...settled.events] };
   }
+  const revealed = publicExperimentalEvents(state.game, game, game.eventLog.slice(state.game.eventLog.length));
+  const blocked = revealed.some(e => e.type === 'barrier_blocked' && e.source === 'player') &&
+    !revealed.some(e => e.type === 'attacked' && e.attackerId === game.player.id);
   return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' || directional(state) && pending.kind === 'melee' ? alertWitnesses(cleared, result.events) : cleared),
     ...(ring && state.trail && { trail: state.trail.filter(
@@ -1623,14 +1639,12 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     loadout: syncLoadout(state.loadout, state.game, game),
     position: pending.kind === 'move' ? undefined : state.position,
     game,
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(
-      state.game, game, game.eventLog.slice(state.game.eventLog.length),
-    )],
+    publicEvents: [...state.publicEvents, ...revealed],
     lastRangedOutcome: pending.kind === 'ranged' && !directMelee ? {
-      outcome: pending.intent.kind === 'cast' || pending.intent.kind === 'self' ? 'resolved' : 'hit',
+      outcome: blocked ? 'blocked' : pending.intent.kind === 'cast' || pending.intent.kind === 'self' ? 'resolved' : 'hit',
       timeMs: state.timeMs,
     } : state.lastRangedOutcome,
-    lastMeleeOutcome: pending.kind === 'melee' || directMelee ? { outcome: 'hit', timeMs: state.timeMs } : state.lastMeleeOutcome,
+    lastMeleeOutcome: pending.kind === 'melee' || directMelee ? { outcome: blocked ? 'blocked' : 'hit', timeMs: state.timeMs } : state.lastMeleeOutcome,
   })), ring && directional(state) ? result.player.pos : undefined);
 }
 
@@ -1846,6 +1860,17 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
     const player = playerCenter(state);
     const open = clearPath(getCurrentFloorState(state.game).map.tiles, actor.pos, player);
     const windup = planBarrage(actor, player, burst.pattern, burst, open ? undefined : schedule.windup?.yaw);
+    return { ...common, phase: 'impact', windup, at: state.timeMs + windup.duration };
+  }
+  if (actor?.form === 'mage' && !schedule.feud) {
+    const player = playerCenter(state);
+    // 법구는 제자리에 남는다. 시야를 잃으면 새 장벽을 펴지 않고 100ms 간격으로 확인한다.
+    if (!sees || isActorStunned(actor, content) ||
+      Math.hypot(player.x - actor.pos.x, player.y - actor.pos.y) > (actor.rangedRange ?? 0) ||
+      !clearPath(getCurrentFloorState(state.game).map.tiles, actor.pos, player)) {
+      return { ...common, phase: 'ready', at: state.timeMs + sampleMs };
+    }
+    const windup = planBarrage(actor, player, 'salvo');
     return { ...common, phase: 'impact', windup, at: state.timeMs + windup.duration };
   }
   if (schedule.phase === 'impact') {

@@ -47,6 +47,8 @@
 
 ### 전투 연출 (#143)
 
+`seal_mage` ([법구와 장벽](../src/adventure/masters.ts), [차단·탈진 소리](../src/adventure/sound.ts), v2.95.0, #486)은 Gulmasil Authors가 만든 MIT 상자 메시와 Web Audio 합성음이다. [난사 영상](audit/media/barrier-mage.mp4)은 게임 캡처로 외부 모델·음원을 쓰지 않았다.
+
 `prison_duelist` ([검사와 칼집](../src/adventure/masters.ts), [방향음](../src/adventure/sound.ts), v2.94.0, #485)은 Gulmasil Authors의 자체 제작 MIT 상자 메시와 Web Audio 합성음이다. [결투 영상](audit/media/sword-master.mp4)은 실제 게임 캡처다. 외부 모델이나 음원을 추가하지 않았다.
 
 `combat-feel-v1` ([장비와 파편](../src/adventure/rig.ts), [합성음](../src/adventure/feel.ts), v1.21.0)은 Gulmasil Authors의 자체 제작 MIT 절차적 연출이다. Three.js 상자로 장비와 파편을 구성하고 Web Audio 발진기로 준비음과 충돌음을 합성한다. 외부 음원·모델·컨셉 이미지 파일을 게임에 넣지 않는다.

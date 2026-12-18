@@ -65,7 +65,8 @@ export function warning(view: View, now: number, facing: number) {
   if (burst) {
     const ms = Math.max(0, burst.at - now);
     const time = tr('{0}초', (Math.ceil(ms / 100) / 10).toFixed(1));
-    const kind = burst.pattern === 'fan' ? tr('부채꼴') : tr('연속 사격') + ' ' + burst.shot + '/' + burst.shots;
+    const kind = burst.pattern === 'fan' ? tr('부채꼴') :
+      (burst.pattern === 'salvo' ? tr('마법탄') : tr('연속 사격')) + ' ' + burst.shot + '/' + burst.shots;
     const action = burst.stage === 'aim' ? tr('조준 중') : burst.danger
       ? burst.pattern === 'fan' ? tr('고정 · 틈으로') : tr('고정 · 옆으로') : tr('고정 · 사선 밖');
     const yaw = burst.incomingYaw;

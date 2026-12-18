@@ -1,3 +1,4 @@
+import { patterns } from '../application/barrage.ts';
 import { cutWidth } from '../application/draw.ts';
 import { forms } from '../engine/stature.ts';
 import type { Coord } from '../engine/types.ts';
@@ -37,6 +38,57 @@ export function bladeTrail() {
       }
     }
   };
+}
+
+/** 갑옷 대신 긴 도포와 머리 위의 법구를 그린다. 마지막 발 직후 외곽 고리를 없애고 법구를 바닥에 둔다. */
+export function jadeMage(box: Box, enemy: Enemy, time: number, reduced: boolean) {
+  const part = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit = false) =>
+    box(x, y, z, w, h, d, color, lit, true);
+  const { barrier, recovering } = enemy;
+  const jade = 0x0b796f, deep = 0x142e43, gold = 0xffc566, ice = 0x53fff2;
+  const bend = recovering ? .19 : 0;
+  const lift = barrier ? .24 : 0;
+  part(0, .24, 0, .48, .45, .34, deep);
+  part(0, .075, 0, .51, .06, .36, gold);
+  part(0, .65 - bend / 2, 0, .37, .53 - bend, .29, jade);
+  part(0, .54 - bend / 2, 0, .405, .084, .325, gold);
+  part(0, .325, .175, .166, .52, .05, jade);
+  part(0, .325, .21, .035, .49, .025, gold);
+  part(0, .899 - bend, .018, .46, .11, .35, gold);
+  part(0, 1.069 - bend, bend / 2, .34, .32, .3, deep);
+  part(0, 1.203 - bend, bend / 2, .41, .075, .35, jade);
+  part(0, 1.26 - bend, bend / 2, .23, .08, .23, gold);
+  part(0, 1.17 - bend, .19 + bend / 2, .07, .12, .042, barrier ? ice : gold, Boolean(barrier));
+  for (const s of [-1, 1]) {
+    part(s * .069, 1.075 - bend, .16 + bend / 2, .062, .03, .04, recovering ? 0x877e69 : ice, !recovering);
+    part(s * .187, 1.025 - bend, .105, .05, .285, .12, jade);
+    part(s * .245, .736 - bend + lift * .4, .02, .155, .28, .243, deep);
+    part(s * .28, .594 - bend + lift, .14, .165, .26, .223, jade);
+    part(s * .28, .624 - bend + lift, .265, .17, .096, .068, gold);
+    part(s * .28, .635 - bend + lift, .338, .1, .093, .11, 0xb07b53);
+  }
+  const drift = reduced ? 0 : .04 * Math.sin(time / 210);
+  for (let i = 0; i < patterns.salvo.shots; i++) {
+    const x = (i - 1.5) * .233;
+    const y = recovering ? .103 : barrier ? 1.66 - Math.abs(x) * .45 + drift : .88 + Math.abs(x);
+    const z = recovering ? .29 : barrier ? 0 : -.21;
+    const charged = barrier && i < barrier.remaining;
+    const color = charged ? barrier.locked && i === barrier.remaining - 1 ? 0xffb228 : ice : 0x625263;
+    part(x, y, z, .145, .145, .145, color, Boolean(charged));
+    part(x, y, z, .086, .216, .086, charged ? 0xfffee0 : gold, Boolean(charged));
+    part(x, y, z, .19, .035, .18, gold);
+  }
+  if (!barrier) return;
+  // 열린 틈으로 시전자와 뒤쪽의 탄을 볼 수 있게 외곽선과 마름모만 그린다.
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12, x = Math.cos(a) * .47, z = Math.sin(a) * .47;
+    part(x, .126, z, .117, .053, .117, ice, true);
+    part(x, 1.322, z, .107, .04, .107, ice, true);
+    if (i % 4 !== 2) continue;
+    part(x, .714, z, .045, 1.15, .045, 0x22bac4, true);
+    part(x, .714, z, .103, .177, .103, barrier.locked ? 0xffb228 : ice, true);
+    part(x, .714, z, .155, .076, .155, 0xecfffc, true);
+  }
 }
 
 /** 발도 전에는 양손이 칼집 입구에 모인다. 납도 중에는 등을 향해도 뽑힌 검과 내려간 어깨가 보인다. */

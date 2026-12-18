@@ -15,7 +15,7 @@ import { initialLoadout, loadoutSchema, restoreBelt, validLoadout } from './load
 import { clockRules } from './clockRules.ts';
 import { boltSchema, pointSchema } from './volley.ts';
 import { activeCourse, fieldCompanies } from './stroll.ts';
-import { timelineSchema } from './combatTimeline.ts';
+import { attackOutcome, timelineSchema } from './combatTimeline.ts';
 import { heroFor } from '../content/heroes.ts';
 import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/step.ts';
@@ -70,7 +70,7 @@ const pending = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('field'), action: field, impactAt: at }),
   z.strictObject({ kind: z.literal('melee'), targetId: id, impactAt: at }),
 ]);
-const outcome = z.strictObject({ outcome: z.enum(['resolved', 'hit', 'miss', 'interrupted']), timeMs: at });
+const outcome = z.strictObject({ outcome: attackOutcome, timeMs: at });
 const snapshot = z.strictObject({
   loadout: loadoutSchema.optional(),
   distantHitAt: at.optional(), revealedUntil: at.optional(),
@@ -149,14 +149,19 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     if (entry.windup?.web && (member?.form !== 'weaver' || !entry.windup.mark)) return false;
     if (entry.recoveryYaw !== undefined && (!member?.form || entry.phase !== 'ready' ||
       entry.at > time + forms[member.form].recovery)) return false;
-    if (member?.form && entry.windup && (entry.windup.ranged || !entry.windup.second && entry.windup.duration !== forms[member.form].windup)) return false;
+    const mage = member?.form === 'mage';
+    if (mage && (entry.windup && !entry.windup.barrage && !entry.windup.reprisal ||
+      (entry.windup?.barrage || entry.barrageRecovery) && (entry.from || entry.recoveryYaw !== undefined))) return false;
+    if (member?.form && entry.windup && !entry.windup.barrage &&
+      (entry.windup.ranged || !entry.windup.second && entry.windup.duration !== forms[member.form].windup)) return false;
     const unit = member?.company;
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
     const aim = entry.windup;
-    if ((entry.lastPattern || aim?.barrage) && member?.stature !== 'heart') return false;
+    if (entry.lastPattern && (mage ? entry.lastPattern !== 'salvo' : member?.stature !== 'heart' || entry.lastPattern === 'salvo')) return false;
+    if (aim?.barrage && !mage && member?.stature !== 'heart') return false;
     if (entry.barrageRecovery && (!entry.lastPattern || entry.phase !== 'ready' || entry.lastStrike ||
       entry.at > time + patterns[entry.lastPattern].recovery)) return false;
-    if (aim?.barrage && (aim.barrage.pattern !== nextPattern(entry.lastPattern) ||
+    if (aim?.barrage && (aim.barrage.pattern !== (mage ? 'salvo' : nextPattern(entry.lastPattern)) ||
       !aim.ranged || aim.mark || aim.strike || aim.reprisal || aim.rush || aim.web ||
       aim.second || aim.slope !== undefined || Math.abs(aim.yaw) > Math.PI ||
       aim.duration !== patterns[aim.barrage.pattern][aim.barrage.stage] || entry.at > time + aim.duration)) return false;
@@ -279,7 +284,8 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     f => {
       const roost = parsed.data.rules >= 45 && scenario?.graph?.nodes.find(node => node.id === f.nodeId)?.adventureRoost;
       const layer = f === game.floors[game.currentFloor - 1] ? clock : clock.frozen.find(entry => game.floors[entry.depth - 1] === f);
-      if (layer?.enemies.some(e => e.lastPattern || e.windup?.barrage) &&
+      if (layer?.enemies.some(e => e.lastPattern && e.lastPattern !== 'salvo' ||
+        e.windup?.barrage && e.windup.barrage.pattern !== 'salvo') &&
         (!companies || parsed.data.rules < 49 || activeCourse(scenario, f.depth) !== 'heart')) return true;
       if (layer?.flames && !roost || f.enemies.filter(e => e.form === 'wyvern').length > 1) return true;
       const master = companies ? masterAt(activeCourse(scenario, f.depth), parsed.data.rules) : undefined;
@@ -333,10 +339,17 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   if (clock.bolts?.some(/** 화살의 현재 위치와 다음 이동 예약이 한 보폭 안에 유효한지 검사한다. */ b => {
     const floor = game.floors[game.currentFloor - 1];
     const tile = floor?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
-    if (b.pattern && (parsed.data.rules < 49 || activeCourse(scenario, game.currentFloor) !== 'heart' ||
-      floor?.gateBossId && b.owner !== floor.gateBossId || b.power !== patterns[b.pattern].power || b.slope !== 0)) return true;
+    const course = activeCourse(scenario, game.currentFloor);
+    const mage = masterAt(course, parsed.data.rules);
+    if (b.pattern && (b.power !== patterns[b.pattern].power || b.slope !== 0)) return true;
+    if ((b.pattern === 'salvo') !== (mage?.form === 'mage' && b.owner === mage.kind)) return true;
+    if (b.pattern && b.pattern !== 'salvo' && (parsed.data.rules < 49 || course !== 'heart' ||
+      floor?.gateBossId && b.owner !== floor.gateBossId)) return true;
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
   })) return undefined;
+  if (parsed.data.rules < 54 && (clock.publicEvents.some(e => e.type === 'barrier_blocked') ||
+    clock.lastRangedOutcome?.outcome === 'blocked' || clock.lastMeleeOutcome?.outcome === 'blocked' ||
+    clock.combat?.some(row => row.attack?.outcome === 'blocked'))) return undefined;
   if (clock.combat?.some(
     /** 전투 구간이 시간 순으로 정렬되고 공개 사건 범위 안에서 겹치지 않는지 확인한다. */
     (row, i, rows) => row.at > time || row.at < (rows[i - 1]?.at ?? 0) ||

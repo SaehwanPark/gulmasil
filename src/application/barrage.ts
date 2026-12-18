@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { salvoPower } from '../content/masters.ts';
+import { forms } from '../engine/stature.ts';
 import { eyeHeight, groundHeight, surfaceHit } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import type { Actor, Coord } from '../engine/types.ts';
@@ -7,7 +9,7 @@ import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 import { bodyRadius, cell, motionMs } from './motion.ts';
 
-export const pattern = z.enum(['fan', 'series']);
+export const pattern = z.enum(['fan', 'series', 'salvo']);
 export type Pattern = z.infer<typeof pattern>;
 const tick = z.int().min(250).max(3000).multipleOf(motionMs);
 /** 시간은 ms, 탄속은 칸/ms, 간격은 rad. 한 보폭이 탄 반경보다 길어지지 않게 제한한다. */
@@ -17,6 +19,8 @@ const specification = z.strictObject({
   sides: z.int().min(0).max(4), spacing: z.number().min(0).max(.6),
 }).refine(p => p.sides ? p.shots === 1 && p.spacing >= .36 && p.spacing * p.sides < Math.PI / 2 : p.spacing === 0);
 export const patterns = {
+  salvo: specification.parse({ speed: .009, power: salvoPower, aim: forms.mage.windup, lock: 500,
+    recovery: forms.mage.recovery, shots: 4, sides: 0, spacing: 0 }),
   fan: specification.parse({ speed: .008, power: 8, aim: 600, lock: 750, recovery: 1650, shots: 1, sides: 3, spacing: .4 }),
   series: specification.parse({ speed: .009, power: 7, aim: 400, lock: 450, recovery: 1800, shots: 3, sides: 0, spacing: 0 }),
 };
@@ -24,6 +28,11 @@ export const barrageSchema = z.strictObject({
   pattern, stage: z.enum(['aim', 'lock']), shot: z.int().positive(),
 }).refine(b => b.shot <= patterns[b.pattern].shots);
 export type Barrage = z.infer<typeof barrageSchema>;
+
+/** 마법사 한 명의 장벽은 첫 조준부터 마지막 발사 처리까지 유지한다. */
+export function barrierId(state: ExperimentalClockState) {
+  return state.enemies.find(e => e.windup?.barrage?.pattern === 'salvo')?.id;
+}
 
 /** 거리 경계를 넘나들어도 마지막으로 끝낸 패턴과 번갈아 쓴다. */
 export function nextPattern(previous?: Pattern): Pattern {
