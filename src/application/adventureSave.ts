@@ -19,6 +19,7 @@ import { attackOutcome, timelineSchema } from './combatTimeline.ts';
 import { heroFor } from '../content/heroes.ts';
 import { supportsMode, compatibleAdventurePack } from './scenarioAccess.ts';
 import { MAX_INVENTORY_SIZE } from '../engine/step.ts';
+import { verticalMovement } from './jump.ts';
 import { climbMs, reachableLip } from './mantle.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { cell, fits, motionMs } from './motion.ts';
@@ -416,10 +417,10 @@ export function decodeAdventure(raw: string, content: ContentPack) {
         entry.windup !== undefined && (parsed.data.rules < 4 || entry.phase !== 'impact')))) return undefined;
   if (parsed.data.rules < 3 && (clock.queued?.intent.kind === 'aim' ||
     clock.pendingAction?.kind === 'ranged' && clock.pendingAction.intent.kind === 'aim')) return undefined;
-  const ledge = scenario.adventureCourse !== undefined;
+  const ledge = verticalMovement(scenario, parsed.data.rules);
   const level = groundHeight(game.floors[game.currentFloor - 1]?.map.ground, clock.position ?? game.player.pos);
   const grip = clock.air?.grip;
-  if (clock.gripEnabled && !ledge || grip && (!clock.gripEnabled || !clock.position ||
+  if (clock.gripEnabled && !ledge || grip && (parsed.data.rules < 57 && !clock.gripEnabled || !clock.position ||
     grip.since > time || grip.resumeUntil !== undefined && grip.resumeUntil > time + 100 || time - grip.since >= climbMs || !reachableLip(game, clock.position, grip) ||
     clock.pendingAction || clock.queued || clock.air?.speed !== 0)) return undefined;
   if (clock.air && scenario.adventureCourse === 'ledge' && (clock.air.foot > 1.64 || clock.air.speed < -7)) return undefined;

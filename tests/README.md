@@ -90,7 +90,7 @@
 - [elevation.contract.test.ts](elevation.contract.test.ts) — 지면 높이가 시야·화살·광역 위험을 가리는지 확인한다.
 - [distantBodies.contract.test.ts](distantBodies.contract.test.ts) — 거리 경계와 가려진 몸체가 관찰과 조준에 드러나는 조건을 확인한다.
 - [scenery.contract.test.ts](scenery.contract.test.ts) — 지나지 않은 원경의 외형과 실제 탐색 정보를 구분한다.
-- [legacyMovement.contract.test.ts](legacyMovement.contract.test.ts) — 기존 일곱 모험의 이동 사격·점프 거부와 영지의 단차를 검사한다.
+- [legacyMovement.contract.test.ts](legacyMovement.contract.test.ts) — 규칙 55의 이동 사격·점프 거부, 새 원정의 도약·공중 저장과 은광 왕복를 검사한다.
 - [jump.contract.test.ts](jump.contract.test.ts) — 공중 저장·운동량과 입력 유지·선입력의 경계를 확인한다.
 - [ledge.contract.test.ts](ledge.contract.test.ts) — 추락 방지와 공중 발자취, 착지 때 한 번만 발동하는 효과를 검사한다.
 - [mantle.contract.test.ts](mantle.contract.test.ts) — 턱 잡기·놓기·올라서기의 입력과 복원을 대조한다.

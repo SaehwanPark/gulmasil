@@ -1,5 +1,5 @@
 import type { Grip } from './mantle.ts';
-import type { ContentPack } from '../content/schema.ts';
+import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import { isActorStunned } from '../engine/tactics.ts';
@@ -17,12 +17,18 @@ export interface Air {
   readonly bufferUntil?: number | undefined;
 }
 
+/** 전용 코스 선택과 이동 권한은 별개다. 이전 원정은 당시 코스가 허용한 입력만 쓴다. */
+export function verticalMovement(scenario: ScenarioDefinition | undefined, rules: number) {
+  return scenario?.adventureCourse !== undefined || rules >= 57 && scenario?.adventure === true;
+}
+
 /** 키를 새로 누른 순간만 소비한다. 걸어 나간 뒤 100ms와 착지 전 100ms에 한 번의 여유를 준다. */
 export function jumpInput(state: ExperimentalClockState, down: boolean, pack: ContentPack): ExperimentalClockState {
-  if (pack.scenarios.get(state.game.scenarioId)?.adventureCourse === undefined || state.paused ||
+  if (!verticalMovement(pack.scenarios.get(state.game.scenarioId), state.rules) || state.paused ||
     state.game.status !== 'playing' || state.game.pendingBossReward) return state;
   if (!down) return { ...state, jumpHeld: undefined };
   if (state.jumpHeld || isActorStunned(state.game.player, pack) ||
+    state.rules >= 57 && state.pendingAction?.kind === 'field' ||
     state.pendingAction?.kind === 'move' || state.pendingAction?.kind === 'travel') return state;
   const { air, timeMs } = state;
   if (air?.grip) return { ...state, jumpHeld: true, air: { ...air, grip: { ...air.grip, resumeUntil: undefined } } };

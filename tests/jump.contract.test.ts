@@ -53,7 +53,7 @@ it.each([560, 561])('발판 이탈 100ms 경계 %ims의 점프를 구별한다',
   });
 
 it('기존 모험과 정지 중에는 도약 입력을 거절한다', /** 기존 모험 규칙과 정지 상태에서 점프가 거절돼야 한다. */ () => {
-  for (const state of [startAdventure(createNewRun('old', pack), pack), setExperimentalPaused(start, true)]) {
+  for (const state of [startAdventure(createNewRun('old', pack), pack, 56), setExperimentalPaused(start, true)]) {
     expect(replayClock(state, [press], pack)).toMatchObject({ ok: false, reason: 'unavailable' });
   }
 });
