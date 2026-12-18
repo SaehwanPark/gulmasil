@@ -32,7 +32,16 @@ test('무음·동작 감소에서 골짜기와 성소를 거쳐 미처치 귀환
         await page.clock.fastForward(350);
       }
     }
+    await page.keyboard.press('m');
+    const atlas = page.locator('dialog.atlas');
+    await atlas.getByRole('img').focus();
+    await page.keyboard.press('Enter');
+    await expect(atlas.getByRole('status')).toContainText('목적지');
+    await page.keyboard.press('m');
     await travel('폭풍의 성채로');
+    await page.keyboard.press('m');
+    await expect(atlas.getByRole('status')).toHaveText('발견한 칸을 눌러 목적지 지정');
+    await page.keyboard.press('m');
     await shot('고개');
     await walk('A 좌', 8);
     await walk('W 전진', 7);
@@ -40,7 +49,7 @@ test('무음·동작 감소에서 골짜기와 성소를 거쳐 미처치 귀환
     await walk('W 전진', 11);
     await walk('D 우', 8);
     await walk('W 전진', 2);
-    await expect(page.getByRole('img')).toHaveAccessibleName('지도 14, 4 · 북쪽');
+    await expect(page.getByRole('img')).toHaveAccessibleName('지도 14, 4 · 북쪽 · 입구 남쪽');
     await page.keyboard.press('e');
     await page.clock.fastForward(350);
     await expect(page.locator('header')).toContainText('폭풍 기사의 성소');

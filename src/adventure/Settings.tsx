@@ -12,6 +12,11 @@ export function Settings({ initial, apply, jump, sneak, fieldSigns, directional 
   const ref = useRef<HTMLDialogElement>(null);
   const [settings, change] = useState(initial);
   useEffect(/** 외부에서 적용한 설정이 바뀌면 편집 초안도 맞춘다. */ () => { change(initial); }, [initial]);
+  const hidden = [
+    [!fieldSigns, labels.KeyM, initial.keys.KeyM, settings.keys.KeyM],
+    [!jump, tr('점프'), initial.jump, settings.jump],
+    [!sneak, tr('잠행'), initial.sneak, settings.sneak],
+  ] as const;
   return <>
     <button onClick={
       /** 도움말과 설정을 모달로 열어 배경 입력을 막는다. */
@@ -25,6 +30,10 @@ export function Settings({ initial, apply, jump, sneak, fieldSigns, directional 
           () => { apply(settings); ref.current?.close(); }}>{tr('적용')}</button>
         <button onClick={/** 적용 콜백을 부르지 않고 취소한다. */ () => ref.current?.close()}>{tr('취소')}</button>
         <b>{tr('시간 정지 · 도움말과 설정')}</b>
+        {hidden.map(/** 다른 원정에서만 쓰는 키의 초안 변경도 적용·취소 버튼과 함께 알린다. */
+          ([absent, label, from, to]) => absent && from !== to && <span key={label} role="status">
+            {tr('다른 모험의 {0} 키 변경 · {1} → {2}', label, from.replace(/^Key/, ''), to.replace(/^Key/, ''))}
+          </span>)}
       </div>
       <h2>{tr('탐험')}</h2>
       <p>{tr('시나리오 목표를 달성한 뒤 출구로 탈출하세요. 지도에서 흰 점은 아이템, 보라색은 조우, 금색은 상점입니다. 방향키로 둘러보거나 화면을 클릭해 마우스를 잠급니다. Esc로 잠금을 풀면 시간이 멈춥니다.')}</p>
@@ -34,7 +43,7 @@ export function Settings({ initial, apply, jump, sneak, fieldSigns, directional 
       <p>{tr('새 모험에서는 물건 위를 지나가면 자동으로 줍습니다. 직업에 맞는 무기와 방어구는 주 공격력이나 방어력이 오르면 자동 장착합니다. 정지 화면에서 가방을 12칸으로 제한하면 가방이 찼을 때 교환할 물건을 고르거나 Esc로 획득을 포기할 수 있습니다.')}</p>
       <p>{tr('장기 캠페인에서는 가방에서 여분 장비를 분해하고 모루에서 조각으로 장비를 제작합니다. 조사하면 장치가 바로 작동합니다. 선택지가 여럿이면 Tab으로 고르고 Enter로 실행합니다. 마름모는 관문입니다. 양방향은 바로 이동하고 편도는 경고를 확인합니다. 성채 거점에서는 어디서든 고를 수 있습니다. 주황색은 잠긴 관문, 금색 마름모는 정복한 성채입니다. 성채 난이도는 처음 들어갈 때 보유 인장 수에 따라 정해집니다. 군주 네 명을 처치하면 마왕의 성이 열립니다.')}</p>
       <p>{tr('가방에서 1~4에 물약을 배정하고 기술창에서 좌우 클릭과 단축 기술을 배정합니다. 마우스를 잠그면 기본 공격만 누르는 동안 반복합니다. 휠은 반복을 멈춥니다. 지점 조준 중 다시 같은 입력이나 좌우 클릭으로 확정합니다. 다중 사격은 표시된 대상을 확인한 뒤 확정하세요. 조준 중 Tab으로 지도를 열고 방향키로 이동한 뒤 Enter로 확정합니다. Esc로 조준이나 예약을 취소합니다.')} {jump ? tr('점프와 정지 키는 아래에서 따로 지정합니다.') : tr('Space로 정지·재개합니다.')} {tr('자동 탐색은 적이나 피해를 감지하면 멈춥니다.')}</p>
-      {sneak && <p>{tr('잠행 키를 누른 채 이동하면 지상 속도가 45%로 줄고 발소리가 작아집니다. 가까이 다가가거나 오래 보이면 들킵니다. 적이 경계하면 엄폐하세요. 소리를 조사하는 적은 소리가 난 자리로 갑니다. 추격을 떨치려면 시야를 끊고 조용히 벗어나세요. 점프와 공격이 은폐를 풉니다. 계속 누르면 착지 0.3초 뒤, 공격 효과 0.6초 뒤에 다시 숨습니다.')}</p>}
+      {sneak && <p>{tr('잠행 키를 누른 채 이동하면 지상 속도가 45%로 줄고 발소리가 작아집니다. 가까이 다가가거나 오래 보이면 들킵니다. 적이 경계하면 엄폐하세요. 소리를 조사하는 적은 소리가 난 자리로 갑니다. 추격을 떨치려면 시야를 끊고 조용히 벗어나세요.')} {jump ? tr('점프와 공격이 은폐를 풉니다. 계속 누르면 착지 0.3초 뒤, 공격 효과 0.6초 뒤에 다시 숨습니다.') : tr('공격이 은폐를 풉니다. 계속 누르면 공격 효과 0.6초 뒤에 다시 숨습니다.')}</p>}
       <div className="option-grid">
         {ranges.map(
           /** 항목별 허용 범위와 간격에 맞는 조절기를 만든다. */

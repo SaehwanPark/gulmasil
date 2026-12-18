@@ -50,8 +50,25 @@ export function returnLane({ view, trail }: Pick<MapProps, 'view' | 'trail'>) {
   return tr('{0}으로 복귀 · 경비가 막으면 회랑 남쪽 줄로', gate > 0 ? tr('서쪽') : tr('동쪽'));
 }
 
+/** 현재 목격과 마지막으로 확인한 위치를 서로 다른 지도 기호로 그린다. */
+export function EnemyMarks({ sightings }: Pick<Hud, 'sightings'>) {
+  return <>{sightings.map(/** 현재 보일 때만 반응을 색으로 나타내며 과거 위치는 흐려지는 테두리로 남긴다. */ mark => {
+    const reaction = mark.current ? mark.reaction : undefined;
+    const chase = reaction === '추격';
+    const high = reaction === '고도 경계';
+    const alert = reaction === '의심' ? '#ffdf79' : high ? '#ff7231' : '#ffb446';
+    return <circle key={mark.id} cx={mark.pos.x + .5} cy={mark.pos.y + .5} r={chase || high ? .45 : .36}
+      data-sighting={mark.current ? 'current' : 'memory'} opacity={mark.current ? 1 : mark.opacity}
+      fill={!mark.current ? 'none' : chase ? '#ff403e' : reaction ? alert : '#fa806f'}
+      stroke={!mark.current ? '#ffba9c' : chase ? '#fff6ce' : high ? '#ffe576' : reaction ? '#562400' : '#281524'}
+      strokeWidth={reaction ? .16 : .12} strokeDasharray={reaction && !chase ? high ? '.6 .1' : '.31 .16' : undefined}>
+      <title>{mark.current ? localText(reaction) ?? tr('목격') : tr('마지막 목격')}</title>
+    </circle>;
+  })}</>;
+}
+
 /** 정지 중 현재 층의 관찰과 발자취만 맞춰 본다. 원경 지형과 적·보물의 내부 위치는 사용하지 않는다. */
-function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps & Pick<Hud, 'destination'> & {
+function Survey({ view, trail, facing, fieldSigns, sightings, mark, destination }: MapProps & Pick<Hud, 'destination' | 'sightings'> & {
   mark?: (point: Coord) => void;
 }) {
   const { x, y } = view.player.pos;
@@ -105,6 +122,21 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
           {entry && fieldSigns && <g transform={atEntry ? 'translate(-1.1 0)' : undefined}><EntryMark {...entry}/></g>}
           {[...view.encounters, ...(objective ? [objective] : [])].map(/** 공개된 조우와 유물 위치에 같은 목표 기호를 놓는다. */ p =>
             <path key={p.x + ',' + p.y} transform={`translate(${p.x + .5} ${p.y + .5})`} d="M0 -1L.86 0 0 1-.86 0Z" fill="#ffad74"/>)}
+          {view.visiblePortals.map(
+            /** 목적지가 공개된 관문만 그린다. 막힌 관문에는 빗장을 더한다. */
+            portal => {
+              const locked = view.gateSealed || portal.bossLocked || (portal.requiredSealCount ?? 0) > view.collectedSeals.length;
+              return <g key={portal.id} transform={`translate(${portal.pos.x + .5} ${portal.pos.y + .5}) scale(.64)`}>
+                <title>{localText(portal.label)}</title>
+                <path d="M-.65 .68V-.25a.65 .65 0 0 1 1.3 0V.68Z" fill={locked ? '#ff7354' : portal.conquered ? '#ffd36c' : '#66ffdf'}/>
+                {locked && <path d="M-.82 0H.82" strokeWidth=".3"/>}
+              </g>;
+            })}
+          {view.shop && <rect x={view.shop.x} y={view.shop.y} width="1" height="1" fill="#ffd36c"/>}
+          {view.forge && <text x={view.forge.x} y={view.forge.y + 1} fontSize="1.5" fill="#ff9056">⚒</text>}
+          {view.loot.map(/** 공개된 일반 보상은 희귀 장비 별과 달리 작은 흰 점으로 구분한다. */
+            ({ pos, prize }, index) => !prize && <circle key={index} cx={pos.x + .5} cy={pos.y + .5} r=".33" fill="white"/>)}
+          {fieldSigns && <EnemyMarks sightings={sightings}/>}
           {prizes.map(
             /** 드러난 장비의 종류에 맞춰 별 표시의 색을 고른다. */
             ({ pos, prize }) => <path key={prize.id} transform={`translate(${pos.x + .5} ${pos.y + .5}) scale(${nextToPrize ? .54 : 1})`}
@@ -116,6 +148,9 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
       </MapViewport>
       <figcaption>
         <span>{tr('↑ 북쪽')}</span><span>{tr('▲ 현재')}{atEntry && ' ' + tr('· 입구에 있음')}</span><span>{fieldSigns ? tr('흰 문') : '●'} {tr('입구')}</span>
+        {view.visiblePortals.length > 0 && <span>{tr('청록 문 · 관문 / 빗장 · 잠김')}</span>}
+        {(view.shop || view.forge) && <span>{tr('금색 칸 · 상점 / ⚒ 대장간')}</span>}
+        {sightings.length > 0 && <span>{tr('● 목격 / ○ 마지막 목격')}</span>}
         <span>{tr('◆ 목표·장치')}</span><span>{tr('■ 출구·계단')}</span><span>{tr('✦ 희귀 장비')}</span><span>{tr('밝은 격자 · 현재 시야')}</span><span>{tr('청록색 발자취')}</span>
       </figcaption>
       {bearing && <p>{localText(bearing.label)} {tr('· 직선 약')} {tr('{0}칸', bearing.distance)}</p>}
@@ -133,7 +168,7 @@ function Survey({ view, trail, facing, fieldSigns, mark, destination }: MapProps
 }
 
 /** 정지 화면에서 현재 전장의 탐색 지도를 접거나 펼쳐 본다. */
-export function FieldMap(props: MapProps & Pick<Hud, 'destination'>) {
+export function FieldMap(props: MapProps & Pick<Hud, 'destination' | 'sightings'>) {
   const [open, setOpen] = useState(false);
   return <div className="survey">
     <button aria-expanded={open} onClick={
@@ -166,13 +201,16 @@ export function Atlas(props: Hud & { close: () => void; mark: (point?: Coord) =>
     return /** 지도 해제 시 열었던 모달을 닫는다. */ () => dialog?.close();
   }, []);
   const { view, destination, mark, close } = props;
+  const gate = destination && view.visiblePortals.find(
+    /** 키보드로도 핀을 꽂은 관문의 공개 이름을 읽을 수 있다. */
+    p => p.pos.x === destination.x && p.pos.y === destination.y);
   return <dialog ref={ref} className="atlas" aria-label={tr('큰 전장 지도')} onCancel={
     /** 브라우저의 취소를 지도 닫기 명령으로 넘겨 원래 정지 상태를 복원한다. */
     event => { event.preventDefault(); close(); }}>
     <div className="atlas-bar">
       <b>{localText(view.zoneName)} {tr('· 시간 정지')}</b>
       <span role="status">{destination ? tr('⚑ 목적지 {0}, {1} · 약 {2}칸', destination.x, destination.y, Math.round(Math.hypot(
-        destination.x - view.position.x, destination.y - view.position.y))) : tr('발견한 칸을 눌러 목적지 지정')}</span>
+        destination.x - view.position.x, destination.y - view.position.y))) : tr('발견한 칸을 눌러 목적지 지정')}{gate && ' · ' + localText(gate.label)}</span>
       <button disabled={!destination} onClick={
         /** 좌표 없이 표시 요청을 보내 현재 핀을 지운다. */
         () => mark()}>{tr('핀 해제')}</button>

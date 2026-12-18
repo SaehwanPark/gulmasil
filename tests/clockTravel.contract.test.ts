@@ -28,7 +28,7 @@ it('층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효
       if (!result.ok) throw new Error(result.reason);
       return result.state;
     }
-    const pursuing = { ...initial, enemies: initial.enemies.map(/** 적이 시각 0에 계단 위 플레이어를 본 상태로 설정한다. */ entry => ({
+    const pursuing = { ...initial, trail: [{ depth: 1, ...game.player.pos }, { depth: 1, ...stairs }], enemies: initial.enemies.map(/** 적이 시각 0에 계단 위 플레이어를 본 상태로 설정한다. */ entry => ({
       ...entry, sighting: { pos: stairs, at: 0 },
     })) };
     const down = submitClockIntent(pursuing, { kind: 'descend' }, content);
@@ -41,6 +41,8 @@ it('층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효
     if (!up.ok) throw new Error(up.reason);
     const back = advance(up.state, 2099);
     expect(back.game.currentFloor).toBe(1);
+    expect(back.trail?.filter(/** 돌아온 계단이 첫 표식이 되고 이전 입구의 발자취도 남는다. */
+      p => p.depth === 1)).toEqual([{ depth: 1, ...stairs }, { depth: 1, ...game.player.pos }]);
     expect(back.enemies[0]?.at).toBe(2100);
     expect(back.enemies[0]?.sighting).toEqual({ pos: stairs, at: 1500 });
     expect(back.respawnTickAt).toBe(2100);

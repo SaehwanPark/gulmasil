@@ -9,6 +9,8 @@ test('동작 감소에서도 네 정예 특성은 기호와 이름으로 구별�
   async ({ page }) => {
     await page.goto('/?mode=adventure&signals=elite');
     const labels = page.locator('.elites');
+    await expect(labels).toBeEmpty();
+    await page.keyboard.press('p');
     for (const text of ['▲ 광폭', '✚ 재생', '● 맹독', '◇ 수호']) await expect(labels).toContainText(text);
   });
 

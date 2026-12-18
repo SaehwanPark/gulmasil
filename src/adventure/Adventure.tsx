@@ -7,7 +7,7 @@ import { JourneyLinks, VisitLog, episodeTitle } from '../ui/Chronicle.tsx';
 import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
 import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
-import { Atlas, Destination, compass, EntryMark, entryBearing, FieldMap, returnLane } from './FieldMap.tsx';
+import { Atlas, Destination, EnemyMarks, compass, EntryMark, entryBearing, FieldMap, returnLane } from './FieldMap.tsx';
 import { QuickBar } from './QuickBar.tsx';
 import { interaction } from './interaction.ts';
 import { practiceStage } from '../content/stroll.ts';
@@ -92,23 +92,6 @@ function Awareness({ view, facing, fieldSigns, sightings }: Pick<Hud, 'view' | '
   return <small className="awareness">
     {relativeArrow(view.position, alert.pos, facing)} {localText(alert.name)} · {localText(summary)}
   </small>;
-}
-
-/** 현재 목격과 마지막으로 확인한 위치를 서로 다른 지도 기호로 그린다. */
-function EnemyMarks({ sightings }: Pick<Hud, 'sightings'>) {
-  return <>{sightings.map(/** 현재 보일 때만 반응을 색으로 나타내며 과거 위치는 흐려지는 테두리로 남긴다. */ mark => {
-    const reaction = mark.current ? mark.reaction : undefined;
-    const chase = reaction === '추격';
-    const high = reaction === '고도 경계';
-    const alert = reaction === '의심' ? '#ffdf79' : high ? '#ff7231' : '#ffb446';
-    return <circle key={mark.id} cx={mark.pos.x + .5} cy={mark.pos.y + .5} r={chase || high ? .45 : .36}
-      data-sighting={mark.current ? 'current' : 'memory'} opacity={mark.current ? 1 : mark.opacity}
-      fill={!mark.current ? 'none' : chase ? '#ff403e' : reaction ? alert : '#fa806f'}
-      stroke={!mark.current ? '#ffba9c' : chase ? '#fff6ce' : high ? '#ffe576' : reaction ? '#562400' : '#281524'}
-      strokeWidth={reaction ? .16 : .12} strokeDasharray={reaction && !chase ? high ? '.6 .1' : '.31 .16' : undefined}>
-      <title>{mark.current ? localText(reaction) ?? tr('목격') : tr('마지막 목격')}</title>
-    </circle>;
-  })}</>;
 }
 
 /** 현재 층의 발자취와 공개된 목표·위협을 중심으로 작은 지도를 그린다. */
@@ -331,9 +314,6 @@ export default function Adventure({ launch }: { launch: Launch }) {
         <p>{chapter ? episodeTitle(chapter, lang) : localText(view.scenarioName)} · {view.currentNodeId ? tr('방문') + ' ' + tr('{0}곳', view.visitedNodeIds.length) : view.currentFloor + '/' + view.totalFloors + tr('층')} {tr('· 시드')} {view.seed}<br/>{localText(goal)}</p>
         {withStory && resumeButton}
         {view.grip && <p>{tr('재개 직후 점프 키를 누르면 올라갑니다. 놓으면 떨어집니다.')}</p>}
-        {hud.fieldSigns && <button onClick={
-          /** 정지 화면에서도 같은 지도 명령으로 큰 지도를 연다. */
-          () => driver.current?.command('KeyM')}>{key('KeyM')} {tr('큰 지도')}</button>}
         {hud.atlasOpen && <Atlas {...hud} close={
           /** 큰 지도의 닫기 요청을 기존 지도 전환 경로에 보낸다. */
           () => driver.current?.command('KeyM')}
@@ -357,6 +337,9 @@ export default function Adventure({ launch }: { launch: Launch }) {
           <button onClick={
             /** 기술 관리 패널 전환을 요청한다. */
             () => driver.current?.command('KeyK')}>{key('KeyK')} {tr('기술')}</button>
+          {hud.fieldSigns && <button onClick={
+            /** 정지 화면에서도 같은 지도 명령으로 큰 지도를 연다. */
+            () => driver.current?.command('KeyM')}>{key('KeyM')} {tr('큰 지도')}</button>}
           {view.rules >= 10 && <label>
             <input type="checkbox" checked={!view.unlimitedInventory} disabled={view.inventory.length > MAX_INVENTORY_SIZE}
               onChange={
@@ -364,7 +347,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
                 event => driver.current?.limitBag(event.target.checked)}/>
             {tr('가방 {0}칸 제한', MAX_INVENTORY_SIZE)}{view.inventory.length > MAX_INVENTORY_SIZE && ' ' + tr('· 물건을 먼저 줄이세요')}
           </label>}
-          <Settings fieldSigns={hud.fieldSigns} directional={hud.fieldSigns && view.rules >= 37} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={
+          <Settings fieldSigns={hud.fieldSigns} directional={view.rules >= 37 && (Boolean(practice) || scenario === 'hell_stroll')} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={
             /** 검증된 조작과 효과 설정을 현재 세션에 적용한다. */
             value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={

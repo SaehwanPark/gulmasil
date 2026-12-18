@@ -95,7 +95,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   let saved = Boolean(restored);
   let completed = false;
   let state = restored?.state ?? setExperimentalPaused(startAdventure(run, pack), true);
-  const fieldSigns = state.rules >= 36 && (practice || run.scenarioId === 'hell_stroll');
+  const fieldSigns = state.rules >= 56 || state.rules >= 36 && (practice || run.scenarioId === 'hell_stroll');
   const scene = createCrypt(canvas, fieldSigns);
   let snapshot = observeExperimentalClock(state, pack);
   let view = snapshot.observation;

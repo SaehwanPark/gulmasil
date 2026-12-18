@@ -2432,7 +2432,12 @@ export function advanceExperimentalClock(
     if (moved) {
       const trail = state.trail ?? [{ depth: previousGame.currentFloor, ...previousGame.player.pos }];
       const depth = state.game.currentFloor;
-      if (!trail.some(
+      if (state.rules >= 56 && previousGame.currentFloor !== depth) {
+        // 각 층의 첫 흔적은 이번 진입점이다. 재방문해도 나머지 발자취는 누적한다.
+        state = { ...state, trail: [{ depth, ...state.game.player.pos }, ...trail.filter(
+          /** 다른 관문으로 돌아왔을 때 이미 방문한 칸도 한 번만 남긴다. */
+          p => p.depth !== depth || !sameCoord(p, state.game.player.pos))] };
+      } else if (!trail.some(
         /** 층 번호와 좌표가 같은 흔적은 공중과 지상을 통틀어 한 번만 기록한다. */
         p => p.depth === depth && sameCoord(p, state.game.player.pos))) {
         state = { ...state, trail: [...trail, { depth, ...state.game.player.pos }] };
