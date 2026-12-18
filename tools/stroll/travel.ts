@@ -1,3 +1,4 @@
+import type { ClockRules } from '../../src/application/clockRules.ts';
 import { full, practices, practiceStage } from '../../src/content/stroll.ts';
 import { raidInputs } from './raid.ts';
 import { z } from 'zod';
@@ -48,13 +49,15 @@ function blocker(view: View, yaw: number) {
 }
 
 /** 전편 경로를 아는 진단. 결투는 별도 제어기로, 일반 이동은 즉시 회전·제한 회전·전방 돌파·전 구간 잠행으로 대조한다. */
-export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode: z.infer<typeof movement> = 'instant') {
+export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode: z.infer<typeof movement> = 'instant',
+  comparison?: { readonly rules: ClockRules; readonly trial?: 'noCrossfire' }) {
   const { classId, route, aim, seed } = spec;
   const sneak = mode === 'sneak';
   const pace = sneak ? { sneak: true } : {};
   const practice = practiceStage(route);
   const floors = practice ? [practice] : full;
-  const initial = startAdventure(createNewRun(seed, pack, undefined, practice ? route : 'hell_stroll', classId), pack);
+  const start = startAdventure(createNewRun(seed, pack, undefined, practice ? route : 'hell_stroll', classId), pack, comparison?.rules);
+  const initial = comparison?.trial ? { ...start, trial: comparison.trial } : start;
   let state = initial;
   const inputs: Input[] = [];
   const stages: ReturnType<typeof checkpoint>[] = [];
@@ -249,7 +252,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
   }
   stages.push(checkpoint());
   const { version, rules, status } = observe().observation;
-  const summary = { version, rules, pack: pack.version, ...spec, movement: mode, stages, departures, duels, status,
+  const summary = { version, rules, ...(comparison?.trial && { trial: comparison.trial }), pack: pack.version, ...spec, movement: mode, stages, departures, duels, status,
     stop: interrupted?.stop ?? status, interrupted };
   return { initial, state, inputs, summary };
 }

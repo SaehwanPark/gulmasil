@@ -1287,7 +1287,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
   });
   const settled = settleEnemyConsequences(state.game, result.state);
   const events = [...result.events, ...settled.events];
-  const game = { ...openSanctum(fracture(settled.state, content)), eventLog: [...state.game.eventLog, ...events] };
+  const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...state.game.eventLog, ...events] };
   const actor = getCurrentFloorState(game).enemies.find(
     /** 상태 피해와 전장 변화를 반영한 뒤 대상이 남았는지 다시 찾는다. */
     (enemy) => enemy.id === id);
@@ -1373,7 +1373,7 @@ function hitBody(state: ExperimentalClockState, target: GameState['player'], sou
     return applyVolleyHit(state, visible ? source.id : 'unknown', visible ? source.name : '알 수 없는 적', power, content, true, distance);
   }
   const result = resolveInfighting(state.game, target, source, power, content, distance);
-  const game = openSanctum(fracture(result.game, content));
+  const game = openSanctum(fracture(result.game, content, state.rules));
   const events = publicExperimentalEvents(state.game, game, result.events, known);
   const after = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...state, game, publicEvents: [...state.publicEvents, ...events],
@@ -1599,7 +1599,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   if (pending.kind === 'melee' || pending.kind === 'ranged') {
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
-    game = { ...openSanctum(fracture(settled.state, content)), eventLog: [...game.eventLog, ...settled.events] };
+    game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...game.eventLog, ...settled.events] };
   }
   return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...(state.rules >= 17 && pending.kind === 'ranged' || directional(state) && pending.kind === 'melee' ? alertWitnesses(cleared, result.events) : cleared),
@@ -2066,7 +2066,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
       return e;
     }),
   } : result.state);
-  const settledGame = openSanctum(fracture(settled.state, content));
+  const settledGame = openSanctum(fracture(settled.state, content, state.rules));
   const events = [...result.events, ...settled.events];
   const game = events.length ? { ...settledGame, eventLog: [...state.game.eventLog, ...events] } : settledGame;
   const interrupted = game.status !== 'playing' || isActorStunned(game.player, content);

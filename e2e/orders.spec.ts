@@ -1,3 +1,4 @@
+import { beforeWave } from '../tests/fixtures/heartWave.ts';
 import { shieldLine } from '../tests/fixtures/shieldLine.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { defaults } from '../src/adventure/options.ts';
@@ -13,11 +14,11 @@ test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 연습 저장');
 const pack = getNodeContentPack();
 
 /** 주어진 상하각과 언어로 무음 연습 저장을 재개해 가상 시계에서 시작한다. */
-async function resume(page: Page, state: ExperimentalClockState, pitch = 0, en = false) {
+async function resume(page: Page, state: ExperimentalClockState, pitch = 0, en = false, yaw = 0) {
   await page.addInitScript(/** 훈련 장면과 동작 감소·무음 설정을 브라우저에 넣는다. */ ({ save, options }) => {
     localStorage.setItem('gulmasil:adventure:save:v1:practice', save);
     localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));
-  }, { save: encodeAdventure(state, 0, pitch), options: { ...defaults(true), volume: 0 } });
+  }, { save: encodeAdventure(state, yaw, pitch), options: { ...defaults(true), volume: 0 } });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?mode=adventure&resume=practice' + (en ? '&lang=en' : ''));
   await page.getByText(en ? 'Save practice' : '연습 저장', { exact: true }).waitFor();
@@ -182,3 +183,25 @@ for (const en of [false, true]) test((en ? 'en ' : 'ko ') + '무음 심장에서
     await expect(warning).toContainText(en ? 'Burst 2/3 · Aiming' : '연속 사격 2/3 · 조준 중');
     await expect(warning).toContainText(en ? 'Barrage · Sidestep' : '탄막 · 옆으로');
   });
+
+test('심장에서 보병 뒤로 이동해 보복 중 물약을 마시고 다시 나를 겨누는 부채꼴을 본다', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  const state = beforeWave(pack);
+  await resume(page, state, state.gaze?.pitch, false, state.gaze?.yaw);
+  await page.clock.fastForward(100);
+  await page.keyboard.press('q');
+  await page.clock.fastForward(50);
+  await page.keyboard.down('d');
+  await page.clock.fastForward(350);
+  await page.keyboard.up('d');
+  for (let i = 0; i < 10; i++) await page.clock.fastForward(250);
+  await expect(page.getByText(/회랑 보병 · 보복 → 심연의 수호자/)).toBeVisible();
+  await expect(page.getByText(/심연의 수호자 · 보복 → 회랑 보병/)).toBeVisible();
+  await expect(page.locator('.vitals')).toContainText('HP 16 / 24');
+  await page.keyboard.press('1');
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(250);
+  await expect(page.locator('.vitals')).toContainText('HP 24 / 24');
+  for (let i = 0; i < 9; i++) await page.clock.fastForward(250);
+  await expect(page.getByText(/보복 →/)).toHaveCount(0);
+  await expect(page.locator('.warning')).toContainText('부채꼴 · 조준 중');
+});

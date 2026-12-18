@@ -1,3 +1,4 @@
+import { beforeWave } from './fixtures/heartWave.ts';
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
@@ -284,7 +285,8 @@ it('준비 중 단계가 바뀌어도 고정한 발은 유지하며 남은 연�
 
 it.each([[1949, 24], [1950, 19], [4450, 15]])('수호자를 %ims에 쓰러뜨리면 그때까지 발사된 탄만 남는다', (at, hp) => {
   const approach = play(start('10', 'ranger'), steer(0, 0), steer(650, null), aim(650));
-  const dead = play(wound(approach, 1), ...swing(at));
+  // 처치 직전까지 체력을 유지해 이전 공격에서 증원이 먼저 처치하는 경우와 분리한다.
+  const dead = play(wound(play(approach, advance(at - 1)), 1, 3), ...swing(at));
   expect(view(dead)).toMatchObject({ visibleBoss: null, gateSealed: false });
   expect(view(dead).barrage).toBeUndefined();
   const after = play(restore(dead), advance(7100));
@@ -302,4 +304,63 @@ it('이전 규칙에 섞은 준비와 잘못된 탄수·위력·사수를 복원
     const bolts = fired.bolts?.map(b => ({ ...b, ...change }));
     expect(decodeAdventure(encodeAdventure({ ...fired, bolts }), pack)).toBeUndefined();
   }
+});
+
+it('심장 안쪽에 플레이어가 있으면 보병을 겹쳐 놓지 않고 기존 북문에서 척후를 부른다', () => {
+  const approach = play(start('10', 'ranger'), steer(0, 0), steer(1500, Math.PI / 2), steer(2150, 0), steer(2700, null));
+  const boss = view(approach).visibleEnemies.find(e => e.stature === 'heart');
+  if (!boss) throw new Error('심장 수호자 미발견');
+  const { x, y } = view(approach).position;
+  const yaw = Math.atan2(boss.pos.x - x, y - boss.pos.y);
+  const wave = play(wound(approach, 225), { command: 'look', at: 2700, yaw, pitch: 0 }, ...swing(2700));
+  const adds = getCurrentFloorState(wave.game).enemies.filter(e => e.isSummoned);
+  expect(adds.map(e => e.company?.rank)).toEqual(['scout', 'scout', 'scout']);
+  expect(adds.every(e => Math.hypot(e.pos.x - x, e.pos.y - y) >= 2)).toBe(true);
+});
+
+it('이전 저장의 척후는 유지하고 새 보병은 세 번째 탄에 돌아서며 회복 뒤 양쪽이 함께 복귀한다', () => {
+  /** 같은 시점에 첫 증원을 부르고 오른쪽으로 걸어 연사를 유도한다. */
+  function lure(s: State) {
+    const at = s.timeMs;
+    return play(restore(s), ...swing(at + 100), steer(at + 150, (s.gaze?.yaw ?? 0) + Math.PI / 2),
+      steer(at + 500, null), advance(at + 3000));
+  }
+  const old = lure(beforeWave(pack, 49));
+  expect(old.enemies.some(e => e.feud)).toBe(false);
+  expect(view(old).visibleBoss?.hp).toBe(224);
+  const duel = lure(beforeWave(pack));
+  const keeper = view(duel).visibleBoss;
+  const boss = duel.enemies.find(e => e.id === keeper?.id);
+  const until = boss?.feud?.until;
+  if (!until) throw new Error('수호자의 맞보복 누락');
+  expect(duel.enemies.filter(e => e.feud).map(e => e.feud?.until)).toEqual([until, until]);
+  expect(view(duel).player.hp).toBe(16);
+  const saved = restore(duel);
+  const healed = play(saved, { at: saved.timeMs, command: 'submit', intent: { kind: 'potion', slot: 0 } }, advance(until));
+  expect(healed.enemies.some(e => e.feud)).toBe(false);
+  expect(view(healed).player.hp).toBe(24);
+  expect(view(healed).visibleBoss?.hp).toBe(218);
+  const back = play(healed, advance(until + 600));
+  expect(view(back).barrage).toMatchObject({ pattern: 'fan', stage: 'aim', danger: true });
+  expect(view(play(back, advance(until + 5000))).player.hp).toBe(20);
+});
+
+it('탄막을 맞은 증원이 마지막 일격을 가해도 선택 경비를 남긴 채 마력원을 회수하고 생환한다', () => {
+  const approach = play(start('10', 'ranger'), steer(0, 0), steer(650, null), aim(650), advance(700));
+  const guards = getCurrentFloorState(approach.game).enemies.filter(e => e.stature !== 'heart').map(e => e.id).sort();
+  // 양쪽 단계를 넘는 한 발로 1 HP만 남기는 경계 조건이다. 이후에는 손을 뗀다.
+  const wave = play(wound(approach, 9), ...swing(700));
+  const soldier = getCurrentFloorState(wave.game).enemies.find(e => e.isSummoned && e.company?.rank === 'soldier');
+  if (!soldier) throw new Error('보병 누락');
+  const open = play(wave, advance(5000));
+  expect(open.game.eventLog).toContainEqual(expect.objectContaining({
+    type: 'actor_died', actorId: view(wave).visibleBoss?.id, byActorId: soldier.id,
+  }));
+  expect(open.enemies.map(e => e.id).sort()).toEqual(guards);
+  expect(open.enemyTimers.map(e => e.id).sort()).toEqual(guards);
+  expect(view(open)).toMatchObject({ gateSealed: false, relicCollected: false });
+  const exit = play(restore(open), steer(5000, 0), steer(8850, null),
+    { command: 'submit', at: 8850, intent: { kind: 'pickup' } }, steer(9000, Math.PI), steer(13500, null));
+  expect(view(exit).relicCollected).toBe(true);
+  expect(play(exit, { command: 'submit', at: 13500, intent: { kind: 'use_exit' } }, advance(13600)).game.status).toBe('victory');
 });
