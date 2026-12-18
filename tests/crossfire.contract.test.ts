@@ -169,3 +169,34 @@ it('사수가 죽은 뒤 날아온 화살은 피해만 남기고 추격을 시�
   expect(hit.publicEvents).toContainEqual(expect.objectContaining({ type: 'attacked', attackerId: 'unknown', damage: 9 }));
   expect(hit.enemies.some(e => e.feud)).toBe(false);
 });
+
+/** 지휘관 없이 독립적으로 배치된 궁수, 방패병, 보행 추격자가 서로의 사선을 지난다. */
+function patrol(hero: string) {
+  const original = createNewRun('arrows-1', pack, undefined, 'deep_campaign', hero);
+  const archer = { ...makeEnemy('bow', 5, 2), kind: 'goblin_archer', rangedRange: 4, rangedDamage: 7 };
+  const shield = { ...makeEnemy('shield', 5, 4, 20), kind: 'shield_bearer' };
+  const arena = makeOpenArena(original, { x: 5, y: 6 },
+    [archer, shield, makeEnemy('pursuer', 7, 4)], { x: 4, y: 5 });
+  return createExperimentalClock({ ...arena, floors: [...arena.floors, ...original.floors.slice(1)] });
+}
+
+it.each(['warrior', 'ranger', 'pyromancer'])('%s · 일반 원정도 사선에 들어선 방패병이 화살을 가로막는다', hero => {
+  const state = patrol(hero);
+  const fired = play(state, { command: 'advance', at: 1350 });
+  const shot = observeExperimentalClock(fired, pack).observation;
+  expect(shot.bolts).toHaveLength(1);
+  expect(shot.visibleEnemies.find(e => e.id === 'shield')?.warning?.impactAt).toBe(1950);
+  const loaded = decodeAdventure(encodeAdventure(fired), pack);
+  if (!loaded) throw new Error('보병 공격 준비 중 화살 복원 실패');
+  const end = { command: 'advance', at: 2100 } as const;
+  const direct = play(fired, end);
+  const resumed = play(loaded.state, { command: 'resume', at: 1350 }, end);
+  expect(resumed.publicEvents).toEqual(direct.publicEvents);
+  const view = observeExperimentalClock(resumed, pack).observation;
+  expect(view.visibleEnemies.find(e => e.id === 'shield')?.retaliation?.target?.id).toBe('bow');
+  expect(direct.game.player.hp).toBeLessThan(state.game.player.hp);
+  const side = play(state, { command: 'steer', at: 650, yaw: -Math.PI / 2 },
+    { command: 'steer', at: 1450, yaw: null }, end);
+  expect(side.game.player.hp).toBe(state.game.player.hp);
+  expect(side.publicEvents).toContainEqual(expect.objectContaining({ type: 'attacked', targetId: 'pursuer', attackerId: 'bow' }));
+});

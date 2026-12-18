@@ -478,12 +478,15 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     for (const mesh of fades) mesh.count = 0;
     for (const enemy of view.visibleEnemies) {
       const reaction = reactionPose(reactions.get(enemy.id), now);
-      const thrust = reaction.thrust;
+      const preparation = view.campaignCombat && !enemy.form && !enemy.stature ? enemy.warning : undefined;
+      const draw = preparation?.duration ? Math.max(0, 1 - (preparation.impactAt - now) / preparation.duration) : 0;
+      const thrust = reaction.thrust + (preparation?.ranged ? mix.level <= .35 ? .55 : draw * .75 : 0);
       const proximity = Math.hypot(enemy.pos.x - view.position.x, enemy.pos.y - view.position.y);
       // 비좁은 길의 반 칸 접촉에서도 뒤쪽 경고와 바닥이 보이도록 한다.
       const edge = proximity - .25 * enemyScale(enemy);
       // 비룡이 회전하며 목으로 가린 양옆과 잔불도 볼 수 있게 흉곽에 근접할수록 옅어진다.
       const opacity = enemy.wyvern ? Math.min(reaction.opacity, Math.max(.3, (proximity - .96) * .75))
+        : view.campaignCombat ? Math.min(reaction.opacity, Math.max(.36, (edge - .2) * .96))
         : enemy.rank || enemy.stature ? Math.min(reaction.opacity, Math.max(.32, (edge - .1) * 2)) : reaction.opacity;
       fade = undefined;
       if (opacity < 1) {
@@ -495,7 +498,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const facing = enemy.stature ? view.position : p;
       const dx = enemy.pos.x - facing.x, dy = enemy.pos.y - facing.y;
       // 방패는 충격을 받아 내고 가벼운 보병은 크게 젖힌다.
-      const braced = view.rules >= 23 && view.court && enemy.silhouette === 'shield';
+      const braced = (view.campaignCombat || view.rules >= 23 && view.court) && enemy.silhouette === 'shield';
       const recoil = Math.max(reaction.recoil, strike?.hits.some(
         /** 공격에 맞은 개체에만 이번 타격의 강조를 적용한다. */
         hit => hit.id === enemy.id) ? flinch * (braced ? .4 : 1) : 0);
@@ -517,12 +520,12 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           box(px, .025, py, .115, .045, .115, 0xff9729, true);
         }
       }
-      if (enemy.warning && enemy.rank) {
+      if (enemy.warning && (enemy.rank || preparation?.duration)) {
         const { yaw, ranged: arrow } = enemy.warning;
         for (const angle of arrow ? [yaw] : [yaw - arcs.sword.halfAngle, yaw, yaw + arcs.sword.halfAngle]) {
           for (let d = .35; d <= (arrow ? 4 : arcs.sword.reach); d += .2) {
             const px = pos.x + Math.sin(angle) * d, py = pos.y - Math.cos(angle) * d;
-            if (!view.visible[Math.round(py)]?.[Math.round(px)]) break;
+            if (!view.visible[Math.round(py)]?.[Math.round(px)] || view.tiles[Math.round(py)]?.[Math.round(px)] === 'wall') break;
             if (arrow && Math.hypot(px - view.position.x, py - view.position.y) < .72) break;
             if (arrow) worldBox(px, groundHeight(ground, pos) + eyeHeight + d * (enemy.warning.slope ?? 0),
               py, .09, .06, .09, 0xffdb5e, true);
@@ -545,7 +548,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       // 모형은 로컬 +Z가 정면이며 논리 yaw는 북쪽(-Z)에서 시계 방향이다.
       const heading = enemy.facing === undefined ? Math.atan2(-dx, -dy) : Math.PI - enemy.facing;
       if (enemy.form || enemy.stature) actor.rotation.set(0, heading, 0);
-      else actor.rotation.set(-recoil + thrust * (ranged ? -0.09 : 0.19),
+      else actor.rotation.set(-recoil - (ranged || mix.level <= .35 ? 0 : draw * .16) + thrust * (ranged ? -0.09 : 0.19),
         heading + (enemy.facing === undefined ? thrust * .24 : 0), recoil - thrust * 0.08 + swing * 0.075, 'YXZ');
       if (enemy.poise === 'staggered') {
         actor.rotation.x = -.32;
@@ -693,7 +696,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const motion = strike && time < strike.ready ? pose(strike, time, mix) : undefined;
       const animated = mix.level > 0.35 && view.visibleEnemies.some(
         /** 정예·재생 연출이 움직일 때 정지한 장면의 재사용을 막는다. */
-        e => e.eliteTrait || e.regeneration === 'active');
+        e => e.eliteTrait || e.regeneration === 'active' || view.campaignCombat && e.warning?.duration);
       const walking = view.visibleEnemies.some(
         /** 논리 보폭이나 보행 연출이 끝나지 않은 적이 있으면 위치를 다시 그린다. */
         enemy => {

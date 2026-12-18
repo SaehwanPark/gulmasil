@@ -69,11 +69,14 @@ it('여왕 재생이 화상에 의해 억제되고 시야를 잃으면 장식·�
     expect(warning(unseen, state.timeMs, 0)).toBeUndefined();
   });
 
-it('파수꾼과 고블린의 경고가 겹치면 먼저 표시한 공격 외의 위험도 센다',
+it.each([
+  { rules: 57, time: 4800, primary: '납골당 파수꾼' },
+  { rules: 58, time: 3300, primary: '고블린 #2' },
+] as const)('규칙 $rules · 파수꾼과 고블린의 경고가 겹치면 먼저 표시한 공격 외의 위험도 센다',
   /** 두 경고가 겹치면 주 경고에 나머지 위험 건수를 더해 표시해야 한다. */
-  () => {
-    const view = observeExperimentalClock(advance(setup('guardian'), 4800), pack).observation;
-    expect(warning(view, 4800, 0)).toContain('납골당 파수꾼 · 근접 0.2초 · 추가 위험 1건');
+  ({ rules, time, primary }) => {
+    const view = observeExperimentalClock(advance({ ...setup('guardian'), rules }, time), pack).observation;
+    expect(warning(view, time, 0)).toContain(primary + ' · 근접 0.2초 · 추가 위험 1건');
   });
 
 it('광역과 직접 공격 중 현재 위치를 위협하는 예고만 합산한다',

@@ -20,6 +20,7 @@ function stoppedAtWall(frame: Frame) {
 export type MeleeCue = 'miss' | 'hit' | 'interrupt';
 
 interface Feedback {
+  readonly projectile?: 'wall' | 'miss';
   readonly text: string;
   readonly killed: boolean;
   readonly melee?: MeleeCue | undefined;
@@ -86,5 +87,5 @@ export function contact(before: Frame, after: Frame): Feedback | undefined {
   const blocked = row.at === after.shot?.at && stoppedAtWall(after);
   const text = outcome === 'miss' ? blocked ? tr('벽에 막힘') : tr('빗나감')
     : outcome === 'interrupted' ? tr('중단됨') : outcome === 'hit' ? tr('명중') : tr('시전 완료');
-  return { text, killed: false };
+  return { text, killed: false, ...(outcome === 'miss' && { projectile: blocked ? 'wall' : 'miss' }) };
 }

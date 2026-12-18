@@ -5,9 +5,9 @@ import { advanceExperimentalClock, createExperimentalClock, submitClockIntent } 
 
 const content = getNodeContentPack();
 
-it('층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효과는 계속된다',
+it.each([57, 58] as const)('규칙 %i · 층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효과는 계속된다',
   /** 계단 왕복 중 플레이어 화상만 계속되고 떠난 층의 적 일정과 재출현은 멈춰야 한다. */
-  () => {
+  rules => {
     const game = createNewRun('clock-return', content, undefined, 'deep_campaign');
     const floor = getCurrentFloorState(game);
     const stairs = floor.map.stairsDownPos;
@@ -18,7 +18,7 @@ it('층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효
       ...game, player: { ...game.player, pos: stairs, statuses: burning },
       floors: [{ ...floor, enemies: [{ ...enemy, hp: 20, maxHp: 20, eliteTrait: undefined, statuses: burning }] },
         ...game.floors.slice(1).map(/** 다른 층의 적을 비워 층간 효과를 분리한다. */ (other) => ({ ...other, enemies: [] }))],
-    });
+    }, rules);
     /**
      * 이동 효과가 발생할 시각까지 시계를 진행한다.
      * @throws 진행 불가 시 거부 사유를 알린다.
@@ -44,7 +44,7 @@ it('층 밖에서 적 준비·화상·재출현은 동결되고 플레이어 효
     expect(back.trail?.filter(/** 돌아온 계단이 첫 표식이 되고 이전 입구의 발자취도 남는다. */
       p => p.depth === 1)).toEqual([{ depth: 1, ...stairs }, { depth: 1, ...game.player.pos }]);
     expect(back.enemies[0]?.at).toBe(2100);
-    expect(back.enemies[0]?.sighting).toEqual({ pos: stairs, at: 1500 });
+    expect(back.enemies[0]?.sighting).toEqual({ pos: stairs, at: 1500, ...(rules >= 58 && { lostAt: 1600 }) });
     expect(back.respawnTickAt).toBe(2100);
     expect(getCurrentFloorState(back.game).enemies[0]?.hp).toBe(20);
     const tick = advance(back, 2100);

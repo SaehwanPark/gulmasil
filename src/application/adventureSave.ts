@@ -13,7 +13,9 @@ import { forms, wingOf } from '../engine/stature.ts';
 import { noticeLimit, recoveryMs } from './awareness.ts';
 import { initialLoadout, loadoutSchema, restoreBelt, validLoadout } from './loadout.ts';
 import { clockRules } from './clockRules.ts';
-import { boltSchema, pointSchema } from './volley.ts';
+import { campaignCombat } from './clockRules.ts';
+import { usesWatch } from './sentry.ts';
+import { attackDelay, crossfireEnabled, boltSchema, pointSchema } from './volley.ts';
 import { activeCourse, fieldCompanies } from './stroll.ts';
 import { attackOutcome, timelineSchema } from './combatTimeline.ts';
 import { heroFor } from '../content/heroes.ts';
@@ -106,7 +108,7 @@ const envelope = z.strictObject({
 });
 
 /** 활성 층은 현재 시각, 동결 층은 떠난 시각을 기준으로 개체와 예약·목격의 일관성을 검사한다. */
-function validFloor(game: GameState, depth: number, time: number, clock: z.infer<typeof frozen> | z.infer<typeof snapshot>) {
+function validFloor(game: GameState, content: ContentPack, rules: number, depth: number, time: number, clock: z.infer<typeof frozen> | z.infer<typeof snapshot>) {
   const floor = game.floors[depth - 1];
   if (!floor) return false;
   const fire = clock.flames;
@@ -177,13 +179,16 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
       !member || aim.duration !== revengeDuration(member) || entry.at > time + aim.duration)) return false;
     if ((entry.lastStrike || entry.windup?.strike) && !guardian ||
       entry.windup?.strike && Boolean(entry.windup.mark) !== (entry.windup.strike !== 'sweep')) return false;
+    if (aim?.duration && !aim.reprisal && !unit && !guardian && !member?.form &&
+      (!campaignCombat(game.scenarioId, rules) || !member ||
+        aim.duration !== attackDelay(member, aim.ranged, content) || entry.at > time + aim.duration)) return false;
     if (entry.rallyAt !== undefined && (entry.rallyAt > time || unit?.rank !== 'captain') ||
       entry.commander && (!unit || !floor.enemies.some(
         /** 지휘관으로 기록한 개체가 같은 부대의 대장인지 확인한다. */
         e => e.id === entry.commander &&
           e.company?.rank === 'captain' && e.company.band === unit.band)) ||
       entry.shaken && (!unit || entry.phase !== 'ready') ||
-      entry.windup?.duration && !entry.windup.reprisal && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && !entry.windup.web && wing?.attack !== 'dive' && wing?.attack !== 'pair' && unit?.rank !== 'hex' ||
+      entry.windup?.mark && (!guardian && !entry.windup.web && wing?.attack !== 'dive' && wing?.attack !== 'pair' && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
     if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
       entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
@@ -319,7 +324,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
       e => e.company && (!companies ||
         f.map.tiles[e.company.home.y]?.[e.company.home.x] !== 'floor')))) return undefined;
   if (clock.revealedUntil !== undefined && (parsed.data.rules < 29 || clock.revealedUntil > time + recoveryMs.attack)) return undefined;
-  const watches = parsed.data.rules >= 37 && companies;
+  const watches = usesWatch(game.scenarioId, parsed.data.rules);
   if ([clock, ...clock.frozen].some(
     /** 현재 시계와 동결 시계에 같은 감시 규칙을 적용한다. */
     f => f.enemies.some(
@@ -327,7 +332,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
       e => watches
         ? Boolean(e.notice && (!e.notice.pos || !e.notice.exposure || e.sighting))
         : e.facing !== undefined || e.notice?.pos || e.sighting?.lostAt !== undefined))) return undefined;
-  if ((!companies || parsed.data.rules < 48) && clock.enemies.some(e => e.feud)) return undefined;
+  if ((!crossfireEnabled(game.scenarioId, parsed.data.rules) || parsed.data.rules < 48) && clock.enemies.some(e => e.feud)) return undefined;
   if (parsed.data.rules < 29 && [clock, ...clock.frozen].some(
     /** 구 규칙에서 비활성 층에 남은 잠행 기록까지 검사한다. */
     f => f.enemies.some(
@@ -354,7 +359,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     if ((b.pattern === 'salvo') !== (master?.form === 'mage' && b.owner === master.kind)) return true;
     if (b.pattern && b.pattern !== 'salvo' && (parsed.data.rules < 49 || course !== 'heart' ||
       floor?.gateBossId && b.owner !== floor.gateBossId)) return true;
-    return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
+    return !companies && !campaignCombat(game.scenarioId, parsed.data.rules) || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
   })) return undefined;
   if (parsed.data.rules < 54 && (clock.publicEvents.some(e => e.type === 'barrier_blocked') ||
     clock.lastRangedOutcome?.outcome === 'blocked' || clock.lastMeleeOutcome?.outcome === 'blocked' ||
@@ -403,11 +408,11 @@ export function decodeAdventure(raw: string, content: ContentPack) {
       t => t.at < time) ||
     clock.queued && clock.queued.floor !== game.currentFloor ||
     clock.pendingAction && (clock.pendingAction.impactAt < time || clock.pendingAction.impactAt > clock.playerReadyAt) ||
-    !validFloor(game, game.currentFloor, time, clock) ||
+    !validFloor(game, content, parsed.data.rules, game.currentFloor, time, clock) ||
     new Set(clock.frozen.map(/** 동결한 층 번호가 중복되지 않는지 확인한다. */ f => f.depth)).size !== clock.frozen.length ||
     clock.frozen.some(
       /** 현재 층의 중복 동결이나 미래에 떠난 기록을 거부하고 떠난 시점의 상태를 검사한다. */
-      f => f.depth === game.currentFloor || f.leftAt > time || !validFloor(game, f.depth, f.leftAt, f))) return undefined;
+      f => f.depth === game.currentFloor || f.leftAt > time || !validFloor(game, content, parsed.data.rules, f.depth, f.leftAt, f))) return undefined;
   if ([clock, ...clock.frozen].some(
     /** 모든 층의 추적·이동 기록이 저장 당시 규칙에서 가능한지 확인한다. */
     layer => layer.enemies.some(

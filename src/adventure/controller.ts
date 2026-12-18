@@ -272,11 +272,16 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
-      if (!enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation && enemy.form !== 'duelist' && enemy.form !== 'mage') continue;
+      const preparing = view.campaignCombat && enemy.warning?.duration && !enemy.rank && !enemy.form && !enemy.stature;
+      if (!preparing && !enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation && enemy.form !== 'duelist' && enemy.form !== 'mage') continue;
       const prior = old.visibleEnemies.find(
         /** 같은 적의 직전 높이와 회복 상태를 비교해 착지·날갯소리를 구분한다. */
         e => e.id === enemy.id);
       const pan = bearing(view.position, enemy.pos, yaw);
+      if (preparing && enemy.warning && enemy.warning.impactAt !== prior?.warning?.impactAt) {
+        if (enemy.warning.ranged) sound.play('bow', mix, undefined, pan);
+        else sound.sword(mix, pan, 'grip');
+      }
       if (enemy.retaliation && !enemy.retaliation.committed &&
         (prior?.retaliation?.until !== enemy.retaliation.until || prior.retaliation.committed)) sound.retaliation(mix, pan);
       if (enemy.form === 'mage') {
@@ -333,6 +338,8 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       sound.skill(strike.cue, mix, true, bearing(strike.origin, strike.burst.center, yaw));
     }
     const resultNote = contact(before, snapshot);
+    if (view.campaignCombat && resultNote?.projectile === 'wall') sound.play('bow', mix, 'stone');
+    else if (view.campaignCombat && resultNote?.projectile === 'miss') sound.whiff(mix);
     if (strike && resultNote?.melee && !snapshot.attack) {
       strike = { ...strike, melee: resultNote.melee };
       if (resultNote.melee === 'miss') sound.whiff(mix);
@@ -356,8 +363,20 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const hits = recent.filter(e => e.type === 'attacked');
     const incoming = hits.filter(e => e.targetId === view.player.id);
     const crossfire = hits.filter(e => e.attackerId !== view.player.id && e.targetId !== view.player.id);
+    const attackers = new Set(hits.filter(e => !e.isRanged || e.targetId === view.player.id).map(event => event.attackerId));
+    // 빗나가도 공개된 준비가 끝까지 이어진 경우에만 팔을 내밀고 회수한다.
+    if (view.campaignCombat && old.currentFloor === view.currentFloor) {
+      for (const enemy of old.visibleEnemies) {
+        const aim = enemy.warning;
+        if (!aim?.duration || aim.impactAt > state.timeMs || enemy.form || enemy.stature || attackers.has(enemy.id)) continue;
+        const current = view.visibleEnemies.find(e => e.id === enemy.id);
+        if (!current || current.poise === 'staggered') continue;
+        attackers.add(enemy.id);
+        if (!aim.ranged) sound.whiff(mix);
+      }
+    }
     reactions = settings.reduced ? new Map() : trackReactions(old, view, reactions,
-      new Set(hits.filter(e => !e.isRanged || e.targetId === view.player.id).map(event => event.attackerId)), state.timeMs, new Set(crossfire.map(e => e.targetId)));
+      attackers, state.timeMs, new Set(crossfire.map(e => e.targetId)));
     const intercepted = crossfire[0];
     if (intercepted) {
       const target = view.visibleEnemies.find(e => e.id === intercepted.targetId) ??

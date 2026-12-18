@@ -347,7 +347,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
                 event => driver.current?.limitBag(event.target.checked)}/>
             {tr('가방 {0}칸 제한', MAX_INVENTORY_SIZE)}{view.inventory.length > MAX_INVENTORY_SIZE && ' ' + tr('· 물건을 먼저 줄이세요')}
           </label>}
-          <Settings fieldSigns={hud.fieldSigns} directional={view.rules >= 37 && (Boolean(practice) || scenario === 'hell_stroll')} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={
+          <Settings fieldSigns={hud.fieldSigns} directional={view.campaignCombat || view.rules >= 37 && (Boolean(practice) || scenario === 'hell_stroll')} jump={Boolean(view.jumpEnabled)} sneak={view.rules >= 29} initial={hud.settings} apply={
             /** 검증된 조작과 효과 설정을 현재 세션에 적용한다. */
             value => driver.current?.configure(value)}/>
           {!hud.fixture && <button onClick={

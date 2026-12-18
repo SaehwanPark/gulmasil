@@ -2,6 +2,7 @@ import { exposed, groundHeight, eyeHeight } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import { sameCoord, type Actor, type Coord, type DungeonMap } from '../engine/types.ts';
 import { alertLevel, noticeLimit, pursuing, searchMs, sneaking, soundMs, type Awareness, type Sighting } from './awareness.ts';
+import { campaignCombat } from './clockRules.ts';
 import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 import { bodyRadius, cell } from './motion.ts';
@@ -12,9 +13,14 @@ import { fieldCompanies } from './stroll.ts';
 /** 고정 표본 간격(ms). 이동·준비와 같은 시각이면 직전 구간의 끝에서 먼저 본다. */
 export const sampleMs = 100;
 
-/** 규칙 37부터 부대가 있는 전장에서 방향별 감지를 켠다. */
+/** 전용 지휘·승급과 독립된 감지 규칙이다. 이전 전장만 부대 조건을 요구한다. */
+export function usesWatch(id: string, rules: number) {
+  return campaignCombat(id, rules) || rules >= 37 && fieldCompanies(id, rules);
+}
+
+/** 저장 복원과 실행이 같은 방향별 감지 조건을 쓴다. */
 export function directional(state: ExperimentalClockState) {
-  return state.rules >= 37 && fieldCompanies(state.game.scenarioId, state.rules);
+  return usesWatch(state.game.scenarioId, state.rules);
 }
 
 // 구역별 감지 반경을 상한으로 둔다. 각도는 정면에서 한쪽 끝까지의 도수, 수색 시간은 ms다.
@@ -28,7 +34,10 @@ const profiles = {
 };
 
 /** 특수 체형과 비행을 우선하고 나머지는 병종에 따라 시야·수색 수치를 고른다. */
-function profile(actor: Actor) {
+function profile(actor: Actor, campaign: boolean) {
+  if (campaign && actor.isBoss) return profiles.boss;
+  if (campaign && actor.rangedRange) return profiles.bow;
+  if (campaign && actor.kind === 'shield_bearer') return profiles.shield;
   if (actor.stature && actor.stature !== 'specter') return profiles.boss;
   if (actor.flight) return profiles.spirit;
   const rank = actor.company?.rank;
@@ -74,7 +83,7 @@ function inside(yaw: number, direction: number, halfAngle: number) {
 /** 원거리 타격의 목격자도 자신의 시야를 쓴다. 일반 이동 소리와 별개로 피격 지점이 보여야 한다. */
 export function witnesses(state: ExperimentalClockState, actor: Actor, memory: Schedule, center: Coord, hit: Coord) {
   const map = getCurrentFloorState(state.game).map;
-  const role = profile(actor);
+  const role = profile(actor, campaignCombat(state.game.scenarioId, state.rules));
   return Math.hypot(hit.x - center.x, hit.y - center.y) <= Math.min(3, actor.fovRadius * role.range) &&
     inside(guardYaw(map, actor, memory), bearing(center, hit), role.angle) &&
     clearPath(map.tiles, center, hit) && exposed(map.ground, center, hit, eyeHeight * enemyScale(actor) + liftOf(state, actor));
@@ -85,7 +94,7 @@ export function struck(state: ExperimentalClockState, actor: Actor, memory: Sche
   origin: Coord, clue: Sighting): Awareness {
   const direction = bearing(center, origin);
   const facing = memory.windup?.yaw ?? direction;
-  const role = profile(actor);
+  const role = profile(actor, campaignCombat(state.game.scenarioId, state.rules));
   const close = Math.hypot(origin.x - center.x, origin.y - center.y) <= actor.fovRadius * role.range;
   const seen = (close || pursuing(memory.sighting)) && inside(facing, direction, role.angle) &&
     exposure(state, actor, center, origin) > 0;
@@ -97,7 +106,7 @@ export function watch(state: ExperimentalClockState, actor: Actor, memory: Sched
   player: Coord, center: Coord, elapsed: number): Awareness {
   const at = state.timeMs;
   const map = getCurrentFloorState(state.game).map;
-  const role = profile(actor);
+  const role = profile(actor, campaignCombat(state.game.scenarioId, state.rules));
   const prior = memory.sighting;
   const tracking = pursuing(prior);
   const distance = Math.hypot(player.x - center.x, player.y - center.y);
@@ -148,7 +157,7 @@ export function watch(state: ExperimentalClockState, actor: Actor, memory: Sched
 }
 
 /** 수색 중에는 마지막으로 본 칸 이외의 플레이어 정보를 경로에 넣지 않는다. */
-export function investigate(entry: Awareness, actor: Actor, map: DungeonMap, timeMs: number) {
+export function investigate(entry: Awareness, actor: Actor, map: DungeonMap, timeMs: number, campaign: boolean) {
   const last = entry.sighting;
   if (last?.lostAt !== undefined) {
     const step = Math.floor((timeMs - last.lostAt) / 600);
@@ -165,7 +174,7 @@ export function investigate(entry: Awareness, actor: Actor, map: DungeonMap, tim
   const level = alertLevel(entry.notice);
   if (clue && level !== '의심') {
     // 사수는 이미 가까운 단서를 향해 돌진하는 대신 그 자리에서 사선을 확보한다.
-    if (level === '경계' && profile(actor) === profiles.bow &&
+    if (level === '경계' && profile(actor, campaign) === profiles.bow &&
       Math.hypot(clue.x - actor.pos.x, clue.y - actor.pos.y) <= 3) return actor.pos;
     return clue;
   }
