@@ -792,6 +792,7 @@ export const english = {
   "외 {0}명": "and {0} more",
   "피해": "damage",
   "벽에 막힘": "Blocked by wall",
+  "빗나감 · 사거리 밖": "Miss · Out of reach",
   "빗나감": "Miss",
   "중단됨": "Interrupted",
   "명중": "Hit",

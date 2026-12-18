@@ -1,6 +1,7 @@
+import { contacts } from '../application/direct.ts';
 import { tr } from '../i18n/presentation.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
-import { cell } from '../application/motion.ts';
+import { cell, reachRadius } from '../application/motion.ts';
 
 type Frame = ReturnType<typeof observeExperimentalClock>;
 
@@ -16,8 +17,30 @@ function stoppedAtWall(frame: Frame) {
   return view.visible[y]?.[x] && view.tiles[y]?.[x] === 'wall';
 }
 
+export type MeleeCue = 'miss' | 'hit' | 'interrupt';
+
+interface Feedback {
+  readonly text: string;
+  readonly killed: boolean;
+  readonly melee?: MeleeCue | undefined;
+}
+
+/** 공개된 정면의 지상 대상이 한 칸 더 긴 공격에 닿을 때만 거리 단서를 준다. */
+function shortReach(before: Frame, after: Frame) {
+  const attack = before.attack;
+  if (!attack || !('aim' in attack) || attack.aim?.attack !== 'melee') return false;
+  const { tiles, position, meleeArc, visibleEnemies, ground, foot } = after.observation;
+  const yaw = attack.aim.yaw;
+  const ahead = contacts(tiles, position, yaw, { reach: meleeArc.reach + 1, halfAngle: 0 },
+    visibleEnemies, ground, foot)[0];
+  if (!ahead || ahead.lift || ahead.form === 'wyvern') return false;
+  const distance = Math.hypot(ahead.pos.x - position.x, ahead.pos.y - position.y);
+  if (distance <= meleeArc.reach + reachRadius(ahead.stature, ahead.form)) return false;
+  return contacts(tiles, position, yaw, { ...meleeArc, reach: meleeArc.reach + 1 }, [ahead], ground, foot).length > 0;
+}
+
 /** 공개 판정과 같은 사건 구간만 읽는다. 시야 밖 명중에는 이름이나 남은 HP를 추정하지 않는다. */
-export function contact(before: Frame, after: Frame) {
+export function contact(before: Frame, after: Frame): Feedback | undefined {
   const { observation: view, eventCount } = after;
   if (before.combat === after.combat) return;
   const row = after.combat?.slice().reverse().find(
@@ -48,9 +71,15 @@ export function contact(before: Frame, after: Frame) {
     const pause = response?.type !== 'melee_response' ? '' : response.interrupted ? ' ' + tr('· 준비 중단')
       : response.pushed ? '' : ' ' + tr('· 버팀');
     const reduced = hit.attenuated ? ' ' + tr('· 거리 감쇠') : '';
-    return { text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + pause + label + others, killed: Boolean(kill) };
+    const melee = row.attack.kind === 'melee'
+      ? response?.type === 'melee_response' && response.interrupted ? 'interrupt' : 'hit' : undefined;
+    return { melee, text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + pause + label + others, killed: Boolean(kill) };
   }
   const { outcome } = row.attack;
+  if (row.attack.kind === 'melee' && outcome === 'miss') {
+    const text = shortReach(before, after) ? tr('빗나감 · 사거리 밖') : tr('빗나감');
+    return { text, killed: false, melee: 'miss' };
+  }
   const blocked = row.at === after.shot?.at && stoppedAtWall(after);
   const text = outcome === 'miss' ? blocked ? tr('벽에 막힘') : tr('빗나감')
     : outcome === 'interrupted' ? tr('중단됨') : outcome === 'hit' ? tr('명중') : tr('시전 완료');

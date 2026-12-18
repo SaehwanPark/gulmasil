@@ -1,3 +1,4 @@
+import type { MeleeCue } from './contact.ts';
 import { projectilePath } from '../application/projectile.ts';
 import { position, type Walks } from './walk.ts';
 import { skillCue, type Cue } from './skillLight.ts';
@@ -23,6 +24,7 @@ export function labMix(reduced: boolean): Mix {
 export type Strike = Attack & {
   readonly cue?: Cue | undefined;
   readonly path?: ReturnType<typeof projectilePath>;
+  readonly melee?: MeleeCue;
   readonly casting: boolean;
   readonly burst?: { readonly center: Enemy['pos']; readonly tint: number };
   readonly ready: number;
@@ -119,6 +121,8 @@ export function pose(strike: Strike, now: number, mix: Mix) {
   const impulse = hit ? Math.max(0, 1 - Math.max(0, impact - stop) / 170) ** 2 : 0;
   const reach = wind < 1 ? Math.max(0, (wind - .25) / .75) : 1 - recovery;
   return {
+    // 헛손은 아래로 흘리고, 끊은 타격은 짧게 세운다. 저자극에서도 접촉 자세는 남긴다.
+    follow: strike.melee === 'miss' ? -1 + recovery : strike.melee === 'interrupt' ? 1 - recovery : 0,
     flying: Boolean(strike.path),
     cue: strike.cue,
     reach: Math.sin(reach * Math.PI / 2) * Math.min(1, mix.level),
@@ -127,7 +131,7 @@ export function pose(strike: Strike, now: number, mix: Mix) {
     kick: impulse * Math.min(1.5, amount('recoil')),
     shake: impulse * Math.min(1.5, amount('shake')) * 0.014,
     flinch: impulse * Math.min(1.5, amount('flinch')) * 0.16,
-    count: hit && impact < 260 ? Math.min(32, Math.round(22 * amount('sparks'))) : 0,
+    count: hit && impact < 260 ? Math.min(32, Math.round((strike.melee ? 8 : 22) * amount('sparks'))) : 0,
     seconds: Math.max(0, impact / 1000),
   };
 }

@@ -95,6 +95,10 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     const ranged = family === 'bow' || family === 'spell';
     pivot.position.set(side - stride * 0.016 - swing * (ranged ? 0.08 : 0.29), -0.385 - stride * 0.022 + swing * 0.17, -0.59 - swing * 0.1 + kick * 0.055);
     pivot.rotation.set(-0.46 - swing * (ranged ? 0.29 : 0.85) + kick * 0.23, -0.42, -0.26 + stride * 0.055 + swing * (ranged ? 0.2 : 1.3));
+    if (motion?.follow) {
+      pivot.position.y += motion.follow * .09;
+      pivot.rotation.z -= motion.follow * .58;
+    }
     if (action === 'sweep' || action === 'spin') {
       pivot.rotation.z += reach * (action === 'spin' ? 2.1 : 1.1);
       pivot.position.x -= .15 * reach;
@@ -136,7 +140,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
       const angle = i * 2.4;
       const spread = Math.cos(angle) * (t + 0.035) * (1.1 + (i * 7 % 11) * 0.37);
       const back = 0.28 + t * (0.5 + (i % 4) / 4);
-      const size = (0.032 + (i % 5) * 0.012) * (1 - t / 0.27);
+      const size = (0.032 + (i % 5) * 0.012) * (1 - t / 0.27) * (strike.melee ? .45 : 1);
       matrix.makeRotationY(Math.atan2(dx, dz)).multiply(spin.makeRotationZ(angle)).scale(scale.set(size * 2.6, size, size));
       matrix.setPosition(enemy.pos.x + (dz * spread - dx * back) / speed,
         0.8 + (t + 0.035) * (1 + (1 + (i % 4)) * Math.sin(angle)) - 5 * t * t, enemy.pos.y - (dx * spread + dz * back) / speed);

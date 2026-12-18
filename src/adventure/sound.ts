@@ -166,8 +166,8 @@ export function createSound() {
         if (action === 'volley') for (const side of [-1, 1]) voice(hz + side * 85, 180, .18, gain * .6, side * .55, 'triangle');
       }
     },
-    /** 대상 재질이 없으면 동작음만 내고, 명중 시에는 처치 여부에 따라 재질음의 끝을 바꾼다. */
-    play(family: Family, mix: Mix, target?: Material, pan = 0, killed = false) {
+    /** 대상 재질이 없으면 동작음만 내고, 명중 시에는 처치·중단 여부에 따라 재질음의 끝을 바꾼다. */
+    play(family: Family, mix: Mix, target?: Material, pan = 0, result?: 'kill' | 'interrupt') {
       const gain = 0.06 * level(mix);
       const hz = { sword: 350, dagger: 540, heavy: 170, bow: 690, spell: 440 }[family];
       if (!target) {
@@ -175,10 +175,15 @@ export function createSound() {
         return voice(hz, family === 'spell' ? hz * 2 : hz / 3, 0.16, gain * 0.65, pan, 'triangle');
       }
       const freq = frequencies[target];
-      // 처치는 같은 음성 수와 이득으로 재질음의 끝만 올린다.
-      voice(freq, freq * (killed ? 1.6 : .72), target === 'metal' ? 0.28 : 0.1, gain, pan, 'triangle');
+      const interrupted = result === 'interrupt';
+      voice(freq, freq * (result === 'kill' ? 1.6 : interrupted ? .24 : .72),
+        interrupted ? .16 : target === 'metal' ? .28 : .1, gain, pan, 'triangle');
       voice(hz / 2, 48, family === 'heavy' ? 0.26 : 0.15, gain * 1.6, pan, 'sine');
       voice(freq * 5, freq, 0.13, gain * 3.5, pan, 'noise');
+    },
+    /** 실제 헛손질에만 재질음 없이 짧은 바람 소리를 남긴다. */
+    whiff(mix: Mix) {
+      voice(1600, 360, .13, .09 * level(mix), .2, 'noise');
     },
     /** 오디오 컨텍스트가 만들어졌으면 비동기 종료를 요청한다. */
     dispose() { void space?.context.close(); },

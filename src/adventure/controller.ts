@@ -316,9 +316,14 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       sound.skill(strike.cue, mix, true, bearing(strike.origin, strike.burst.center, yaw));
     }
     const resultNote = contact(before, snapshot);
+    if (strike && resultNote?.melee && !snapshot.attack) {
+      strike = { ...strike, melee: resultNote.melee };
+      if (resultNote.melee === 'miss') sound.whiff(mix);
+    }
     if (strike && (fired || before.attack && !snapshot.attack) && strike.hits[0]) {
       const hit = strike.hits[0];
-      sound.play(strike.family, mix, hit.material, bearing(view.position, hit.pos, yaw), resultNote?.killed);
+      const result = resultNote?.killed ? 'kill' : strike.melee === 'interrupt' ? 'interrupt' : undefined;
+      sound.play(strike.family, mix, hit.material, bearing(view.position, hit.pos, yaw), result);
     }
     const count = snapshot.eventCount - before.eventCount;
     const recent = view.recentEvents.slice(Math.max(0, view.recentEvents.length - count)).reverse();

@@ -123,3 +123,24 @@ it.each([
     expect(contact(observeExperimentalClock(walk.state, pack), frame)?.text).toBe(text);
     expect(contact(frame, observeExperimentalClock(shot.state, pack))).toBeUndefined();
   });
+
+it.each([
+  [300, -3 * Math.PI / 4, '야생견 · 8 피해', 'hit'],
+  [450, Math.atan2(-1.5, -1), '빗나감 · 사거리 밖', 'miss'],
+  [450, 0, '빗나감', 'miss'],
+] as const)('야생견 옆걸음 %i ms, 시선 %f에서 근접 결과의 거리 단서를 구별한다',
+  /** 똑같이 물기를 피한 뒤 닿는 위치, 거리 부족, 반대편 헛손질을 나눈다. */
+  (duration, yaw, text, melee) => {
+    const start = startAdventure(createNewRun('hound-0', pack, undefined, 'deep_campaign', 'warrior'), pack);
+    const ready = replayClock(start, [
+      { command: 'steer', at: 1850, yaw: Math.PI / 2 },
+      { command: 'steer', at: 1850 + duration, yaw: null },
+      { command: 'look', at: 2650, yaw, pitch: -.32 },
+      { command: 'submit', at: 2650, intent: { kind: 'aim', attack: 'melee', yaw } },
+    ], pack);
+    if (!ready.ok) throw new Error(ready.reason);
+    const result = advanceExperimentalClock(ready.state, 2850, pack);
+    if (!result.ok) throw new Error(result.reason);
+    expect(contact(observeExperimentalClock(ready.state, pack), observeExperimentalClock(result.state, pack)))
+      .toMatchObject({ text, melee });
+  });

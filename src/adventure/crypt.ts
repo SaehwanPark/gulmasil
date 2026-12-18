@@ -577,8 +577,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         /** 해당 적이 공개 예고를 준비 중이면 장식에도 반영한다. */
         t => t.actorId === enemy.id));
       if (area?.targets.includes(enemy.id)) box(x, Math.min(1.73, 1.42 * scale), y, 0.18, 0.1, 0.18, 0xffcd4f, true);
-      if (creature(box, enemy.silhouette, thrust, swing, enemy.form === 'weaver' &&
-        view.visibleTelegraphs.some(t => t.actorId === enemy.id))) continue;
+      // 내려찍기 준비가 살아 있는 동안에만 방패를 세운다. 경직 때는 몸과 함께 내려간다.
+      const raised = enemy.silhouette === 'shield' ? Boolean(enemy.warning) :
+        enemy.form === 'weaver' && view.visibleTelegraphs.some(t => t.actorId === enemy.id);
+      if (creature(box, enemy.silhouette, thrust, swing, raised)) continue;
       const skin = enemy.material === 'organic' ? 0x91a361 : 0xd3c9b4;
       const cloth = enemy.isBoss ? 0x5a2564 : enemy.eliteTrait ? 0x8954af : 0x754343;
       const helmet = enemy.material === 'metal' ? 0x848898 : 0x50444b;
