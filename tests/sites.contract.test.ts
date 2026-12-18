@@ -4,7 +4,7 @@ import { cemetery, ossuary } from '../src/application/burialSites.ts';
 import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
-import { LayoutError } from '../src/application/fieldPlan.ts';
+import { LayoutError, walking } from '../src/application/fieldPlan.ts';
 import { arrangeSites, checkSite } from '../src/application/site.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
@@ -79,4 +79,36 @@ it('보이는 칸의 적도 턱에 가려지면 예고·입력·피격에서 정
   if (!next.ok) throw new Error(next.reason);
   expect(next.state.publicEvents.at(-1)).toMatchObject({ type: 'attacked', attackerId: 'unknown' });
   expect(JSON.stringify([view, next.state.publicEvents])).not.toContain(enemy.id);
+});
+
+it('묘지의 지형만 바꾸고 첫 출정의 병종·능력치·인장과 귀환 기억을 보존한다', () => {
+  const base = createNewRun('sites-0', pack, undefined, 'seven_citadels', 'warrior');
+  const old = visit(startAdventure(base, pack, 59), 'sc_bone_1');
+  const current = visit(startAdventure(base, pack, 60), 'sc_bone_1');
+  const before = getCurrentFloorState(old.game), after = getCurrentFloorState(current.game);
+  expect(before.map.ground).toBeUndefined();
+  expect(after.map.ground?.flat().some(s => s.cover === 'grave')).toBe(true);
+  expect(after.enemies.map(({ pos, ...e }) => e)).toEqual(before.enemies.map(({ pos, ...e }) => e));
+  expect(after.groundItems.map(e => e.item)).toEqual(before.groundItems.map(e => e.item));
+  expect(after.portals?.map(({ pos, ...p }) => p)).toEqual(before.portals?.map(({ pos, ...p }) => p));
+  expect(current.game.collectedSeals).toEqual(old.game.collectedSeals);
+  const restored = decodeAdventure(encodeAdventure(current), pack);
+  if (!restored) throw new Error('외곽 복원 실패');
+  const resume = replayClock(restored.state, [{ at: restored.state.timeMs, command: 'resume' }], pack);
+  if (!resume.ok) throw new Error(resume.reason);
+  const hub = visit(resume.state, 'sc_hub');
+  const again = visit(hub, 'sc_bone_1');
+  expect(getCurrentFloorState(again.game).map).toEqual(after.map);
+  expect(hub.game.player.inventory).toEqual(current.game.player.inventory);
+});
+
+it('폭풍 고개의 고립됐던 사수 발판에 북쪽 계단으로 걸어 들어갈 수 있다', () => {
+  const base = createNewRun('audit-0', pack, undefined, 'seven_citadels');
+  const ledge = { x: 15, y: 14 };
+  const distance = (rules: 59 | 60) => {
+    const pass = getCurrentFloorState(visit(startAdventure(base, pack, rules), 'sc_storm_1').game);
+    return walking(pass.map, pass.map.startPos).distance(ledge);
+  };
+  expect(distance(59)).toBe(-1);
+  expect(distance(60)).toBeGreaterThan(0);
 });

@@ -65,26 +65,29 @@ function monument(box: Box, x: number, z: number, y: number, pier: boolean, deta
   }
 }
 
-/** 묘석의 양면에 뼈 문장과 빛나는 균열을 새기고 높은 묘랑 아래까지 기단을 내린다. */
+/** 묘석은 안쪽의 황동 검과 짧은 비문으로 움직이는 해골 병사와 구별한다. */
 function headstone(box: Box, x: number, z: number, y: number, detailed: boolean, seed: number) {
   const stone = 0x65716e + (seed % 4) * 0x050504;
+  const cap = 1.63 + .06 * (seed % 3);
   box(x, y - .88, z, 1, 2.16, 1, 0x363544);
   box(x, y + .32, z, 1.05, .24, 1.05, 0x514e55);
-  box(x, y + 1, z, .94, 1.2, .94, stone);
-  box(x, y + 1.67, z, .82, .18, .82, stone);
-  box(x, y + 1.81, z, .59, .1, .59, stone);
+  box(x, y + (cap + .4) / 2, z, .94, cap - .4, .94, stone);
+  box(x, y + cap, z, .96, .11, .96, 0x8b9089);
+  box(x, y + cap + .13, z, .68, .16, .68, stone);
+  box(x, y + cap + .25, z, .43, .11, .43, stone);
   if (!detailed) return;
   for (const [dx, dz] of faces) {
-    const relief = (side: number, level: number, w: number, h: number, color: number, glow = false) =>
-      box(x + dx * (.46 + w / 5) + dz * side, y + level, z + dz * (.46 + w / 5) + dx * side,
-        dx ? .045 : w, h, dz ? .045 : w, color, glow);
-    relief(0, 1.25, .34, .3, 0xd4c8a8);
-    relief(0, 1.05, .18, .14, 0xc3b5a6);
-    for (const side of [-1, 1]) {
-      box(x + dx * .56 + dz * side * .09, y + 1.24, z + dz * .56 + dx * side * .09, .074, .08, .074, 0x94f0ac, true);
+    const carve = (side: number, level: number, w: number, h: number, color: number, inset = .49) =>
+      box(x + dx * inset + dz * side, y + level, z + dz * inset + dx * side, dx ? .04 : w, h, dz ? .04 : w, color);
+    carve(0, 1, .66, 1, 0x393c49);
+    carve(0, 1.12, .095, .62, 0xe3c394, .515);
+    carve(0, 1.26, .44, .09, 0xe3c394, .515);
+    carve(0, .68, .43, .045, 0x8e968c, .515);
+    carve(0, .57, .26, .045, 0x8e968c, .515);
+    if (seed % 2 === 0) {
+      carve(.3, cap - .13, .17, .32, 0x425746, .53);
+      carve(.38, cap - .38, .1, .29, 0x344939, .53);
     }
-    relief(0, .82, .46, .05, 0x393c49);
-    relief(0, .69, .27, .05, 0x393c49);
   }
 }
 

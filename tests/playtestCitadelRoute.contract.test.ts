@@ -64,6 +64,13 @@ describe('헤드리스 일곱 성채 경로', /** 일곱 성채에서 봉인 해
       expect(state.game.visitedNodeIds).toContain(target);
     });
 
+  it('긴 묘랑을 돌다가 적을 놓쳐도 같은 네 칸을 되밟지 않고 성소에 도착한다', () => {
+    const { state } = simulateAdventure({
+      seed: 'sites-31', hero: 'warrior', scenario: 'seven_citadels', rules: 60, delay: 0, policy: 'defensive',
+    }, getNodeContentPack(), 450);
+    expect(state.game.visitedNodeIds).toContain('sc_bone_2');
+  });
+
   it('모험에서 벽 너머로 번갈아 보이는 적을 따라 같은 복도를 왕복하지 않는다',
     /** 두 적 사이에서 우회를 취소하던 시드다. 전투의 승패와 무관하게 결정 상한까지 정체하지 않는다. */
     () => {

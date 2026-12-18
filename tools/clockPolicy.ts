@@ -49,8 +49,8 @@ interface Memory {
   corner?: { enemyId: string; from: Coord; via: Coord; remaining: readonly Coord[]; floor: number };
 }
 
-/** 시야를 잃어 직전 칸으로 돌아서려 할 때만 마지막으로 본 적까지의 공개 경로를 한 칸씩 소진한다. */
-function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): Input[] {
+/** 적을 놓친 뒤 접근을 취소해 같은 모퉁이를 반복하면 마지막으로 본 적까지의 공개 경로를 한 칸씩 소진한다. */
+function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory, rules: Trial['rules']): Input[] {
   const input = batch[0];
   const corner = memory.corner;
   delete memory.corner;
@@ -66,7 +66,9 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): In
     }
   }
   // 모퉁이 양쪽에서 서로 다른 적이 보이면 새 접근 경로도 직전 칸을 가리킬 수 있다.
-  if (corner && corner.floor === obs.currentFloor && sameCoord(from, corner.via) && sameCoord(via, corner.from) &&
+  // 긴 계단으로 돌아가야 할 때는 다른 적이 보이지 않는 동안만 계속 접근한다. 새 위협과 예고가 우선이다.
+  if (corner && corner.floor === obs.currentFloor && sameCoord(from, corner.via) &&
+    (sameCoord(via, corner.from) || rules >= 60 && !obs.visibleEnemies.length) &&
     (!obs.visibleEnemies.length || approach) && !obs.visibleEnemies.some(
       /** 모퉁이에서 직전에 쫓던 적의 시야 이탈을 판별한다. */
       enemy => enemy.id === corner.enemyId)) {
@@ -390,7 +392,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
     }
     sawEnemy = obs.visibleEnemies.length > 0;
     const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs, memory);
-    let batch = state.rules >= 7 ? roundCorner(obs, spatial, memory) : spatial;
+    let batch = state.rules >= 7 ? roundCorner(obs, spatial, memory, trial.rules) : spatial;
     if (trial.pace) {
       const position = observeExperimentalClock(state, content).observation.position;
       const walk = manualStride(batch, obs, position, sneak);

@@ -46,8 +46,13 @@ it('외곽 24개 시드에서 두 길로 성소와 퇴로에 닿고 최초 입�
         e => e.id));
       expect(floor.enemies.slice(0, -1)).toEqual(mixed.enemies);
       expect(floor.enemies.at(-1)).toMatchObject({ form: 'wyvern', pos: { x: 31, y: 15 } });
+      const prior = getCurrentFloorState(visit(createExperimentalClock(initial, 59), 'sc_storm_1').game).map;
       expect(mixed.map.tiles.every((row, y) => row.every((tile, x) => tile === 'wall' ||
-        tile === map.tiles[y]?.[x] && map.ground?.[y]?.[x]?.level === mixed.map.ground?.[y]?.[x]?.level))).toBe(true);
+        tile === prior.tiles[y]?.[x] && prior.ground?.[y]?.[x]?.level === mixed.map.ground?.[y]?.[x]?.level))).toBe(true);
+      expect(map.tiles).toEqual(prior.tiles);
+      const steps = map.ground.flatMap((row, y) => row.flatMap((surface, x) =>
+        surface.level !== prior.ground?.[y]?.[x]?.level ? [{ x, y, level: surface.level }] : []));
+      expect(steps).toEqual([{ x: 15, y: 12, level: 2.2 }, { x: 15, y: 13, level: 2.4 }]);
       const back = visit(visit(outside, 'sc_hub'), 'sc_storm_1');
       expect(getCurrentFloorState(back.game).enemies.filter(e => e.form === 'wyvern')).toHaveLength(1);
       expect(back.game.visitedNodeIds).toHaveLength(2);

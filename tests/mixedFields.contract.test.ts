@@ -84,7 +84,9 @@ it.each([59, 60] as const)('규칙 %i 고개 서쪽에서 돌진과 독침을 �
     const clear = play(approach, steer(0, Math.PI), steer(380, null), advance(1030));
     expect(view(clear).visibleEnemies.find(e => e.form === 'wasp')).toMatchObject({ lift: .22, recovering: true });
     const magic = hero === 'pyromancer';
-    const end = play(clear, ...(magic ? [burst(270, rules === 59 ? 6 : 5, rules === 59 ? 21.5 : 20.5)] : strike(90, 0)), advance(1120));
+    // 감지가 늦어지면 철갑충이 (4,20)에서 멎는다. 새로 보이는 두 몸통의 중간을 겨눈다.
+    const center = rules === 59 ? burst(270, 6, 21.5) : burst(270, 5, 20.5);
+    const end = play(clear, ...(magic ? [center] : strike(90, 0)), advance(1120));
     expect(hits(pass, end)).toEqual(magic ? [['독침벌', 9], ['철갑충', 10]] : [['독침벌', 8]]);
   }
 });
