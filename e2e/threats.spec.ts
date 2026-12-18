@@ -111,9 +111,9 @@ test('작은 화면에서 파수꾼과 고블린의 동시 위험을 알리고 �
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
-    for (let i = 0; i < 12; i++) await page.clock.fastForward(400);
+    for (let i = 0; i < 11; i++) await page.clock.fastForward(300);
     const alarm = page.locator('.warning');
-    await expect(alarm).toContainText('납골당 파수꾼 · 근접 0.2초 · 추가 위험 1건');
+    await expect(alarm).toContainText('고블린 #2 · 근접 0.2초 · 추가 위험 1건');
     await expect(alarm).toBeInViewport({ ratio: 1 });
     await page.clock.fastForward(200);
     await expect(page.getByText(/추가 위험/)).toHaveCount(0);
