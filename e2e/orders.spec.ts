@@ -153,6 +153,24 @@ test('내려찍기 60ms 전 명중은 버팀과 남은 위협을 동시에 표�
     await expect(page.locator('.vitals')).toContainText('HP 31 / 32');
   });
 
+test('안쪽 초소로 다가가 물러나면 다치기 전에 척후와 사수의 이름이 모두 보인다', async ({ page }) => {
+  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'warrior'), pack);
+  await resume(page, start, -.11);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.down('w');
+  for (let i = 0; i < 7; i++) await page.clock.fastForward(300);
+  await page.keyboard.up('w');
+  await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 5; i++) await page.clock.fastForward(340);
+  await page.keyboard.down('s');
+  await page.clock.fastForward(300);
+  await page.clock.fastForward(300);
+  await page.keyboard.up('s');
+  await expect(page.locator('.vitals')).toContainText('HP 32 / 32');
+  await expect(page.getByText('오인 사격 · 수비대 사수 → 척후 졸개 −3 HP')).toBeVisible();
+  await expect(page.getByText(/척후 졸개 · 보복 → 수비대 사수/)).toBeVisible();
+});
+
 for (const rules of [47, 48] as const) test('규칙 ' + rules + ' 무음·동작 감소에서 중정 오인 사격과 사수 식별을 구분한다', async ({ page }) => {
   const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'warrior'), pack, rules);
   const ready = replayClock(start, [{ command: 'steer', at: 0, yaw: .55 },
