@@ -35,6 +35,8 @@ node --import tsx tools/chronicleAudit.ts --stdio  # Replay 50 clears through MC
 npm run playtest   # Run paired-seed policy balance simulation
 ```
 
+From rules 57, every new adventure reports `jumpEnabled`. Send `{"at":0,"command":"jump","down":true}` to jump and `down:false` to release. Check the observation first on resumed runs.
+
 In Adventure CLI and MCP, `{"at":0,"command":"steer","yaw":0,"sneak":true}` moves north quietly. Each steer input sets both direction and stance. Set `yaw` to `null` to stand still. Omit `sneak` to release it. [Paired corridor and courtyard inputs (Korean)](docs/audit/quiet-approach.md)
 
 Adventure CLI and MCP expose a [combat timeline](docs/v2/ENGINE.md#v2513-공개-전투-시각) linking player attack starts and resolutions to public event cursors. See the [first combat comparison](docs/audit/stroll-cycle.md) and [paired trial commands](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교) for practice and campaign results.

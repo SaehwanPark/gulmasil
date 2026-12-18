@@ -10,7 +10,7 @@ Gulmasil is an open-source, single-player roguelike RPG for desktop browsers. St
 
 **[Adventure](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=en)** puts you in first-person, real-time combat. Do you sprint up the eastern stairs to the bell tower or sneak around through the western arcade? [Watch a warrior and a ranger fight at the same gate](docs/audit/media/combat-standard.mp4) in this 34-second clip with a Korean interface.
 
-In a new adventure, press **M** to pause and open the map. Pin a known gate, then follow your turquoise trail back to the white entrance marker.
+In a new adventure, **Space** jumps and **P** pauses. Older saves from episodes 1–5 and both short adventures retain Space to pause. Press **M** to pause and open the map. Pin a known gate, then follow your turquoise trail back to the white entrance marker.
 
 In Hell Stroll, put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 

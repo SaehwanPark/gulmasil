@@ -25,7 +25,7 @@ import { enterStreet, lowerBridge } from './streets.ts';
 import { pulseView, tickPulse, type Pulse } from './pulse.ts';
 import { courtLandmarks, enterCourt, ringBell } from './court.ts';
 import { holdMs, mantle } from './mantle.ts';
-import { drift, jumpInput, type Air } from './jump.ts';
+import { drift, jumpInput, verticalMovement, type Air } from './jump.ts';
 import { enterLedge } from './ledge.ts';
 import { lowerStairs } from './rooms.ts';
 import { campaignMap, journal, routeGraph } from './journal.ts';
@@ -219,6 +219,7 @@ function entryGaze(game: GameState, first: boolean) {
 /** 논리 시각 0에서 현재 상태와 기술·적 일정을 초기화한다. 규칙 버전은 이후 저장·재생에도 유지한다. */
 export function createExperimentalClock(game: GameState, rules: ClockRules = currentClockRules): ExperimentalClockState {
   const initial: ExperimentalClockState = {
+    ...(rules >= 57 && { gripEnabled: true }),
     loadout: initialLoadout(game),
     game: {
       ...game,
@@ -544,7 +545,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       ...(bolts?.length && { bolts }),
       ...(barrage && { barrage }),
       ...(state.pulse && { pulse: pulseView(state.pulse, origin) }),
-      ...(scenario?.adventureCourse && { jumpEnabled: true }),
+      ...(verticalMovement(scenario, state.rules) && { jumpEnabled: true }),
       ...(course === 'court' && { court: courtLandmarks(floor.map, origin, state.rules, state.air?.foot) }),
       ...(state.air?.grip && { grip: state.timeMs - state.air.grip.since < holdMs ? 'hanging' as const : 'pulling' as const }),
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
@@ -1533,6 +1534,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   const pending = state.pendingAction;
   if (!pending) return state;
   const cleared: ExperimentalClockState = { ...state, pendingAction: undefined };
+  if (state.rules >= 57 && state.air && pending.kind === 'field') return cleared;
   const directMelee = pending.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'melee';
   let dir: Direction | undefined;
   if (pending.kind === 'move') {
@@ -2232,15 +2234,21 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const from = state.position ?? state.game.player.pos;
   const floor = getCurrentFloorState(state.game);
   const ground = floor.map.ground;
-  const ledge = content.scenarios.get(state.game.scenarioId)?.adventureCourse !== undefined;
+  const ledge = verticalMovement(content.scenarios.get(state.game.scenarioId), state.rules);
   const foot = state.air?.foot ?? groundHeight(ground, from);
   const at = state.timeMs + motionMs;
   const steering = input && { ...input, at };
   const movement = state.air?.launch !== undefined ? drift(state.air.launch, input?.yaw) : input && { yaw: input.yaw, scale: state.sneakHeld && !state.air ? sneakScale : 1 };
-  let position = movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, movement.scale * (webbed(state, from) ? silk.speed : 1)) : from;
+  const scale = movement ? movement.scale * (webbed(state, from) ? silk.speed : 1) : 0;
+  // 장화는 지정된 건널목을 양방향으로 걸어 넘는다. 공중에는 지면 보정을 적용하지 않는다.
+  const floating = state.rules >= 57 && !state.air && state.game.player.equippedArmor?.buoyant;
+  const step = movement && floating && stride(state.game, from, movement.yaw, undefined, scale);
+  const crossing = step && (ground?.[cell(step).y]?.[cell(step).x]?.crossing ||
+    ground?.[cell(from).y]?.[cell(from).x]?.crossing);
+  let position = step && crossing ? step : movement ? stride(state.game, from, movement.yaw, ledge ? foot : undefined, scale) : from;
   if (state.rules >= 6 && touchingEnemy(state, floor.enemies, from, position)) position = from;
   const level = groundHeight(ground, position);
-  if (ledge && !state.air && foot - level > .5 && input &&
+  if (ledge && !crossing && !state.air && foot - level > .5 && input &&
     Math.cos(input.yaw - (state.gaze?.yaw ?? 0)) < -1e-8) return { ...state, steering };
   // 단차를 벗어난 시각부터 고정된 물리 간격으로 중력 14칸/초²을 적분한다.
   let air = state.air;
@@ -2257,7 +2265,7 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
     const top = ceiling == null ? Infinity : ceiling - 1.3;
     const nextFoot = Math.min(height, top);
     air = nextFoot > level + 1e-9 ? { ...air, foot: nextFoot, speed: height >= top ? 0 : speed, at } : undefined;
-  } else if (ledge && foot - level > .25) air = { foot, speed: 0, at, graceUntil: state.timeMs + 100 };
+  } else if (ledge && !crossing && foot - level > .25) air = { foot, speed: 0, at, graceUntil: state.timeMs + 100 };
   const next = { ...state, position, steering, ...(ledge && { air }) };
   const to = cell(position);
   if (sameCoord(to, state.game.player.pos) && (!state.air || air)) return next;

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { groundWaypoint } from '../src/application/ground.ts';
@@ -12,14 +13,16 @@ import type { Coord } from '../src/engine/types.ts';
 
 const pack = getNodeContentPack();
 
-it.each([...pack.scenarios.values()].filter(
+const campaigns = [...pack.scenarios.values()].filter(
   /** 전용 코스가 아닌 모험 시나리오를 고른다. */
   s => s.adventure && !s.adventureCourse).map(
   /** 이전 방식의 이동을 확인할 시나리오 ID를 수집한다. */
-  s => s.id))('%s에서 이동 사격과 시선은 허용하고 새 점프는 보류한다',
+  s => s.id);
+
+it.each(campaigns)('%s 규칙 55에서 이동 사격과 시선은 허용하고 점프는 거부한다',
   /** 기존 모험에서 이동하며 시선을 바꾸고 사격할 수 있지만 새 점프는 제한돼야 한다. */
   id => {
-    const start = startAdventure(createNewRun('legacy-1', pack, undefined, id, 'ranger'), pack);
+    const start = startAdventure(createNewRun('legacy-1', pack, undefined, id, 'ranger'), pack, 55);
     expect(observeExperimentalClock(start, pack).observation.jumpEnabled).toBeUndefined();
     expect(replayClock(start, [{ command: 'jump', at: 0, down: true }], pack)).toMatchObject({ ok: false, reason: 'unavailable' });
     const run = replayClock(start, [
@@ -29,6 +32,27 @@ it.each([...pack.scenarios.values()].filter(
     if (!run.ok) throw new Error(run.reason);
     expect(run.state.shot).toMatchObject({ at: 30, yaw: .4, pitch: .1 });
     expect(run.state.position?.y).toBeLessThan(start.game.player.pos.y);
+  });
+
+it.each(campaigns)('%s 새 원정에서 제자리 도약 중 저장해도 같은 시각에 착지한다',
+  /** 같은 시각의 이동 거절은 공격·점프에 쓸 자원이나 시계를 바꾸지 않는다. */
+  id => {
+    const start = startAdventure(createNewRun('legacy-1', pack, undefined, id, 'ranger'), pack);
+    expect(observeExperimentalClock(start, pack).observation.jumpEnabled).toBe(true);
+    const jump = replayClock(start, [{ command: 'jump', at: 0, down: true }, { command: 'advance', at: 100 }], pack);
+    if (!jump.ok) throw new Error(jump.reason);
+    expect(jump.state.air?.speed).toBeCloseTo(2.8);
+    for (const intent of [{ kind: 'descend' }, { kind: 'pickup' }, { kind: 'field', action: { type: 'interact', choiceId: 'read' } }] as const) {
+      expect(replayClock(jump.state, [{ at: 100, command: 'submit', intent }], pack))
+        .toMatchObject({ ok: false, index: 0, reason: 'unavailable' });
+    }
+    const restored = decodeAdventure(encodeAdventure(jump.state), pack);
+    if (!restored) throw new Error('공중 복원 실패');
+    const landed = replayClock(restored.state, [{ command: 'resume', at: 100 }, { command: 'advance', at: 600 }], pack);
+    if (!landed.ok) throw new Error(landed.reason);
+    expect(landed.state.air).toBeUndefined();
+    expect(landed.state.jumpHeld).toBeFalsy();
+    expect(landed.state.game.player.pos).toEqual(start.game.player.pos);
   });
 
 /** 적을 제외하고 지형을 공개한 진단이다. 각 시드의 첫 배치 변형은 순서대로 0, 2, …, 14다. */
@@ -58,12 +82,33 @@ it.each([12, 8, 46, 2, 11, 14, 1, 18])('mine-%i 은광의 일반·장화 왕복�
         const view = projectObservation({ ...scene, player: { ...player, pos } }, pack);
         expect(findKnownPath(view, goal)).toHaveLength(buoyant ? 3 : 10);
       }
-      const run = replayClock(createExperimentalClock(scene), [
+      const run = replayClock(createExperimentalClock(scene, 55), [
         { at: 0, command: 'steer', yaw: 0 }, { at: 900, command: 'advance' },
       ], pack);
       if (!run.ok) throw new Error(run.reason);
       expect(run.state.game.player.pos.y).toBe(buoyant ? 16 : 19);
       expect(run.state.game.player.hp).toBe(player.hp);
+    }
+    // 같은 건널목을 수동 조향한다. 가시를 피한 뒤 돌아올 때는 두 번째 점프로 턱을 잡는다.
+    for (const back of [false, true]) {
+      const yaw = back ? Math.PI : 0;
+      for (const mode of ['walk', 'boots', 'jump']) {
+        const equippedArmor = mode === 'boots' ? createBaseItemInstance(boots, 'boots') : null;
+        const player = { ...game.player, pos: back ? inside : entrance, equippedArmor };
+        const scene = createExperimentalClock({ ...game, floors: [floor], visible: explored, player });
+        const run = replayClock(scene, [
+          { command: 'look', at: 0, yaw, pitch: 0 }, { command: 'steer', at: 0, yaw },
+          ...(mode === 'jump' ? [{ at: 0, command: 'jump', down: true }] as const : []),
+          ...(mode === 'jump' && back ? [
+            { at: 600, command: 'jump', down: false }, { at: 600, command: 'jump', down: true },
+          ] as const : []),
+          { command: 'advance', at: mode === 'jump' && back ? 1200 : 900 },
+        ], pack);
+        if (!run.ok) throw new Error(run.reason);
+        expect(run.state.game.player.pos.y).toBe(mode === 'walk' ? 17 : back ? 19 : 16);
+        expect(run.state.game.player.hp).toBe(player.hp - (mode === 'walk' ? 4 : 0));
+        expect(run.state.air).toBeUndefined();
+      }
     }
     // 모든 변에 장화와 같은 단차 허용폭을 적용한 가상 경로다. 가시는 계속 피한다.
     const ground = map.ground?.map(

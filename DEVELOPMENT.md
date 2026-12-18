@@ -36,6 +36,8 @@ npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
 npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
 ```
 
+규칙 57부터 새 모험은 모두 `jumpEnabled`입니다. CLI와 MCP에서 `{"at":0,"command":"jump","down":true}`로 뛰고 `down:false`로 놓습니다. 복원한 원정에서는 먼저 관찰을 확인하세요.
+
 모험 CLI와 MCP의 `{"at":0,"command":"steer","yaw":0,"sneak":true}`는 북쪽으로 잠행합니다. 매번 이동 방향과 잠행 여부를 함께 지정합니다. `yaw:null`이면 제자리에 서고 `sneak`을 생략하면 잠행을 풉니다. [같은 복도와 중정의 입력 대조](docs/audit/quiet-approach.md)
 
 모험 CLI·MCP의 [공개 전투 기록](docs/v2/ENGINE.md#v2513-공개-전투-시각)은 공격 시작과 판정 시각을 공개 사건에 연결합니다. [첫 경험 비교](docs/audit/stroll-cycle.md)에서 중정·전편 결과와 [대표 전장 실행 방법](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)을 확인하세요.
