@@ -1,6 +1,8 @@
 import type { ContentPack } from '../content/schema.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import type { Actor, Coord, GameState } from '../engine/types.ts';
+import type { ClockRules } from './clockRules.ts';
+import { fieldCompanies } from './stroll.ts';
 import { anchor } from './fieldPlan.ts';
 import { sentry } from './court.ts';
 import { inBlast, contacts } from './direct.ts';
@@ -38,7 +40,7 @@ export function guardianContact(game: GameState, actor: Actor, player: Coord, st
 }
 
 /** 한 타격으로 두 경계를 지나도 증원은 한 번뿐이다. 처치한 경우에는 통로만 연다. */
-export function fracture(game: GameState, pack: ContentPack) {
+export function fracture(game: GameState, pack: ContentPack, rules: ClockRules) {
   const floor = getCurrentFloorState(game);
   if (!floor.gateBossId) return game;
   const keeper = floor.enemies.find(/** 균열 단계를 바꿀 심장 수호자를 찾는다. */ e => e.stature === 'heart');
@@ -51,11 +53,18 @@ export function fracture(game: GameState, pack: ContentPack) {
     enemy => enemy === keeper ? { ...enemy, bossPhase: phase } : enemy);
   if (before === 1) {
     const at = anchor(floor.map, { x: 9, y: 19 });
-    for (const [column, row] of [[5, 8], [13, 8], [9, 7]] as const) {
-      const { x, y } = at(column, row);
-      if (floor.map.tiles[y]?.[x] !== 'floor' || Math.hypot(x - game.player.pos.x, y - game.player.pos.y) < 2 ||
-        enemies.some(/** 증원 위치가 기존 적과 겹치면 건너뛴다. */ e => e.pos.x === x && e.pos.y === y)) continue;
-      enemies.push({ ...sentry(pack, 'scout', { x, y }, 'breach-' + column, 'breach'), isSummoned: true, fovRadius: 9 });
+    const free = ({ x, y }: Coord) => floor.map.tiles[y]?.[x] === 'floor' &&
+      Math.hypot(x - game.player.pos.x, y - game.player.pos.y) >= 2 &&
+      !enemies.some(e => e.pos.x === x && e.pos.y === y);
+    // 불길 안쪽으로 나설 자리가 막혔으면 원래 북쪽 진입로를 사용한다.
+    const inner = rules >= 50 && fieldCompanies(game.scenarioId, rules) && free(at(11, 11));
+    const wave: readonly [number, number, 'scout' | 'soldier'][] = [
+      [5, 8, 'scout'], [13, 8, 'scout'], inner ? [11, 11, 'soldier'] : [9, 7, 'scout'],
+    ];
+    for (const [column, row, rank] of wave) {
+      const pos = at(column, row);
+      if (!free(pos)) continue;
+      enemies.push({ ...sentry(pack, rank, pos, 'breach-' + column, 'breach'), isSummoned: true, fovRadius: 9 });
     }
   }
   return { ...game, floors: game.floors.map(

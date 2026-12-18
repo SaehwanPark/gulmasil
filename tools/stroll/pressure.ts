@@ -37,7 +37,7 @@ export function pressure(initial: ExperimentalClockState, inputs: Parameters<typ
         e.sighting && !e.sighting.impact && at - e.sighting.at <= 600).length;
     const warnings = v.visibleEnemies.filter(
       /** 공개된 공격 예고가 있는 적을 지면 예고와 별도로 센다. */
-      e => e.warning).length + v.visibleTelegraphs.length;
+      e => e.warning).length + v.visibleTelegraphs.length + (v.barrage ? 1 : 0);
     if (active > row.active) { row.active = active; row.activeAt = at; }
     if (warnings > row.warnings) { row.warnings = warnings; row.warningsAt = at; }
     row.visible = Math.max(row.visible, v.visibleEnemies.length);

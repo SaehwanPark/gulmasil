@@ -61,6 +61,8 @@ type Hit = (state: ExperimentalClockState, target: Actor, source: { id: string; 
 /** 정확히 같은 접점이면 플레이어, 그다음 ID 오름차순. 앞선 발이 죽인 적은 다음 발의 후보에서 빠진다. */
 function firstBody(state: ExperimentalClockState, bolt: Bolt, player: Coord, foot: number, step: number, center: Center) {
   let first = entry(bolt, player, foot, 1.3, bodyRadius, step);
+  // 사선 실험의 대조군만 적 몸체를 비운다. 플레이어 접점과 엄폐, 탄속은 동일하다.
+  if (state.trial === 'noCrossfire') return first === Infinity ? undefined : state.game.player;
   let target: Actor | undefined;
   const { enemies, map } = getCurrentFloorState(state.game);
   for (const enemy of enemies) {

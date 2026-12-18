@@ -18,6 +18,10 @@
 
 - [연대기 검증](docs/audit/chronicle.md)에서 모험 30개와 클래식 20개 완주를 재생하고, 선택 보상 생략·중간 저장 복원·CLI와 MCP의 결과를 대조합니다.
 
+## [2.91.0] - 2026-12-18
+
+- 심장의 첫 증원 중 보병 하나가 불길 안쪽으로 들어옵니다. [보병 뒤로 돌아서 연사를 가로막게 하는 장면](docs/audit/media/heart-reinforcements.mp4)과 [직접 전투·생환 비교](docs/audit/heart-reinforcements.md)를 확인하세요.
+
 ## [2.90.0] - 2026-12-18
 
 - 심연의 수호자가 멀리 있는 영웅에게 부채꼴과 세 발 연사를 번갈아 쏩니다. [비교 영상](docs/audit/media/heart-barrage.mp4)에서 고정된 사선을 벗어나 반격할 때를 확인하세요.
