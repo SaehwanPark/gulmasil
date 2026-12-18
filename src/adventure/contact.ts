@@ -50,6 +50,7 @@ export function contact(before: Frame, after: Frame): Feedback | undefined {
   if (!row?.attack) return;
   const offset = eventCount - view.recentEvents.length;
   const events = view.recentEvents.slice(Math.max(0, row.from - offset), Math.max(0, row.to - offset));
+  const barrier = events.find(e => e.type === 'barrier_blocked' && e.source === 'player');
   const hits = events.filter(
     /** 전투 사건 구간에서 직접 공격 기록만 추린다. */
     e => e.type === 'attacked').filter(
@@ -73,8 +74,10 @@ export function contact(before: Frame, after: Frame): Feedback | undefined {
     const reduced = hit.attenuated ? ' ' + tr('· 거리 감쇠') : '';
     const melee = row.attack.kind === 'melee'
       ? response?.type === 'melee_response' && response.interrupted ? 'interrupt' : 'hit' : undefined;
-    return { melee, text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + pause + label + others, killed: Boolean(kill) };
+    return { melee, text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + pause + label + others +
+      (barrier ? ' · ' + tr('장벽 차단') : ''), killed: Boolean(kill) };
   }
+  if (barrier?.type === 'barrier_blocked') return { text: barrier.targetName + ' · ' + tr('장벽 차단'), killed: false };
   const { outcome } = row.attack;
   if (row.attack.kind === 'melee' && outcome === 'miss') {
     const text = shortReach(before, after) ? tr('빗나감 · 사거리 밖') : tr('빗나감');

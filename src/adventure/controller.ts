@@ -268,13 +268,18 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
-      if (!enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation && enemy.form !== 'duelist') continue;
+      if (!enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation && enemy.form !== 'duelist' && enemy.form !== 'mage') continue;
       const prior = old.visibleEnemies.find(
         /** 같은 적의 직전 높이와 회복 상태를 비교해 착지·날갯소리를 구분한다. */
         e => e.id === enemy.id);
       const pan = bearing(view.position, enemy.pos, yaw);
       if (enemy.retaliation && !enemy.retaliation.committed &&
         (prior?.retaliation?.until !== enemy.retaliation.until || prior.retaliation.committed)) sound.retaliation(mix, pan);
+      if (enemy.form === 'mage') {
+        if (enemy.barrier && !prior?.barrier) sound.orb(mix, pan, 'rise');
+        if (enemy.recovering && prior?.barrier) sound.orb(mix, pan, 'fall');
+        continue;
+      }
       if (enemy.form === 'duelist') {
         if (enemy.cut && !enemy.cut.cutting && !prior?.cut) sound.sword(mix, pan, 'grip');
         if (enemy.cut?.cutting && !prior?.cut?.cutting || enemy.recovering && prior?.cut && !prior.cut.cutting) {
@@ -335,6 +340,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     const count = snapshot.eventCount - before.eventCount;
     const recent = view.recentEvents.slice(Math.max(0, view.recentEvents.length - count)).reverse();
+    const block = recent.find(e => e.type === 'barrier_blocked');
+    if (block) {
+      const mage = view.visibleEnemies.find(e => e.id === block.targetId);
+      if (mage) sound.orb(mix, bearing(view.position, mage.pos, yaw), 'block');
+    }
     const previousMarks = sightings;
     updateSightings(recent.flatMap(
       /** 사망한 개체의 ID를 추려 목격 기억에서 지운다. */

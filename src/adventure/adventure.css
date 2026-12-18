@@ -70,7 +70,7 @@
 .crypt .boss div { height: 6px; margin: 3px 0; background: #e23957; }
 .crypt .warning { margin: auto; width: fit-content; background: #681522f5; border: 2px dashed #ff9278; color: white; }
 .crypt .elites { margin-top: .5em; width: fit-content; color: #f1d3ff; font-size: .875rem; }
-.crypt .elites div { background: #25162ae0; padding: .15rem .4rem; }
+.crypt .elites div { background: #25162ae0; padding: .15rem .4rem; word-break: keep-all; overflow-wrap: anywhere; }
 .crypt .tactical button.danger { background: repeating-linear-gradient(45deg,#711328 0 4px,#d43c3a 4px 7px); border-style: dashed; }
 @media (max-height: 640px) {
   .crypt .boss { font-size: 13px; }

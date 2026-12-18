@@ -5,12 +5,12 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
-import { swordDoor } from '../tools/stroll/masters.ts';
+import { mageDoor, swordDoor } from '../tools/stroll/masters.ts';
 
 /** 정식 팩에서 입력만으로 만든 연습 저장을 작은 무음 화면으로 재개한다. */
-async function resume(page: Page, scenario: string, inputs: Parameters<typeof replayClock>[1]) {
+async function resume(page: Page, scenario: string, inputs: Parameters<typeof replayClock>[1], hero = 'warrior') {
   const pack = getNodeContentPack();
-  const initial = startAdventure(createNewRun('duel-1', pack, undefined, scenario, 'warrior'), pack);
+  const initial = startAdventure(createNewRun('duel-1', pack, undefined, scenario, hero), pack);
   const result = replayClock(initial, inputs, pack);
   if (!result.ok) throw new Error(result.reason);
   await page.setViewportSize({ width: 800, height: 480 });
@@ -52,4 +52,37 @@ test('검사를 한 걸음 옆으로 흘리고 방향키로 돌아서 납도 중
   await page.keyboard.up('q');
   await expect(page.locator('footer p')).toContainText('처치');
   await expect(page.locator('aside')).toContainText('HP 32 / 32');
+});
+
+test('청옥 장벽 차단과 마지막 조준을 무음으로 확인하고 장벽이 내려간 뒤 사격한다', async ({ page }) => {
+  await resume(page, 'practice_06', mageDoor, 'ranger');
+  const walk = async (key: string, ms: number) => {
+    await page.keyboard.down(key);
+    await page.clock.fastForward(ms / 2);
+    await page.clock.fastForward(ms / 2);
+    await page.keyboard.up(key);
+  };
+  await page.keyboard.press('q');
+  await page.clock.fastForward(250);
+  await expect(page.locator('footer p')).toContainText('청옥 마법사 · 장벽 차단');
+  await expect(page.locator('.elites')).toContainText(/24\/24 · 무적 장벽 · 4발 남음/);
+  await walk('a', 300);
+  await page.clock.fastForward(300);
+  await page.clock.fastForward(300);
+  await walk('d', 600);
+  await page.clock.fastForward(300);
+  await walk('a', 600);
+  await page.clock.fastForward(300);
+  await expect(page.locator('.warning')).toContainText('마법탄 4/4 · 고정');
+  await expect(page.locator('.elites')).toContainText('무적 장벽 · 1발 남음');
+  await walk('d', 300);
+  await page.clock.fastForward(200);
+  await expect(page.locator('.elites')).toContainText(/24\/24 · 탈진.*반격 기회/);
+  await page.keyboard.down('q');
+  await page.clock.fastForward(100);
+  await expect(page.locator('footer p')).toContainText('청옥 마법사 · 9 피해');
+  for (let i = 0; i < 6; i++) await page.clock.fastForward(300);
+  await page.keyboard.up('q');
+  await expect(page.locator('footer p')).toContainText('처치');
+  await expect(page.locator('aside')).toContainText('HP 23 / 24');
 });

@@ -342,10 +342,9 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     const course = activeCourse(scenario, game.currentFloor);
     const mage = masterAt(course, parsed.data.rules);
     if (b.pattern && (b.power !== patterns[b.pattern].power || b.slope !== 0)) return true;
-    if (b.pattern === 'salvo') {
-      if (mage?.form !== 'mage' || b.owner !== mage.kind) return true;
-    } else if (b.pattern && (parsed.data.rules < 49 || course !== 'heart' ||
-      floor?.gateBossId && b.owner !== floor.gateBossId) || mage?.form === 'mage' && b.owner === mage.kind) return true;
+    if ((b.pattern === 'salvo') !== (mage?.form === 'mage' && b.owner === mage.kind)) return true;
+    if (b.pattern && b.pattern !== 'salvo' && (parsed.data.rules < 49 || course !== 'heart' ||
+      floor?.gateBossId && b.owner !== floor.gateBossId)) return true;
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
   })) return undefined;
   if (parsed.data.rules < 54 && (clock.publicEvents.some(e => e.type === 'barrier_blocked') ||
