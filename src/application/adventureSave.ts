@@ -1,5 +1,5 @@
 import { drawSchema, validDraw } from './draw.ts';
-import { masterAt, masters } from '../content/masters.ts';
+import { longbow, masterAt, masters } from '../content/masters.ts';
 import { barrageSchema, nextPattern, pattern, patterns } from './barrage.ts';
 import { feudSchema, retaliationMs, revengeDuration } from './retaliation.ts';
 import { flameSchema } from './breath.ts';
@@ -45,7 +45,7 @@ const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
   flames: flameSchema.optional(),
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
-    feud: feudSchema.optional(),
+    feud: feudSchema.optional(), drawingBow: z.literal(true).optional(),
     support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
     wyvern: wyvernSchema.optional(),
     staggerAt: at.optional(),
@@ -149,11 +149,17 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     if (entry.windup?.web && (member?.form !== 'weaver' || !entry.windup.mark)) return false;
     if (entry.recoveryYaw !== undefined && (!member?.form || entry.phase !== 'ready' ||
       entry.at > time + forms[member.form].recovery)) return false;
+    const archer = member?.form === 'longbow';
+    if (entry.drawingBow && (!archer || entry.phase !== 'ready' || entry.windup || entry.from ||
+      entry.recoveryYaw !== undefined || entry.at > time + longbow.aim)) return false;
+    if (archer && entry.windup && !entry.windup.reprisal &&
+      (!entry.windup.ranged || entry.windup.slope === undefined || Math.abs(entry.windup.yaw) > Math.PI ||
+        entry.at > time + forms.longbow.windup || entry.from)) return false;
     const mage = member?.form === 'mage';
     if (mage && (entry.windup && !entry.windup.barrage && !entry.windup.reprisal ||
       (entry.windup?.barrage || entry.barrageRecovery) && (entry.from || entry.recoveryYaw !== undefined))) return false;
     if (member?.form && entry.windup && !entry.windup.barrage &&
-      (entry.windup.ranged || !entry.windup.second && entry.windup.duration !== forms[member.form].windup)) return false;
+      (entry.windup.ranged && !archer || !entry.windup.second && entry.windup.duration !== forms[member.form].windup)) return false;
     const unit = member?.company;
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
     const aim = entry.windup;
@@ -340,9 +346,11 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     const floor = game.floors[game.currentFloor - 1];
     const tile = floor?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
     const course = activeCourse(scenario, game.currentFloor);
-    const mage = masterAt(course, parsed.data.rules);
+    const master = masterAt(course, parsed.data.rules);
+    if (Boolean(b.longbow) !== (master?.form === 'longbow' && b.owner === master.kind) ||
+      b.longbow && (b.pattern || b.power !== longbow.power || Math.abs(b.yaw) > Math.PI)) return true;
     if (b.pattern && (b.power !== patterns[b.pattern].power || b.slope !== 0)) return true;
-    if ((b.pattern === 'salvo') !== (mage?.form === 'mage' && b.owner === mage.kind)) return true;
+    if ((b.pattern === 'salvo') !== (master?.form === 'mage' && b.owner === master.kind)) return true;
     if (b.pattern && b.pattern !== 'salvo' && (parsed.data.rules < 49 || course !== 'heart' ||
       floor?.gateBossId && b.owner !== floor.gateBossId)) return true;
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;

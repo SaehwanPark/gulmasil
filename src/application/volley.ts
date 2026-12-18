@@ -1,3 +1,4 @@
+import { longbow } from '../content/masters.ts';
 import { boltRadius, boltSteps, entry, nextPoint } from './boltPath.ts';
 import { pattern, patterns, type Pattern } from './barrage.ts';
 import { forms } from '../engine/stature.ts';
@@ -21,16 +22,21 @@ export const pointSchema = z.strictObject({ x: z.number().nonnegative(), y: z.nu
 export const boltSchema = z.strictObject({
   pos: pointSchema, height: z.number().finite(), yaw: z.number().finite(), slope: z.number().finite(),
   remaining: z.number().int().positive().max(volley.range), at: z.number().int().nonnegative(),
-  pattern: pattern.optional(),
+  pattern: pattern.optional(), longbow: z.literal(true).optional(),
   owner: z.string().min(1), name: z.string().min(1), power: z.number().int().positive().max(50),
 });
 export type Bolt = z.infer<typeof boltSchema>;
+
+/** 궤도와 도달 시간 안내가 같은 칸/ms 단위를 사용한다. */
+export function boltSpeed(bolt: { pattern?: Pattern | undefined; longbow?: true | undefined }) {
+  return bolt.pattern ? patterns[bolt.pattern].speed : bolt.longbow ? longbow.speed : volley.speed;
+}
 
 /** 사수가 쓰러져도 이미 발사한 탄은 남는다. 발사 지점과 소유자 ID는 관찰에 전달하지 않는다. */
 export function launchBolt(state: ExperimentalClockState, actor: Actor, yaw: number, slope: number, kind?: Pattern): ExperimentalClockState {
   const height = groundHeight(getCurrentFloorState(state.game).map.ground, actor.pos) + eyeHeight;
   const bolt = { pos: actor.pos, height, yaw, slope, remaining: volley.range, at: state.timeMs + motionMs,
-    owner: actor.id, name: actor.name, ...(kind && { pattern: kind }),
+    owner: actor.id, name: actor.name, ...(kind && { pattern: kind }), ...(actor.form === 'longbow' && { longbow: true as const }),
     power: kind ? patterns[kind].power : actor.rangedDamage ?? actor.attack };
   return { ...state, bolts: [...(state.bolts ?? []), bolt] };
 }
@@ -40,10 +46,10 @@ export function visibleBolts(state: ExperimentalClockState, origin: Coord) {
   const { game } = state;
   const { tiles, ground } = getCurrentFloorState(game).map;
   const eye = (state.air?.foot ?? groundHeight(ground, origin)) + eyeHeight;
-  return state.bolts?.flatMap(/** 시야 격자에 들어와도 벽이나 지면이 막으면 화살을 숨긴다. */ ({ pos, height, yaw, pattern }) => {
+  return state.bolts?.flatMap(/** 시야 격자에 들어와도 벽이나 지면이 막으면 화살을 숨긴다. */ ({ pos, height, yaw, pattern, longbow: heavy }) => {
     const tile = cell(pos);
     return game.visible[tile.y]?.[tile.x] && clearPath(tiles, origin, pos) &&
-      (!ground || !surfaceHit(ground, origin, pos, eye, height)) ? [{ pos, height, yaw, ...(pattern && { pattern }) }] : [];
+      (!ground || !surfaceHit(ground, origin, pos, eye, height)) ? [{ pos, height, yaw, ...(pattern && { pattern }), ...(heavy && { longbow: heavy }) }] : [];
   });
 }
 
@@ -93,7 +99,7 @@ export function advanceBolts(state: ExperimentalClockState, player: Coord, pack:
   for (const bolt of state.bolts ?? []) {
     if (bolt.at !== state.timeMs) { bolts.push(bolt); continue; }
     const { remaining } = bolt;
-    const step = motionMs * (bolt.pattern ? patterns[bolt.pattern].speed : volley.speed);
+    const step = motionMs * boltSpeed(bolt);
     const point = nextPoint(map, bolt, step);
     if (!point) continue;
     const { pos: next, height: z } = point;
