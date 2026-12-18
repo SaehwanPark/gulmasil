@@ -8,7 +8,7 @@ import { projectilePath } from '../src/application/projectile.ts';
 import { clearPath, contacts, type Direct } from '../src/application/direct.ts';
 import { previewSkill } from '../src/application/skillPreview.ts';
 import { cell, motionMs } from '../src/application/motion.ts';
-import type { Coord } from '../src/engine/types.ts';
+import { DIRECTIONS, type Coord } from '../src/engine/types.ts';
 import { directionBetween } from '../src/engine/pathfinding.ts';
 import { createNewRun, formatDeathCause, offsetCoord, sameCoord, type GameAction } from '../src/engine/index.ts';
 import type { ContentPack } from '../src/content/schema.ts';
@@ -82,6 +82,21 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory): In
   }
   if (approach) memory.corner = approach;
   return batch;
+}
+
+/** 거절된 이동 한 번만 우회한다. 거절 원인이나 점유자의 신원은 알지 못한다. */
+function sidestep(input: Input | undefined, obs: PlayerObservation, memory: Memory): Input[] {
+  if (input?.command !== 'submit' || input.intent.kind !== 'move') return [];
+  const index = DIRECTIONS.indexOf(input.intent.dir);
+  for (const turn of [1, -1, 2, -2, 3, -3, 4]) {
+    const dir = DIRECTIONS[(index + turn + DIRECTIONS.length) % DIRECTIONS.length];
+    if (!dir) continue;
+    const to = offsetCoord(obs.player.pos, dir);
+    if (obs.visibleEnemies.some(e => sameCoord(e.pos, to)) || findKnownPath(obs, to, memory.movement)?.length !== 1) continue;
+    memory.plan = { mode: 'explore', steps: 0 };
+    return [{ ...input, intent: { kind: 'move', dir } }];
+  }
+  return [];
 }
 
 /** 같은 정책의 첫 행동만 취한다. 무료 명령 뒤에도 새 관찰로 다시 판단한다. */
@@ -210,7 +225,10 @@ function policyObservation(state: ExperimentalClockState, content: ContentPack):
       }
     }
   }
-  return { ...obs, visibleEnemies, legalActions };
+  return { ...obs, visibleEnemies, legalActions, ...(state.rules >= 59 && {
+    visibleTelegraphs: view.visibleTelegraphs,
+    visibleBoss: obs.visibleBoss && visibleEnemies.some(e => e.id === obs.visibleBoss?.id) ? obs.visibleBoss : null,
+  }) };
 }
 
 /** 공개된 현재 좌표만 사용해 기존 정책의 희망 대상을 방향 입력으로 바꾼다. */
@@ -372,7 +390,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
     }
     sawEnemy = obs.visibleEnemies.length > 0;
     const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs, memory);
-    const batch = state.rules >= 7 ? roundCorner(obs, spatial, memory) : spatial;
+    let batch = state.rules >= 7 ? roundCorner(obs, spatial, memory) : spatial;
     if (trial.pace) {
       const position = observeExperimentalClock(state, content).observation.position;
       const walk = manualStride(batch, obs, position, sneak);
@@ -391,7 +409,11 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
       }
       blocked = 0;
     }
-    const result = replayClock(state, batch, content);
+    let result = replayClock(state, batch, content);
+    if (state.rules >= 59 && !result.ok && result.index === 0 && result.reason === 'blocked') {
+      batch = sidestep(batch[0], obs, memory);
+      result = replayClock(state, batch, content);
+    }
     if (!batch.length || !result.ok) {
       if (++idle === 12 || obs.pendingBossReward) break;
       advance(state.timeMs + 200);

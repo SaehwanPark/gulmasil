@@ -12,7 +12,7 @@ import {
 } from './stateSchemas.ts';
 import { createEmptyMajorRewardHistory } from './loot.ts';
 import { SAVE_SCHEMA_VERSION } from './step.ts';
-import type { GameState, ItemInstance, Surface } from './types.ts';
+import { coverKinds, type GameState, type ItemInstance, type Surface } from './types.ts';
 
 const ItemInstanceSchema = z.object({
   id: z.string(),
@@ -244,7 +244,7 @@ function grid<T>(schema: z.ZodType<T>) {
 /** 한 격자에는 한 종류의 값만 있다. 평지의 속성 순서가 달라도 높이와 천장이 같으면 한 번만 쓴다. */
 function gridKey(cell: string | boolean | Surface) {
   if (typeof cell !== 'object') return cell;
-  if (cell.crossing || cell.riseX || cell.riseY) return JSON.stringify(cell);
+  if (cell.cover || cell.crossing || cell.riseX || cell.riseY) return JSON.stringify(cell);
   return cell.ceiling === null ? cell.level : cell.level + '/' + cell.ceiling;
 }
 
@@ -294,7 +294,7 @@ const FloorStateSchema = z.object({
     tiles: grid(TileKindSchema),
     ground: grid(z.strictObject({
       level: z.number().finite(), ceiling: z.number().finite().nullable(),
-      crossing: z.literal(true).optional(),
+      crossing: z.literal(true).optional(), cover: z.enum(coverKinds).optional(),
       riseX: z.number().min(-1).max(1), riseY: z.number().min(-1).max(1),
     }).refine(
       /** 천장이 있는 칸은 경사면의 가장 높은 모서리보다 높아야 한다. */

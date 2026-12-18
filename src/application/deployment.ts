@@ -1,0 +1,8 @@
+import type { FloorState } from '../engine/types.ts';
+import { firstBurial } from './burialSites.ts';
+import type { SitePlan } from './site.ts';
+
+/** 원정 시작과 후속 지역 생성에서 같은 배포 경계를 사용한다. 저장된 보행면은 재생성하지 않는다. */
+export function planFor(scenario: string, floor: FloorState, rules: number): SitePlan | undefined {
+  if (rules >= 59 && scenario === 'deep_campaign' && floor.depth === 1) return firstBurial;
+}

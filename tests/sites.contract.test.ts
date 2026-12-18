@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { cemetery, ossuary } from '../src/application/burialSites.ts';
-import { createExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
+import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { LayoutError } from '../src/application/fieldPlan.ts';
 import { arrangeSites, checkSite } from '../src/application/site.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -12,9 +14,9 @@ const pack = getNodeContentPack();
 
 it('선형 층에서 지상만으로 제단·보상·계단에 닿고 같은 시드의 적과 재고, 다음 층의 RNG를 보존한다', () => {
   const base = createNewRun('sites-11', pack, undefined, 'deep_campaign');
-  const game = arrangeSites(base, () => ossuary);
+  const game = arrangeSites(base, pack, () => ossuary);
   expect(game.rng).toEqual(base.rng);
-  expect(arrangeSites(base, () => ossuary).floors).toEqual(game.floors);
+  expect(arrangeSites(base, pack, () => ossuary).floors).toEqual(game.floors);
   for (const [i, floor] of game.floors.entries()) {
     const original = base.floors[i];
     if (!original) throw new Error('층 누락');
@@ -32,11 +34,11 @@ it('선형 층에서 지상만으로 제단·보상·계단에 닿고 같은 시
 it('첫 출정과 거점 귀환 뒤에 같은 관문으로 재진입하면 첫 묘지의 적과 물품이 그대로 남는다', () => {
   const original = startAdventure(createNewRun('sites-40', pack, undefined, 'seven_citadels'), pack, 58);
   const arrival = visit(original, 'sc_bone_1');
-  const game = arrangeSites(arrival.game, () => cemetery);
+  const game = arrangeSites(arrival.game, pack, () => cemetery);
   const field = getCurrentFloorState(game);
   const back = visit({ ...arrival, game }, 'sc_hub');
   const returned = visit(back, 'sc_bone_1');
-  const again = getCurrentFloorState(arrangeSites(returned.game, () => ossuary));
+  const again = getCurrentFloorState(arrangeSites(returned.game, pack, () => ossuary));
   expect(again.map).toEqual(field.map);
   expect(again.enemies).toEqual(field.enemies);
   expect(again.groundItems).toEqual(field.groundItems);
@@ -45,7 +47,7 @@ it('첫 출정과 거점 귀환 뒤에 같은 관문으로 재진입하면 첫 �
 
 it('적과 보상이 겹치거나 벽·높이로 착지점이 고립되면 배치를 거부한다', () => {
   const base = createNewRun('sites-64', pack, undefined, 'deep_campaign');
-  const field = getCurrentFloorState(arrangeSites(base, f => f.depth === 1 ? ossuary : undefined));
+  const field = getCurrentFloorState(arrangeSites(base, pack, f => f.depth === 1 ? ossuary : undefined));
   const item = field.groundItems[0];
   if (!item) throw new Error('보상 누락');
   expect(() => checkSite({ ...field, relicPos: item.pos })).toThrow(LayoutError);
@@ -55,4 +57,26 @@ it('적과 보상이 겹치거나 벽·높이로 착지점이 고립되면 배�
   expect(() => checkSite({ ...field, map: { ...map, ground } })).toThrow(LayoutError);
   const tiles = map.tiles.map((row, y) => row.map((t, x) => x === 1 && y === 1 ? 'floor' as const : t));
   expect(() => checkSite({ ...field, map: { ...map, tiles } })).toThrow(LayoutError);
+});
+
+it('보이는 칸의 적도 턱에 가려지면 예고·입력·피격에서 정체를 노출하지 않는다', () => {
+  const targetPos = { x: 4, y: 5 };
+  const enemy = { ...makeEnemy('concealed', 5, 4),
+    pendingTelegraph: { targetPos, damage: 4, radius: 1, turnsRemaining: 1, label: 'concealed' } };
+  const game = makeOpenArena(createNewRun('lip', pack, undefined, 'deep_campaign'), targetPos, [enemy]);
+  const field = getCurrentFloorState(game);
+  const ground = field.map.tiles.map((row, y) => row.map((_, x) => ({
+    level: x <= 4 && y <= 4 ? 1.5 : 0, riseX: 0, riseY: 0, ceiling: null,
+  })));
+  const initial = createExperimentalClock({ ...game, floors: [{ ...field, map: { ...field.map, ground } }] });
+  const state = { ...initial, position: { x: 4.2, y: 4.65 } };
+  const view = observeExperimentalClock(state, pack).observation;
+  expect(view.visibleEnemies).toEqual([]);
+  expect(view.visibleTelegraphs).toMatchObject([{ actorId: 'unknown', label: '범위 공격', targetPos, earliestImpactAt: 600 }]);
+  expect(replayClock(state, [{ command: 'submit', at: 0, intent: { kind: 'melee', targetId: enemy.id } }], pack))
+    .toMatchObject({ ok: false, reason: 'no_target' });
+  const next = replayClock(state, [{ command: 'advance', at: 600 }], pack);
+  if (!next.ok) throw new Error(next.reason);
+  expect(next.state.publicEvents.at(-1)).toMatchObject({ type: 'attacked', attackerId: 'unknown' });
+  expect(JSON.stringify([view, next.state.publicEvents])).not.toContain(enemy.id);
 });

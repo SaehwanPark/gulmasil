@@ -27,8 +27,8 @@ function scenes(reduced: boolean) {
   const start = (seed: string, scenario: string, hero = 'warrior') =>
     startAdventure(createNewRun(seed, pack, undefined, scenario, hero), pack);
   return [
-    { name: 'hound', check: [66, '야생견 · 8 피해'], frames: 80, save: encodeAdventure(start('hound-1', 'deep_campaign'), Math.PI / 2, -.32),
-      keys: [[44, 'a', 'down'], [50, 'a', 'up'], [57, 'ArrowRight'], [61, 'f']] },
+    { name: 'hound', check: [75, '야생견 · 8 피해'], frames: 90, save: encodeAdventure(start('hound-1', 'deep_campaign'), 0, -.32),
+      keys: [[51, 'a', 'down'], [57, 'a', 'up'], [66, 'ArrowRight'], [69, 'f']] },
     { name: 'melee', check: [45, '경직 중'], frames: 60, practice: true, save: encodeAdventure(start('court-1', 'practice_01'), 0, -.25),
       keys: [[0, 'w', 'down'], [34, 'w', 'up'], [34, 'f'], [49, 'f']] },
     { name: 'archery', check: [12, '거리 감쇠'], frames: 60, practice: true, save: encodeAdventure(start('court-1', 'practice_01', 'ranger'), 0, -.03),

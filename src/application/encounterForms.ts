@@ -20,6 +20,7 @@ export function introduce(game: GameState, pack: ContentPack, rules: number): Ga
   if (!def || rules < (def.adventureForm === 'hound' ? 39 : 40)) return game;
   const floor = getCurrentFloorState(game);
   const { map, enemies } = floor;
+  if (rules >= 59 && enemies.some(e => e.kind === intro && e.form)) return game;
   const goal = map.stairsDownPos ?? floor.portals?.[0]?.pos;
   if (!goal) return game;
   const wide = (p: Coord) => def.adventureForm === 'hound' || [-1, 1].every(d =>

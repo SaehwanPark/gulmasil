@@ -13,13 +13,13 @@ for (const reduced of [false, true]) {
     await page.addInitScript(({ save, options }) => {
       localStorage.setItem('gulmasil:adventure:save:v1', save);
       localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));
-    }, { save: encodeAdventure(start, Math.PI / 2, -.32), options: { ...defaults(reduced), volume: reduced ? 0 : .7 } });
+    }, { save: encodeAdventure(start, 0, -.32), options: { ...defaults(reduced), volume: reduced ? 0 : .7 } });
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await page.goto('/?mode=adventure&resume=1&lang=ko');
     await page.getByText('저장된 모험 · 일시 정지').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
-    for (let i = 0; i < 8; i++) await page.clock.fastForward(275);
+    for (let i = 0; i < 8; i++) await page.clock.fastForward(320);
     await expect(page.locator('.warning')).toContainText('도약 물기 · 옆으로');
     await page.keyboard.down('a');
     await page.clock.fastForward(300);

@@ -201,10 +201,16 @@ export function turnView(state: ExperimentalClockState, yaw: number, pitch: numb
 }
 
 /** 첫 입장과 층 이동에 맞춘 시선 각도를 라디안으로 구한다. 수호자 정보는 공개하지 않는다. */
-function entryGaze(game: GameState, first: boolean) {
+function entryGaze(game: GameState, first: boolean, rules: ClockRules) {
   const floor = getCurrentFloorState(game);
   const intro = first && !isRoute(game.scenarioId) && floor.enemies.find(e => e.form && game.visible[e.pos.y]?.[e.pos.x]);
-  if (intro) return { yaw: Math.atan2(intro.pos.x - game.player.pos.x, game.player.pos.y - intro.pos.y), pitch: -.17 };
+  if (intro) {
+    const dx = intro.pos.x - game.player.pos.x, north = game.player.pos.y - intro.pos.y;
+    // 열린 현관은 여섯 칸이다. 낮은 몸체보다 앞의 바닥을 겨누지 않도록 첫 화살을 몸통 높이에 맞춘다.
+    const aim = rules >= 59 && game.classId === 'ranger' && intro.form === 'hound';
+    return { yaw: Math.atan2(dx, north),
+      pitch: aim ? Math.atan2(forms.hound.height / 2 - eyeHeight, Math.hypot(dx, north)) : -.17 };
+  }
   const ranged = game.classId === 'ranger' || game.classId === 'pyromancer';
   const yaw = first ? (floor.map.ground || ranged ? 0 : -Math.PI / 4) : game.player.pos.y > 6 ? 0 : Math.PI;
   // 첫 시선에는 수호자의 윤곽만 담는다. 이름과 단계는 실제로 관찰할 때 공개한다.
@@ -226,7 +232,7 @@ export function createExperimentalClock(game: GameState, rules: ClockRules = cur
       replayDepthItems: rules < 38 && game.visitedNodeIds ? true : undefined,
     },
     rules,
-    ...(rules >= 15 && { gaze: entryGaze(game, true) }),
+    ...(rules >= 15 && { gaze: entryGaze(game, true, rules) }),
     frozen: [],
     publicEvents: publicExperimentalEvents(game, game, game.eventLog),
     timeMs: 0,
@@ -425,6 +431,20 @@ function visibleBody(state: ExperimentalClockState, enemy: GameState['player'], 
   const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
   return state.game.visible[tile.y]?.[tile.x] && exposed(ground, origin, pos, eye, height) &&
     (enemy.form !== 'longbow' || clearPath(getCurrentFloorState(state.game).map.tiles, origin, pos));
+}
+
+/** 전투 직전 몸체가 시야에 있었던 대상만 처치나 이동 직후에도 식별할 수 있다. */
+function identifiedBodies(state: ExperimentalClockState) {
+  const { enemies, map } = getCurrentFloorState(state.game);
+  return new Set([state.game.player.id, ...enemies.filter(enemy =>
+    state.game.visible[enemy.pos.y]?.[enemy.pos.x] && visibleBody(state, enemy, map.ground)).map(enemy => enemy.id)]);
+}
+
+/** 입체 지형은 칸이 보여도 몸체가 가려질 수 있다. 기존 기록은 원래의 칸 기준을 유지한다. */
+function visibleEvents(state: ExperimentalClockState, game: GameState, events: readonly GameEvent[]) {
+  const check = state.rules >= 59 && getCurrentFloorState(state.game).map.ground &&
+    events.some(e => 'actorId' in e || 'targetId' in e || 'bossId' in e);
+  return publicExperimentalEvents(state.game, game, events, check ? identifiedBodies(state) : undefined);
 }
 
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
@@ -744,7 +764,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
             status => status.statusId === 'shielded'),
         };
       }),
-      visibleTelegraphs: observation.visibleTelegraphs.map(
+      visibleTelegraphs: observation.visibleTelegraphs.filter(telegraph => state.rules < 59 || known.has(telegraph.actorId) ||
+        observation.visible[telegraph.targetPos.y]?.[telegraph.targetPos.x]).map(
         /** 공개된 예고에 다음 틱을 반영해 가장 이른 타격 시각을 밀리초로 알린다. */
         (telegraph) => {
           const enemy = observation.visibleEnemies.find(
@@ -754,7 +775,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
             /** 예고한 적의 다음 효과 시각을 조회한다. */
             (entry) => entry.id === telegraph.actorId)?.telegraphAt;
           const remaining = enemy?.pendingTelegraph?.turnsRemaining;
-          return { ...telegraph, ...(enemy?.flight === 'dive' && { label: '급강하 · 옆으로 회피 후 반격' }), earliestImpactAt: nextTick !== undefined && remaining !== undefined
+          return { ...telegraph, ...(enemy?.flight === 'dive' && { label: '급강하 · 옆으로 회피 후 반격' }),
+            ...(state.rules >= 59 && !known.has(telegraph.actorId) &&
+              { actorId: 'unknown', actorName: '알 수 없는 적', label: '범위 공격' }),
+            earliestImpactAt: nextTick !== undefined && remaining !== undefined
             ? nextTick + Math.max(0, remaining - 1) * PLAYER_TICK_MS : null };
         }).concat(state.enemies.flatMap(/** 공격자 또는 표식이 보이는 지면 공격만 예고하고 숨은 주체는 익명으로 둔다. */ entry => {
         const targetPos = entry.windup?.mark;
@@ -1113,7 +1137,7 @@ function applyFreeAction(
   const game = reward ? upgrade(result.state, reward, content, state.rules) : result.state;
   return { ok: true, state: syncPlayerTimers(state, {
     ...state, game, loadout: syncLoadout(state.loadout, state.game, game),
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, result.events),
+    publicEvents: [...state.publicEvents, ...visibleEvents(state, game, result.events),
       ...game.eventLog.slice(result.state.eventLog.length)],
   }) };
 }
@@ -1231,7 +1255,7 @@ function applyPlayerTick(state: ExperimentalClockState, content: ContentPack): E
   return {
     ...state,
     game,
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)],
+    publicEvents: [...state.publicEvents, ...visibleEvents(state, game, events)],
     resourceTickAt: state.resourceTickAt === state.timeMs ? state.timeMs + PLAYER_TICK_MS : state.resourceTickAt,
     statusTicks: state.statusTicks.filter(/** 만료된 상태의 다음 예약을 제거한다. */ (timer) => statusIds.has(timer.id))
       .map(
@@ -1377,7 +1401,7 @@ function applyEnemyTick(state: ExperimentalClockState, id: string, content: Cont
       t => living.some(
         /** 층 변동 뒤에도 해당 적이 활동 중인지 확인한다. */
         e => e.id === t.id)), ...fresh],
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)],
+    publicEvents: [...state.publicEvents, ...visibleEvents(state, game, events)],
   }));
 }
 
@@ -1411,9 +1435,7 @@ type FrozenFloor = Pick<ExperimentalClockState, 'enemies' | 'enemyTimers' | 'res
 /** 오인 피격도 단계·개방·시계에 즉시 반영한다. 처치 직전 식별된 몸체만 사건에 남긴다. */
 function hitBody(state: ExperimentalClockState, target: GameState['player'], source: { id: string; name: string },
   power: number, content: ContentPack, distance?: number) {
-  const { enemies, map } = getCurrentFloorState(state.game);
-  const known = new Set([state.game.player.id, ...enemies.filter(enemy =>
-    state.game.visible[enemy.pos.y]?.[enemy.pos.x] && visibleBody(state, enemy, map.ground)).map(enemy => enemy.id)]);
+  const known = identifiedBodies(state);
   if (target.id === state.game.player.id) {
     const visible = known.has(source.id);
     return applyVolleyHit(state, visible ? source.id : 'unknown', visible ? source.name : '알 수 없는 적', power, content, true, distance);
@@ -1455,7 +1477,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
   return {
     ...state, game, frozen, webs: undefined, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined,
-    ...(state.rules >= 15 && (floor.map.ground || opening) && { gaze: entryGaze(game, opening) }),
+    ...(state.rules >= 15 && (floor.map.ground || opening) && { gaze: entryGaze(game, opening, state.rules) }),
     flames: source.flames && { ...source.flames, at: source.flames.at + elapsed },
     respawnTickAt: shift(source.respawnTickAt),
     enemies: source.enemies.map(/** 적 행동과 시야 상실·소리·경계 기억의 시각을 함께 옮긴다. */ entry => ({
@@ -1547,7 +1569,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
       const events = game.eventLog.slice(state.game.eventLog.length);
       return syncPlayerTimers(state, {
         ...cleared, game, position: undefined,
-        publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)],
+        publicEvents: [...state.publicEvents, ...visibleEvents(state, game, events)],
       });
     }
     dir = pending.dir;
@@ -1653,7 +1675,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     const settled = settleEnemyConsequences(game, createEnemyTurnState(game));
     game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...game.eventLog, ...settled.events] };
   }
-  const revealed = publicExperimentalEvents(state.game, game, game.eventLog.slice(state.game.eventLog.length));
+  const revealed = visibleEvents(state, game, game.eventLog.slice(state.game.eventLog.length));
   const blocked = revealed.some(e => e.type === 'barrier_blocked' && e.source === 'player') &&
     !revealed.some(e => e.type === 'attacked' && e.attackerId === game.player.id);
   return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
@@ -2171,7 +2193,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
         : state.enemies.map(
           /** 공격 후 회복 간격이 있는 적의 다음 준비 시각만 늦춘다. */
           e => e.id === id ? { ...e, at: state.timeMs + recovery } : e),
-    publicEvents: events.length ? [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] : state.publicEvents,
+    publicEvents: events.length ? [...state.publicEvents, ...visibleEvents(state, game, events)] : state.publicEvents,
     pendingAction: interrupted ? undefined : state.pendingAction,
     lastRangedOutcome: interrupted && state.pendingAction?.kind === 'ranged'
       ? { outcome: 'interrupted', timeMs: state.timeMs } : state.lastRangedOutcome,
@@ -2285,7 +2307,7 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
   const events = game.eventLog.slice(state.game.eventLog.length);
   return syncPlayerTimers(state, {
     ...next, game,
-    publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)],
+    publicEvents: [...state.publicEvents, ...visibleEvents(state, game, events)],
   });
 }
 

@@ -29,6 +29,42 @@ function lamp(box: Box, x: number, y: number, z: number, dx: number, dz: number,
   box(a, y + 1.26, b, .052, .095, .052, 0xffec90, true);
 }
 
+/** 장례실의 황동 띠와 석관 부조를 공개된 면에만 남긴다. 짙은 기단은 옆 단차의 아래까지 잇는다. */
+function monument(box: Box, x: number, z: number, y: number, pier: boolean, detailed: boolean, ceiling: number | null,
+  open: (x: number, z: number) => boolean) {
+  const stone = pier ? 0x416673 : 0x605866;
+  box(x, y - .55, z, 1, 4.9, 1, stone);
+  box(x, y + .12, z, 1.08, .24, 1.08, 0x353042);
+  box(x, y + 1.81, z, 1.09, .14, 1.09, 0xc1945e);
+  box(x, y + 1.96, z, 1.15, .18, 1.15, 0x948880);
+  if (pier) {
+    const top = ceiling ?? y + 3.48;
+    box(x, (top + y + 2) / 2, z, .94, top - y - 2, .94, stone);
+    box(x, y + 3.38, z, 1.1, .2, 1.1, 0x98877b);
+    box(x, y + 2.18, z, 1.02, .09, 1.02, 0x74e2da, true);
+  } else box(x, y + 2.14, z, .94, .18, .94, 0x79727b);
+  if (!detailed) return;
+  for (const [dx, dz] of faces) {
+    if (!open(x + dx, z + dz)) continue;
+    const carve = (u: number, h: number, width: number, height: number, depth: number, color: number, lit = false) =>
+      box(x + dx * (.5 + depth / 2) + dz * u, y + h, z + dz * (.5 + depth / 2) + dx * u,
+        dx ? depth : width, height, dz ? depth : width, color, lit);
+    if (pier) {
+      for (const side of [-1, 1]) carve(side * .35, 1, .075, 1.43, .04, 0xb7996e);
+      carve(0, 1, .13, 1.46, .034, 0x2c4554);
+    } else {
+      carve(0, 1, .74, 1.31, .028, 0x383549);
+      carve(0, .84, .35, .86, .05, 0xada399);
+      carve(0, 1.45, .33, .3, .055, 0xc5bcab);
+      for (const side of [-1, 1]) {
+        carve(side * .092, 1.46, .069, .068, .07, 0x363442);
+        carve(side * .21, 1.07, .14, .26, .061, 0xc0a681);
+      }
+      carve(0, .84, .09, .33, .075, 0x72d3ca, true);
+    }
+  }
+}
+
 /** 월드 좌표로 그린다. 공개된 각 면을 독립적으로 처리해 다른 면이 드러나도 등불이 옮겨가지 않는다. */
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
@@ -39,6 +75,10 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
+  if (surface?.cover) return monument(box, x, z, y, surface.cover === 'pier', detailed, surface.ceiling, (a, b) => {
+    const tile = tileAt(a, b);
+    return tile !== undefined && tile !== 'wall';
+  });
   // 높은 벽의 윗부분과 모서리도 거리와 무관하게 같은 석재로 이어진다.
   box(x, y + (height - base) / 2, z, 1, height + base, 1, stone + 2 * 0x060605);
   // 외곽에 길과 닿는 면이 없는 벽에는 바닥과 띠를 덧대지 않는다.
