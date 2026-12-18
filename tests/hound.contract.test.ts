@@ -103,3 +103,12 @@ it.each([0, .25])('문턱과 단차 %s에서 낮은 옆구리만 맞는다', lev
   expect(shoot(.4)?.targets).toEqual([enemy]);
   expect(shoot(1.1)?.targets).toEqual([]);
 });
+
+it('여섯 칸 앞의 낮은 야생견에 사냥꾼의 첫 시선과 기본 사격이 일치한다', () => {
+  const start = startAdventure(game('hound-1', 'ranger'), pack);
+  const first = play(start, [{ command: 'primary', down: true, at: 0 }]);
+  expect(first.publicEvents.at(-1)).toMatchObject({ type: 'attacked', attackerId: 'player', damage: 9 });
+  const after = play(first, [{ command: 'primary', down: false, at: 3000 }, { command: 'advance', at: 3300 }]);
+  expect(after.game.player.hp).toBe(start.game.player.hp);
+  expect(observe(after).visibleEnemies).toEqual([]);
+});
