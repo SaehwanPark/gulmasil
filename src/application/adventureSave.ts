@@ -420,7 +420,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   const ledge = verticalMovement(scenario, parsed.data.rules);
   const level = groundHeight(game.floors[game.currentFloor - 1]?.map.ground, clock.position ?? game.player.pos);
   const grip = clock.air?.grip;
-  if (clock.gripEnabled && !ledge || grip && (!clock.gripEnabled || !clock.position ||
+  if (clock.gripEnabled && !ledge || grip && (parsed.data.rules < 57 && !clock.gripEnabled || !clock.position ||
     grip.since > time || grip.resumeUntil !== undefined && grip.resumeUntil > time + 100 || time - grip.since >= climbMs || !reachableLip(game, clock.position, grip) ||
     clock.pendingAction || clock.queued || clock.air?.speed !== 0)) return undefined;
   if (clock.air && scenario.adventureCourse === 'ledge' && (clock.air.foot > 1.64 || clock.air.speed < -7)) return undefined;

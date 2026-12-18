@@ -219,7 +219,6 @@ function entryGaze(game: GameState, first: boolean) {
 /** 논리 시각 0에서 현재 상태와 기술·적 일정을 초기화한다. 규칙 버전은 이후 저장·재생에도 유지한다. */
 export function createExperimentalClock(game: GameState, rules: ClockRules = currentClockRules): ExperimentalClockState {
   const initial: ExperimentalClockState = {
-    ...(rules >= 57 && { gripEnabled: true }),
     loadout: initialLoadout(game),
     game: {
       ...game,
@@ -2252,7 +2251,7 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
     Math.cos(input.yaw - (state.gaze?.yaw ?? 0)) < -1e-8) return { ...state, steering };
   // 단차를 벗어난 시각부터 고정된 물리 간격으로 중력 14칸/초²을 적분한다.
   let air = state.air;
-  const climb = state.gripEnabled && air && mantle(state, from, air, input?.yaw, stunned);
+  const climb = (state.rules >= 57 || state.gripEnabled) && air && mantle(state, from, air, input?.yaw, stunned);
   if (climb) {
     position = climb.position;
     air = climb.air;
