@@ -28,8 +28,8 @@ function tally(events: readonly GameEvent[], player: string) {
 }
 
 /**
- * 정책 실행 뒤 첫 공개 단계 관찰 시각(ms)에서 재생을 나눠 실제 피해·소모·처치를 센다.
- * @throws 거부된 입력이나 누락된 단계 시각은 측정치로 쓰지 않는다.
+ * 정책 실행 뒤 첫 공개 단계 관찰 시각(ms)에서 재생을 나눠 직접 피격 피해·소모·처치를 센다.
+ * @throws 입력을 재생할 수 없을 때 거부 시각과 원인을 알린다.
  */
 function phases({ initial, inputs, summary }: ReturnType<typeof travel>) {
   const entrance = summary.stages.find(s => s.floor === initial.game.totalFloors && !s.collected);
@@ -46,13 +46,15 @@ function phases({ initial, inputs, summary }: ReturnType<typeof travel>) {
     return replay.state;
   }
   state = through(duel.start);
-  return duel.phases.map(({ phase, at }, i) => {
+  const rows = [];
+  for (const [i, { phase, at }] of duel.phases.entries()) {
     const from = i === 0 ? 0 : at;
     const to = duel.phases[i + 1]?.at ?? duel.killedAt ?? duel.duration;
     const before = state.game.eventLog.length;
     state = through(duel.start + to);
-    return { phase, from, to, hp: state.game.player.hp, ...tally(state.game.eventLog.slice(before), state.game.player.id) };
-  });
+    rows.push({ phase, from, to, hp: state.game.player.hp, ...tally(state.game.eventLog.slice(before), state.game.player.id) });
+  }
+  return rows;
 }
 
 for (const route of ['practice_10', 'skip'] as const) {

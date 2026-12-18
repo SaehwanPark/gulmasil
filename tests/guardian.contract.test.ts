@@ -147,7 +147,7 @@ it.each([[225, 1, 0], [224, 2, 3], [113, 2, 3], [112, 3, 3], [0, undefined, 0]] 
       expect(view(wave).visibleBoss?.hp ?? 0).toBe(hp);
       expect(view(wave).visibleBoss?.phase).toBe(phase);
       expect(adds(wave)).toHaveLength(count);
-      expect(adds(wave).every(/** 증원마다 추가 경험치가 없는지 본다. */ e => e.xpValue === 0)).toBe(true);
+      expect(adds(wave).every(/** 증원 자체에 별도 경험치가 설정되지 않았는지 본다. 처치 때 최소 보상은 따로 적용한다. */ e => e.xpValue === 0)).toBe(true);
       /** 1600ms에 다시 공격한 뒤 2600ms의 증원을 비교한다. */
       const next = (state: State) => play(state, ...swing(1600), advance(2600));
       const later = next(wave);
@@ -342,7 +342,10 @@ it('이전 저장의 척후는 유지하고 새 보병은 세 번째 탄에 돌�
   expect(view(healed).visibleBoss?.hp).toBe(218);
   const back = play(healed, advance(until + 600));
   expect(view(back).barrage).toMatchObject({ pattern: 'fan', stage: 'aim', danger: true });
-  expect(view(play(back, advance(until + 5000))).player.hp).toBe(20);
+  const after = play(back, advance(until + 5000));
+  expect(view(after).player.hp).toBe(20);
+  expect(after.game.eventLog.filter(e => e.type === 'xp_gained')).toMatchObject([{ amount: 1 }]);
+  expect(after.game.eventLog.filter(e => e.type === 'actor_died' && e.byActorId === keeper?.id)).toHaveLength(1);
 });
 
 it('탄막을 맞은 증원이 마지막 일격을 가해도 선택 경비를 남긴 채 마력원을 회수하고 생환한다', () => {

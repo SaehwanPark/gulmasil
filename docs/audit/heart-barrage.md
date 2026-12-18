@@ -71,7 +71,7 @@ Playwright로 50ms마다 진행해 800×450, 20fps, 무음으로 담았다. cour
 같은 관측·반응·회전 주기이며 추가 화면각 필터는 없다. 전사는 33900/64500ms 단계 진입,
 86430ms에 32타로 처치하고 HP 30, 사냥꾼은 12000/26700ms, 41370ms에 40타로 처치하고
 HP 20이 남았다. 증원 셋이 모두 불길로 죽어서 보복을 이용할 수 없었다. 이 문제는
-후속 증원 실험에서 따로 비교한다.
+[후속 증원 실험](heart-reinforcements.md)에서 따로 비교한다.
 
 - `node --import tsx tools/strollReplay.ts practice_10 ranger basic court-1`의 실패도
   입력 276개와 공개 사건 44개가 CLI·MCP에서 같다.
