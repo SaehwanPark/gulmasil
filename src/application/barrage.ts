@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { eyeHeight, groundHeight, surfaceHit } from '../engine/elevation.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import type { Actor, Coord } from '../engine/types.ts';
+import { boltSteps, entry, nextPoint } from './boltPath.ts';
 import { clearPath } from './direct.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 import { bodyRadius, cell, motionMs } from './motion.ts';
@@ -24,6 +25,11 @@ export const barrageSchema = z.strictObject({
 }).refine(b => b.shot <= patterns[b.pattern].shots);
 export type Barrage = z.infer<typeof barrageSchema>;
 
+/** 거리 경계를 넘나들어도 마지막으로 끝낸 패턴과 번갈아 쓴다. */
+export function nextPattern(previous?: Pattern): Pattern {
+  return previous === 'fan' ? 'series' : 'fan';
+}
+
 /** 한 줄의 방향을 왼쪽부터 발사 순서로 반환한다. */
 export function directions(kind: Pattern, yaw: number) {
   const { spacing, sides } = patterns[kind];
@@ -45,12 +51,12 @@ export function planBarrage(actor: Actor, player: Coord, kind: Pattern, previous
 }
 
 /** 관찰에 사수 좌표나 가려진 경로를 넣지 않고 실제 보폭 중 보이는 점과 현재 위험만 남긴다. */
-export function visibleBarrage(state: ExperimentalClockState, player: Coord, steps: number, radius: number) {
-  const entry = state.enemies.find(e => e.windup?.barrage);
-  const windup = entry?.windup;
-  if (!entry || !windup?.barrage) return;
+export function visibleBarrage(state: ExperimentalClockState, player: Coord) {
+  const schedule = state.enemies.find(e => e.windup?.barrage);
+  const windup = schedule?.windup;
+  if (!schedule || !windup?.barrage) return;
   const { map, enemies } = getCurrentFloorState(state.game);
-  const actor = enemies.find(e => e.id === entry.id);
+  const actor = enemies.find(e => e.id === schedule.id);
   if (!actor) return;
   const { pattern: kind, shot, stage } = windup.barrage;
   const config = patterns[kind];
@@ -60,21 +66,28 @@ export function visibleBarrage(state: ExperimentalClockState, player: Coord, ste
   const step = motionMs * config.speed;
   const points: Coord[] = [];
   let danger = false;
+  let incomingYaw: number | undefined;
   for (const angle of directions(kind, yaw)) {
-    const dx = Math.sin(angle) * step, dy = -Math.cos(angle) * step;
+    const start = points.length;
+    let intersects = false;
     let pos = actor.pos;
-    for (let i = 1; i <= steps; i++) {
-      const next = { x: pos.x + dx, y: pos.y + dy };
-      if (!clearPath(map.tiles, pos, next) || map.ground && surfaceHit(map.ground, pos, next, height, height)) break;
-      pos = next;
+    for (let i = 1; i <= boltSteps; i++) {
+      const ray = { pos, height, yaw: angle, slope: 0 };
+      const next = nextPoint(map, ray, step);
+      if (!next) break;
+      if (entry(ray, player, foot, 1.3, bodyRadius, step) !== Infinity) intersects = true;
+      pos = next.pos;
       const tile = cell(pos);
-      if (Math.hypot(pos.x - player.x, pos.y - player.y) <= bodyRadius + radius &&
-        height >= foot - radius && height <= foot + 1.3 + radius) danger = true;
       if (i % 3 || !state.game.visible[tile.y]?.[tile.x] || !clearPath(map.tiles, player, pos) ||
         map.ground && surfaceHit(map.ground, player, pos, foot + eyeHeight, height)) continue;
       points.push(pos);
     }
+    // 사선의 보이는 두 점으로 알아낼 수 있는 진행 방향만 알린다.
+    if (intersects && points.length > start) {
+      danger = true;
+      if (points.length - start >= 2) incomingYaw = angle;
+    }
   }
   if (!points.length) return;
-  return { pattern: kind, shot, stage, danger, points, at: entry.at, shots: config.shots };
+  return { pattern: kind, shot, stage, danger, points, ...(incomingYaw !== undefined && { incomingYaw }), at: schedule.at, shots: config.shots };
 }

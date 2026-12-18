@@ -1,4 +1,4 @@
-import { directions, patterns, planBarrage, visibleBarrage, type Barrage, type Pattern } from './barrage.ts';
+import { directions, nextPattern, patterns, planBarrage, visibleBarrage, type Barrage, type Pattern } from './barrage.ts';
 import { prepareRevenge, provoke, releaseFeud, revengeContact, type Feud } from './retaliation.ts';
 import { tickFlames, type Flames } from './breath.ts';
 import { advanceWyvern, blocksWyvern, syncGlide, visibleFire, wyvernPose, wyvernView, type Wyvern } from './wyvern.ts';
@@ -93,6 +93,7 @@ type EnemySchedule = Awareness & {
   readonly wyvern?: Wyvern | undefined;
   readonly staggerAt?: number | undefined;
   readonly recoveryYaw?: number | undefined;
+  readonly barrageRecovery?: true | undefined;
   readonly lastPattern?: Pattern | undefined;
   readonly lastStrike?: Strike | undefined;
   readonly rallyAt?: number | undefined;
@@ -437,7 +438,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const canAim = !state.air?.grip && (canAct || active && canBufferAttack(state));
   const origin = playerCenter(state);
   const bolts = visibleBolts(state, origin);
-  const barrage = visibleBarrage(state, origin, volley.range, volley.radius);
+  const barrage = visibleBarrage(state, origin);
   const keep = visibleKeep(state);
   const floor = getCurrentFloorState(state.game);
   const fire = visibleFire(state, origin);
@@ -675,7 +676,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
               ? Math.atan2(enemy.pos.x - schedule.from.x, schedule.from.y - enemy.pos.y)
               : Math.atan2(origin.x - center.x, center.y - origin.y)) }),
           ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
-            recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike || schedule.lastPattern) }),
+            recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike || schedule.barrageRecovery) }),
           ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
@@ -1825,7 +1826,7 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   if (burst && actor) {
     const config = patterns[burst.pattern];
     if (isActorStunned(actor, content) || burst.stage === 'lock' && (schedule.feud || burst.shot === config.shots)) {
-      return { ...common, lastPattern: burst.pattern, phase: 'ready', at: state.timeMs + config.recovery };
+      return { ...common, lastPattern: burst.pattern, barrageRecovery: true, phase: 'ready', at: state.timeMs + config.recovery };
     }
     const player = playerCenter(state);
     const open = clearPath(getCurrentFloorState(state.game).map.tiles, actor.pos, player);
@@ -1858,7 +1859,7 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
     fieldCompanies(state.game.scenarioId, state.rules)) {
     const player = playerCenter(state);
     if (Math.hypot(player.x - actor.pos.x, player.y - actor.pos.y) >= 4) {
-      const windup = planBarrage(actor, player, 'fan');
+      const windup = planBarrage(actor, player, nextPattern(schedule.lastPattern));
       return { ...common, phase: 'impact', windup, at: state.timeMs + windup.duration };
     }
   }

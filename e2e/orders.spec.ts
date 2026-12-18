@@ -155,3 +155,30 @@ for (const rules of [47, 48] as const) test('규칙 ' + rules + ' 무음·동작
     await expect(page.getByText(/수비대 사수 · 사격/)).toBeVisible();
   }
 });
+
+for (const en of [false, true]) test((en ? 'en ' : 'ko ') + '무음 심장에서 고정된 사선을 피하고 매 발 다시 조준하는 경고를 읽는다',
+  async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 540 });
+    await resume(page, startAdventure(createNewRun('court-1', pack, undefined, 'practice_10', 'ranger'), pack), -.1, en);
+    const warning = page.locator('.warning');
+    /** 화면을 갱신하면서 논리 시간을 200ms씩 보낸다. */
+    const ticks = async (count: number) => {
+      for (let i = 0; i < count; i++) await page.clock.fastForward(200);
+    };
+    await ticks(4);
+    await expect(warning).toContainText(en ? '↑ Fan · Aiming' : '↑ 부채꼴 · 조준 중');
+    await ticks(3);
+    await expect(warning).toContainText(en ? 'Locked · Find a gap' : '고정 · 틈으로');
+    await page.keyboard.down('d');
+    await ticks(2);
+    await page.keyboard.up('d');
+    await expect(warning).toContainText(en ? 'Locked · Clear' : '고정 · 사선 밖');
+    await ticks(10);
+    await expect(page.locator('.vitals')).toContainText('HP 24 / 24');
+    await expect(warning).toContainText(en ? 'Burst 1/3 · Aiming' : '연속 사격 1/3 · 조준 중');
+    await ticks(2);
+    await expect(warning).toContainText(en ? 'Locked · Sidestep' : '고정 · 옆으로');
+    await ticks(2);
+    await expect(warning).toContainText(en ? 'Burst 2/3 · Aiming' : '연속 사격 2/3 · 조준 중');
+    await expect(warning).toContainText(en ? 'Barrage · Sidestep' : '탄막 · 옆으로');
+  });

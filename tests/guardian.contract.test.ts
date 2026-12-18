@@ -174,16 +174,18 @@ it('핵은 같은 몸체보다 큰 피해를 주며 처치 시 증원과 예고�
     expect(view(play(restore(open), advance(6500))).player.hp).toBe(open.game.player.hp);
   });
 
-it('오크는 갑옷 아래에 갇히지 않고 팔이 내려온 회복 구간을 노려 두 배로 친다',
+it.each([{ rules: 48, at: 2700 }, { rules: undefined, at: 3600 }] as const)(
+  '규칙 $rules 오크는 갑옷 아래에 갇히지 않고 팔이 내려온 회복 구간을 노려 두 배로 친다',
   /** 오크가 갑옷 아래에서 빠져나와 팔을 내린 수호자에게 가한 피해를 비교한다. */
-  () => {
-    const near = play(wound(start('10'), 112, 3), steer(0, 0), steer(1850, null), aim(1850));
+  ({ rules, at }) => {
+    const initial = startAdventure(createNewRun('battle-1', pack, undefined, 'practice_10', 'orc'), pack, rules);
+    const near = play(wound(initial, 112, 3), steer(0, 0), steer(1850, null), aim(1850));
     expect(view(play(near, ...swing(1900), advance(2550))).visibleBoss?.hp).toBe(92);
-    const warning = play(near, advance(2700));
+    const warning = play(near, advance(at));
     expect(view(warning).visibleEnemies[0]?.warning).toMatchObject({ strike: 'sweep', danger: true });
-    expect(view(play(warning, ...swing(2700), advance(3350))).visibleBoss?.hp).toBe(102);
-    const away = play(restore(warning), steer(2700, Math.PI), steer(3300, null), advance(3400));
-    expect(view(away).player.hp).toBe(near.game.player.hp);
+    expect(view(play(warning, ...swing(at), advance(at + 650))).visibleBoss?.hp).toBe(102);
+    const away = play(restore(warning), steer(at, Math.PI), steer(at + 600, null), advance(at + 700));
+    expect(view(away).player.hp).toBe(warning.game.player.hp);
     expect(view(away).position.y).toBeGreaterThan(getCurrentFloorState(near.game).map.startPos.y - 4);
   });
 
@@ -216,3 +218,88 @@ for (const hero of ['orc', 'goblin_archer', 'fire_elemental']) it.each([
     const counter = play(dodge, ...swing(12250 + delay), ...swing(13300 + delay), advance(14100 + delay));
     expect(counter.publicEvents).toContainEqual(expect.objectContaining({ type: 'actor_died', actorId: 'court-wraith' }));
   });
+
+it('입구에서 보이는 탄막은 숨은 사수의 이름 없이 고정되며 몸체가 빠진 틈은 피격되지 않는다', () => {
+  const s = start('10', 'ranger');
+  const aim = view(play(s, advance(600)));
+  expect(aim.visibleEnemies).toHaveLength(0);
+  expect(aim.barrage).toMatchObject({ pattern: 'fan', stage: 'aim', at: 1200, danger: true });
+  expect(JSON.stringify(aim.barrage)).not.toContain('heart-keeper');
+  expect(aim.barrage?.points.every(p => s.game.visible[Math.round(p.y)]?.[Math.round(p.x)])).toBe(true);
+  const fixed = play(s, advance(1200));
+  expect(view(fixed).barrage).toMatchObject({ stage: 'lock', at: 1950, danger: true });
+  const step = play(fixed, steer(1400, Math.PI / 2), steer(1800, null));
+  expect(view(step).barrage?.danger).toBe(false);
+  expect(play(step, advance(3500)).game.player.hp).toBe(24);
+  expect(play(fixed, advance(2909)).game.player.hp).toBe(24);
+  expect(play(fixed, advance(2910)).game.player.hp).toBe(19);
+  // 같은 걸음으로 한 줄을 피한 자리도 연사는 다시 겨눈다. 같은 쪽으로 매번 한 걸음 옮긴다.
+  expect(play(step, advance(7500)).game.player.hp).toBe(12);
+  const evade = play(step, steer(4150, -Math.PI / 2), steer(4350, null), steer(5000, -Math.PI / 2),
+    steer(5200, null), steer(5850, -Math.PI / 2), steer(6050, null), advance(7500));
+  expect(evade.game.player.hp).toBe(24);
+});
+
+it('거리 경계 왕복은 한 줄만 발사하며 기둥 뒤에서는 다음 조준도 막힌다', () => {
+  const s = start('10', 'ranger');
+  const back = play(s, steer(0, 0), steer(1500, Math.PI), advance(1950));
+  expect(back.bolts).toHaveLength(7);
+  const reset = play(back, steer(3000, null), advance(3600));
+  expect(view(reset).barrage).toMatchObject({ pattern: 'series', stage: 'aim', shot: 1 });
+  expect(reset.game.player.hp).toBe(19);
+  const cover = play(s, steer(1400, Math.PI / 2), steer(2310, null), advance(7500));
+  expect(cover.game.player.hp).toBe(24);
+  expect(view(cover).barrage).toBeUndefined();
+});
+
+it('조준·방향 고정·비행과 연사 중 정지와 시간 분할이 같은 네 번의 피격으로 이어진다', () => {
+  const initial = start('10', 'warrior');
+  const end = play(initial, advance(7900));
+  expect(end.publicEvents.filter(e => e.type === 'attacked').map(e => e.damage)).toEqual([3, 2, 2, 2]);
+  let split = initial;
+  for (const at of [787, 1413, 2107, 4611, 5123, 5300, 6009]) {
+    const saved = decodeAdventure(encodeAdventure(play(split, advance(at))), pack);
+    if (!saved) throw new Error('탄막 저장 거부 ' + at);
+    expect(replayClock(saved.state, [advance(at + 1)], pack)).toMatchObject({ ok: false, reason: 'clock_stopped' });
+    split = play(saved.state, { command: 'resume', at });
+  }
+  expect(play(split, advance(7900))).toEqual(end);
+});
+
+it('준비 중 단계가 바뀌어도 고정한 발은 유지하며 남은 연사는 기절로 끊긴다', () => {
+  const approach = play(start('10', 'ranger'), steer(0, 0), steer(650, null), aim(650));
+  const phase = play(wound(approach, 225), ...swing(1300));
+  expect(view(phase).visibleBoss?.phase).toBe(2);
+  expect(view(phase).barrage).toMatchObject({ pattern: 'fan', stage: 'lock', at: 1950 });
+  expect(play(restore(phase), advance(1950)).bolts).toHaveLength(7);
+  const second = play(approach, advance(4900));
+  expect(view(second).barrage).toMatchObject({ pattern: 'series', stage: 'lock', shot: 2 });
+  const floors = second.game.floors.map(f => ({ ...f, enemies: f.enemies.map(e =>
+    e.stature === 'heart' ? { ...e, statuses: [{ statusId: 'stunned', remainingTurns: 2 }] } : e) }));
+  const stop = play({ ...second, game: { ...second.game, floors } }, advance(6300));
+  expect(view(stop).barrage).toBeUndefined();
+  expect(stop.bolts).toBeUndefined();
+  expect(stop.game.player.hp).toBe(15);
+});
+
+it.each([[1949, 24], [1950, 19], [4450, 15]])('수호자를 %ims에 쓰러뜨리면 그때까지 발사된 탄만 남는다', (at, hp) => {
+  const approach = play(start('10', 'ranger'), steer(0, 0), steer(650, null), aim(650));
+  const dead = play(wound(approach, 1), ...swing(at));
+  expect(view(dead)).toMatchObject({ visibleBoss: null, gateSealed: false });
+  expect(view(dead).barrage).toBeUndefined();
+  const after = play(restore(dead), advance(7100));
+  expect(after.game.player.hp).toBe(hp);
+  expect(after).toEqual(play(dead, advance(7100)));
+});
+
+it('이전 규칙에 섞은 준비와 잘못된 탄수·위력·사수를 복원하지 않는다', () => {
+  const ready = play(start('10'), advance(1400));
+  expect(decodeAdventure(encodeAdventure({ ...ready, rules: 48 }), pack)).toBeUndefined();
+  const saved = encodeAdventure(ready);
+  expect(decodeAdventure(saved.replace('"shot":1', '"shot":2'), pack)).toBeUndefined();
+  const fired = play(ready, advance(2050));
+  for (const change of [{ power: 7 }, { owner: 'player' }, { slope: .5 }]) {
+    const bolts = fired.bolts?.map(b => ({ ...b, ...change }));
+    expect(decodeAdventure(encodeAdventure({ ...fired, bolts }), pack)).toBeUndefined();
+  }
+});

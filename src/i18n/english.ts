@@ -403,6 +403,7 @@ export const english = {
   "보복 대기": "Retaliation pending",
   "보복": "Retaliation",
   "쓰러짐": "Down",
+  "탄막 · 옆으로": "Barrage · Sidestep",
   "부채꼴": "Fan",
   "연속 사격": "Burst",
   "조준 중": "Aiming",

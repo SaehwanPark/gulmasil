@@ -1,3 +1,4 @@
+import { boltRadius, boltSteps, entry, nextPoint } from './boltPath.ts';
 import { pattern, patterns, type Pattern } from './barrage.ts';
 import { forms } from '../engine/stature.ts';
 import { enemyScale } from './projectile.ts';
@@ -15,7 +16,7 @@ import { publicExperimentalEvents } from './experimentalObservation.ts';
 import { bodyRadius, cell, motionMs } from './motion.ts';
 import { rangedImpact } from './pulse.ts';
 
-export const volley = { speed: .006, radius: .1, range: 140, blast: 1.1, magic: 5 } as const;
+export const volley = { speed: .006, radius: boltRadius, range: boltSteps, blast: 1.1, magic: 5 } as const;
 export const pointSchema = z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() });
 export const boltSchema = z.strictObject({
   pos: pointSchema, height: z.number().finite(), yaw: z.number().finite(), slope: z.number().finite(),
@@ -53,27 +54,6 @@ export function applyVolleyHit(state: ExperimentalClockState, owner: string, nam
   return { ...state, game, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
 }
 
-/** 한 보폭 안에서 수평 원과 수직 높이 구간을 모두 처음 만족하는 수평 거리(칸). */
-function entry(bolt: Bolt, pos: Coord, foot: number, height: number, radius: number, step: number) {
-  const dx = pos.x - bolt.pos.x, dy = pos.y - bolt.pos.y;
-  const sin = Math.sin(bolt.yaw), cos = Math.cos(bolt.yaw);
-  const along = dx * sin - dy * cos;
-  const chord = (radius + volley.radius) ** 2 - (dx * cos + dy * sin) ** 2;
-  if (chord < -1e-9) return Infinity;
-  const half = Math.sqrt(Math.max(0, chord));
-  let from = Math.max(0, along - half), to = Math.min(step, along + half);
-  const bottom = foot - volley.radius - bolt.height;
-  const top = foot + height + volley.radius - bolt.height;
-  if (bolt.slope === 0) {
-    if (bottom > 0 || top < 0) return Infinity;
-  } else {
-    const a = bottom / bolt.slope, b = top / bolt.slope;
-    from = Math.max(from, Math.min(a, b));
-    to = Math.min(to, Math.max(a, b));
-  }
-  return from <= to + 1e-9 ? from : Infinity;
-}
-
 type Center = (state: ExperimentalClockState, actor: Actor) => Coord;
 type Hit = (state: ExperimentalClockState, target: Actor, source: { id: string; name: string },
   power: number, pack: ContentPack, distance: number) => ExperimentalClockState;
@@ -100,21 +80,21 @@ function firstBody(state: ExperimentalClockState, bolt: Bolt, player: Coord, foo
   return first === Infinity ? undefined : target ?? state.game.player;
 }
 
-/** 한 틱 0.06칸. 같은 순간에는 이동 후 지형, 몸체 순서로 검사하고 발사 순서대로 처리한다. */
+/** 일반 화살은 한 틱 0.06칸. 같은 순간에는 이동 후 지형, 몸체 순서로 검사하고 발사 순서대로 처리한다. */
 export function advanceBolts(state: ExperimentalClockState, player: Coord, pack: ContentPack,
   center: Center, hit: Hit): ExperimentalClockState {
   const crossfire = state.rules >= 47 && fieldCompanies(state.game.scenarioId, state.rules);
-  const { ground, tiles } = getCurrentFloorState(state.game).map;
-  const foot = state.air?.foot ?? groundHeight(ground, player);
+  const { map } = getCurrentFloorState(state.game);
+  const foot = state.air?.foot ?? groundHeight(map.ground, player);
   let result = state;
   const bolts: Bolt[] = [];
   for (const bolt of state.bolts ?? []) {
     if (bolt.at !== state.timeMs) { bolts.push(bolt); continue; }
-    const { pos, yaw, slope, height, remaining } = bolt;
+    const { remaining } = bolt;
     const step = motionMs * (bolt.pattern ? patterns[bolt.pattern].speed : volley.speed);
-    const next = { x: pos.x + step * Math.sin(yaw), y: pos.y - step * Math.cos(yaw) };
-    const z = height + slope * step;
-    if (!clearPath(tiles, pos, next) || ground && surfaceHit(ground, pos, next, height, z)) continue;
+    const point = nextPoint(map, bolt, step);
+    if (!point) continue;
+    const { pos: next, height: z } = point;
     const body = crossfire ? firstBody(result, bolt, player, foot, step, center)
       : Math.hypot(player.x - next.x, player.y - next.y) <= bodyRadius + volley.radius &&
       z >= foot - volley.radius && z <= foot + 1.3 + volley.radius ? state.game.player : undefined;

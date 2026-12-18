@@ -1,4 +1,4 @@
-import { barrageSchema, pattern, patterns } from './barrage.ts';
+import { barrageSchema, nextPattern, pattern, patterns } from './barrage.ts';
 import { feudSchema, retaliationMs, revengeDuration } from './retaliation.ts';
 import { flameSchema } from './breath.ts';
 import { glideAt, span, wyvernSchema } from './wyvern.ts';
@@ -48,7 +48,8 @@ const schedule = {
     wyvern: wyvernSchema.optional(),
     staggerAt: at.optional(),
     recoveryYaw: z.number().min(-Math.PI).max(Math.PI).optional(),
-    lastPattern: pattern.optional(), lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
+    barrageRecovery: z.literal(true).optional(), lastPattern: pattern.optional(),
+    lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
     sound: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     facing: z.number().finite().min(-Math.PI).max(Math.PI).optional(),
     notice: z.strictObject({ at, exposure: at.lt(noticeLimit), pos: z.strictObject({ x: at, y: at }).optional() }).optional(),
@@ -146,7 +147,10 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
     const aim = entry.windup;
     if ((entry.lastPattern || aim?.barrage) && member?.stature !== 'heart') return false;
-    if (aim?.barrage && (!aim.ranged || aim.mark || aim.strike || aim.reprisal || aim.rush || aim.web ||
+    if (entry.barrageRecovery && (!entry.lastPattern || entry.phase !== 'ready' || entry.lastStrike ||
+      entry.at > time + patterns[entry.lastPattern].recovery)) return false;
+    if (aim?.barrage && (aim.barrage.pattern !== nextPattern(entry.lastPattern) ||
+      !aim.ranged || aim.mark || aim.strike || aim.reprisal || aim.rush || aim.web ||
       aim.second || aim.slope !== undefined || Math.abs(aim.yaw) > Math.PI ||
       aim.duration !== patterns[aim.barrage.pattern][aim.barrage.stage] || entry.at > time + aim.duration)) return false;
     if (aim?.reprisal && (!entry.feud || entry.at >= entry.feud.until || aim.ranged || aim.mark || aim.strike ||
@@ -316,9 +320,10 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     return !tile || tile === 'wall' || w.until <= time || w.until > time + silk.duration;
   })) return undefined;
   if (clock.bolts?.some(/** 화살의 현재 위치와 다음 이동 예약이 한 보폭 안에 유효한지 검사한다. */ b => {
-    const tile = game.floors[game.currentFloor - 1]?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
+    const floor = game.floors[game.currentFloor - 1];
+    const tile = floor?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
     if (b.pattern && (parsed.data.rules < 49 || activeCourse(scenario, game.currentFloor) !== 'heart' ||
-      b.power !== patterns[b.pattern].power || b.slope !== 0)) return true;
+      floor?.gateBossId && b.owner !== floor.gateBossId || b.power !== patterns[b.pattern].power || b.slope !== 0)) return true;
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
   })) return undefined;
   if (clock.combat?.some(

@@ -68,7 +68,10 @@ export function warning(view: View, now: number, facing: number) {
     const kind = burst.pattern === 'fan' ? tr('부채꼴') : tr('연속 사격') + ' ' + burst.shot + '/' + burst.shots;
     const action = burst.stage === 'aim' ? tr('조준 중') : burst.danger
       ? burst.pattern === 'fan' ? tr('고정 · 틈으로') : tr('고정 · 옆으로') : tr('고정 · 사선 밖');
-    const brief = kind + ' · ' + action + ' ' + time;
+    const yaw = burst.incomingYaw;
+    const direction = yaw === undefined ? '' : relativeArrow(view.position,
+      { x: view.position.x - Math.sin(yaw), y: view.position.y + Math.cos(yaw) }, facing) + ' ';
+    const brief = direction + kind + ' · ' + action + ' ' + time;
     entries.push({ danger: burst.danger, ms, brief, text: (burst.danger ? '⚠ ' : '') + brief });
   }
   const direct = view.visibleEnemies.flatMap(/** 공격을 예고한 적만 추려 남은 시간과 회피 방향을 표시한다. */ enemy => {
@@ -90,7 +93,7 @@ export function warning(view: View, now: number, facing: number) {
       const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
       if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
       const ms = Math.max(0, (along - bodyRadius - volley.radius) / (bolt.pattern ? patterns[bolt.pattern].speed : volley.speed));
-      const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + tr('날아오는 화살 · 옆으로');
+      const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + (bolt.pattern ? tr('탄막 · 옆으로') : tr('날아오는 화살 · 옆으로'));
       return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
     });
   const dragon = view.visibleEnemies.find(e => e.wyvern);
