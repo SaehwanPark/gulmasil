@@ -31,14 +31,20 @@ export function Boss({ view }: Hud) {
 }
 
 /** 목격한 적의 지휘 상태와 정예 특성, 가시 비행 적의 대응 정보를 구분해 보여 준다. */
-export function ThreatHud({ view, facing, fieldSigns, sightings, phase, paused }: Hud) {
+export function ThreatHud({ view, facing, fieldSigns, sightings, phase, paused, timeMs }: Hud) {
   // 등 뒤의 대장 상태는 갱신하지 않는다. 급강하 방향과 임박한 공격 예고는 기존 감각 단서다.
   const marked = markedEnemies(view, fieldSigns ? sightings : undefined);
   return <div className="elites">
     {view.webbed && <div>{tr('거미줄 · 이동 감속')}</div>}
+    {marked.map(e => e.retaliation &&
+      <div key={'retaliation-' + e.id}>
+        {relativeArrow(view.position, e.pos, facing)} {localText(e.name)} · {e.retaliation.committed ? tr('보복 대기') : tr('보복')}
+        {' → '}{e.retaliation.target && marked.some(t => t.id === e.retaliation?.target?.id) ? localText(e.retaliation.target.name) : '?'}
+        {' '}{((e.retaliation.until - timeMs) / 1000).toFixed(1)}s
+      </div>)}
     {marked.filter(
       /** 대장 표시는 허용된 표식 중 대장 계급에 한정한다. */
-      e => e.rank === 'captain').map(
+      e => e.rank === 'captain' && !e.retaliation).map(
       /** 대장 방향과 명령·반응을 표시하고 없는 경우 순찰로 안내한다. */
       e =>
         <div key={e.id}>⚑ {relativeArrow(view.position, e.pos, facing)} {localText(e.name)} · {localText(e.order ?? (fieldSigns ? e.reaction : undefined)) ?? tr('순찰')} · {e.hp}/{e.maxHp}</div>)}

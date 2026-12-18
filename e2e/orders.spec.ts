@@ -138,13 +138,20 @@ test('무음 중정에서 철퇴로 끊은 공격과 회복한 방패병의 버�
   await expect(page.locator('.vitals')).toContainText('HP 32 / 32');
 });
 
-test('중정에서 무음·동작 감소 중에도 적이 대신 맞은 화살을 플레이어 피해와 구별한다', async ({ page }) => {
-  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'warrior'), pack);
+for (const rules of [47, 48] as const) test('규칙 ' + rules + ' 무음·동작 감소에서 중정 오인 사격과 사수 식별을 구분한다', async ({ page }) => {
+  const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'warrior'), pack, rules);
   const ready = replayClock(start, [{ command: 'steer', at: 0, yaw: .55 },
     { command: 'steer', at: 3000, yaw: null }, { command: 'advance', at: 5900 }], pack);
   if (!ready.ok) throw new Error(ready.reason);
   await resume(page, ready.state);
   await page.clock.fastForward(300);
   await page.clock.fastForward(300);
-  await expect(page.getByText('오인 사격 · 수비대 사수 → 척후 졸개 −3 HP')).toBeVisible();
+  const source = rules === 47 ? '수비대 사수' : '?';
+  await expect(page.getByText('오인 사격 · ' + source + ' → 척후 졸개 −3 HP')).toBeVisible();
+  if (rules === 48) {
+    await expect(page.getByText(/척후 졸개 · 보복 → \?/)).toBeVisible();
+    for (let i = 0; i < 13; i++) await page.clock.fastForward(300);
+    await expect(page.getByText(/보복 →/)).toHaveCount(0);
+    await expect(page.getByText(/수비대 사수 · 사격/)).toBeVisible();
+  }
 });

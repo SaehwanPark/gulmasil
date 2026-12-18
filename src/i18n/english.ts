@@ -400,6 +400,7 @@ export const english = {
   "· 준비 중단": "· Interrupted",
   "· 버팀": "· Braced",
   "오인 사격": "Crossfire",
+  "보복 대기": "Retaliation pending",
   "보복": "Retaliation",
   "쓰러짐": "Down",
   "· 거리 감쇠": "· Range falloff",

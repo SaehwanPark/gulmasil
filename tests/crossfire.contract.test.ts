@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
-import { createExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { createExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { launchBolt } from '../src/application/volley.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
@@ -95,4 +95,57 @@ it('수호자를 유도 처치하면 소환수만 정리하고 마력원으로 �
   expect(end.game.relicCollected).toBeFalsy();
   expect(opened.gateBossId).toBeUndefined();
   expect(end.game.eventLog.filter(e => e.type === 'actor_died' && e.actorId === boss.id)).toHaveLength(1);
+});
+
+it('척후와 사수의 실제 추격·맞보복은 같은 기한에 끝나며 정지와 복원으로 연장되지 않는다', () => {
+  const start = play(base, { command: 'steer', at: 0, yaw: .55 }, { command: 'steer', at: 3000, yaw: null },
+    { command: 'advance', at: 6370 });
+  const scout = 'court-19-15', bow = 'court-goblin_archer';
+  const clash = play(start, { command: 'advance', at: 8600 });
+  const positions = [start, clash].map(s => getCurrentFloorState(s.game).enemies.find(e => e.id === scout)?.pos);
+  expect(positions[1]).not.toEqual(positions[0]);
+  expect(clash.enemies.filter(e => e.feud).map(e => e.feud)).toEqual([
+    { target: scout, until: 10170 }, { target: bow, until: 10170 },
+  ]);
+  const saved = decodeAdventure(encodeAdventure(clash), pack);
+  if (!saved) throw new Error('맞보복 저장 실패');
+  const expired = play(saved.state, { command: 'resume', at: 8600 }, { command: 'advance', at: 10170 });
+  expect(expired.enemies.some(e => e.feud)).toBe(false);
+  const end = play(expired, { command: 'advance', at: 13000 });
+  expect(end.publicEvents).toEqual(play(start, { command: 'advance', at: 13000 }).publicEvents);
+  const targets = end.publicEvents.filter(e => e.type === 'attacked' && e.attackerId === bow);
+  expect(targets).toContainEqual(expect.objectContaining({ targetId: scout, isRanged: false }));
+  expect(targets.at(-1)).toMatchObject({ targetId: 'player', isRanged: true });
+  for (const target of [scout, 'absent']) {
+    const enemies = clash.enemies.map(e => e.id === scout ? { ...e, feud: { target, until: 10170 } } : e);
+    expect(decodeAdventure(encodeAdventure({ ...clash, enemies }), pack)).toBeUndefined();
+  }
+  expect(decodeAdventure(encodeAdventure({ ...clash, rules: 47 }), pack)).toBeUndefined();
+});
+
+it('먼저 날아온 두 발 중 첫 가해자를 기억하고 이미 준비한 방향은 그대로 둔다', () => {
+  const other = makeEnemy('other', 3, 3);
+  const target = { ...guard, hp: 40, maxHp: 40 };
+  const game = makeOpenArena(base.game, { x: 4, y: 4 }, [target, shooter, other]);
+  const aimed = play(createExperimentalClock(game), { command: 'advance', at: 600 });
+  const fixed = aimed.enemies.find(e => e.id === guard.id)?.windup;
+  expect(fixed).toBeTruthy();
+  const hit = play(launchBolt(launchBolt(aimed, shooter, Math.PI / 2, 0), other, Math.PI, 0),
+    { command: 'advance', at: 720 });
+  expect(hit.enemies.find(e => e.id === guard.id)).toMatchObject({ windup: fixed, feud: { target: shooter.id } });
+  const hidden = { ...hit, game: { ...hit.game, visible: hit.game.visible.map(row => row.map((v, x) => x !== 2 && v)) } };
+  const view = observeExperimentalClock(hidden, pack).observation;
+  expect(view.visibleEnemies.find(e => e.id === guard.id)?.retaliation?.target).toBeUndefined();
+  const swing = play(hit, { command: 'submit', at: 720, intent: { kind: 'aim', attack: 'melee', yaw: -Math.PI / 2 } },
+    { command: 'advance', at: 1100 });
+  expect(swing.publicEvents).toContainEqual(expect.objectContaining({ type: 'attacked', attackerId: 'player', targetId: guard.id }));
+  expect(swing.enemies.find(e => e.id === guard.id)?.feud).toBeUndefined();
+});
+
+it('사수가 죽은 뒤 날아온 화살은 피해만 남기고 추격을 시작하지 않는다', () => {
+  const game = makeOpenArena(base.game, { x: 6, y: 4 }, [makeEnemy('guard', 4, 4, 30)]);
+  const fired = launchBolt(createExperimentalClock(game), shooter, Math.PI / 2, 0);
+  const hit = play(fired, { command: 'advance', at: 400 });
+  expect(hit.publicEvents).toContainEqual(expect.objectContaining({ type: 'attacked', attackerId: 'unknown', damage: 9 }));
+  expect(hit.enemies.some(e => e.feud)).toBe(false);
 });

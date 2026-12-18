@@ -265,11 +265,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
-      if (!enemy.stature && !enemy.flight && !enemy.wyvern) continue;
+      if (!enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation) continue;
       const prior = old.visibleEnemies.find(
         /** 같은 적의 직전 높이와 회복 상태를 비교해 착지·날갯소리를 구분한다. */
         e => e.id === enemy.id);
       const pan = bearing(view.position, enemy.pos, yaw);
+      if (enemy.retaliation && !enemy.retaliation.committed &&
+        (prior?.retaliation?.until !== enemy.retaliation.until || prior.retaliation.committed)) sound.retaliation(mix, pan);
       if (enemy.wyvern?.phase === 'bite' && prior?.wyvern?.phase !== 'bite') sound.play('heavy', mix, undefined, pan);
       if (enemy.lift && (!prior?.lift || Math.floor(snapshot.timeMs / 700) !== Math.floor(before.timeMs / 700))) {
         sound.wings(mix, pan);
@@ -317,6 +319,7 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     const count = snapshot.eventCount - before.eventCount;
     const recent = view.recentEvents.slice(Math.max(0, view.recentEvents.length - count)).reverse();
+    const previousMarks = sightings;
     updateSightings(recent.flatMap(
       /** 사망한 개체의 ID를 추려 목격 기억에서 지운다. */
       e => e.type === 'actor_died' ? [e.actorId] : []));
@@ -324,15 +327,19 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     const incoming = hits.filter(e => e.targetId === view.player.id);
     const crossfire = hits.filter(e => e.attackerId !== view.player.id && e.targetId !== view.player.id);
     reactions = settings.reduced ? new Map() : trackReactions(old, view, reactions,
-      new Set(incoming.map(event => event.attackerId)), state.timeMs, new Set(crossfire.map(e => e.targetId)));
+      new Set(hits.filter(e => !e.isRanged || e.targetId === view.player.id).map(event => event.attackerId)), state.timeMs, new Set(crossfire.map(e => e.targetId)));
     const intercepted = crossfire[0];
     if (intercepted) {
       const target = view.visibleEnemies.find(e => e.id === intercepted.targetId) ??
         old.visibleEnemies.find(e => e.id === intercepted.targetId);
-      if (target) sound.play('bow', mix, 'organic', bearing(view.position, target.pos, yaw));
+      if (target) sound.play(intercepted.isRanged ? 'bow' : 'heavy', mix, 'organic', bearing(view.position, target.pos, yaw));
       const cause = intercepted.isRanged ? tr('오인 사격') : tr('보복');
       const outcome = intercepted.targetHpAfter === 0 ? tr('쓰러짐') : '−' + intercepted.damage + ' HP';
-      note = cause + ' · ' + label(intercepted.attackerName) + ' → ' + label(intercepted.targetName) + ' ' + outcome;
+      // 사라진 몸체는 직전 프레임에 직접 목격했을 때만 이름을 붙인다.
+      const witness = (id: string, name: string) => state.rules < 48 ||
+        [sightings, previousMarks].some(marks => marks.some(mark => mark.current && mark.id === id)) ? label(name) : '?';
+      note = cause + ' · ' + witness(intercepted.attackerId, intercepted.attackerName) + ' → ' +
+        witness(intercepted.targetId, intercepted.targetName) + ' ' + outcome;
       feedback = { text: note, until: state.timeMs + 1050 };
     }
     const received = incoming.find(/** 양의 피해를 입힌 첫 타격으로 피격 방향을 판단한다. */ event => event.damage > 0);
