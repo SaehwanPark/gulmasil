@@ -16,6 +16,62 @@ function court(seed: string, hero = 'orc') {
   return startAdventure(createNewRun(seed, pack, undefined, scenarioId, hero), pack);
 }
 
+/** 동쪽 회랑으로 가서 방어구 한 칸 앞에서 돌아선다. 시각은 출발 후 ms다. */
+const eastVault = [
+  { command: 'steer', at: 0, yaw: 0 },
+  { command: 'steer', at: 900, yaw: Math.PI / 2 },
+  { command: 'steer', at: 7200, yaw: 0 },
+  { command: 'steer', at: 7800, yaw: Math.PI / 2 },
+  { command: 'look', at: 9900, yaw: -Math.PI / 2, pitch: -.11 },
+  { command: 'steer', at: 9900, yaw: -Math.PI / 2 },
+] as const;
+
+it('동쪽 쌍등은 보행로 양쪽에서 같은 위치에 보이고 먼 계단에는 경비의 윤곽만 보인다', () => {
+  const initial = court('field-1', 'warrior');
+  const { x, y } = initial.game.player.pos;
+  /** 시선이 닿는 구조물과 지도에 남는 지형을 구별한다. */
+  const view = (at: number) => {
+    const result = replayClock(initial, [...eastVault.filter(input => input.at <= at), { command: 'advance', at }], pack);
+    if (!result.ok) throw new Error(result.reason);
+    return observeExperimentalClock(result.state, pack).observation;
+  };
+  const entry = view(0);
+  expect(entry.tiles[y - 5]?.[x + 12]).toBe('unknown');
+  expect(entry.court?.some(point => point.kind === 'lamp')).toBe(false);
+  const lamp = view(3600).court?.find(point => point.kind === 'lamp');
+  expect(lamp).toMatchObject({ x: x + 18, y: y - 3 });
+  const fork = view(11100);
+  expect(fork.court?.find(point => point.kind === 'lamp')).toEqual(lamp);
+  expect(fork.outlines?.some(enemy => enemy.pos.x < x + 12)).toBe(true);
+  expect(fork.visibleEnemies.some(enemy => enemy.pos.x < x + 12)).toBe(false);
+});
+
+it.each([['본선', 12000, 12600, 18900], ['계단', 15300, 16200, 19200]] as const)(
+  '%s으로 걸어 돌아오면 장비와 보상을 그대로 둔다', (_, south, west, last) => {
+    const initial = court('field-1', 'warrior');
+    const result = replayClock(initial, [...eastVault,
+      { at: south, command: 'steer', yaw: Math.PI }, { at: west, command: 'steer', yaw: -Math.PI / 2 },
+      { at: last, command: 'steer', yaw: Math.PI }, { at: 19800, command: 'steer', yaw: null },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const { game } = result.state;
+    expect(game.player.pos).toEqual(initial.game.player.pos);
+    expect(game.player.hp).toBe(initial.game.player.hp);
+    expect(game.player.equippedArmor).toEqual(initial.game.player.equippedArmor);
+    expect(getCurrentFloorState(game).groundItems).toEqual(getCurrentFloorState(initial.game).groundItems);
+  });
+
+it('2.92.0 동쪽 보관소 입력은 새 계단을 통과하지 않고 원래 벽에서 멈춘다', () => {
+  const previous = openClockSession({
+    version: '2.92.0', contentVersion: pack.version, scenarioId, classId: 'warrior', mode: 'adventure', schema: 1,
+    seed: 'field-1', inputs: [...eastVault, { command: 'advance', at: 15300 }], timeMs: 15300,
+  }, pack, true);
+  if (!previous) throw new Error('이전 중정 재생 실패');
+  const { x, y } = getCurrentFloorState(previous.state.game).map.startPos;
+  expect(previous.state.game.player.pos).toEqual({ x: x + 19, y: y - 5 });
+  expect(decodeAdventure(encodeAdventure(previous.state), pack)?.state.rules).toBe(51);
+});
+
 it('원래의 입력 기록과 새 연습의 시드를 구분하며 배치 재시도는 전투 난수를 쓰지 않는다',
   /** 옛 입력은 규칙 29로 복원하고 새 배치만 시드에 따라 달라지며 전투 난수는 같아야 한다. */
   () => {

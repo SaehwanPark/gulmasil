@@ -1,3 +1,4 @@
+import { courtLamp } from './fieldShape.ts';
 import { anchor } from './fieldPlan.ts';
 import type { ContentPack } from '../content/schema.ts';
 import { exposed, eyeHeight, groundHeight } from '../engine/elevation.ts';
@@ -196,7 +197,7 @@ export function ringBell(floor: FloorState, pack: ContentPack, high = false): Fl
 }
 
 /** 노출된 구조물만 전달한다. 석상의 소모품과 수비대는 일반 관찰을 따른다. */
-export function courtLandmarks(map: DungeonMap, from: Coord, foot = groundHeight(map.ground, from)) {
+export function courtLandmarks(map: DungeonMap, from: Coord, rules: number, foot = groundHeight(map.ground, from)) {
   // 잠긴 문도 표면은 보인다. 시선이 문에 들어가기 직전까지만 차폐를 확인한다.
   const at = anchor(map, startPos);
   const gate = at(northGate.x, northGate.y);
@@ -208,6 +209,7 @@ export function courtLandmarks(map: DungeonMap, from: Coord, foot = groundHeight
     { ...at(bell.x, bell.y), kind: 'bell' as const, height: 4.5 },
     { ...gate, kind: 'gate' as const, height: 4 },
     { ...at(statue.x, statue.y), kind: 'statue' as const, height: .6 },
+    ...(rules >= 52 ? courtLamp(map, startPos.y) : []),
   ].flatMap(
     /** 북문은 문 앞을 기준으로 시선을 검사하고 가려진 명소는 제외한다. */
     point => clearPath(map.tiles, from, point.kind === 'gate' ? face : point) && exposed(map.ground, from, point, eye, point.height)
