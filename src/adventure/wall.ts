@@ -65,14 +65,17 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
           z + (dz ? dz * (.5 + depth / 2) : u), dx ? depth : width, size, dz ? depth : width, tint, lit);
       }, field, dx ? z : x, seed, torch, end);
     }
-    for (let j = 0; j < 6; j++) {
+    // 교전 배경은 돌결을 유지하고 눈높이 아래 세 단만 크게 나눈다.
+    const rows = field === 'court' || field === 'gallery' ? 3 : 6;
+    const course = 1.8 / rows;
+    for (let j = 0; j < rows; j++) {
       const split = j % 2 ? .31 : .64;
       for (const side of [-1, 1]) {
-        const shade = stone + ((seed + j * 3 + side) % 5) * 0x060605;
+        const shade = stone + ((seed + j * 3 + side) % (rows === 3 ? 2 : 5)) * 0x060605;
         const width = side < 0 ? split : 1 - split;
         const offset = side * (1 - width) / 2;
-        box(x + (dx ? dx * .5 : offset), y + j * .3 + .15, z + (dz ? dz * .5 : offset),
-          dx ? .038 : width - .013, .286, dz ? .04 : width - .013, shade);
+        box(x + (dx ? dx * .5 : offset), y + (j + .5) * course, z + (dz ? dz * .5 : offset),
+          dx ? .038 : width - .013, course - .014, dz ? .04 : width - .013, shade);
       }
     }
   }

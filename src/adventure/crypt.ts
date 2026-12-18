@@ -168,8 +168,11 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
     const volcanic = view.biome === 'obsidian_sanctum';
-    lantern.color.setHex(fungal ? 0x92daff : volcanic ? 0xff8956 : 0xffcf94);
-    for (const torch of torches) torch.color.setHex(fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e);
+    const field = fieldSigns ? view.court ? 'court' : view.street ?? view.hall : undefined;
+    const palette = field && masonry[field];
+    const quiet = field === 'court' || field === 'gallery';
+    lantern.color.setHex(field === 'gallery' ? 0xa6ccff : fungal ? 0x92daff : volcanic ? 0xff8956 : 0xffcf94);
+    for (const torch of torches) torch.color.setHex(field === 'gallery' ? 0x759ddf : fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e);
     dirty = true;
     blocks.count = lights.count = 0;
     for (const draw of [drawKeep, drawCourt]) draw(view, worldBox);
@@ -214,14 +217,19 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const radius = mark.radius;
       for (let i = 0; i < 32; i++) {
         const a = i * Math.PI / 16;
+        // 회랑은 위험 칸의 중심과 실제 원주를 구분한다. 착지 후에는 그림자만 남는다.
+        if (field === 'gallery') {
+          const post = i % 4 === 0;
+          box(mark.targetPos.x + Math.cos(a) * radius, post ? .13 : .06, mark.targetPos.y + Math.sin(a) * radius,
+            .11, post ? .26 : .045, .11, post ? 0xfff4bc : 0xff9149, true);
+          continue;
+        }
         box(mark.targetPos.x + Math.cos(a) * radius, .09, mark.targetPos.y + Math.sin(a) * radius,
           .14, i % 4 ? .07 : .35, .14, 0xff89fe, true);
       }
     }
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
-    const field = fieldSigns ? view.court ? 'court' : view.street ?? view.hall : undefined;
-    const palette = field && masonry[field];
     const flames: THREE.Vector3[] = [];
     const p = view.player.pos;
     const width = view.tiles[0]?.length ?? 0;
@@ -249,7 +257,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
             drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, detailed, flames, field);
             return;
           }
-          const tint = (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + seed * 0x030303;
+          const variation = quiet ? seed % 3 : seed;
+          const tint = (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + variation * 0x030303;
           if (surface) {
             // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
             matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
@@ -313,7 +322,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           }
           if (!surface) box(x, -0.065, z, 1, 0.13, 1, tint);
           if (!surface) box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
-          if (detailed && seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
+          if (detailed && !quiet && seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
           if (tile === 'stairs_exit') {
             for (let k = 0; k < 5; k++) {
               const h = 0.06 * (k + 1);
@@ -400,6 +409,12 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     }
     for (const { x, y } of dangerTiles(view)) {
       const h = view.tiles[y]?.[x]?.startsWith('stairs') ? 0.35 : 0.052;
+      if (field === 'gallery') {
+        for (const side of [-1, 1]) {
+          box(x + side * .15, h, y, .11, .018, .32, 0xff6538, true);
+        }
+        continue;
+      }
       for (const edge of [-0.4, 0.4]) {
         for (const k of [-0.3, 0, 0.3]) {
           box(x + edge, h, y + k, 0.055, 0.02, 0.18, 0xff352e, true);
