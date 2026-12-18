@@ -89,3 +89,33 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
     await expect(page.locator('.vitals')).toContainText('회랑 파수창');
     await expect(page.locator('.prize')).toHaveCount(0);
   });
+
+test('동쪽 보관소에서 계단을 바라볼 때 먼 경비와 아직 걷지 않은 길은 미니맵에 뜨지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 450 });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=practice_02&hero=warrior&seed=field-1');
+  await page.getByRole('button', { name: '전장 지도 보기' }).waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  /** 북쪽을 보며 보관소에 다가간 뒤 서쪽으로 돌아 실제 갈림길을 지난다. 한 칸은 300ms다. */
+  async function walk(key: string, cells: number) {
+    await page.keyboard.down(key);
+    for (let i = 0; i < cells; i++) await page.clock.fastForward(300);
+    await page.keyboard.up(key);
+  }
+  await walk('w', 3);
+  await walk('d', 21);
+  await walk('w', 2);
+  await walk('d', 7);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await walk('w', 7);
+  const lane = page.locator('.mini rect[x="66"][y="54"]');
+  const seen = page.locator('.mini [data-sighting=current]');
+  await expect(lane).toHaveCount(0);
+  await expect(seen).toHaveCount(0);
+  await walk('w', 8);
+  await expect(lane).toHaveCount(1);
+  await walk('w', 2);
+  await expect(seen.first()).toBeVisible();
+});

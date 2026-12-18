@@ -2,10 +2,31 @@ import type { View } from './crypt.ts';
 
 type Block = (x: number, y: number, z: number, width: number, height: number, depth: number, tint: number, lit?: boolean) => void;
 
+/** 벽에서 내민 녹청색 들보 아래 두 황동등을 건다. 동서 어느 쪽에서도 같은 실루엣으로 보인다. */
+function twinLamp(block: Block, x: number, y: number, z: number) {
+  const bronze = 0x6c402d, copper = 0x267064;
+  block(x, y + 2.5, z - .48, .42, 1.05, .18, bronze);
+  block(x, y + 2.94, z + .16, .32, .2, 1.62, copper);
+  block(x, y + 3.09, z + .16, .4, .12, 1.77, 0x429387);
+  for (const offset of [-.16, .49]) {
+    const center = z + offset;
+    block(x, y + 2.74, center, .1, .23, .1, bronze);
+    block(x, y + 2.6, center, .46, .11, .45, bronze);
+    block(x, y + 2.38, center, .32, .38, .31, 0xffcb56, true);
+    block(x, y + 2.38, center, .34, .25, .17, 0xfff6bc, true);
+    block(x, y + 2.13, center, .41, .12, .39, bronze);
+    block(x, y + 2.02, center, .13, .15, .13, 0xe19b30);
+  }
+}
+
 /** 종과 북문의 같은 금빛 마름모가 목표 쌍이다. 모델의 높이는 절대 고도로 전달한다. */
 export function drawCourt(view: View, block: Block) {
   for (const { kind, x, y: z, level } of view.court ?? []) {
     const stone = 0x64708c, brass = 0xffbb45, copper = 0x3e998b;
+    if (kind === 'lamp') {
+      twinLamp(block, x, level, z);
+      continue;
+    }
     if (kind === 'statue') {
       block(x, level + .08, z, .74, .16, .7, stone);
       block(x, level + .29, z, .36, .33, .35, 0x9597a8);

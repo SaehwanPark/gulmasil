@@ -12,6 +12,8 @@ Gulmasil is an open-source, single-player roguelike RPG for desktop browsers. St
 
 In Hell Stroll, put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
+On the way back from the eastern vault, [walk under the twin lanterns or cross to the steps](docs/audit/media/court-return.mp4). The steps shorten the route to the bell tower, but the guards may follow you.
+
 Walk between the orange lines of the final guardian’s fan. For the purple burst, sidestep after each shot locks on or take cover behind a pillar. [Draw fire into a soldier](docs/audit/media/heart-reinforcements.mp4) to buy time to heal. [Watch the Heart comparison](docs/audit/media/heart-barrage.mp4).
 
 ![A shield and mace frame the view across the bell courtyard in Adventure](docs/screenshots/courtyard.jpg)

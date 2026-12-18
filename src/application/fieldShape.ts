@@ -1,4 +1,4 @@
-import type { Coord, Surface, TileKind } from '../engine/types.ts';
+import type { Coord, DungeonMap, Surface, TileKind } from '../engine/types.ts';
 import type { Vault } from './vaults.ts';
 
 /** 도입한 시점, 외곽 초소 수와 북쪽 합류 구간. 입구·출구는 명소에 고정한다. */
@@ -54,11 +54,31 @@ export function outskirts(course: District, x: number, y: number): Surface {
   return flat(-Math.max(0, Math.min(.75, (15 - y) / 4, (y + 4) / 4, rise)));
 }
 
+// 원형 중정의 동쪽 외벽에서 시작한다. 낮은 회랑의 두 칸 폭과 보관소 사이에 한 줄의 벽을 남긴다.
+const courtRadius = 12;
+const lowerRows = [21, 20, 19] as const;
+const stairWidths = [7, 7, 5, 3, 1] as const;
+
+/** 저장된 외벽에서 본선을 찾는다. 외곽 마당의 너비에 따라 보관소 쪽 마지막 벽이 달라진다. */
+export function courtLamp({ tiles, startPos }: DungeonMap, entrance: number) {
+  const x = startPos.x + courtRadius;
+  const top = startPos.y - entrance;
+  // 두 칸 폭의 남쪽 가장자리를 먼저 찾으면 새 계단과 구분된다.
+  const row = lowerRows.find(y => tiles[top + y + 1]?.[x] === 'floor');
+  if (row === undefined) return [];
+  for (let d = stairWidths[0] - 1; d >= 0; d--) {
+    if (tiles[top + row - 1]?.[x + d] === 'wall') {
+      return [{ x: x + d, y: top + row, kind: 'lamp' as const, height: 2.45 }];
+    }
+  }
+  return [];
+}
+
 /** 성문 바깥 가로벽은 도개교 남쪽에만 구멍을 낸다. 시장의 북쪽 골목은 인장 부근과 외곽 지붕을 잇는다. */
 export function passages(course: District, center: Coord, top: number, entrance: number, roll: Roll, pave: Pave, rules: number) {
   const vaults: Vault[] = [];
   const court = course === 'court';
-  const radius = court ? 12 : 9, span = court ? 20 : 15;
+  const radius = court ? courtRadius : 9, span = court ? 20 : 15;
   if (course === 'mine') {
     // 폭파 전에는 바위가 남아 있다. 폭파 후 서쪽 평지에서 -0.75 운반로까지 양방향으로 걷는다.
     pave(center.x - 3, top + 8, 'wall', { ...flat(-.375), riseX: -.75, ceiling: 4 });
@@ -66,7 +86,7 @@ export function passages(course: District, center: Coord, top: number, entrance:
   for (const side of [-1, 1]) {
     const [min, max] = profiles[course].high;
     const high = roll(min, max);
-    const low = court ? roll(19, 21) : roll(entrance - 1, entrance);
+    const low = court ? roll(lowerRows[2], lowerRows[0]) : roll(entrance - 1, entrance);
     /** 좌우 선택에 맞춰 중심에서 바깥으로 잰 거리를 열로 바꾼다. */
     const axis = (distance: number) => center.x + side * distance;
     // 서쪽 망루의 순찰 반경과 보물방을 겹치지 않는다. 중정은 종탑과 회랑 사이의 간격을 지킨다.
@@ -78,6 +98,12 @@ export function passages(course: District, center: Coord, top: number, entrance:
       const end = entry === low ? Math.max(span, start) : span;
       for (let d = radius; d <= end; d++) {
         for (let dy = 0; dy <= 1; dy++) pave(axis(d), top + entry + dy);
+      }
+    }
+    if (court && side > 0 && rules >= 52) {
+      // 방어구 앞에서 계단의 수비대가 먼저 보이도록 북쪽으로 한 단씩 좁힌다. 본선과 다락은 그대로다.
+      for (const [rise, width] of stairWidths.entries()) {
+        for (let d = 0; d < width; d++) pave(axis(radius + d), top + low - 2 - rise);
       }
     }
     if (course === 'doors') {

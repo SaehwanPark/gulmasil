@@ -520,7 +520,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       ...(barrage && { barrage }),
       ...(state.pulse && { pulse: pulseView(state.pulse, origin) }),
       ...(scenario?.adventureCourse && { jumpEnabled: true }),
-      ...(course === 'court' && { court: courtLandmarks(floor.map, origin, state.air?.foot) }),
+      ...(course === 'court' && { court: courtLandmarks(floor.map, origin, state.rules, state.air?.foot) }),
       ...(state.air?.grip && { grip: state.timeMs - state.air.grip.since < holdMs ? 'hanging' as const : 'pulling' as const }),
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
