@@ -88,8 +88,9 @@ export const cemetery: SitePlan = roll => {
   paint(20, 18, 20, 19, 'wall');
   cover('grave', 12, 19, 12, 21);
   cover('grave', 16, 16, 17, 17);
+  const field = map(13, roll(37, 39));
   return {
-    map: map(13, roll(37, 39)), forward: [p(roll(8, 17), roll(2, 5))], back: [p(12, 38)], throne: p(13, 5),
+    map: field, forward: [p(roll(8, 17), roll(2, 5))], back: [field.startPos], throne: p(13, 5),
     loot: p(3, 15), watch: p(13, 26),
     guard: [
       { kind: 'goblin_archer', pos: p(13, 26), existing: true },

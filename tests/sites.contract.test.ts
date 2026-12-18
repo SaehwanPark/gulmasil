@@ -87,6 +87,7 @@ it('묘지의 지형만 바꾸고 첫 출정의 병종·능력치·인장과 귀
   const current = visit(startAdventure(base, pack, 60), 'sc_bone_1');
   const before = getCurrentFloorState(old.game), after = getCurrentFloorState(current.game);
   expect(before.map.ground).toBeUndefined();
+  expect(current.game.player.pos).toEqual(after.portals?.find(p => p.targetNodeId === 'sc_hub')?.pos);
   expect(after.map.ground?.flat().some(s => s.cover === 'grave')).toBe(true);
   expect(after.enemies.map(({ pos, ...e }) => e)).toEqual(before.enemies.map(({ pos, ...e }) => e));
   expect(after.groundItems.map(e => e.item)).toEqual(before.groundItems.map(e => e.item));
