@@ -124,6 +124,20 @@ export function createSound() {
       voice(hz, hz * (locked ? .5 : 1.5), locked ? .14 : .37, gain, 0, 'triangle');
       if (pattern === 'fan') voice(264, 352, .36, gain, 0, 'sine');
     },
+    /** 칼자루의 금속음, 칼날의 마찰음, 지나가서 발을 딛는 저음을 각 시점의 방향으로 보낸다. */
+    sword(mix: Mix, pan: number, stage: 'grip' | 'draw' | 'stop') {
+      const gain = level(mix) * .11;
+      if (stage === 'grip') {
+        voice(1120, 1070, .46, gain, pan, 'sine');
+        voice(1680, 1590, .26, gain * .55, pan, 'triangle');
+      } else if (stage === 'draw') {
+        voice(5400, 290, .37, gain * 2.6, pan, 'noise');
+        voice(1300, 330, .24, gain, pan, 'triangle');
+      } else {
+        voice(157, 49, .32, gain * 1.65, pan, 'sine');
+        voice(1060, 420, .21, gain * 1.45, pan, 'noise');
+      }
+    },
     /** 보복으로 시선이 바뀌는 위치에서 짧은 두 음을 교차시킨다. */
     retaliation(mix: Mix, pan: number) {
       voice(215, 440, .18, level(mix) * .09, pan, 'sine');

@@ -1,3 +1,5 @@
+import { drawSchema, validDraw } from './draw.ts';
+import { masterAt, masters } from '../content/masters.ts';
 import { barrageSchema, nextPattern, pattern, patterns } from './barrage.ts';
 import { feudSchema, retaliationMs, revengeDuration } from './retaliation.ts';
 import { flameSchema } from './breath.ts';
@@ -55,7 +57,7 @@ const schedule = {
     notice: z.strictObject({ at, exposure: at.lt(noticeLimit), pos: z.strictObject({ x: at, y: at }).optional() }).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), lostAt: at.optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
-    windup: z.strictObject({ barrage: barrageSchema.optional(), reprisal: z.literal(true).optional(), second: z.literal(true).optional(), rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
+    windup: z.strictObject({ draw: drawSchema.optional(), barrage: barrageSchema.optional(), reprisal: z.literal(true).optional(), second: z.literal(true).optional(), rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
       slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
@@ -136,6 +138,11 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
       } else if (!roomToFly(floor.map, member.pos, member.pos)) return false;
     } else if (w) return false;
     const wing = member && wingOf(member);
+    const draw = entry.windup?.draw;
+    if (draw && (!entry.windup || member?.form !== 'duelist' || entry.from || entry.windup.reprisal ||
+      entry.windup.slope !== undefined || entry.at > time + (draw.step ? motionMs : forms.duelist.windup) ||
+      !validDraw(floor.map, member.pos, draw, entry.windup.yaw))) return false;
+    if (member?.form === 'duelist' && entry.windup && !entry.windup.reprisal && !draw) return false;
     if (entry.windup?.second && (wing?.attack !== 'pair' || entry.windup.mark || entry.windup.duration !== 680)) return false;
     if (entry.windup?.rush && (member?.form !== 'beetle' || entry.windup.mark || entry.windup.web ||
       entry.windup.rush < 3 && (!entry.from || entry.at > time + 160))) return false;
@@ -275,13 +282,17 @@ export function decodeAdventure(raw: string, content: ContentPack) {
       if (layer?.enemies.some(e => e.lastPattern || e.windup?.barrage) &&
         (!companies || parsed.data.rules < 49 || activeCourse(scenario, f.depth) !== 'heart')) return true;
       if (layer?.flames && !roost || f.enemies.filter(e => e.form === 'wyvern').length > 1) return true;
+      const master = companies ? masterAt(activeCourse(scenario, f.depth), parsed.data.rules) : undefined;
+      const stationed = f.enemies.filter(e => masters.some(m => m.form === e.form));
+      if (stationed.length > 1 || stationed.some(e => !master || e.form !== master.form || e.kind !== master.kind ||
+        e.id !== master.kind || e.tier !== 'elite' || e.isBoss)) return true;
       const post = parsed.data.rules >= 44 && patrolAt(scenario, f, companies ? activeCourse(scenario, f.depth) : undefined);
       return f.enemies.some(
         /** 규칙 버전·개체 ID·비행 방식이 특수 체형과 일치해야 한다. */
         e => e.form !== content.enemies.get(e.kind)?.adventureForm ||
           e.form && (Boolean(e.stature) || Boolean(e.flight) || Boolean(e.company) ||
             (e.form === 'wyvern' ? roost !== e.kind :
-            !(post && patrols[post].some(([id]) => id === e.kind)) &&
+            e.form !== master?.form && !(post && patrols[post].some(([id]) => id === e.kind)) &&
             (wingOf(e) ? parsed.data.rules < 41 || !companies || content.enemies.get(e.kind)?.wingCourse !== activeCourse(scenario, f.depth) :
               parsed.data.rules < (e.form === 'hound' ? 39 : 40) || e.kind !== scenario?.adventureIntro || f.depth !== 1))) ||
           e.stature && (parsed.data.rules < 25 || !companies ||

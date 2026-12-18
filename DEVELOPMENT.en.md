@@ -39,6 +39,8 @@ In Adventure CLI and MCP, `{"at":0,"command":"steer","yaw":0,"sneak":true}` move
 
 Adventure CLI and MCP expose a [combat timeline](docs/v2/ENGINE.md#v2513-공개-전투-시각) linking player attack starts and resolutions to public event cursors. See the [first combat comparison](docs/audit/stroll-cycle.md) and [paired trial commands](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교) for practice and campaign results.
 
+Run `node --import tsx tools/strollMasters.ts prison warrior --stdio` to compare [responses to the duelist (Korean)](docs/audit/sword-master.md). Each line includes the inputs and public results of one attempt.
+
 Run `node --import tsx tools/strollHeart.ts ranger route-1` to reproduce the [Heart reinforcements and escape comparison (Korean)](docs/audit/heart-reinforcements.md). Change the class and seed to compare practice and full runs. Each JSON line reports the previous rules, the current rules, or a control where enemy shots pass through other enemies. The control cannot be saved as a regular Adventure run.
 
 [Adventure MCP clock and saves](docs/v2/ENGINE.md#experimental-mcp) · Select `mode: "adventure"` in `new_run`.

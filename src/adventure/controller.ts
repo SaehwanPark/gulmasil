@@ -268,13 +268,21 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
-      if (!enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation) continue;
+      if (!enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation && enemy.form !== 'duelist') continue;
       const prior = old.visibleEnemies.find(
         /** 같은 적의 직전 높이와 회복 상태를 비교해 착지·날갯소리를 구분한다. */
         e => e.id === enemy.id);
       const pan = bearing(view.position, enemy.pos, yaw);
       if (enemy.retaliation && !enemy.retaliation.committed &&
         (prior?.retaliation?.until !== enemy.retaliation.until || prior.retaliation.committed)) sound.retaliation(mix, pan);
+      if (enemy.form === 'duelist') {
+        if (enemy.cut && !enemy.cut.cutting && !prior?.cut) sound.sword(mix, pan, 'grip');
+        if (enemy.cut?.cutting && !prior?.cut?.cutting || enemy.recovering && prior?.cut && !prior.cut.cutting) {
+          sound.sword(mix, pan, 'draw');
+        }
+        if (enemy.recovering && !prior?.recovering) sound.sword(mix, pan, 'stop');
+        continue;
+      }
       if (enemy.wyvern?.phase === 'bite' && prior?.wyvern?.phase !== 'bite') sound.play('heavy', mix, undefined, pan);
       if (enemy.lift && (!prior?.lift || Math.floor(snapshot.timeMs / 700) !== Math.floor(before.timeMs / 700))) {
         sound.wings(mix, pan);

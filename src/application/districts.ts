@@ -1,3 +1,5 @@
+import { masterAt } from '../content/masters.ts';
+import { openDuel, postMaster } from './duels.ts';
 import { currentClockRules } from './clockRules.ts';
 import { raiseFort, unsealSanctum } from './heart.ts';
 import { openHall } from './depths.ts';
@@ -173,14 +175,18 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
       const roofs = vaults.flatMap(
         /** 지하 통로별 굴착 결과에서 착지 가능한 지붕 후보를 모은다. */
         vault => carveVault(vault, tiles, ground));
+      const master = masterAt(course, rules);
+      const site = master && openDuel({ x: center.x, y: origin.y + base.map.startPos.y }, pave);
       const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, rules);
-      const field = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults, rules) : defended;
+      const stocked = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults, rules) : defended;
+      const field = master && site ? postMaster(stocked, pack, master, site) : stocked;
       const opened = openedField(field, pack, course);
       const keeper = field.enemies.find(/** 보스가 관문을 지키는 전장의 필수 도달 지점을 찾는다. */ e => e.id === field.gateBossId);
       const goals = field.relicPos ? [field.relicPos] : keeper ? [keeper.pos] : field.encounters.map(
         /** 유물과 문지기가 없을 때는 조우 위치를 도달 목표로 삼는다. */
         e => e.pos);
       if (!goals.length || !opened.map.exitPos) throw new Error(course + ' 목표 누락');
+      if (site) goals.push(site.post, site.supplies);
       const lock = course === 'market' ? undefined : course === 'heart' ? opened.relicPos : opened.map.exitPos;
       if (course === 'heart' && !lock) throw new Error('심장의 마력원 누락');
       validateField(field, opened, goals, lock, roofs);

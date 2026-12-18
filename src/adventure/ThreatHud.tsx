@@ -65,7 +65,8 @@ export function ThreatHud({ view, facing, fieldSigns, sightings, phase, paused, 
           e.wyvern.phase === 'land' ? tr('착지 중') : e.wyvern.phase === 'turn' ? tr('방향 전환') : tr('지상')}
       </div>)}
     {view.visibleEnemies.map(e => e.form && !e.flight && !e.wyvern && e.recovering &&
-      <div key={'opening-' + e.id}>{relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {tr('· 반격 기회')}</div>)}
+      <div key={'opening-' + e.id}>{relativeArrow(view.position, e.pos, facing)} {localText(e.name)} {e.openingUntil !== undefined &&
+        <>{marked.includes(e) && <>{e.hp}/{e.maxHp} </>}· {tr('납도')} {tr('{0}초', (Math.ceil((e.openingUntil - timeMs) / 100) / 10).toFixed(1))} </>}{tr('· 반격 기회')}</div>)}
     {marked.map(/** 표식이 있는 정예 적의 이름과 특성만 표시한다. */ e => e.eliteTrait &&
       <div key={e.id}>✦ {localText(e.name)} · {localText(traits[e.eliteTrait].label)}</div>)}
   </div>;

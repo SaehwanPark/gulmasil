@@ -1,3 +1,4 @@
+import { masters } from './masters.ts';
 import { validPatrol } from './patrol.ts';
 import { practices } from './stroll.ts';
 import { courtHeroes } from './heroes.ts';
@@ -7,6 +8,9 @@ import { EncounterDefinitionSchema, ScenarioDefinitionSchema, SkillDefinitionSch
 export function withStroll(base: ContentPack): ContentPack {
   for (const post of ['court', 'gallery'] as const) {
     if (!validPatrol(post, base.enemies)) throw new Error('혼합 전장에 필요한 일반 적 누락 ' + post);
+  }
+  for (const { kind, form } of masters) {
+    if (base.enemies.get(kind)?.adventureForm !== form) throw new Error('지옥 마실 달인 정의 누락 ' + kind);
   }
   const stroll = ScenarioDefinitionSchema.parse({
     id: 'hell_stroll', adventureCourse: 'stroll', name: '지옥 마실', totalFloors: 10,
