@@ -38,7 +38,11 @@ function duel(frame: Frame, entry: Frame['observation']['position'], precise: bo
   const danger = mark && Math.hypot(mark.targetPos.x - position.x, mark.targetPos.y - position.y) < mark.radius + .6;
   const reach = boss?.stature === 'heart' ? 2.25 : 1.35;
   let steer: number | null = null;
-  if (danger && mark) steer = dive || mark.targetPos.y < entry.y - 3 ? Math.PI : 0;
+  // 중앙 통로에서 방향 고정을 본 뒤 한 보폭 옆으로 걷는다. 날아온 탄이 지날 때까지 다시 사선에 들어가지 않는다.
+  if (view.barrage?.stage === 'lock' && view.barrage.danger && view.heading === null) {
+    steer = position.x > entry.x + .05 ? -Math.PI / 2 : Math.PI / 2;
+  } else if (view.barrage || view.bolts?.some(b => b.pattern)) steer = null;
+  else if (danger && mark) steer = dive || mark.targetPos.y < entry.y - 3 ? Math.PI : 0;
   else if (boss?.warning?.strike === 'sweep') steer = distance < 3.85 ? Math.PI : null;
   else if (mark) steer = null;
   else if (!boss) steer = 0;

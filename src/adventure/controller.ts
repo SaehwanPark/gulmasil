@@ -263,6 +263,9 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       sound.bell(mix);
       note = tr('북문 개방 · 중앙 계단과 측면 통로 열림');
     }
+    if (view.barrage && view.barrage.at !== old.barrage?.at) {
+      sound.barrage(mix, view.barrage.pattern, view.barrage.stage === 'lock');
+    }
     if (view.visibleBoss && view.visibleBoss.id !== before.observation.visibleBoss?.id) sound.play('heavy', mix, 'stone');
     for (const enemy of view.visibleEnemies) {
       if (!enemy.stature && !enemy.flight && !enemy.wyvern && !enemy.retaliation) continue;

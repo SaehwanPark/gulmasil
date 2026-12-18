@@ -12,6 +12,8 @@
 
 지옥 마실에서는 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/crossfire.mp4)
 
+마지막 수호자의 주황색 부채꼴은 선 사이로 걸어서 피하세요. 보라색 연사는 매번 방향이 고정된 뒤 옆으로 움직이거나 기둥 뒤로 숨으세요. [심장 비교 영상](docs/audit/media/heart-barrage.mp4)
+
 ![모험에서 방패와 철퇴를 들고 종탑의 중정을 바라보는 모습](docs/screenshots/courtyard.jpg)
 
 [클래식](https://saehwanpark.github.io/gulmasil/?mode=classic&lang=ko) 에서는 턴 기반으로 게임이 동작합니다 (한 수를 두면 적도 움직입니다).

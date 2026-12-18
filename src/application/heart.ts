@@ -12,7 +12,7 @@ const entrance = { x: 9, y: 19 };
 const north = { x: 9, y: 2 };
 
 /** 성소의 높은 양익, 회랑의 교차 기둥, 요새의 양쪽 장치, 심장의 화염 복귀로. */
-function tile(stage: Finale, x: number, y: number): TileKind {
+function tile(stage: Finale, x: number, y: number, cover: boolean): TileKind {
   if (!x || !y || x === 18 || y === 21) return 'wall';
   if (stage === 'fort') {
     if (x === 9 && y === 17) return 'wall';
@@ -22,6 +22,7 @@ function tile(stage: Finale, x: number, y: number): TileKind {
   if (y === 6) return 'wall';
   if (x === 9 && y === (stage === 'heart' ? 19 : 2)) return 'stairs_exit';
   if (stage === 'gallery' && ((x === 7 && y % 4 === 1) || (x === 11 && y % 4 === 3))) return 'wall';
+  if (cover && stage === 'heart' && (x === 7 || x === 11) && y === 16) return 'wall';
   if (stage === 'heart' && (x === 6 || x === 12) && y > 8 && y < 17) return 'fire_trap';
   if (stage === 'shrine' && (x === 5 || x === 13) && y > 9 && y < 15) return 'wall';
   return 'floor';
@@ -31,11 +32,11 @@ function tile(stage: Finale, x: number, y: number): TileKind {
  * 후반 전장에 장치와 수호자·보급을 배치한다. 체형과 보급 지형은 규칙별로 선택한다.
  * @throws 필수 적·장치·물약 정의가 없는 경우.
  */
-export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale, giants = false, caches = false): FloorState {
+export function buildFinale(base: FloorState, pack: ContentPack, stage: Finale, giants = false, caches = false, cover = false): FloorState {
   const width = 19, height = 22;
   const tiles = Array.from({ length: height }, /** 후반 전장의 타일을 행 순서로 배치한다. */ (_, y) => Array.from({ length: width },
     /** 선택한 단계의 벽·바닥·출구를 좌표로 정한다. */
-    (_, x) => tile(stage, x, y)));
+    (_, x) => tile(stage, x, y, cover)));
   const ground = tiles.map(
     /** 전장 타일마다 발판과 천장을 배정할 행을 만든다. */
     (row, y) => row.map(
