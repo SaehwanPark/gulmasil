@@ -16,6 +16,8 @@
 
 세 갈래 감옥에서 출발점 동쪽의 남쪽 길로 들어가면 백철 검사가 기다립니다. 칼자루가 빛나면 [옆으로 한 걸음 피하고 돌아서서 반격하세요](docs/audit/media/sword-master.mp4).
 
+일곱 개의 문 입구 남쪽에서는 청옥 마법사가 장벽을 칩니다. [네 발을 옆으로 유도하며 다가가세요](docs/audit/media/barrier-mage.mp4). 법구가 떨어지면 철퇴가 통합니다.
+
 마지막 수호자의 주황색 부채꼴은 선 사이로 걸어서 피하세요. 보라색 연사는 매번 방향이 고정된 뒤 옆으로 움직이거나 기둥 뒤로 숨으세요. 보병이 나타나면 [탄막을 유도해 회복할 시간](docs/audit/media/heart-reinforcements.mp4)을 벌 수도 있습니다. [심장 비교 영상](docs/audit/media/heart-barrage.mp4)
 
 ![모험에서 방패와 철퇴를 들고 종탑의 중정을 바라보는 모습](docs/screenshots/courtyard.jpg)
