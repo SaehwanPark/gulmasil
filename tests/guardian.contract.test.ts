@@ -187,24 +187,32 @@ it('오크는 갑옷 아래에 갇히지 않고 팔이 내려온 회복 구간�
     expect(view(away).position.y).toBeGreaterThan(getCurrentFloorState(near.game).map.startPos.y - 4);
   });
 
-it.each(['orc', 'goblin_archer', 'fire_elemental'])('%s가 중정에서 종을 울리고 대장과 사수 앞에서 급강하를 피한 뒤 반격한다',
+// 규칙 48의 즉시 출발은 척후가 사수에게 돌아서 둘이 뒤처진다. 100ms 뒤에 출발하면 같은 혼전이 생긴다.
+for (const hero of ['orc', 'goblin_archer', 'fire_elemental']) it.each([
+  { rules: 47, delay: 0 }, { rules: 48, delay: 0 }, { rules: undefined, delay: 100 },
+] as const)(hero + ' $rules +$delay ms 중정에서 종을 울리고 내분 여부와 급강하 회피·반격을 확인한다',
   /** 종소리 조사부터 대장·사수 앞에서의 회피와 망령 처치까지 재생한다. */
-  hero => {
-    const entry = startAdventure(createNewRun('route-1', pack, undefined, 'practice_02', hero), pack);
-    const bell = play(entry, steer(0, 0), steer(600, Math.PI / 2), steer(3600, 0), steer(9000, -Math.PI / 2),
-      steer(10200, null), { at: 10200, command: 'submit', intent: { kind: 'pickup' } }, advance(10300));
+  ({ rules, delay }) => {
+    const entry = startAdventure(createNewRun('route-1', pack, undefined, 'practice_02', hero), pack, rules);
+    const bell = play(entry, steer(delay, 0), steer(600 + delay, Math.PI / 2), steer(3600 + delay, 0), steer(9000 + delay, -Math.PI / 2),
+      steer(10200 + delay, null), { at: 10200 + delay, command: 'submit', intent: { kind: 'pickup' } }, advance(10300 + delay));
     expect(view(bell).visibleEnemies.find(/** 종을 울린 직후 비행 적의 반응을 살핀다. */ e => e.flight)?.reaction).toBe('조사');
     const chase = bell.enemies.find(/** 소리와 직접 목격을 구분할 추격자의 일정을 찾는다. */ e => e.id === 'court-chase');
     expect(chase?.sound?.pos).toEqual(bell.game.player.pos);
     expect(chase?.sighting).toBeUndefined();
-    const ring = play(bell, advance(11300));
+    const ring = play(bell, advance(11300 + delay));
     const foes = view(ring).visibleEnemies;
-    expect(foes.map(/** 급강하 직전 보이는 수비대 계급을 모은다. */ e => e.rank)).toEqual(expect.arrayContaining(['captain', 'bow']));
+    if (rules === 48) {
+      expect(ring.game.eventLog).toContainEqual(expect.objectContaining({
+        type: 'attacked', attackerId: 'court-19-15', targetId: 'court-goblin_archer',
+      }));
+      expect(foes.some(e => e.rank === 'bow')).toBe(false);
+    } else expect(foes.map(/** 급강하 직전 보이는 수비대 계급을 모은다. */ e => e.rank)).toEqual(expect.arrayContaining(['captain', 'bow']));
     expect(foes.find(/** 회피 전 비행 적의 고도를 확인한다. */ e => e.flight)?.lift).toBeGreaterThan(2.8);
-    const dodge = play(ring, steer(11300, 0), steer(11750, null),
-      { at: 11900, command: 'look', yaw: Math.PI, pitch: 0 }, advance(12200));
+    const dodge = play(ring, steer(11300 + delay, 0), steer(11750 + delay, null),
+      { at: 11900 + delay, command: 'look', yaw: Math.PI, pitch: 0 }, advance(12200 + delay));
     expect(view(dodge).player.hp).toBe(view(ring).player.hp);
     expect(view(dodge).visibleEnemies.find(/** 회피 후 망령이 지면에 닿았는지 본다. */ e => e.flight)?.lift).toBe(0);
-    const counter = play(dodge, ...swing(12250), ...swing(13300), advance(14100));
+    const counter = play(dodge, ...swing(12250 + delay), ...swing(13300 + delay), advance(14100 + delay));
     expect(counter.publicEvents).toContainEqual(expect.objectContaining({ type: 'actor_died', actorId: 'court-wraith' }));
   });
