@@ -69,6 +69,7 @@ export const contentCopy: readonly (readonly [string, string, string])[] = [
   ["skills.ember.name", "불씨", "Ember"],
   ["skills.ember.description", "마나 없이 조준한 곳에 작은 불씨를 날립니다.", "Fire a small ember at your aim point for no mana."],
   ["enemies.sky_stone.name", "돌가고일", "Stone gargoyle"],
+  ["enemies.prison_duelist.name", "백철 검사", "White-steel duelist"],
   ["enemies.mountain_wyvern.name", "잿불비룡", "Ember wyvern"],
   ["enemies.sky_winged.name", "날개 가고일", "Winged gargoyle"],
   ["enemies.sky_wasp.name", "독침벌", "Stinger wasp"],

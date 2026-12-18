@@ -19,7 +19,8 @@ export const poiseMs = 3200;
 export function pushPath(state: State, center: Center) {
   const { map, enemies } = getCurrentFloorState(state.game);
   return (target: Actor, from: Coord, to: Coord) => {
-    if (target.form === 'wyvern') return false;
+    // 비행과 발도의 고정 경로를 밀침으로 옮기면 다음 보폭에서 원래 궤적으로 튕긴다.
+    if (target.form === 'wyvern' || target.form === 'duelist') return false;
     const middle = groundWaypoint(map.tiles, map.ground, from, to);
     if (!middle || !clearPath(map.tiles, from, to)) return false;
     return enemies.every(other => {

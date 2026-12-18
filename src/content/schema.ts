@@ -1,3 +1,4 @@
+import { masters } from './masters.ts';
 import { validPatrol } from './patrol.ts';
 import { formSchema, wingOf } from '../engine/stature.ts';
 import { clues, clueError } from './clues.ts';
@@ -694,6 +695,11 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
 
   for (let i = 0; i < enemiesDoc.enemies.length; i += 1) {
     const enemy = enemiesDoc.enemies[i]!;
+    const master = masters.find(m => m.kind === enemy.id || m.form === enemy.adventureForm);
+    if (master && (master.kind !== enemy.id || master.form !== enemy.adventureForm || enemy.isBoss ||
+      enemy.role !== 'melee' || !enemy.attack || enemy.rangedRange || enemy.rangedDamage)) {
+      throw new ContentValidationError('enemies.yaml', `enemies[${i}].adventureForm`, '달인의 전장 명단과 공격 방식이 일치해야 합니다.');
+    }
     if (Boolean(wingOf({ form: enemy.adventureForm })) !== Boolean(enemy.wingCourse) ||
       enemy.wingCourse && (enemy.isBoss || enemy.rangedRange || enemy.role !== 'melee' ||
         enemiesDoc.enemies.some(other => other !== enemy && other.wingCourse === enemy.wingCourse))) {
@@ -852,7 +858,7 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
     }
     if (sc.adventureIntro) {
       const intro = enemies.get(sc.adventureIntro);
-      if (!sc.adventure || !intro?.adventureForm || intro.adventureForm === 'wyvern' || intro.isBoss || intro.role !== 'melee' || intro.rangedRange) {
+      if (!sc.adventure || !intro?.adventureForm || intro.adventureForm === 'wyvern' || masters.some(m => m.kind === intro.id) || intro.isBoss || intro.role !== 'melee' || intro.rangedRange) {
         throw new ContentValidationError('scenarios.yaml', `scenarios[${i}].adventureIntro`, '모험 전용 일반 근접 체형이 필요합니다.');
       }
     }

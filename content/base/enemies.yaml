@@ -1,5 +1,20 @@
 version: 6
 enemies:
+  # 지옥 마실 · 선택 결투
+  - id: prison_duelist
+    name: 백철 검사
+    adventureForm: duelist
+    silhouette: soldier
+    material: metal
+    maxHp: 20
+    attack: 15
+    defense: 1
+    fovRadius: 8
+    xpValue: 12
+    minDepth: 1
+    rangedRange: 0
+    rangedDamage: 0
+    role: melee
   # 1구역: 잊힌 납골당 (1~4층)
   - id: mountain_wyvern
     name: 잿불비룡

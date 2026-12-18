@@ -1,3 +1,4 @@
+import { advanceDraw, drawCenter, drawWarning, planDraw, type Draw } from './draw.ts';
 import { directions, nextPattern, patterns, planBarrage, visibleBarrage, type Barrage, type Pattern } from './barrage.ts';
 import { prepareRevenge, provoke, releaseFeud, revengeContact, type Feud } from './retaliation.ts';
 import { tickFlames, type Flames } from './breath.ts';
@@ -87,7 +88,7 @@ function meleeProfile(style: keyof typeof meleeTimes) {
 
 const PLAYER_TICK_MS = 600;
 
-type Windup = { readonly barrage?: Barrage | undefined; readonly reprisal?: true | undefined; readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
+type Windup = { readonly draw?: Draw | undefined; readonly barrage?: Barrage | undefined; readonly reprisal?: true | undefined; readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
   readonly feud?: Feud | undefined;
   readonly wyvern?: Wyvern | undefined;
@@ -329,6 +330,11 @@ export function playerCenter(state: ExperimentalClockState) {
     1 - (move.impactAt - state.timeMs) / (move.slowed ? 167 : MOVE_IMPACT_MS));
 }
 
+/** 경고에는 비공개 출발·도착 좌표나 타격 기록을 담지 않는다. */
+function publicAim({ draw: _draw, ...aim }: Windup) {
+  return aim;
+}
+
 /** 규칙 8은 다음 준비 중에도 직전 추격을 계속하고 효과 시점에 도착한다. */
 function enemyProgress(state: ExperimentalClockState, step: EnemySchedule, actor: GameState['player']) {
   const elapsed = state.timeMs - step.at;
@@ -352,6 +358,7 @@ function enemyCenter(state: ExperimentalClockState, actor: GameState['player'], 
   const step = candidate?.id === actor.id ? candidate : state.enemies.find(
     /** 넘겨받은 일정이 다른 개체의 것이면 해당 적의 일정을 조회한다. */
     e => e.id === actor.id);
+  if (step?.windup?.draw) return drawCenter(step.windup.draw);
   const lift = liftOf(state, actor);
   const travelLift = wingOf(actor)?.motion === 'step' ? wingOf(actor)?.lift : lift;
   const pos = step?.from ? follow(state.game, step.from, actor.pos, enemyProgress(state, step, actor), travelLift) : actor.pos;
@@ -665,7 +672,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const schedule = state.enemies.find(/** 보이는 개체의 행동 준비와 이동을 같은 일정에서 읽는다. */ entry => entry.id === id);
         const windup = schedule?.windup;
         const rival = schedule?.feud && seen.find(e => e.id === schedule.feud?.target);
-        const warning = windup && !windup.mark && !windup.reprisal && !windup.barrage ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup, true) } : undefined;
+        const cut = windup?.draw && drawWarning(state, enemy, windup.draw, origin, enemyCenter, known);
+        const warning = windup && !windup.mark && !windup.reprisal && !windup.barrage ? {
+          ...publicAim(windup), impactAt: schedule.at, danger: cut?.danger ?? enemyConnects(state, enemy, windup, true),
+        } : undefined;
         return {
           ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
           ...(schedule?.staggerAt !== undefined && state.timeMs - schedule.staggerAt < poiseMs && {
@@ -680,6 +690,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
+          ...(enemy.form === 'duelist' && {
+            cut, openingUntil: schedule?.recoveryYaw === undefined ? undefined : schedule.at,
+            facing: windup?.yaw ?? schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
+          }),
           ...(enemy.form === 'wyvern' && wyvernView(state, enemy, schedule, origin)),
           ...(wingOf(enemy) && { lift: liftOf(state, enemy),
             flight: wingOf(enemy)?.attack === 'dive' ? 'dive' as const : 'hover' as const }),
@@ -1673,6 +1687,7 @@ function prepareEnemy(state: ExperimentalClockState, id: string, content: Conten
     }
     return { yaw, duration, ranged: false };
   }
+  if (enemy.form === 'duelist') return planDraw(floor.map, enemy.pos, player);
   if (enemy.form === 'beetle' && distance <= 3.6 && clearPath(floor.map.tiles, enemy.pos, player)) {
     const yaw = Math.round(Math.atan2(dx, -dy) * 4 / Math.PI) * Math.PI / 4;
     return { yaw, ranged: false, rush: 3, duration: forms.beetle.windup };
@@ -1948,6 +1963,9 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   if (index < 0) return state;
   const actor = phase.enemies[index];
   if (!actor) return state;
+  if (windup?.draw) {
+    return isActorStunned(actor, content) ? state : advanceDraw(state, actor, windup.draw, playerCenter(state), enemyCenter, content);
+  }
   if (windup?.barrage) {
     if (windup.barrage.stage === 'aim' || isActorStunned(actor, content)) return state;
     const kind = windup.barrage.pattern;
@@ -2134,9 +2152,9 @@ function applyTelegraphTick(state: ExperimentalClockState, id: string, content: 
   };
 }
 
-/** 위치 보간이 필요한 것은 직전에 걸었던 적과 비행체뿐이다. 액터와 일정은 처치 후 순서가 다를 수 있다. */
+/** 보행·비행·발도 중에는 점유 칸이 아닌 현재 중심으로 충돌한다. 처치 후에는 액터와 일정 순서가 다를 수 있다. */
 function touchingEnemy(state: ExperimentalClockState, enemies: readonly GameState['player'][], from: Coord, to: Coord) {
-  const walking = state.enemies.filter(/** 이동 시작점이 남아 있는 일정만 보간 대상으로 사용한다. */ e => e.from);
+  const walking = state.enemies.filter(/** 보행 또는 발도 궤적이 있는 일정을 찾는다. */ e => e.from || e.windup?.draw);
   return enemies.some(/** 살아 있는 적의 실제 위치와 높이를 고려해 이번 걸음이 몸체를 침범하는지 본다. */ enemy => {
     if (enemy.hp <= 0) return false;
     if (enemy.form === 'wyvern') return blocksWyvern(state, enemy, from, to);
