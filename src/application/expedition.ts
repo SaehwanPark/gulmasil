@@ -1,3 +1,5 @@
+import { planFor } from './deployment.ts';
+import { arrangeSites } from './site.ts';
 import { addRoost } from './roost.ts';
 import { placePatrol, patrolAt } from './mixedFields.ts';
 import { journal } from './journal.ts';
@@ -101,7 +103,8 @@ function buildField(floor: FloorState, bend?: number, ledge = false): FloorState
 }
 
 /** 그래프가 방문 순서를 확정한 뒤, 새 전장의 입구에서 시야를 다시 계산한다. */
-export function enterExpedition(game: GameState, content: ContentPack, rules: number, from?: string): GameState {
+export function enterExpedition(original: GameState, content: ContentPack, rules: number, from?: string): GameState {
+  const game = rules < 59 ? original : arrangeSites(original, content, f => planFor(original.scenarioId, f, rules));
   const floor = getCurrentFloorState(game);
   const node = content.scenarios.get(game.scenarioId)?.graph?.nodes.find(
     /** 도착한 층 ID로 원정용 지형과 진입 규칙을 찾는다. */

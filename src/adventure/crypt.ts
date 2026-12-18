@@ -281,7 +281,19 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
                   dx ? .04 : .94, .11, dz ? .04 : .94, 0xd9a953, true);
               }
             }
-            if (surface.ceiling !== null) worldBox(x, surface.ceiling + .06, z, 1, .12, 1, 0x483e50);
+            if (surface.ceiling !== null) {
+              const roof = surface.ceiling;
+              worldBox(x, roof + .06, z, 1, .12, 1, 0x483e50);
+              // 높은 지하실의 천장에 들보를 두르고 교차점에 호박색 등잔을 단다.
+              if (view.campaignCombat && roof - surface.level >= 3) {
+                if (z % 6 === 3) worldBox(x, roof - .13, z, 1, .26, .54, 0x615266);
+                if (x % 6 === 2) worldBox(x, roof - .08, z, .4, .16, 1, 0x796a72);
+                if (x % 6 === 2 && z % 6 === 3) {
+                  worldBox(x, roof - .29, z, .63, .12, .63, 0xb5895d);
+                  worldBox(x, roof - .4, z, .37, .13, .37, 0xffc37e, true);
+                }
+              }
+            }
           }
           const portal = (tile === 'stairs_down' || tile === 'stairs_up') &&
             view.visiblePortals.find(/** 지형 칸을 공개된 관문 정보와 연결한다. */ entry => entry.pos.x === x && entry.pos.y === z);

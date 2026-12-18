@@ -131,7 +131,7 @@ it.each([
 ] as const)('야생견 옆걸음 %i ms, 시선 %f에서 근접 결과의 거리 단서를 구별한다',
   /** 똑같이 물기를 피한 뒤 닿는 위치, 거리 부족, 반대편 헛손질을 나눈다. */
   (duration, yaw, text, melee) => {
-    const start = startAdventure(createNewRun('hound-0', pack, undefined, 'deep_campaign', 'warrior'), pack);
+    const start = startAdventure(createNewRun('hound-0', pack, undefined, 'deep_campaign', 'warrior'), pack, 58);
     const ready = replayClock(start, [
       { command: 'steer', at: 1850, yaw: Math.PI / 2 },
       { command: 'steer', at: 1850 + duration, yaw: null },

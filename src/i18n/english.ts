@@ -196,6 +196,7 @@ export const english = {
   "■ 출구·계단": "■ Exit / stairs",
   "✦ 희귀 장비": "✦ Rare gear",
   "밝은 격자 · 현재 시야": "Bright grid · In sight",
+  "금색 선 · 높은 턱": "Gold line · high ledge",
   "청록색 발자취": "Turquoise trail",
   "· 직선 약": "· Straight line ≈",
   "칸": "cells",

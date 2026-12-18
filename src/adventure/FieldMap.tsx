@@ -83,6 +83,7 @@ function Survey({ view, trail, facing, fieldSigns, sightings, mark, destination 
     paths.set(color, (paths.get(color) ?? '') + 'M' + x + ' ' + y + 'h1v1h-1Z');
   };
   const exits = [];
+  let ledges = '';
   let visible = '';
   for (const [j, row] of view.tiles.entries()) {
     for (const [i, tile] of row.entries()) {
@@ -94,6 +95,14 @@ function Survey({ view, trail, facing, fieldSigns, sightings, mark, destination 
       if (view.visible[j]?.[i]) visible += 'M' + i + ' ' + j + 'h1v1h-1Z';
       const level = view.ground?.[j]?.[i]?.level ?? 0;
       paint(i, j, tile === 'wall' ? '#373343' : level < 0 ? '#466779' : level >= 1 ? '#a18c74' : '#746861');
+      if (view.campaignCombat && level > 0 && tile !== 'wall') {
+        // 두 칸 모두 확인한 높은 턱의 위쪽에만 금빛 선을 긋는다. 계단의 한 단은 제외한다.
+        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+          const next = view.ground?.[j + dy]?.[i + dx];
+          if (!next || level - next.level <= .25 || view.tiles[j + dy]?.[i + dx] === 'wall') continue;
+          ledges += 'M' + (i + (dx + 1 + dy) / 2) + ' ' + (j + (dy + 1 - dx) / 2) + 'l' + (-dy) + ' ' + dx;
+        }
+      }
       if (tile.startsWith('stairs')) exits.push({ x: i, y: j });
     }
   }
@@ -114,6 +123,7 @@ function Survey({ view, trail, facing, fieldSigns, sightings, mark, destination 
           /** 같은 표시색의 타일을 하나의 경로로 출력한다. */
           ([color, d]) => <path key={color} fill={color} d={d}/>)}
         <path d={visible} fill="#fff5cc" fillOpacity=".17" stroke="#fff2cb" strokeOpacity=".45" strokeWidth=".045"/>
+        {ledges && <path d={ledges} fill="none" stroke="#ffdc82" strokeWidth=".21"/>}
         <g stroke="#171320" strokeWidth=".15">
           {entry && !fieldSigns && <circle cx={entry.x + .5} cy={entry.y + .5} r=".72" fill="white"/>}
           {exits.map(
@@ -151,6 +161,7 @@ function Survey({ view, trail, facing, fieldSigns, sightings, mark, destination 
         {view.visiblePortals.length > 0 && <span>{tr('청록 문 · 관문 / 빗장 · 잠김')}</span>}
         {(view.shop || view.forge) && <span>{tr('금색 칸 · 상점 / ⚒ 대장간')}</span>}
         {sightings.length > 0 && <span>{tr('● 목격 / ○ 마지막 목격')}</span>}
+        {ledges && <span>{tr('금색 선 · 높은 턱')}</span>}
         <span>{tr('◆ 목표·장치')}</span><span>{tr('■ 출구·계단')}</span><span>{tr('✦ 희귀 장비')}</span><span>{tr('밝은 격자 · 현재 시야')}</span><span>{tr('청록색 발자취')}</span>
       </figcaption>
       {bearing && <p>{localText(bearing.label)} {tr('· 직선 약')} {tr('{0}칸', bearing.distance)}</p>}

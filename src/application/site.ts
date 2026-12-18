@@ -1,3 +1,5 @@
+import type { ContentPack } from '../content/schema.ts';
+import { transformEnemy } from './encounterForms.ts';
 import { computeFov } from '../engine/fov.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import { createRng, nextInt } from '../engine/rng.ts';
@@ -16,14 +18,15 @@ export interface Site {
   readonly posts: readonly Coord[];
   readonly watch: Coord;
   readonly traps: readonly Coord[];
+  readonly guard?: readonly { readonly kind: string; readonly pos: Coord }[];
 }
 
 export type SitePlan = (roll: Roll) => Site;
 
 /** 좌우를 바꿔도 층의 남북 방향은 유지한다. 열과 행의 양 끝을 포함하며 높이 단위는 칸이다. */
-export function yard(width: number, height: number, mirror: boolean) {
+export function yard(width: number, height: number, mirror: boolean, ceiling: number | null = null) {
   const tiles: TileKind[][] = Array.from({ length: height }, () => Array<TileKind>(width).fill('wall'));
-  const base = { level: 0, riseX: 0, riseY: 0, ceiling: null };
+  const base = { level: 0, riseX: 0, riseY: 0, ceiling };
   const ground: Surface[][] = tiles.map(row => row.map(() => base));
   const point = (x: number, y: number) => ({ x: mirror ? width - 1 - x : x, y });
 
@@ -43,8 +46,21 @@ export function yard(width: number, height: number, mirror: boolean) {
     }
   }
 
+  /** 엄폐는 벽이므로 발판의 높이를 보존하고 벽면에만 형식을 부여한다. */
+  function cover(kind: NonNullable<Surface['cover']>, x1: number, y1: number, x2 = x1, y2 = y1) {
+    paint(x1, y1, x2, y2, 'wall');
+    for (let y = y1; y <= y2; y++) {
+      const row = ground[y];
+      for (let i = x1; i <= x2; i++) {
+        const { x } = point(i, y);
+        const surface = row?.[x];
+        if (row && surface) row[x] = { ...surface, cover: kind };
+      }
+    }
+  }
+
   const map = (x: number, y: number): DungeonMap => ({ tiles, ground, width, height, startPos: point(x, y) });
-  return { paint, point, map };
+  return { paint, point, map, cover };
 }
 
 /** 실제 보행 판정으로 모든 착지점, 귀환·목표·보상이 같은 연결 성분인지 검사한다. */
@@ -85,7 +101,7 @@ export function checkSite(floor: FloorState) {
 }
 
 /** 명소에서 가장 가까운 빈칸을 행·열 순서로 고른다. 이미 배정한 명소와 입구는 덮지 않는다. */
-function populate(floor: FloorState, site: Site, roll: Roll): FloorState {
+function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack): FloorState {
   const { map, forward, back } = site;
   const { startPos, width, height } = map;
   const tiles = map.tiles.map(row => [...row]);
@@ -126,13 +142,26 @@ function populate(floor: FloorState, site: Site, roll: Roll): FloorState {
   const relicPos = floor.relicPos && place(site.throne, 'floor', 3);
   const shop = floor.shop && { ...floor.shop, pos: place({ x: startPos.x - 2, y: startPos.y }, 'floor', 3) };
   const forge = floor.forge && { ...floor.forge, pos: place({ x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
+  // 첫 전투에서 익힐 병종만 고정한다. 같은 종류를 먼저 쓰고 부족한 자리만 일반 졸개로 교체한다.
+  const guard = new Map<string, FloorState['enemies'][number]>();
+  for (const { kind, pos } of site.guard ?? []) {
+    const def = pack.enemies.get(kind);
+    const available = floor.enemies.filter(e => !guard.has(e.id) && !e.isBoss && !e.eliteTrait && e.tier === 'minion');
+    const actor = available.find(e => e.kind === kind) ?? available[0];
+    if (!def || !actor) throw new Error('지정 병종 또는 일반 적 부족 ' + kind);
+    place(pos);
+    guard.set(actor.id, actor.kind === kind ? { ...actor, pos } : transformEnemy(actor, def, pos));
+  }
   const groundItems = floor.groundItems.map((item, i) => ({ ...item,
     pos: place(i === 0 ? site.loot : site.posts[i % site.posts.length], 'floor', 4) }));
   const encounters = floor.encounters.map(e => ({ ...e, pos: place(site.loot, 'floor', 5) }));
-  const watch = floor.enemies.find(e => !e.isBoss && e.rangedRange);
+  const watch = site.guard ? undefined : floor.enemies.find(e => e.kind === 'goblin_archer') ??
+    floor.enemies.find(e => !e.isBoss && e.rangedRange);
   const offset = roll(0, site.posts.length - 1);
   const patrol = (i: number) => site.posts[(i + offset) % site.posts.length];
   const enemies = floor.enemies.map((enemy, i) => {
+    const assigned = guard.get(enemy.id);
+    if (assigned) return assigned;
     const post = enemy.isBoss ? site.throne : enemy === watch ? site.watch : patrol(i);
     if (!post) throw new LayoutError('초소 누락');
     const fixed = enemy.isBoss || enemy === watch;
@@ -153,7 +182,7 @@ function populate(floor: FloorState, site: Site, roll: Roll): FloorState {
 }
 
 /** 배치 전용 난수열을 사용한다. 전투·전리품 RNG, 관문 조건, 방문 순서와 개체 ID는 유지한다. */
-export function buildSite(floor: FloorState, seed: string, plan: SitePlan) {
+export function buildSite(floor: FloorState, seed: string, plan: SitePlan, pack: ContentPack) {
   const id = floor.nodeId ?? (floor.zoneId ?? floor.biome) + '/' + floor.depth;
   return generateField(seed, id, attempt => {
     let rng = createRng(JSON.stringify([seed, id, attempt]));
@@ -162,14 +191,14 @@ export function buildSite(floor: FloorState, seed: string, plan: SitePlan) {
       rng = result.next;
       return result.value;
     };
-    const field = populate(floor, plan(roll), roll);
+    const field = populate(floor, plan(roll), roll, pack);
     checkSite(field);
     return field;
   });
 }
 
 /** 선형 원정은 시작 시 모든 층을, 분기는 새 노드만 변환한다. 방문한 지역의 전리품·탐색 기억은 그대로 둔다. */
-export function arrangeSites(game: GameState, select: (floor: FloorState) => SitePlan | undefined): GameState {
+export function arrangeSites(game: GameState, pack: ContentPack, select: (floor: FloorState) => SitePlan | undefined): GameState {
   const current = getCurrentFloorState(game);
   let player = game.player, visible = game.visible, changed = false;
   const floors = game.floors.map(floor => {
@@ -177,7 +206,7 @@ export function arrangeSites(game: GameState, select: (floor: FloorState) => Sit
     const plan = select(floor);
     if (!plan) return floor;
     changed = true;
-    const { value } = buildSite(floor, game.seed, plan);
+    const { value } = buildSite(floor, game.seed, plan, pack);
     if (floor !== current) return value;
     player = { ...game.player, pos: value.map.startPos };
     visible = computeFov(value.map, player.pos, player.fovRadius);

@@ -22,7 +22,7 @@ it('첫 경로에 한 마리만 보이고 계단·보상·난수와 기존 원�
   for (const seed of ['hound-1', 'hound-2', 'hound-19', 'crypt-1728']) {
     const classic = game(seed);
     const old = startAdventure(classic, pack, 38);
-    const fresh = startAdventure(classic, pack);
+    const fresh = startAdventure(classic, pack, 58);
     expect(old.game.floors).toEqual(classic.floors);
     expect(fresh.game.rng).toEqual(old.game.rng);
     const { enemies, ...rest } = getCurrentFloorState(old.game);
@@ -33,25 +33,28 @@ it('첫 경로에 한 마리만 보이고 계단·보상·난수와 기존 원�
   }
 });
 
-it('방향 확정 후 복원·회피·전사 반격이 연속 진행과 같다', () => {
-  const start = startAdventure(game(), pack);
-  const pending = play(start, [{ command: 'advance', at: 2200 }]);
+it.each([
+  { rules: 58, bite: 2800, yaw: -Math.PI / 2, dodgeYaw: 0, look: 3 * Math.PI / 4, landingY: 24 },
+  { rules: 59, bite: 3260, yaw: Math.PI, dodgeYaw: -Math.PI / 2, look: Math.PI / 4, landingY: 43 },
+] as const)('규칙 $rules · 방향 확정 후 복원·회피·전사 반격이 연속 진행과 같다', ({ rules, bite, yaw, dodgeYaw, look, landingY }) => {
+  const start = startAdventure(game(), pack, rules);
+  const pending = play(start, [{ command: 'advance', at: bite - 600 }]);
   const warning = observe(pending).visibleEnemies[0]?.warning;
-  expect(warning).toMatchObject({ danger: true, impactAt: 2800, yaw: -Math.PI / 2 });
-  expect(play(pending, [{ command: 'advance', at: 2800 }]).game.player.hp).toBeLessThan(start.game.player.hp);
+  expect(warning).toMatchObject({ danger: true, impactAt: bite, yaw });
+  expect(play(pending, [{ command: 'advance', at: bite }]).game.player.hp).toBeLessThan(start.game.player.hp);
   const restored = decodeAdventure(encodeAdventure(pending), pack);
   if (!restored) throw new Error('도약 예고 복원 실패');
   const dodge = [
-    { command: 'steer', at: 2250, yaw: 0 }, { command: 'steer', at: 2550, yaw: null },
+    { command: 'steer', at: bite - 550, yaw: dodgeYaw }, { command: 'steer', at: bite - 250, yaw: null },
   ] as const;
   const avoided = play(pending, dodge);
   expect(observe(avoided).visibleEnemies[0]?.warning).toEqual({ ...warning, danger: false });
-  const landing = play(avoided, [{ command: 'advance', at: 3000 }]);
-  expect(observe(landing).visibleEnemies[0]).toMatchObject({ pos: { x: 5, y: 24 }, recovering: true });
+  const landing = play(avoided, [{ command: 'advance', at: bite + 200 }]);
+  expect(observe(landing).visibleEnemies[0]).toMatchObject({ pos: { x: rules === 58 ? 5 : 14, y: landingY }, recovering: true });
   const counter = [
-    { command: 'look', at: 3100, yaw: 3 * Math.PI / 4, pitch: -.47 },
-    { command: 'primary', down: true, at: 3100 }, { command: 'primary', down: false, at: 3100 },
-    { command: 'advance', at: 3750 },
+    { command: 'look', at: bite + 300, yaw: look, pitch: -.47 },
+    { command: 'primary', down: true, at: bite + 300 }, { command: 'primary', down: false, at: bite + 300 },
+    { command: 'advance', at: bite + 950 },
   ] as const;
   const hit = play(landing, counter);
   expect(hit.game.player.hp).toBe(start.game.player.hp);
@@ -71,8 +74,9 @@ it.each([0, 950, 2100, 2890])('%ims에 움직이는 몸통과 등 위가 구분�
 });
 
 it.each(['wall', 'body'])('목표가 비어도 %s 너머로 도약하지 않는다', obstacle => {
-  const ready = play(startAdventure(game(), pack), [
-    { command: 'steer', at: 2250, yaw: 0 }, { command: 'steer', at: 2550, yaw: null },
+  const bite = 2800, dodgeYaw = 0;
+  const ready = play(startAdventure(game(), pack, 58), [
+    { command: 'steer', at: bite - 550, yaw: dodgeYaw }, { command: 'steer', at: bite - 250, yaw: null },
   ]);
   const floor = getCurrentFloorState(ready.game);
   const other = floor.enemies.find(e => !e.form);
@@ -82,12 +86,12 @@ it.each(['wall', 'body'])('목표가 비어도 %s 너머로 도약하지 않는�
   const tiles = floor.map.tiles.map((row, y) => row.map((tile, x) =>
     obstacle === 'wall' && y === pos.y && x === pos.x ? 'wall' : tile));
   const floors = ready.game.floors.map(f => f === floor ? { ...f, enemies, map: { ...f.map, tiles } } : f);
-  const after = play({ ...ready, game: { ...ready.game, floors } }, [{ command: 'advance', at: 3000 }]);
+  const after = play({ ...ready, game: { ...ready.game, floors } }, [{ command: 'advance', at: bite + 200 }]);
   expect(getCurrentFloorState(after.game).enemies.find(e => e.form)?.pos).toEqual({ x: 6, y: 24 });
 });
 
 it.each([0, .25])('문턱과 단차 %s에서 낮은 옆구리만 맞는다', level => {
-  const view = observe(play(startAdventure(game('hound-1', 'ranger'), pack), [{ command: 'advance', at: 950 }]));
+  const view = observe(play(startAdventure(game('hound-1', 'ranger'), pack, 58), [{ command: 'advance', at: 950 }]));
   const enemy = view.visibleEnemies[0];
   if (!enemy) throw new Error('야생견이 보이지 않음');
   const ground = view.tiles.map(row => row.map((_, x) => ({

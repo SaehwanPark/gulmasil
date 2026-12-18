@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { cemetery, ossuary } from '../src/application/burialSites.ts';
+import { cemetery, firstBurial } from '../src/application/burialSites.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
 import { walking } from '../src/application/fieldPlan.ts';
@@ -53,7 +53,7 @@ for (const site of ['ossuary', 'cemetery'] as const) {
   for (let i = 0; i < samples; i++) {
     const seed = 'sites-' + i;
     const base = source(seed, site === 'ossuary');
-    const { value, reasons } = buildSite(base, seed, site === 'ossuary' ? ossuary : cemetery);
+    const { value, reasons } = buildSite(base, seed, site === 'ossuary' ? firstBurial : cemetery, pack);
     retries += reasons.length;
     const { tiles, ground } = value.map;
     // 적·함정·전리품 위치만 다른 경우에는 고유 지형 수를 늘리지 않는다.

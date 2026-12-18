@@ -258,7 +258,7 @@ function validLayout(game: GameState, graph: ScenarioDefinition['graph']) {
 export function encodeAdventure(state: ExperimentalClockState, yaw = state.gaze?.yaw ?? 0, pitch = state.gaze?.pitch ?? 0) {
   if (state.trial) throw new Error('전투 비교는 정식 원정으로 저장할 수 없습니다.');
   const { game, rules, gaze: _gaze, ...clock } = state;
-  return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game, rules >= 30 && fieldCompanies(game.scenarioId, rules)),
+  return JSON.stringify({ mode: 'adventure', schema: 1, rules, game: serializeSave(game, rules >= 59 || rules >= 30 && fieldCompanies(game.scenarioId, rules)),
     clock: { ...clock, sneakHeld: undefined, primaryHeld: undefined, jumpHeld: undefined, steering: undefined, paused: true }, yaw, pitch });
 }
 
