@@ -10,6 +10,8 @@
 
 [모험](https://saehwanpark.github.io/gulmasil/?mode=adventure&lang=ko)에서는 1인칭으로 실시간 전투를 벌입니다. 야생견이 머리를 낮추면 옆으로 피하세요. [전투 영상 34초](docs/audit/media/combat-standard.mp4)에서 같은 성문을 전사와 사냥꾼이 어떻게 돌파하는지 볼 수 있습니다.
 
+지옥 마실에서는 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. [중정 사선 비교 영상](docs/audit/media/crossfire.mp4)
+
 ![모험에서 방패와 철퇴를 들고 종탑의 중정을 바라보는 모습](docs/screenshots/courtyard.jpg)
 
 [클래식](https://saehwanpark.github.io/gulmasil/?mode=classic&lang=ko) 에서는 턴 기반으로 게임이 동작합니다 (한 수를 두면 적도 움직입니다).
