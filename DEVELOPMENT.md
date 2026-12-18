@@ -40,6 +40,8 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 모험 CLI·MCP의 [공개 전투 기록](docs/v2/ENGINE.md#v2513-공개-전투-시각)은 공격 시작과 판정 시각을 공개 사건에 연결합니다. [첫 경험 비교](docs/audit/stroll-cycle.md)에서 중정·전편 결과와 [대표 전장 실행 방법](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)을 확인하세요.
 
+[세 갈래 감옥 결투](docs/audit/sword-master.md)는 `node --import tsx tools/strollMasters.ts prison warrior --stdio`로 재생합니다. 각 줄에는 한 가지 대응의 입력 전체와 공개 사건이 있습니다.
+
 심장의 [증원·회피와 생환 비교](docs/audit/heart-reinforcements.md)는 `node --import tsx tools/strollHeart.ts ranger route-1`로 재현합니다. 직업과 시드를 바꿔 연습과 전편의 이전 규칙, 새 규칙, 적끼리의 피격을 뺀 실험 결과를 JSON 한 줄씩 읽을 수 있습니다. 마지막 항목은 저장할 수 없는 대조군입니다.
 
 [MCP 가상 시간과 저장](docs/v2/ENGINE.md#experimental-mcp) · `new_run`에서 `mode: "adventure"`를 선택합니다.

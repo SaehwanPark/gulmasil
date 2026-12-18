@@ -47,6 +47,8 @@
 
 ### 전투 연출 (#143)
 
+`prison_duelist` ([검사와 칼집](../src/adventure/masters.ts), [방향음](../src/adventure/sound.ts), v2.94.0, #485)은 Gulmasil Authors의 자체 제작 MIT 상자 메시와 Web Audio 합성음이다. [결투 영상](audit/media/sword-master.mp4)은 실제 게임 캡처다. 외부 모델이나 음원을 추가하지 않았다.
+
 `combat-feel-v1` ([장비와 파편](../src/adventure/rig.ts), [합성음](../src/adventure/feel.ts), v1.21.0)은 Gulmasil Authors의 자체 제작 MIT 절차적 연출이다. Three.js 상자로 장비와 파편을 구성하고 Web Audio 발진기로 준비음과 충돌음을 합성한다. 외부 음원·모델·컨셉 이미지 파일을 게임에 넣지 않는다.
 
 `threat-v1` ([등급 장식](../src/adventure/ornaments.ts), [위험 범위](../src/adventure/threats.ts), v1.23.0)은 Gulmasil Authors의 자체 제작 MIT 절차적 정예·보스 장식과 바닥 위험 표식이다. 공개된 적의 등급·특성·페이즈·예고 상태에 맞춰 공유 상자 메시로 조합한다.
