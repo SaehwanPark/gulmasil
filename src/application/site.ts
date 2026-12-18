@@ -3,7 +3,7 @@ import { transformEnemy } from './encounterForms.ts';
 import { computeFov } from '../engine/fov.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
 import { createRng, nextInt } from '../engine/rng.ts';
-import type { Coord, DungeonMap, FloorState, GameState, Surface, TileKind } from '../engine/types.ts';
+import { sameCoord, type Coord, type DungeonMap, type FloorState, type GameState, type Surface, type TileKind } from '../engine/types.ts';
 import { generateField, LayoutError, walking } from './fieldPlan.ts';
 import type { Roll } from './fieldShape.ts';
 import { headroom } from './ground.ts';
@@ -18,7 +18,8 @@ export interface Site {
   readonly posts: readonly Coord[];
   readonly watch: Coord;
   readonly traps: readonly Coord[];
-  readonly guard?: readonly { readonly kind: string; readonly pos: Coord }[];
+  /** existing은 같은 병종이 실제 원본에 있을 때만 해당 초소로 옮긴다. */
+  readonly guard?: readonly { readonly kind: string; readonly pos: Coord; readonly existing?: true }[];
 }
 
 export type SitePlan = (roll: Roll) => Site;
@@ -78,7 +79,7 @@ export function checkSite(floor: FloorState) {
     occupied.add(index);
   }
   if (map.stairsUpPos) reserve(map.stairsUpPos, 'stairs_up');
-  else reserve(map.startPos, 'floor');
+  else if (!floor.portals?.some(p => sameCoord(p.pos, map.startPos))) reserve(map.startPos, 'floor');
   if (map.stairsDownPos) reserve(map.stairsDownPos, 'stairs_down');
   if (map.exitPos) reserve(map.exitPos, 'stairs_exit');
   if (floor.relicPos) reserve(floor.relicPos, 'floor');
@@ -129,7 +130,6 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     return { x, y };
   }
 
-  place(startPos, floor.map.stairsUpPos ? 'stairs_up' : 'floor');
   const stairsUpPos = floor.map.stairsUpPos && startPos;
   let out = 0, home = 0;
   const stairsDownPos = floor.map.stairsDownPos && place(forward[out++], 'stairs_down');
@@ -139,15 +139,19 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     const pos = returning ? place(back[home++], 'stairs_up') : place(forward[out++], 'stairs_down');
     return { ...p, pos };
   });
+  // 양방향 관문으로 들어온 자리에서는 E 한 번으로 바로 돌아갈 수 있다.
+  if (!portals?.some(p => sameCoord(p.pos, startPos))) place(startPos, stairsUpPos ? 'stairs_up' : 'floor');
   const relicPos = floor.relicPos && place(site.throne, 'floor', 3);
   const shop = floor.shop && { ...floor.shop, pos: place({ x: startPos.x - 2, y: startPos.y }, 'floor', 3) };
   const forge = floor.forge && { ...floor.forge, pos: place({ x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
   // 첫 전투에서 익힐 병종만 고정한다. 같은 종류를 먼저 쓰고 부족한 자리만 일반 졸개로 교체한다.
   const guard = new Map<string, FloorState['enemies'][number]>();
-  for (const { kind, pos } of site.guard ?? []) {
+  for (const { kind, pos, existing } of site.guard ?? []) {
     const def = pack.enemies.get(kind);
-    const available = floor.enemies.filter(e => !guard.has(e.id) && !e.isBoss && !e.eliteTrait && e.tier === 'minion');
-    const actor = available.find(e => e.kind === kind) ?? available[0];
+    const slots = floor.enemies.filter(e => !guard.has(e.id) && !e.isBoss &&
+      (existing || !e.eliteTrait && e.tier === 'minion'));
+    const actor = slots.find(e => e.kind === kind) ?? (existing ? undefined : slots[0]);
+    if (existing && !actor) continue;
     if (!def || !actor) throw new Error('지정 병종 또는 일반 적 부족 ' + kind);
     place(pos);
     guard.set(actor.id, actor.kind === kind ? { ...actor, pos } : transformEnemy(actor, def, pos));
@@ -208,7 +212,9 @@ export function arrangeSites(game: GameState, pack: ContentPack, select: (floor:
     changed = true;
     const { value } = buildSite(floor, game.seed, plan, pack);
     if (floor !== current) return value;
-    player = { ...game.player, pos: value.map.startPos };
+    const arrival = floor.portals?.find(p => sameCoord(p.pos, game.player.pos));
+    const portal = arrival && value.portals?.find(p => p.id === arrival.id);
+    player = { ...game.player, pos: portal?.pos ?? value.map.startPos };
     visible = computeFov(value.map, player.pos, player.fovRadius);
     return { ...value, explored: visible };
   });
