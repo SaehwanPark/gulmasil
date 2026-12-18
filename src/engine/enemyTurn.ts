@@ -23,7 +23,7 @@ export function tickEnemyEffects(
   content: ContentPack,
   statusIds: ReadonlySet<string>,
   cooldownIds: ReadonlySet<string>,
-  effects: { readonly regenerate: boolean; readonly queenRegenerate: boolean; readonly stunImmunity: boolean },
+  effects: { readonly regenerate: boolean; readonly queenRegenerate: boolean; readonly stunImmunity: boolean; readonly barrier?: boolean },
 ): { readonly actor: Actor; readonly events: readonly GameEvent[] } {
   const cooled = tickSelectedCooldowns(actor, cooldownIds);
   const prepared = {
@@ -33,7 +33,7 @@ export function tickEnemyEffects(
       : actor.hp,
   };
   const events: GameEvent[] = [];
-  const outcome = tickActorStatusesDetailed(prepared, content, events, statusIds);
+  const outcome = tickActorStatusesDetailed(prepared, content, events, statusIds, effects.barrier);
   let updated = outcome.actor;
   if (updated.hp > 0 && effects.queenRegenerate) updated = regenerateFungalQueen(updated);
   if (updated.hp > 0 && effects.stunImmunity && (updated.stunCooldown ?? 0) > 0) {

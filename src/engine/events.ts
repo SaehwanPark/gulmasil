@@ -28,6 +28,12 @@ export const GameEventSchema = z.discriminatedUnion('type', [
     attenuated: z.literal(true).optional(),
   }),
   z.object({
+    type: z.literal('barrier_blocked'),
+    targetId: z.string(),
+    targetName: z.string(),
+    source: z.enum(['player', 'enemy', 'status']),
+  }),
+  z.object({
     type: z.literal('skill_used'),
     actorId: z.string(),
     skillId: z.string(),

@@ -8,8 +8,18 @@ import type { Pave } from './fieldShape.ts';
 type Master = typeof masters[number];
 
 /** 입구를 기준으로 남쪽 회랑을 넓힌다. 기존 외곽 통로와 북쪽 빗장의 배치는 유지한다. */
-export function openDuel(start: Coord, pave: Pave) {
+export function openDuel(start: Coord, pave: Pave, master: Master) {
   const at = (east: number, south: number) => ({ x: start.x + east, y: start.y + south });
+  if (master.form === 'mage') {
+    // 첫 발을 중앙에 유도하거나 입구 양쪽 기둥에 숨는다. 옆 회랑은 막지 않는다.
+    for (let east = -6; east <= 6; east++) {
+      for (let south = 3; south <= 13; south++) {
+        pave(start.x + east, start.y + south, Math.abs(east) === 2 && south === 6 ? 'wall' : 'floor');
+      }
+    }
+    for (const east of [-1, 0, 1]) pave(start.x + east, start.y + 2);
+    return { post: at(0, 11), supplies: at(0, 13) };
+  }
   for (let east = -5; east <= 6; east++) {
     for (let south = 3; south <= 12; south++) pave(start.x + east, start.y + south);
   }

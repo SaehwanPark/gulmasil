@@ -1,7 +1,7 @@
 import type { replayClock } from '../../src/application/clockReplay.ts';
 
 type Input = Parameters<typeof replayClock>[1][number];
-const east = Math.PI / 2, south = Math.PI;
+const east = Math.PI / 2, west = -east, south = Math.PI;
 const walk = (at: number, yaw: number | null): Input => ({ at, command: 'steer', yaw });
 const look = (at: number, yaw: number, pitch = -.11): Input => ({ at, command: 'look', yaw, pitch });
 const attack = (at: number, down: boolean): Input => ({ at, command: 'primary', down });
@@ -34,5 +34,47 @@ export function swordTraces(hero: string) {
     // 벌을 먼저 잡는 3.2초를 건너뛰고 나머지는 같은 시점 간격으로 실행한다.
     pursuit: [walk(0, east), look(900, south), walk(900, south), walk(2400, null),
       ...counter.map(input => ({ ...input, at: input.at - 3200 }))],
+  };
+}
+
+/** 같은 입구의 날개 가고일을 먼저 잡고 마법사 여섯 칸 앞에서 멈춘다. */
+export const mageDoor = [
+  look(0, Math.atan2(-1, 4), .19), attack(0, true), attack(4800, false), look(4800, south),
+  walk(4800, south), walk(6300, null), look(6300, south, -.035),
+];
+
+const standing = { warrior: 10600, ranger: 9330, pyromancer: 8430, rogue: 10230, paladin: 10230 };
+
+/** 제자리는 네 발을 확인하거나 사망하는 시각까지, 반격은 첫 탈진 끝에 대조한다. */
+export function mageTraces(hero: keyof typeof standing) {
+  const active = [
+    walk(6550, east), walk(6850, south), walk(7450, west), walk(8050, south),
+    walk(8350, east), walk(8950, south), walk(9250, west), walk(9550, south),
+    walk(9850, null), look(9850, south, -.09), attack(9900, true),
+    attack(hero === 'rogue' ? 11300 : hero === 'ranger' ? 11800 : 12400, false), wait(12590),
+  ];
+  const approaches = {
+    still: [...mageDoor, wait(standing[hero])],
+    retreat: [...mageDoor, walk(6550, west), walk(6850, 0), walk(7750, east), walk(8050, 0),
+      walk(8350, east), walk(8650, null), look(9700, south, -.09), walk(9900, west), walk(10200, south),
+      attack(12400, true), walk(12900, null), attack(12900, false)],
+    cover: [...mageDoor, walk(6550, east), walk(7150, null), look(9650, south, -.09),
+      walk(9750, west), walk(10350, south), attack(11650, true), walk(11850, null), attack(12500, false), wait(12590)],
+    close: [...mageDoor, ...active],
+  };
+  if (hero === 'ranger' || hero === 'pyromancer') return {
+    ...approaches,
+    range: [...mageDoor, attack(6300, true), attack(6400, false),
+      walk(6550, east), walk(6850, null), walk(7450, west), walk(8050, null),
+      walk(8350, east), walk(8950, null), walk(9250, west), walk(9550, null), look(9700, south, -.035),
+      attack(9750, true), attack(hero === 'ranger' ? 11600 : 12300, false), wait(12590)],
+  };
+  if (hero !== 'warrior') return approaches;
+  return {
+    ...approaches,
+    pursuit: [look(0, south), walk(0, south), walk(1500, null), look(1500, south, -.035),
+      ...active.map(input => ({ ...input, at: input.at - 4800 }))],
+    supplies: [...approaches.close, walk(12600, south), walk(13500, null), look(13700, 0),
+      walk(13700, 0), walk(17600, null)],
   };
 }

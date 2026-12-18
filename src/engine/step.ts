@@ -28,6 +28,7 @@ import { getReforgeShardValue, getRewardShardAlternative } from './forge.ts';
 import {
   applyEquipmentOnKill,
   applyStatusToActor,
+  barrierBlock,
   applyTerrainEffectDetailed,
   attenuation,
   rangedDamage,
@@ -71,7 +72,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.94.0';
+export const ENGINE_VERSION = '2.95.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -1275,7 +1276,7 @@ export interface EnemyTurnState {
 /** 클래식 전체 틱 또는 명시된 시간 효과만 한 적에게 적용한다. */
 export type EnemyTickSelection =
   | { readonly kind: 'classic' }
-  | { readonly kind: 'timed'; readonly statusIds: ReadonlySet<string>; readonly cooldownIds: ReadonlySet<string>; readonly regenerate: boolean; readonly queenRegenerate: boolean; readonly stunImmunity: boolean };
+  | { readonly kind: 'timed'; readonly statusIds: ReadonlySet<string>; readonly cooldownIds: ReadonlySet<string>; readonly regenerate: boolean; readonly queenRegenerate: boolean; readonly stunImmunity: boolean; readonly barrier?: boolean };
 
 /** 상태 피해 사망도 일반 적 턴과 같은 드롭·경험치 경로를 사용한다. */
 export function tickSingleEnemy(
@@ -2098,11 +2099,13 @@ export function applyPlayerAction(
   content: ContentPack,
   repeatWeighting: MajorRewardRepeatWeighting = 'normal',
   cooldownClock: 'classic' | 'external' = 'classic',
+  impact?: Impact,
 ): PlayerActionResult {
-  return resolvePlayerAction(state, action, content, repeatWeighting, cooldownClock);
+  return resolvePlayerAction(state, action, content, repeatWeighting, cooldownClock, undefined, impact);
 }
 
 type Impact = {
+  readonly barrierId?: string | undefined;
   readonly canPush?: Parameters<typeof resolveKnockback>[6];
   readonly weakPointId?: string | undefined;
   readonly guarded?: readonly string[];
@@ -2428,6 +2431,12 @@ function resolvePlayerAction(
 
   const floor = getCurrentFloorState(state);
   const turnEvents: GameEvent[] = [];
+  /** 대상 선택과 기술 비용은 유지한다. 장벽은 해당 대상의 피해·부가 효과·장비 발동만 한 번에 막는다. */
+  function blocked(target: Actor) {
+    if (impact?.barrierId !== target.id) return false;
+    turnEvents.push(barrierBlock(target, 'player'));
+    return true;
+  }
   let rng: RngState = state.rng;
   let player = state.player;
   let enemies = [...floor.enemies];
@@ -3191,7 +3200,8 @@ function resolvePlayerAction(
       const currentIdx = enemies.findIndex(
         /** 앞선 효과로 적 배열이 바뀌어도 생존 대상만 다시 찾는다. */
         (e) => e.id === targetId && e.hp > 0);
-      if (currentIdx === -1) continue;
+      const recipient = enemies[currentIdx];
+      if (!recipient || blocked(recipient)) continue;
 
       for (const effect of skillDef.effects) {
         const target = enemies[currentIdx];
@@ -3329,8 +3339,8 @@ function resolvePlayerAction(
       const enemyIdx = enemies.findIndex(
         /** 관통 타격마다 최신 적 배열에서 대상을 다시 조회한다. */
         (e) => e.id === targetId && e.hp > 0);
-      if (enemyIdx === -1) continue;
-      const target = enemies[enemyIdx]!;
+      const target = enemies[enemyIdx];
+      if (!target || blocked(target)) continue;
       const distance = impact?.distances?.get(target.id);
       const damage = computeCombatDamage({
         distance, scale: scale(target.id),
@@ -3402,7 +3412,7 @@ function resolvePlayerAction(
         /** 먼저 처치한 적 때문에 순서가 바뀌어도 ID로 다음 표적을 찾는다. */
         e => e.id === id && e.hp > 0);
       const target = enemies[targetIndex];
-      if (!target) continue;
+      if (!target || blocked(target)) continue;
       const damage = Math.max(1, Math.round(computeDamage(player, target, content) * (scale(target.id) ?? 1)));
       const nextHp = Math.max(0, target.hp - damage);
       enemies[targetIndex] = { ...target, hp: nextHp };

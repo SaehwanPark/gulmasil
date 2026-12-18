@@ -96,6 +96,9 @@ export function formatPlayerEvent(
         tone: 'system',
         text: tr('[{0}]을(를) 슬롯 {1}에 장착했습니다.', event.skillName, event.slotIndex + 1),
       };
+    case 'barrier_blocked':
+      if (!visibleActorIds.has(event.targetId)) return null;
+      return { tone: 'normal', text: localText(event.targetName) + ' · ' + tr('장벽 차단') };
     case 'melee_response':
       if (!visibleActorIds.has(event.targetId)) return null;
       return { tone: 'normal', text: event.targetName + ' ' +

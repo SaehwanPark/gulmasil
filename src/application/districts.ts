@@ -176,7 +176,7 @@ export function expandField(base: FloorState, pack: ContentPack, seed: string, c
         /** 지하 통로별 굴착 결과에서 착지 가능한 지붕 후보를 모은다. */
         vault => carveVault(vault, tiles, ground));
       const master = masterAt(course, rules);
-      const site = master && openDuel({ x: center.x, y: origin.y + base.map.startPos.y }, pave);
+      const site = master && openDuel({ x: center.x, y: origin.y + base.map.startPos.y }, pave, master);
       const defended = watch(moveField(base, origin, tiles, ground), pack, station, roll, course, rules);
       const stocked = rules >= 31 ? stockVaults(defended, pack, hero, course, vaults, rules) : defended;
       const field = master && site ? postMaster(stocked, pack, master, site) : stocked;

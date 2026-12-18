@@ -655,12 +655,18 @@ export interface ActorTickOutcome {
   readonly lethalCause?: DeathCause | undefined;
 }
 
+/** 장벽에 닿은 효과는 명중·피해와 구분한다. 가려진 공격자의 식별자는 기록하지 않는다. */
+export function barrierBlock(target: Actor, source: 'player' | 'enemy' | 'status'): GameEvent {
+  return { type: 'barrier_blocked', targetId: target.id, targetName: target.name, source };
+}
+
 /** 지정한 상태만 한 틱 진행하며 피해와 만료를 기록하고 처음 치명상을 준 출처를 보존한다. */
 export function tickActorStatusesDetailed(
   actor: Actor,
   content: ContentPack,
   events: GameEvent[],
   selectedStatusIds?: ReadonlySet<string>,
+  barrier = false,
 ): ActorTickOutcome {
   if (actor.statuses.length === 0) return { actor };
 
@@ -674,7 +680,10 @@ export function tickActorStatusesDetailed(
       continue;
     }
     const def = content.statuses.get(st.statusId);
-    if (def && def.damagePerTurn > 0 && hp > 0) {
+    if (barrier && def && def.damagePerTurn > 0 && hp > 0) {
+      // 지속 시간은 흘러도 장벽을 통과한 피해나 사망 사건은 만들지 않는다.
+      events.push(barrierBlock(actor, 'status'));
+    } else if (def && def.damagePerTurn > 0 && hp > 0) {
       const resist =
         st.statusId === 'poisoned'
           ? effectivePoisonResist(actor)

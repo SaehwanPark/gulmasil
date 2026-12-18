@@ -394,6 +394,7 @@ export const english = {
   "거미줄": "Web",
   "거미줄 · 이동 감속": "Web · Slowed",
   "거미줄 · 원 밖으로": "Web · Leave the circle",
+  "장벽 차단": "Blocked by barrier",
   "발도": "Quick draw",
   "발도 · 옆으로": "Quick draw · Sidestep",
   "납도": "Sheathing",
