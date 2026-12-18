@@ -190,8 +190,8 @@ export function creature(box: Block, shape: View['visibleEnemies'][number]['silh
       part(0, 1.34, 0, .22, .16, .22, 0x744b92);
       return false;
     case 'shield':
-      part(-.18, .59, .26, .44, .65, .09, 0x748399);
-      part(-.18, .59, .32, .13, .57, .045, 0xb8a16a);
+      part(raised ? -.24 : -.18, raised ? .71 : .59, .26, .44, .65, .09, 0x748399);
+      part(raised ? -.24 : -.18, raised ? .71 : .59, .32, .13, .57, .045, 0xb8a16a);
       return false;
     case 'queen':
       // 갓 아래의 밝은 주름과 벌어진 균사 뿌리로 멀리서도 윤곽을 구별한다.

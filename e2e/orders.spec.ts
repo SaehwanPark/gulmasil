@@ -124,7 +124,7 @@ test('광산에서 근접·사격·균열의 예고를 함께 읽고 남쪽으�
     await expect(page.locator('.vitals')).toContainText('HP 30 / 32');
   });
 
-test('무음 중정에서 철퇴로 끊은 공격과 회복한 방패병의 버팀을 읽는다', async ({ page }) => {
+test('무음 중정에서 철퇴로 방패병을 밀면 준비 중인 공격이 끊긴다', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 480 });
   await resume(page, shieldLine('warrior'));
   await page.clock.fastForward(330);
@@ -138,6 +138,20 @@ test('무음 중정에서 철퇴로 끊은 공격과 회복한 방패병의 버�
   await page.clock.fastForward(400);
   await expect(page.locator('.vitals')).toContainText('HP 32 / 32');
 });
+
+test('내려찍기 60ms 전 명중은 버팀과 남은 위협을 동시에 표시한다',
+  /** 무음·동작 감소에서 피해 확인이 다음 피격 경고를 덮지 않아야 한다. */
+  async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 450 });
+    await resume(page, shieldLine('warrior'));
+    for (const ms of [330, 330, 320]) await page.clock.fastForward(ms);
+    await page.keyboard.press('f');
+    await page.clock.fastForward(360);
+    await expect(page.locator('footer p')).toContainText('8 피해 · 버팀');
+    await expect(page.locator('.warning')).toContainText('내려찍기');
+    await page.clock.fastForward(60);
+    await expect(page.locator('.vitals')).toContainText('HP 31 / 32');
+  });
 
 for (const rules of [47, 48] as const) test('규칙 ' + rules + ' 무음·동작 감소에서 중정 오인 사격과 사수 식별을 구분한다', async ({ page }) => {
   const start = startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'warrior'), pack, rules);
