@@ -1,6 +1,6 @@
 import { allowSave } from '../platform/saveInfo.ts';
 import { message } from '../i18n/messages.ts';
-import { inEnglish, tr } from '../i18n/presentation.ts';
+import { inEnglish, label, tr } from '../i18n/presentation.ts';
 import { identified, remember, type Sighting } from './sightings.ts';
 import { contact } from './contact.ts';
 import { interaction } from './interaction.ts';
@@ -320,13 +320,21 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     updateSightings(recent.flatMap(
       /** 사망한 개체의 ID를 추려 목격 기억에서 지운다. */
       e => e.type === 'actor_died' ? [e.actorId] : []));
-    const incoming = recent.filter(
-      /** 전투 사건 중 직접 공격만 피격 분석에 사용한다. */
-      e => e.type === 'attacked').filter(
-      /** 플레이어를 겨냥한 타격만 받는 피해로 묶는다. */
-      e => e.targetId === view.player.id);
+    const hits = recent.filter(e => e.type === 'attacked');
+    const incoming = hits.filter(e => e.targetId === view.player.id);
+    const crossfire = hits.filter(e => e.attackerId !== view.player.id && e.targetId !== view.player.id);
     reactions = settings.reduced ? new Map() : trackReactions(old, view, reactions,
-      new Set(incoming.map(/** 피격 반응에 사용할 공격자 ID를 모은다. */ event => event.attackerId)), state.timeMs);
+      new Set(incoming.map(event => event.attackerId)), state.timeMs, new Set(crossfire.map(e => e.targetId)));
+    const intercepted = crossfire[0];
+    if (intercepted) {
+      const target = view.visibleEnemies.find(e => e.id === intercepted.targetId) ??
+        old.visibleEnemies.find(e => e.id === intercepted.targetId);
+      if (target) sound.play('bow', mix, 'organic', bearing(view.position, target.pos, yaw));
+      const cause = intercepted.isRanged ? tr('오인 사격') : tr('보복');
+      const outcome = intercepted.targetHpAfter === 0 ? tr('쓰러짐') : '−' + intercepted.damage + ' HP';
+      note = cause + ' · ' + label(intercepted.attackerName) + ' → ' + label(intercepted.targetName) + ' ' + outcome;
+      feedback = { text: note, until: state.timeMs + 1050 };
+    }
     const received = incoming.find(/** 양의 피해를 입힌 첫 타격으로 피격 방향을 판단한다. */ event => event.damage > 0);
     if (old.currentFloor !== view.currentFloor) damageUntil = 0;
     if (received && old.currentFloor === view.currentFloor) {

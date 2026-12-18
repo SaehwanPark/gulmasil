@@ -47,12 +47,14 @@ export function trackWalks(before: View, after: View, walks: Walks, now: number)
 /** 현재 공개된 적의 등장·공격 시작 시각(ms)만 보존한다. 숨은 경로를 추정하지 않는다. */
 export interface Reaction {
   readonly entered?: number | undefined;
+  readonly struck?: number | undefined;
   readonly attacked?: number | undefined;
 }
 export type Reactions = ReadonlyMap<string, Reaction>;
 
 /** 현재 보이는 적의 등장 200ms·공격 360ms 연출을 추적하고 층이 바뀌면 기록을 버린다. */
-export function trackReactions(before: View, after: View, prior: Reactions, attackers: ReadonlySet<string>, now: number): Reactions {
+export function trackReactions(before: View, after: View, prior: Reactions, attackers: ReadonlySet<string>, now: number,
+  intercepted?: ReadonlySet<string>): Reactions {
   const next = new Map<string, Reaction>();
   if (before.currentFloor !== after.currentFloor) return next;
   const known = new Set(before.visibleEnemies.map(/** 직전 시야에 있던 ID를 모아 새 등장을 구분한다. */ enemy => enemy.id));
@@ -60,8 +62,9 @@ export function trackReactions(before: View, after: View, prior: Reactions, atta
     const old = prior.get(id);
     const entered = known.has(id) ? old?.entered : now;
     const attacked = attackers.has(id) ? now : old?.attacked;
-    if ((entered !== undefined && now - entered < 200) || (attacked !== undefined && now - attacked < 360)) {
-      next.set(id, { entered, attacked });
+    const struck = intercepted?.has(id) ? now : old?.struck;
+    if ((struck !== undefined && now - struck < 240) || (entered !== undefined && now - entered < 200) || (attacked !== undefined && now - attacked < 360)) {
+      next.set(id, { entered, attacked, struck });
     }
   }
   return next;
@@ -73,7 +76,8 @@ export function reactionPose(reaction: Reaction | undefined, now: number) {
   const age = reaction?.attacked === undefined ? 360 : now - reaction.attacked;
   const thrust = age < 0 || age >= 360 ? 0 : age < 75 ? 1 - 0.65 * (1 - age / 75) ** 2
     : (1 + Math.cos(Math.PI * (age - 75) / 285)) / 2;
-  return { opacity: 0.08 + 0.92 * t * t * (3 - 2 * t), thrust };
+  const recoil = reaction?.struck === undefined ? 0 : .16 * Math.max(0, 1 - (now - reaction.struck) / 240);
+  return { recoil, opacity: 0.08 + 0.92 * t * t * (3 - 2 * t), thrust };
 }
 
 /** 한 칸마다 양발을 한 번씩 내딛는다. 정지와 동작 감소 시에는 기본 자세로 돌아간다. */
