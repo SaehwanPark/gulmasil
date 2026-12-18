@@ -14,6 +14,8 @@ DCSS의 RPG적 깊이와 Barony의 1인칭 공간 경험을 Minecraft Dungeons�
 
 클래식은 기존 DCSS 계열 턴제 계약을 유지한다. 모험은 Barony의 공간적 자연스러움과 Minecraft Dungeons의 접근성을 우선하되 RPG 판단이 정밀 에임/반사신경보다 중요해야 한다. 타 게임의 코드·애셋을 복제하지 않으며 [출처 정책](../ASSET_PROVENANCE.md)을 따른다.
 
+[v2.91 비교 연구](../reference/ADVENTURE_V291_BENCHMARKS.md)는 이 기준을 바꾸지 않고, 모험에서 검증할 게임플레이·복셀 화면 사례와 후속 작업을 정리한다.
+
 ## 세계 구성과 탐험 지식
 
 대거폴을 이 주제의 장기 참고작으로 삼는다. [원작과 후대 구현의 사례](../reference/DAGGERFALL.md)를 바탕으로 지도 발견, 소문의 출처, 재방문할 수 있는 공간과 다음 원정의 관계를 평가한다. [안개 너머의 영지](../mist-march/README.md)의 [직업별 경로와 우회 비용](../audit/march.md)을 첫 비교 자료로 쓴다. 기존 세 공통 품질 기준은 유지한다.
