@@ -18,6 +18,10 @@
 
 - [연대기 검증](docs/audit/chronicle.md)에서 모험 30개와 클래식 20개 완주를 재생하고, 선택 보상 생략·중간 저장 복원·CLI와 MCP의 결과를 대조합니다.
 
+## [2.91.1] - 2026-12-18
+
+- [중정과 회랑](docs/audit/court-gallery.md)에서 보행면과 벽을 명암으로 나누고 급강하 예고의 둘레와 착지 그림자를 구분했습니다.
+
 ## [2.91.0] - 2026-12-18
 
 - 심장의 첫 증원 중 보병 하나가 불길 안쪽으로 들어옵니다. [보병 뒤로 돌아서 연사를 가로막게 하는 장면](docs/audit/media/heart-reinforcements.mp4)과 [직접 전투·생환 비교](docs/audit/heart-reinforcements.md)를 확인하세요.

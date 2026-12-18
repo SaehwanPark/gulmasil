@@ -3,13 +3,13 @@ import type { District } from '../application/fieldShape.ts';
 type Palette = { wall: number; floor: number; sill: number; band: number; accent: number };
 export const masonry = {
   bridge: { wall: 0x728096, floor: 0x726d64, sill: 0x393948, band: 0x4d3844, accent: 0xb63834 },
-  court: { wall: 0x8792a5, floor: 0x82828a, sill: 0x384755, band: 0x398577, accent: 0xffc358 },
+  court: { wall: 0x908a86, floor: 0xbcaa92, sill: 0x384755, band: 0x398577, accent: 0xffc358 },
   prison: { wall: 0x596e71, floor: 0x4e5b5e, sill: 0x303a43, band: 0x343541, accent: 0xc98049 },
   market: { wall: 0xb48865, floor: 0x927256, sill: 0x603b30, band: 0x975535, accent: 0xd74c35 },
   mine: { wall: 0x75605b, floor: 0x6a5144, sill: 0x392e34, band: 0x75432a, accent: 0x4fcbcf },
   doors: { wall: 0x786192, floor: 0x635471, sill: 0x3a2b52, band: 0xb98952, accent: 0xffcb76 },
   shrine: { wall: 0xc0ad88, floor: 0xb0926c, sill: 0x70534b, band: 0xbf8740, accent: 0xf5d069 },
-  gallery: { wall: 0x50577c, floor: 0x465575, sill: 0x20243e, band: 0x7f94b5, accent: 0x669fdb },
+  gallery: { wall: 0x484f70, floor: 0x7485a0, sill: 0x20243e, band: 0x677596, accent: 0x538ac4 },
   fort: { wall: 0x8b5c52, floor: 0x785d56, sill: 0x3a2d39, band: 0x483648, accent: 0xffbe6b },
   heart: { wall: 0x523a4a, floor: 0x513941, sill: 0x2e1d2c, band: 0x842f28, accent: 0xea5e31 },
 } as const satisfies Record<District, Palette>;
@@ -82,6 +82,8 @@ export function relief(panel: Panel, field: District, column: number, seed: numb
   const { accent, sill, band } = masonry[field];
   if (field === 'market') return awning(panel, column);
   if (field === 'gallery') {
+    // 독립 기둥과 긴 벽의 네 칸 간격에만 수직선을 남긴다.
+    if (!end && column % 4 !== 0) return;
     panel(0, 4.35, .65, 7.5, .038, sill);
     panel(0, 4.75, .35, 5.9, .06, 0x384b87);
     panel(0, 4.8, .082, 5.3, .073, accent, true);
@@ -123,6 +125,7 @@ export function relief(panel: Panel, field: District, column: number, seed: numb
     }
     return;
   }
+  if (field === 'court' && !end) return;
   if (!end && column % 4 !== 1) return;
   if (field === 'bridge' || field === 'fort') {
     const cloth = field === 'fort' ? 0x381f31 : accent;
@@ -145,7 +148,7 @@ export function relief(panel: Panel, field: District, column: number, seed: numb
     panel(0, 2.36, .27, .15, .074, accent);
     panel(0, 2.16, .38, .26, .074, accent);
     panel(0, 1.98, .54, .12, .085, accent);
-    panel(0, 1.84, .11, .11, .085, 0xf2a13c);
+    panel(0, 1.84, .11, .11, .085, 0xffc565, true);
     return;
   }
   if (field === 'doors') seal(panel);
