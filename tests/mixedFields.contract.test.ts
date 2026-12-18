@@ -92,8 +92,14 @@ it.each([59, 60] as const)('규칙 %i 고개 서쪽에서 돌진과 독침을 �
 });
 
 it('좁은 방은 두 적을 강제로 놓지 않고 전편의 혼합전은 연습과 같은 자리를 쓴다', () => {
-  const narrow = startAdventure(createNewRun('mix-0', pack, undefined, 'deep_campaign', 'warrior'), pack);
+  const source = createNewRun('mix-0', pack, undefined, 'deep_campaign', 'warrior');
+  const narrow = startAdventure(source, pack, 60);
   expect(narrow.game.floors[1]?.enemies.some(e => e.form)).toBe(false);
+  const wide = startAdventure(source, pack).game.floors[1];
+  if (!wide) throw new Error('납골당 회랑 누락');
+  const entry = wide.map.startPos;
+  const pair = wide.enemies.filter(e => Math.hypot(e.pos.x - entry.x, e.pos.y - entry.y) <= 6);
+  expect(pair.map(e => e.kind).sort()).toEqual(['goblin_archer', 'wild_hound']);
   const game = (id: string) => createNewRun('court-1', pack, undefined, id, 'warrior');
   const full = startAdventure(game('hell_stroll'), pack).game;
   for (const [id, depth] of [['practice_02', 2], ['practice_08', 8]] as const) {
