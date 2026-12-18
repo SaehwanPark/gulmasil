@@ -11,7 +11,7 @@ const pack = getNodeContentPack();
 
 /** 확정된 입력의 사후 진단 전용. 불길·상태 사망을 적의 직접 처치로 세지 않는다. */
 function tally(events: readonly GameEvent[], player: string) {
-  let received = 0, crossHits = 0, directKills = 0, crossKills = 0, statusDeaths = 0, used = 0;
+  let received = 0, crossHits = 0, directKills = 0, crossKills = 0, environmentDeaths = 0, used = 0;
   for (const event of events) {
     if (event.type === 'attacked') {
       if (event.targetId === player) received += event.damage;
@@ -20,11 +20,11 @@ function tally(events: readonly GameEvent[], player: string) {
     if (event.type === 'item_used') used++;
     if (event.type === 'actor_died' && event.actorId !== player) {
       if (event.byActorId === player) directKills++;
-      else if (event.byActorId === 'status') statusDeaths++;
+      else if (event.byActorId === 'status' || event.byActorId === 'terrain' || event.byActorId === 'hazard') environmentDeaths++;
       else crossKills++;
     }
   }
-  return { received, crossHits, directKills, crossKills, statusDeaths, used };
+  return { received, crossHits, directKills, crossKills, environmentDeaths, used };
 }
 
 /**
@@ -46,13 +46,17 @@ function phases({ initial, inputs, summary }: ReturnType<typeof travel>) {
     return replay.state;
   }
   state = through(duel.start);
+  // 처치 시 초과 피해를 빼고 보복으로 인한 손실도 포함하도록 몸체의 실제 HP 차이를 쓴다.
+  const bossHp = () => getCurrentFloorState(state.game).enemies.find(e => e.id === duel.id)?.hp ?? 0;
   const rows = [];
   for (const [i, { phase, at }] of duel.phases.entries()) {
     const from = i === 0 ? 0 : at;
     const to = duel.phases[i + 1]?.at ?? duel.killedAt ?? duel.duration;
     const before = state.game.eventLog.length;
+    const previous = bossHp();
     state = through(duel.start + to);
-    rows.push({ phase, from, to, hp: state.game.player.hp, ...tally(state.game.eventLog.slice(before), state.game.player.id) });
+    rows.push({ phase, from, to, bossLoss: previous - bossHp(), hp: state.game.player.hp,
+      ...tally(state.game.eventLog.slice(before), state.game.player.id) });
   }
   return rows;
 }
