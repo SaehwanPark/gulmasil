@@ -5,7 +5,7 @@ import { forms } from '../engine/stature.ts';
 import { enemyScale } from './projectile.ts';
 import { liftOf } from './soar.ts';
 import { fieldCompanies } from './stroll.ts';
-import { usesFalloff } from './clockRules.ts';
+import { campaignCombat, usesFalloff } from './clockRules.ts';
 import { z } from 'zod';
 import type { ContentPack } from '../content/schema.ts';
 import { eyeHeight, groundHeight, surfaceHit } from '../engine/elevation.ts';
@@ -26,6 +26,25 @@ export const boltSchema = z.strictObject({
   owner: z.string().min(1), name: z.string().min(1), power: z.number().int().positive().max(50),
 });
 export type Bolt = z.infer<typeof boltSchema>;
+
+/** 전편·연습의 부대와 달리 일반 원정은 지휘관이 없어도 사선을 가로막는다. */
+export function crossfireEnabled(id: string, rules: number) {
+  return campaignCombat(id, rules) || rules >= 47 && fieldCompanies(id, rules);
+}
+
+/** 지휘를 받지 않는 일반 사수의 무속성 화살만 비행한다. 독·화상·주문은 원래 효과를 보존한다. */
+export function shootsArrow(actor: Actor, content: ContentPack) {
+  const def = content.enemies.get(actor.kind);
+  return def?.silhouette === 'archer' && !def.inflictStatusId && !actor.company && !actor.form &&
+    def.rangedRange > 0 && def.rangedRange <= volley.range * motionMs * volley.speed;
+}
+
+/** 방향을 고정한 뒤 측면으로 한 걸음 이상 움직일 수 있는 준비 시간(ms). */
+export function attackDelay(actor: Actor, ranged: boolean, content: ContentPack) {
+  if (ranged) return shootsArrow(actor, content) ? 750 : undefined;
+  if (actor.isBoss || actor.flight) return;
+  return content.enemies.get(actor.kind)?.silhouette === 'shield' ? 750 : 500;
+}
 
 /** 궤도와 도달 시간 안내가 같은 칸/ms 단위를 사용한다. */
 export function boltSpeed(bolt: { pattern?: Pattern | undefined; longbow?: true | undefined }) {
@@ -91,7 +110,7 @@ function firstBody(state: ExperimentalClockState, bolt: Bolt, player: Coord, foo
 /** 일반 화살은 한 틱 0.06칸. 같은 순간에는 이동 후 지형, 몸체 순서로 검사하고 발사 순서대로 처리한다. */
 export function advanceBolts(state: ExperimentalClockState, player: Coord, pack: ContentPack,
   center: Center, hit: Hit): ExperimentalClockState {
-  const crossfire = state.rules >= 47 && fieldCompanies(state.game.scenarioId, state.rules);
+  const crossfire = crossfireEnabled(state.game.scenarioId, state.rules);
   const { map } = getCurrentFloorState(state.game);
   const foot = state.air?.foot ?? groundHeight(map.ground, player);
   let result = state;

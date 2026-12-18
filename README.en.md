@@ -12,7 +12,7 @@ Gulmasil is an open-source, single-player roguelike RPG for desktop browsers. St
 
 In a new adventure, **Space** jumps and **P** pauses. Older saves from episodes 1–5 and both short adventures retain Space to pause. Press **M** to pause and open the map. Pin a known gate, then follow your turquoise trail back to the white entrance marker.
 
-In Hell Stroll, put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
+In episodes 1–3 and Hell Stroll, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
 

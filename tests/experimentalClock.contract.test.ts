@@ -62,7 +62,7 @@ describe('실험용 독립 가상 시계',
             f => ({ ...f, enemies: f.enemies.map(
               /** 원거리 선택지를 제거해 근접 공격 간격만 비교한다. */
               e => ({ ...e, rangedRange: 0 })) })),
-        });
+        }, 2);
         /** 지정 시각까지 공개된 플레이어 피격 횟수를 읽는다. */
         const hits = (state: typeof clock, at: number) => advance(state, at).publicEvents.filter(
           /** 플레이어를 대상으로 한 타격 사건만 센다. */
