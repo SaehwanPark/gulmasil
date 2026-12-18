@@ -14,7 +14,7 @@ const saveKey = 'gulmasil:adventure:save:v1';
 test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 저장 전용');
 
 /** 잠행 검사에 쓸 시련이나 중정 상태를 원본과 비교할 수 있도록 정지 복원한다. */
-async function enter(page: Page, court = false, yaw?: number, rules?: 36) {
+async function enter(page: Page, court = false, yaw?: number, rules?: 36 | 50) {
   const state = court ? startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack, rules)
     : startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
   await page.addInitScript(/** 해당 모드 저장과 무음 설정을 동시에 설치한다. */ ({ save, key, options }) => {
@@ -128,76 +128,84 @@ test('잠행 키 변경, 공격·착지 후 재진입과 창·포커스 상실 �
     await page.keyboard.up('b');
   });
 
-test('중정의 밟지 않은 적 칸을 목격하고 뒤돌아 정지해도 마지막 좌표만 남긴다',
-  /** 직접 밟지 않은 적 칸을 보고 돌아섰을 때 탐색 기억과 목격 표식을 구분한다. */
-  async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 540 });
-    await enter(page, true, .55);
-    await page.keyboard.press('p');
-    await page.keyboard.down('Shift');
-    await page.keyboard.down('w');
-    for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
-    await page.keyboard.up('w');
-    const map = page.locator('.mini svg');
-    const current = map.locator('[data-sighting=current]');
-    const memory = map.locator('[data-sighting=memory]');
-    await expect(current).toHaveCount(3);
-    await expect(map.locator('rect[x="54"][y="53"]')).toHaveCount(0);
-    /** 오른쪽 방향키 네 번으로 반대편을 바라본다. */
-    const turn = async () => {
-      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
-    };
-    await turn();
-    await expect(current).toHaveCount(0);
-    await expect(memory).toHaveCount(3);
-    /** 목격 기억의 지도 좌표를 정지 전후로 비교할 수 있게 읽는다. */
-    const positions = () => memory.evaluateAll(
-      /** 화면에 남은 기억 표식 전부를 한 번에 조회한다. */
-      nodes => nodes.map(
-        /** 각 SVG 표식의 중심 좌표만 추출한다. */
-        n => [n.getAttribute('cx'), n.getAttribute('cy')]));
-    const last = await positions();
-    await page.keyboard.press('p');
-    await page.clock.fastForward(6000);
-    expect(await positions()).toEqual(last);
-    await page.keyboard.press('p');
-    await turn();
-    await expect(memory).toHaveCount(0);
-    await expect(current).toHaveCount(3);
-    await turn();
-    for (let i = 0; i < 5; i++) await page.clock.fastForward(400);
-    expect(await positions()).toEqual(last);
-    await expect(page.locator('.awareness')).toHaveCount(0);
-    expect(Number(await memory.first().getAttribute('opacity'))).toBeLessThan(.9);
-    for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
-    await expect(memory).toHaveCount(0);
-  });
+// 안쪽 사수가 가린 적은 마지막 목격으로 남고, 거리를 좁힌 사수는 척후와 함께 추격한다.
+for (const [post, rules, visible, chasing] of [['이전', 50, 3, 1], ['현재', undefined, 2, 2]] as const) {
+  test(post + ' 중정의 밟지 않은 적 칸을 목격하고 뒤돌아 정지해도 마지막 좌표만 남긴다',
+    /** 직접 밟지 않은 적 칸을 보고 돌아섰을 때 탐색 기억과 목격 표식을 구분한다. */
+    async ({ page }) => {
+      await page.setViewportSize({ width: 800, height: 540 });
+      await enter(page, true, .55, rules);
+      await page.keyboard.press('p');
+      await page.keyboard.down('Shift');
+      await page.keyboard.down('w');
+      for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
+      await page.keyboard.up('w');
+      const map = page.locator('.mini svg');
+      const current = map.locator('[data-sighting=current]');
+      const memory = map.locator('[data-sighting=memory]');
+      await expect(current).toHaveCount(visible);
+      await expect(memory).toHaveCount(3 - visible);
+      await expect(map.locator('rect[x="54"][y="53"]')).toHaveCount(0);
+      /** 오른쪽 방향키 네 번으로 반대편을 바라본다. */
+      const turn = async () => {
+        for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+      };
+      await turn();
+      await expect(current).toHaveCount(0);
+      await expect(memory).toHaveCount(3);
+      /** 목격 기억의 지도 좌표를 정지 전후로 비교할 수 있게 읽는다. */
+      const positions = () => memory.evaluateAll(
+        /** 화면에 남은 기억 표식 전부를 한 번에 조회한다. */
+        nodes => nodes.map(
+          /** 각 SVG 표식의 중심 좌표만 추출한다. */
+          n => [n.getAttribute('cx'), n.getAttribute('cy')]));
+      const last = await positions();
+      await page.keyboard.press('p');
+      await page.clock.fastForward(6000);
+      expect(await positions()).toEqual(last);
+      await page.keyboard.press('p');
+      await turn();
+      await expect(memory).toHaveCount(3 - visible);
+      await expect(current).toHaveCount(visible);
+      await turn();
+      for (let i = 0; i < 5; i++) await page.clock.fastForward(400);
+      expect(await positions()).toEqual(last);
+      await expect(page.locator('.awareness')).toHaveCount(0);
+      expect(Number(await memory.first().getAttribute('opacity'))).toBeLessThan(.9);
+      for (let i = 0; i < 8; i++) await page.clock.fastForward(400);
+      await expect(memory).toHaveCount(0);
+    });
 
-test('현재 중정에서 시선을 돌리는 의심부터 고도 경계와 추격까지 실제 목격과 함께 읽는다',
-  /** 경비가 돌아보고 경계하다 추격하는 과정을 현재 목격 표식과 대조한다. */
-  async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 540 });
-    await enter(page, true, .55);
-    await page.keyboard.press('p');
-    await page.keyboard.down('Shift');
-    await page.keyboard.down('w');
-    const marker = page.locator('.awareness');
-    for (let i = 0; i < 10; i++) await page.clock.fastForward(400);
-    await expect(marker).toContainText('의심');
-    for (let i = 0; i < 3; i++) await page.clock.fastForward(400);
-    await page.clock.fastForward(250);
-    await expect(marker).toContainText('경계');
-    await page.keyboard.up('w');
-    await page.keyboard.down('s');
-    for (let i = 0; i < 3; i++) await page.clock.fastForward(350);
-    await expect(marker).toContainText('고도 경계');
-    await page.clock.fastForward(300);
-    await expect(marker).toContainText('추격 1명');
-    await expect(page.locator('.mini title', { hasText: '추격' })).toHaveCount(1);
-    const orders = page.locator('.elites');
-    await expect(orders).toContainText('붉은 깃 대장');
-    await page.keyboard.up('s');
-    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
-    await expect(orders).not.toContainText('붉은 깃 대장');
-    await expect(marker).toHaveCount(0);
-  });
+  test(post + ' 중정에서 시선을 돌리는 의심부터 고도 경계와 추격까지 실제 목격과 함께 읽는다',
+    /** 경비가 돌아보고 경계하다 추격하는 과정을 현재 목격 표식과 대조한다. */
+    async ({ page }) => {
+      await page.setViewportSize({ width: 800, height: 540 });
+      await enter(page, true, .55, rules);
+      await page.keyboard.press('p');
+      await page.keyboard.down('Shift');
+      await page.keyboard.down('w');
+      const marker = page.locator('.awareness');
+      for (let i = 0; i < 10; i++) await page.clock.fastForward(400);
+      await expect(marker).toContainText('의심');
+      for (let i = 0; i < 3; i++) await page.clock.fastForward(400);
+      await page.clock.fastForward(250);
+      await expect(marker).toContainText('경계');
+      await page.keyboard.up('w');
+      await page.keyboard.down('s');
+      for (let i = 0; i < 3; i++) await page.clock.fastForward(350);
+      await expect(marker).toContainText('고도 경계');
+      await page.clock.fastForward(300);
+      await expect(marker).toContainText('추격 ' + chasing + '명');
+      await expect(page.locator('.mini title', { hasText: '추격' })).toHaveCount(chasing);
+      const orders = page.locator('.elites');
+      if (rules === 50) await expect(orders).toContainText('붉은 깃 대장');
+      else {
+        await expect(marker).toContainText('수비대 사수');
+        await expect(orders).not.toContainText('붉은 깃 대장');
+      }
+      await page.keyboard.up('s');
+      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+      await expect(orders).not.toContainText('붉은 깃 대장');
+      await expect(marker).toHaveCount(0);
+    });
+}
