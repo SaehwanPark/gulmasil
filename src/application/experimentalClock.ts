@@ -49,6 +49,7 @@ import {
   getCurrentFloorState,
   MAX_INVENTORY_SIZE,
   maybeRespawnMinions,
+  resolveInfighting,
   runSingleEnemyTurn,
   settleEnemyConsequences,
   tickSingleEnemy,
@@ -1347,6 +1348,24 @@ type FrozenFloor = Pick<ExperimentalClockState, 'enemies' | 'enemyTimers' | 'res
   readonly leftAt: number;
 };
 
+/** 오인 피격도 단계·개방·시계에 즉시 반영한다. 처치 직전 식별된 몸체만 사건에 남긴다. */
+function hitBody(state: ExperimentalClockState, target: GameState['player'], source: { id: string; name: string },
+  power: number, content: ContentPack, distance?: number) {
+  const { enemies, map } = getCurrentFloorState(state.game);
+  const known = new Set([state.game.player.id, ...enemies.filter(enemy =>
+    state.game.visible[enemy.pos.y]?.[enemy.pos.x] && visibleBody(state, enemy, map.ground)).map(enemy => enemy.id)]);
+  if (target.id === state.game.player.id) {
+    const visible = known.has(source.id);
+    return applyVolleyHit(state, visible ? source.id : 'unknown', visible ? source.name : '알 수 없는 적', power, content, true, distance);
+  }
+  const result = resolveInfighting(state.game, target, source, power, content, distance);
+  const game = openSanctum(fracture(result.game, content));
+  const events = publicExperimentalEvents(state.game, game, result.events, known);
+  return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
+    ...state, game, publicEvents: [...state.publicEvents, ...events],
+  })));
+}
+
 /** 층 밖에서 보낸 시간을 기한에 더해 출발 순간 남은 지연만 보존한다. */
 function enterFloor(state: ExperimentalClockState, game: GameState): ExperimentalClockState {
   const saved = state.frozen.find(
@@ -2200,7 +2219,7 @@ export function advanceExperimentalClock(
     } else if (next.priority === 4 && state.flames?.at === next.at) {
       state = tickFlames(state, state.flames, playerCenter(state), content);
     } else if (next.priority === 4 && !next.id) {
-      state = state.bolts ? advanceBolts(state, playerCenter(state), content) : tickPulse(state, playerCenter(state), content);
+      state = state.bolts ? advanceBolts(state, playerCenter(state), content, enemyCenter, hitBody) : tickPulse(state, playerCenter(state), content);
     } else if (next.priority === 4) {
       state = applyTelegraphTick(state, next.id, content);
     } else if (next.priority === 9) {

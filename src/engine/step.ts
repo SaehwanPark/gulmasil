@@ -71,7 +71,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.87.1';
+export const ENGINE_VERSION = '2.88.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -306,8 +306,9 @@ function appendDefeatedBoss(
   return [...defeatedBossIds, actor.id];
 }
 
-/** 플레이어 처치의 사망·보상·성장 결과를 계산하고 턴 이벤트와 바닥 전리품에 추가한다. */
-function resolvePlayerEnemyKill(ctx: {
+/** 직접 또는 유도 처치의 사망·보상·성장 결과를 계산하고 턴 이벤트와 바닥 전리품에 추가한다. */
+function resolveEnemyKill(ctx: {
+  byEnemy?: string;
   dead: Actor;
   player: Actor;
   enemies: readonly Actor[];
@@ -334,7 +335,7 @@ function resolvePlayerEnemyKill(ctx: {
     type: 'actor_died',
     actorId: dead.id,
     actorName: dead.name,
-    byActorId: ctx.player.id,
+    byActorId: ctx.byEnemy ?? ctx.player.id,
   });
   const defeatedBossIds = appendDefeatedBoss(ctx.defeatedBossIds, dead);
   const dropRes = handleEnemyDefeated(
@@ -354,7 +355,7 @@ function resolvePlayerEnemyKill(ctx: {
   const goldMult = scenario?.goldMultiplier ?? 1;
   const xpMult = scenario?.xpMultiplier ?? 1;
   const enemies = ctx.enemies.filter(/** 처리 후 전장에 남길 생존 적만 추린다. */ (e) => e.hp > 0);
-  let player = dead.isRespawned ? ctx.player : applyEquipmentOnKill(ctx.player);
+  let player = dead.isRespawned || ctx.byEnemy !== undefined ? ctx.player : applyEquipmentOnKill(ctx.player);
   player = awardGold(player, dead, turnEvents, goldMult);
   const baseXp = dead.isRespawned
     ? Math.max(1, Math.round((dead.xpValue ?? 10) * 0.35))
@@ -1808,6 +1809,28 @@ export function createEnemyTurnState(state: GameState): EnemyTurnState {
   };
 }
 
+/** 공간 판정이 끝난 적 간 공격 한 건을 처리한다. 유도 처치는 진행·성장 보상을 주되 장비 처치 효과는 발동하지 않는다. */
+export function resolveInfighting(state: GameState, target: Actor, source: { id: string; name: string },
+  power: number, content: ContentPack, distance?: number) {
+  const defense = effectiveDefense(target, content);
+  const damage = distance === undefined ? Math.max(1, power - defense) : rangedDamage(power, defense, distance);
+  const hp = Math.max(0, target.hp - damage);
+  const events: GameEvent[] = [{ type: 'attacked', attackerId: source.id, attackerName: source.name,
+    targetId: target.id, targetName: target.name, damage, targetHpAfter: hp, isRanged: distance !== undefined,
+    ...attenuation(distance) }];
+  const current = createEnemyTurnState(state);
+  const hit = { ...target, hp };
+  const enemies = current.enemies.map(enemy => enemy.id === target.id ? hit : enemy);
+  const groundItems = [...current.groundItems];
+  const outcome = hp > 0 ? { enemies } : resolveEnemyKill({
+    ...current, state, dead: hit, byEnemy: source.id, enemies, groundItems, content,
+    repeatWeighting: 'normal', turnEvents: events,
+  });
+  const settled = settleEnemyConsequences(state, { ...current, ...outcome, groundItems });
+  events.push(...settled.events);
+  return { game: { ...settled.state, eventLog: [...state.eventLog, ...events] }, events };
+}
+
 /** 턴 시작 때 있던 적만 차례로 행동시키며 이벤트를 누적하고 끝에 사망자를 정리한다. */
 function runEnemyTurns(
   state: GameState,
@@ -3242,7 +3265,7 @@ function resolvePlayerAction(
 
       const finalTarget = enemies[currentIdx];
       if (finalTarget && finalTarget.hp <= 0) {
-        const killRes = resolvePlayerEnemyKill({
+        const killRes = resolveEnemyKill({
           dead: finalTarget,
           player,
           enemies,
@@ -3332,7 +3355,7 @@ function resolvePlayerAction(
         ...attenuation(distance),
       });
       if (nextHp <= 0) {
-        const killRes = resolvePlayerEnemyKill({
+        const killRes = resolveEnemyKill({
           dead: enemies[enemyIdx]!,
           player,
           enemies,
@@ -3394,7 +3417,7 @@ function resolvePlayerAction(
       });
 
       if (nextHp <= 0) {
-        const killRes = resolvePlayerEnemyKill({
+        const killRes = resolveEnemyKill({
           dead: { ...target, hp: nextHp },
           player,
           enemies,
@@ -3440,7 +3463,7 @@ function resolvePlayerAction(
             targetHpAfter: bonusNextHp,
           });
           if (bonusNextHp <= 0) {
-            const killRes = resolvePlayerEnemyKill({
+            const killRes = resolveEnemyKill({
               dead: enemies[curIdx]!,
               player,
               enemies,

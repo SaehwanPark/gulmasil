@@ -15,8 +15,9 @@ export function publicExperimentalEvents(
   before: GameState,
   after: GameState,
   events: readonly GameEvent[],
+  identified?: ReadonlySet<string>,
 ): readonly GameEvent[] {
-  const known = new Set([before.player.id, ...visibleIds(before), ...visibleIds(after)]);
+  const known = identified ?? new Set([before.player.id, ...visibleIds(before), ...visibleIds(after)]);
   const publicEvents: GameEvent[] = [];
   for (const event of events) {
     if (event.type === 'moved' && event.actorId !== before.player.id) continue;
