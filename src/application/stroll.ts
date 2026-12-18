@@ -79,7 +79,7 @@ export function startRoute(game: GameState, pack: ContentPack, rules: ClockRules
         : course === 'court' ? getCurrentFloorState(enterCourt(game, pack, true, rules >= 22, fieldCompanies(game.scenarioId, rules) ? rules : 0))
         : course === 'market' ? getCurrentFloorState(enterStreet(game, pack, true, formations))
         : course === 'prison' || course === 'mine' || course === 'doors' ? buildHall(getCurrentFloorState(game), pack, course)
-        : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations);
+        : buildFinale(getCurrentFloorState(game), pack, course, rules >= 25, formations, formations && rules >= 49);
       const defended = formations ? garrison(floor, course, pack, game.classId, rules) : floor;
       const field = formations && expanded(course, rules)
         ? expandField(defended, pack, game.seed, course, game.classId, rules).value : defended;

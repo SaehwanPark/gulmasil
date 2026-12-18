@@ -1,3 +1,4 @@
+import type { Pattern } from '../application/barrage.ts';
 import type { Cue } from './skillLight.ts';
 import type { Coord } from '../engine/types.ts';
 import { frequencies, type Mix, type Material, type Family } from './feel.ts';
@@ -114,6 +115,14 @@ export function createSound() {
       if (gain === previousGain) return;
       previousGain = gain;
       ambience.gain.setTargetAtTime(gain, context.currentTime, gain ? 0.35 : 0.012);
+    },
+    /** 넓게 퍼지는 낮은 화음과 짧은 고음. 방향 고정 때는 두 패턴 모두 마찰음을 더한다. */
+    barrage(mix: Mix, pattern: Pattern, locked: boolean) {
+      const gain = level(mix) * .09;
+      const hz = pattern === 'fan' ? 176 : 660;
+      if (locked) voice(3100, 480, .11, gain * 1.8, 0, 'noise');
+      voice(hz, hz * (locked ? .5 : 1.5), locked ? .14 : .37, gain, 0, 'triangle');
+      if (pattern === 'fan') voice(264, 352, .36, gain, 0, 'sine');
     },
     /** 보복으로 시선이 바뀌는 위치에서 짧은 두 음을 교차시킨다. */
     retaliation(mix: Mix, pan: number) {

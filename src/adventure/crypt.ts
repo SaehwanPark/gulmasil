@@ -180,7 +180,21 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       else box(x, height, y, wave ? 3 : .3, wave ? .2 : .3, .3, wave ? 0xffb832 : 0x72dfff, true);
       box(x, height, y, wave ? 2.9 : .15, .08, .32, 0xffffff, true);
     }
+    if (view.barrage) {
+      const locked = view.barrage.stage === 'lock';
+      const tint = view.barrage.pattern === 'fan' ? 0xff9933 : 0xd089ff;
+      for (const { x, y } of view.barrage.points) {
+        box(x, .065, y, locked ? .14 : .075, .025, locked ? .14 : .075, tint, true);
+        if (locked) box(x, .096, y, .055, .035, .055, 0xffffff, true);
+      }
+    }
     for (const bolt of view.bolts ?? []) {
+      if (bolt.pattern) {
+        const tint = bolt.pattern === 'fan' ? 0xff7421 : 0xb750ff;
+        worldBox(bolt.pos.x, bolt.height, bolt.pos.y, .2, .2, .2, tint, true);
+        worldBox(bolt.pos.x, bolt.height, bolt.pos.y, .22, .08, .22, 0xffffff, true);
+        continue;
+      }
       for (let i = 0; i < 6; i++) worldBox(bolt.pos.x - Math.sin(bolt.yaw) * i * .08, bolt.height,
         bolt.pos.y + Math.cos(bolt.yaw) * i * .08, .09, .09, .09, i ? 0xff9630 : 0xffffff, true);
     }

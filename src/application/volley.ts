@@ -1,3 +1,4 @@
+import { pattern, patterns, type Pattern } from './barrage.ts';
 import { forms } from '../engine/stature.ts';
 import { enemyScale } from './projectile.ts';
 import { liftOf } from './soar.ts';
@@ -19,15 +20,17 @@ export const pointSchema = z.strictObject({ x: z.number().nonnegative(), y: z.nu
 export const boltSchema = z.strictObject({
   pos: pointSchema, height: z.number().finite(), yaw: z.number().finite(), slope: z.number().finite(),
   remaining: z.number().int().positive().max(volley.range), at: z.number().int().nonnegative(),
+  pattern: pattern.optional(),
   owner: z.string().min(1), name: z.string().min(1), power: z.number().int().positive().max(50),
 });
 export type Bolt = z.infer<typeof boltSchema>;
 
 /** 사수가 쓰러져도 이미 발사한 탄은 남는다. 발사 지점과 소유자 ID는 관찰에 전달하지 않는다. */
-export function launchBolt(state: ExperimentalClockState, actor: Actor, yaw: number, slope: number): ExperimentalClockState {
+export function launchBolt(state: ExperimentalClockState, actor: Actor, yaw: number, slope: number, kind?: Pattern): ExperimentalClockState {
   const height = groundHeight(getCurrentFloorState(state.game).map.ground, actor.pos) + eyeHeight;
   const bolt = { pos: actor.pos, height, yaw, slope, remaining: volley.range, at: state.timeMs + motionMs,
-    owner: actor.id, name: actor.name, power: actor.rangedDamage ?? actor.attack };
+    owner: actor.id, name: actor.name, ...(kind && { pattern: kind }),
+    power: kind ? patterns[kind].power : actor.rangedDamage ?? actor.attack };
   return { ...state, bolts: [...(state.bolts ?? []), bolt] };
 }
 
@@ -36,10 +39,10 @@ export function visibleBolts(state: ExperimentalClockState, origin: Coord) {
   const { game } = state;
   const { tiles, ground } = getCurrentFloorState(game).map;
   const eye = (state.air?.foot ?? groundHeight(ground, origin)) + eyeHeight;
-  return state.bolts?.flatMap(/** 시야 격자에 들어와도 벽이나 지면이 막으면 화살을 숨긴다. */ ({ pos, height, yaw }) => {
+  return state.bolts?.flatMap(/** 시야 격자에 들어와도 벽이나 지면이 막으면 화살을 숨긴다. */ ({ pos, height, yaw, pattern }) => {
     const tile = cell(pos);
     return game.visible[tile.y]?.[tile.x] && clearPath(tiles, origin, pos) &&
-      (!ground || !surfaceHit(ground, origin, pos, eye, height)) ? [{ pos, height, yaw }] : [];
+      (!ground || !surfaceHit(ground, origin, pos, eye, height)) ? [{ pos, height, yaw, ...(pattern && { pattern }) }] : [];
   });
 }
 
@@ -104,11 +107,11 @@ export function advanceBolts(state: ExperimentalClockState, player: Coord, pack:
   const { ground, tiles } = getCurrentFloorState(state.game).map;
   const foot = state.air?.foot ?? groundHeight(ground, player);
   let result = state;
-  const step = motionMs * volley.speed;
   const bolts: Bolt[] = [];
   for (const bolt of state.bolts ?? []) {
     if (bolt.at !== state.timeMs) { bolts.push(bolt); continue; }
     const { pos, yaw, slope, height, remaining } = bolt;
+    const step = motionMs * (bolt.pattern ? patterns[bolt.pattern].speed : volley.speed);
     const next = { x: pos.x + step * Math.sin(yaw), y: pos.y - step * Math.cos(yaw) };
     const z = height + slope * step;
     if (!clearPath(tiles, pos, next) || ground && surfaceHit(ground, pos, next, height, z)) continue;

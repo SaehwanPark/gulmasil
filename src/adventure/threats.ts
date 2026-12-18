@@ -1,3 +1,4 @@
+import { patterns } from '../application/barrage.ts';
 import { label as localText, tr } from '../i18n/presentation.ts';
 import { bodyRadius } from '../application/motion.ts';
 import { volley } from '../application/volley.ts';
@@ -60,6 +61,16 @@ export function warning(view: View, now: number, facing: number) {
       const time = Number.isFinite(ms) ? tr('최단 {0}초', (Math.ceil(ms / 100) / 10).toFixed(1)) : tr('대기');
       return { danger, ms, brief: `${from.trim()} ${localText(t.label)} ${time}`.trim(), text: `${danger ? tr('⚠ 위험') + from : arrow} · ${localText(t.label)} · ${time}` };
     });
+  const burst = view.barrage;
+  if (burst) {
+    const ms = Math.max(0, burst.at - now);
+    const time = tr('{0}초', (Math.ceil(ms / 100) / 10).toFixed(1));
+    const kind = burst.pattern === 'fan' ? tr('부채꼴') : tr('연속 사격') + ' ' + burst.shot + '/' + burst.shots;
+    const action = burst.stage === 'aim' ? tr('조준 중') : burst.danger
+      ? burst.pattern === 'fan' ? tr('고정 · 틈으로') : tr('고정 · 옆으로') : tr('고정 · 사선 밖');
+    const brief = kind + ' · ' + action + ' ' + time;
+    entries.push({ danger: burst.danger, ms, brief, text: (burst.danger ? '⚠ ' : '') + brief });
+  }
   const direct = view.visibleEnemies.flatMap(/** 공격을 예고한 적만 추려 남은 시간과 회피 방향을 표시한다. */ enemy => {
     const attack = enemy.warning;
     if (!attack) return [];
@@ -78,7 +89,7 @@ export function warning(view: View, now: number, facing: number) {
       const dx = view.position.x - bolt.pos.x, dy = view.position.y - bolt.pos.y;
       const along = dx * Math.sin(bolt.yaw) - dy * Math.cos(bolt.yaw);
       if (along < 0 || Math.abs(dx * Math.cos(bolt.yaw) + dy * Math.sin(bolt.yaw)) > bodyRadius + volley.radius) return [];
-      const ms = Math.max(0, (along - bodyRadius - volley.radius) / volley.speed);
+      const ms = Math.max(0, (along - bodyRadius - volley.radius) / (bolt.pattern ? patterns[bolt.pattern].speed : volley.speed));
       const brief = relativeArrow(view.position, bolt.pos, facing) + ' ' + tr('날아오는 화살 · 옆으로');
       return [{ ms, danger: true, text: '⚠ ' + brief, brief }];
     });

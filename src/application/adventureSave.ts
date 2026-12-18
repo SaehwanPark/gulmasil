@@ -1,3 +1,4 @@
+import { barrageSchema, pattern, patterns } from './barrage.ts';
 import { feudSchema, retaliationMs, revengeDuration } from './retaliation.ts';
 import { flameSchema } from './breath.ts';
 import { glideAt, span, wyvernSchema } from './wyvern.ts';
@@ -47,13 +48,13 @@ const schedule = {
     wyvern: wyvernSchema.optional(),
     staggerAt: at.optional(),
     recoveryYaw: z.number().min(-Math.PI).max(Math.PI).optional(),
-    lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
+    lastPattern: pattern.optional(), lastStrike: strike.optional(), rallyAt: at.optional(), commander: id.optional(), shaken: z.literal(true).optional(),
     sound: z.strictObject({ at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     facing: z.number().finite().min(-Math.PI).max(Math.PI).optional(),
     notice: z.strictObject({ at, exposure: at.lt(noticeLimit), pos: z.strictObject({ x: at, y: at }).optional() }).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), lostAt: at.optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
-    windup: z.strictObject({ reprisal: z.literal(true).optional(), second: z.literal(true).optional(), rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
+    windup: z.strictObject({ barrage: barrageSchema.optional(), reprisal: z.literal(true).optional(), second: z.literal(true).optional(), rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
       slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
@@ -144,6 +145,10 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     const unit = member?.company;
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
     const aim = entry.windup;
+    if ((entry.lastPattern || aim?.barrage) && member?.stature !== 'heart') return false;
+    if (aim?.barrage && (!aim.ranged || aim.mark || aim.strike || aim.reprisal || aim.rush || aim.web ||
+      aim.second || aim.slope !== undefined || Math.abs(aim.yaw) > Math.PI ||
+      aim.duration !== patterns[aim.barrage.pattern][aim.barrage.stage] || entry.at > time + aim.duration)) return false;
     if (aim?.reprisal && (!entry.feud || entry.at >= entry.feud.until || aim.ranged || aim.mark || aim.strike ||
       aim.web || aim.second || aim.rush || aim.slope !== undefined ||
       !member || aim.duration !== revengeDuration(member) || entry.at > time + aim.duration)) return false;
@@ -263,6 +268,8 @@ export function decodeAdventure(raw: string, content: ContentPack) {
     f => {
       const roost = parsed.data.rules >= 45 && scenario?.graph?.nodes.find(node => node.id === f.nodeId)?.adventureRoost;
       const layer = f === game.floors[game.currentFloor - 1] ? clock : clock.frozen.find(entry => game.floors[entry.depth - 1] === f);
+      if (layer?.enemies.some(e => e.lastPattern || e.windup?.barrage) &&
+        (!companies || parsed.data.rules < 49 || activeCourse(scenario, f.depth) !== 'heart')) return true;
       if (layer?.flames && !roost || f.enemies.filter(e => e.form === 'wyvern').length > 1) return true;
       const post = parsed.data.rules >= 44 && patrolAt(scenario, f, companies ? activeCourse(scenario, f.depth) : undefined);
       return f.enemies.some(
@@ -310,6 +317,8 @@ export function decodeAdventure(raw: string, content: ContentPack) {
   })) return undefined;
   if (clock.bolts?.some(/** 화살의 현재 위치와 다음 이동 예약이 한 보폭 안에 유효한지 검사한다. */ b => {
     const tile = game.floors[game.currentFloor - 1]?.map.tiles[Math.round(b.pos.y)]?.[Math.round(b.pos.x)];
+    if (b.pattern && (parsed.data.rules < 49 || activeCourse(scenario, game.currentFloor) !== 'heart' ||
+      b.power !== patterns[b.pattern].power || b.slope !== 0)) return true;
     return !companies || !tile || tile === 'wall' || b.at <= time || b.at > time + motionMs;
   })) return undefined;
   if (clock.combat?.some(
