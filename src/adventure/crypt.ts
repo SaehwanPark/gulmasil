@@ -15,7 +15,7 @@ import { position, reactionPose, walkingPose, type Reactions, type Walks } from 
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
 import { breath, jet, wyvern } from './wyvern.ts';
-import { bladeTrail, duelist, jadeMage } from './masters.ts';
+import { bladeTrail, duelist, goldstring, jadeMage } from './masters.ts';
 import { armor, wings, wingBody } from './giant.ts';
 import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
@@ -201,8 +201,13 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         worldBox(bolt.pos.x, bolt.height, bolt.pos.y, .22, .08, .22, 0xffffff, true);
         continue;
       }
-      for (let i = 0; i < 6; i++) worldBox(bolt.pos.x - Math.sin(bolt.yaw) * i * .08, bolt.height,
-        bolt.pos.y + Math.cos(bolt.yaw) * i * .08, .09, .09, .09, i ? 0xff9630 : 0xffffff, true);
+      const length = bolt.longbow ? 9 : 6;
+      for (let i = 0; i < length; i++) {
+        const width = bolt.longbow && !i ? .19 : .09;
+        const color = !i ? 0xffffff : bolt.longbow ? (i > 6 ? 0xed431c : 0xffd140) : 0xff9630;
+        worldBox(bolt.pos.x - Math.sin(bolt.yaw) * i * .08, bolt.height,
+          bolt.pos.y + Math.cos(bolt.yaw) * i * .08, width, width, width, color, true);
+      }
     }
     if (view.fire) breath(box, view.fire, now, mix.level <= .35);
     for (const web of view.webs ?? []) {
@@ -437,12 +442,13 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const { x, y: z } = outline.pos;
       const h = outline.foot - groundHeight(ground, outline.pos);
       const s = outline.scale;
-      if (outline.form === 'wyvern') {
+      if (outline.form === 'wyvern' || outline.form === 'longbow') {
         actor.position.set(x, outline.foot, z);
         actor.scale.setScalar(1);
         actor.rotation.set(0, Math.PI - (outline.facing ?? Math.PI), 0);
         actor.updateMatrix();
-        wyvern(box, undefined, h, now, mix.level <= .35);
+        if (outline.form === 'longbow') goldstring(box, view.bow?.stage, time, mix.level <= .35);
+        else wyvern(box, undefined, h, now, mix.level <= .35);
         continue;
       }
       if (outline.form === 'hound') {
@@ -553,6 +559,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         actor.rotation.x += .14;
       }
       actor.updateMatrix();
+      if (enemy.form === 'longbow') {
+        goldstring(box, view.bow?.stage, time, mix.level <= .35);
+        continue;
+      }
       if (enemy.form === 'mage') {
         jadeMage(box, enemy, time, mix.level <= .35);
         continue;

@@ -1,3 +1,4 @@
+import { bowSignal, breakAim, engagedByBow, prepareLongbow } from './longbow.ts';
 import { advanceDraw, drawCenter, drawWarning, planDraw, type Draw } from './draw.ts';
 import { barrierId, directions, nextPattern, patterns, planBarrage, visibleBarrage, type Barrage, type Pattern } from './barrage.ts';
 import { prepareRevenge, provoke, releaseFeud, revengeContact, type Feud } from './retaliation.ts';
@@ -90,6 +91,7 @@ const PLAYER_TICK_MS = 600;
 
 type Windup = { readonly draw?: Draw | undefined; readonly barrage?: Barrage | undefined; readonly reprisal?: true | undefined; readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
+  readonly drawingBow?: true | undefined;
   readonly feud?: Feud | undefined;
   readonly wyvern?: Wyvern | undefined;
   readonly staggerAt?: number | undefined;
@@ -390,7 +392,11 @@ function distantActors(state: ExperimentalClockState, origin: Coord, known: Read
     const outline = { pos, foot, ...(enemy.form && { form: enemy.form }), scale: enemyScale(enemy),
       ...(enemy.form === 'wyvern' && { facing: wyvernPose(state, enemy).yaw }) };
     const samples = visibleSamples(floor.map, origin, gaze, outline, state.air?.foot);
-    return samples.length ? [{ id: enemy.id, outline, samples }] : [];
+    if (!samples.length) return [];
+    const schedule = enemy.form === 'longbow' ? state.enemies.find(e => e.id === enemy.id) : undefined;
+    return [{ id: enemy.id, outline: { ...outline, ...(schedule && {
+      facing: schedule.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
+    }) }, samples }];
   });
 }
 
@@ -401,6 +407,14 @@ function searchDeadline(state: ExperimentalClockState) {
   return state.timeMs < until ? until : undefined;
 }
 
+/** 명령 경계에서도 화면과 같은 목격·사격 단서로 원거리 교전을 판정한다. */
+function rangedThreat(state: ExperimentalClockState) {
+  if (searchDeadline(state)) return true;
+  if (state.rules < 55) return false;
+  const player = playerCenter(state);
+  return engagedByBow({ bow: bowSignal(state, player), bolts: visibleBolts(state, player) });
+}
+
 /** 칸 시야와 현재 눈높이에서 보간한 몸체까지의 차폐를 함께 검사한다. */
 function visibleBody(state: ExperimentalClockState, enemy: GameState['player'], ground: Ground | undefined) {
   const pos = enemyCenter(state, enemy);
@@ -408,7 +422,8 @@ function visibleBody(state: ExperimentalClockState, enemy: GameState['player'], 
   const origin = playerCenter(state);
   const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(ground, origin) : 0);
   const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
-  return state.game.visible[tile.y]?.[tile.x] && exposed(ground, origin, pos, eye, height);
+  return state.game.visible[tile.y]?.[tile.x] && exposed(ground, origin, pos, eye, height) &&
+    (enemy.form !== 'longbow' || clearPath(getCurrentFloorState(state.game).map.tiles, origin, pos));
 }
 
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
@@ -460,6 +475,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const guardian = seen.find(/** 관찰한 특수 체형 중 망령을 제외한 수호자를 찾는다. */ e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
   const outlines = distant.map(/** 원경은 내부 ID를 빼고 윤곽만 남긴다. */ entry => entry.outline);
+  const bow = bowSignal(state, origin, seen.some(e => e.form === 'longbow') || outlines.some(e => e.form === 'longbow'));
+  const underFire = engagedByBow({ bow, bolts });
   const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot,
     state.rules >= 18 ? distant.flatMap(/** 실제로 보이는 몸체 표본을 사선 계산에 제공한다. */ entry => entry.samples) : []) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
@@ -533,6 +550,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       ...(state.air && { foot: state.air.foot, verticalSpeed: state.air.speed }),
       ...(keep && { keep }),
       ...(outlines.length && { outlines, sight }),
+      ...(bow && { bow }),
       ...(state.rules >= 17 && { searchUntil: searchDeadline(state) }),
       ...(state.gaze && { gaze: state.gaze }),
       heading: state.steering?.yaw ?? null,
@@ -611,7 +629,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       itemsHere: observation.itemsHere,
       relicHere: observation.relicHere,
       skillLock: state.pendingAction || state.queued ? '행동 또는 예약을 먼저 마치세요'
-        : searchDeadline(state) ? '원거리 교전 중' : !observation.canSwapSkills ? '적이 보이는 동안 학습·장착 불가' : undefined,
+        : searchDeadline(state) || underFire ? '원거리 교전 중' : !observation.canSwapSkills ? '적이 보이는 동안 학습·장착 불가' : undefined,
       learnedSkills: observation.learnedSkills.map(
         /** 장착 기술의 기본 재사용 시간을 콘텐츠에서 보완한다. */
         skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })),
@@ -621,7 +639,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           choices: tier.choices.map(
             /** 기술 정의가 없으면 비교할 기본 대기 시간을 0으로 둔다. */
             skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })) })),
-      canSwapSkills: observation.canSwapSkills,
+      canSwapSkills: observation.canSwapSkills && !underFire,
       wielded: weapon === 'bow' ? 'bow' as const : weapon === 'staff' ? 'spell' as const : style,
       meleeArc: arcs[style],
       meleeProfiles: state.rules < 3 ? null : {
@@ -674,7 +692,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const windup = schedule?.windup;
         const rival = schedule?.feud && seen.find(e => e.id === schedule.feud?.target);
         const cut = windup?.draw && drawWarning(state, enemy, windup.draw, origin, enemyCenter, known);
-        const warning = windup && !windup.mark && !windup.reprisal && !windup.barrage ? {
+        const warning = windup && enemy.form !== 'longbow' && !windup.mark && !windup.reprisal && !windup.barrage ? {
           ...publicAim(windup), impactAt: schedule.at, danger: cut?.danger ?? enemyConnects(state, enemy, windup, true),
         } : undefined;
         return {
@@ -691,6 +709,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
+          ...(enemy.form === 'longbow' && {
+            facing: schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
+            openingUntil: schedule?.recoveryYaw === undefined ? undefined : schedule.at,
+          }),
           ...(enemy.form === 'mage' && {
             facing: guardYaw(floor.map, enemy, schedule),
             barrier: windup?.barrage ? { remaining: patterns.salvo.shots + 1 - windup.barrage.shot,
@@ -1025,7 +1047,7 @@ export function submitClockIntent(
     } };
   }
   if (intent.kind === 'field') {
-    if (intent.action.type === 'rest_turn' && searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
+    if (intent.action.type === 'rest_turn' && rangedThreat(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
     const preview = applyPlayerAction(state.game, intent.action, content);
     if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
     if (preview.kind !== 'turn') return { ok: false, reason: 'unsupported' };
@@ -1103,7 +1125,7 @@ export function manageClock(
   }
   if (state.lootIds || !state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
   if (state.pendingAction || state.queued) return { ok: false, reason: 'busy' };
-  if (searchDeadline(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
+  if (rangedThreat(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
   if (action.type === 'bind_skill' || action.type === 'assign_belt' || action.type === 'reset_bindings') {
     const loadout = assign(state.loadout, state.game, action);
     return loadout ? { ok: true, state: { ...state, loadout } } : { ok: false, reason: 'unavailable' };
@@ -1862,6 +1884,10 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
     const windup = planBarrage(actor, player, burst.pattern, burst, open ? undefined : schedule.windup?.yaw);
     return { ...common, phase: 'impact', windup, at: state.timeMs + windup.duration };
   }
+  if (actor?.form === 'longbow' && schedule.phase === 'ready' && !schedule.feud) {
+    return { ...common, ...prepareLongbow(state, actor, playerCenter(state), sees && !isActorStunned(actor, content),
+      Boolean(schedule.drawingBow)) };
+  }
   if (actor?.form === 'mage' && !schedule.feud) {
     const player = playerCenter(state);
     // 법구는 제자리에 남는다. 시야를 잃으면 새 장벽을 펴지 않고 100ms 간격으로 확인한다.
@@ -2048,6 +2074,9 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   if (giant(actor)) {
     return windup?.strike && !isActorStunned(actor, content) && enemyConnects(state, actor, windup)
       ? applyVolleyHit(state, id, actor.name, strikes[windup.strike].power, content, windup.strike !== 'sweep', reach) : state;
+  }
+  if (actor.form === 'longbow' && windup?.ranged) {
+    return isActorStunned(actor, content) ? state : launchBolt(state, actor, windup.yaw, windup.slope ?? 0);
   }
   if (windup && actor.company && !isActorStunned(actor, content)) {
     if (windup.mark) return enemyConnects(state, actor, windup)
@@ -2384,6 +2413,9 @@ export function advanceExperimentalClock(
         }
         if (schedule.phase === 'impact' && !actor?.pendingTelegraph) state = applyEnemy(state, next.id, content, schedule.windup);
       }
+    }
+    if (state.rules >= 55 && (next.priority === 2 || next.priority === 3 || previousGame.player.pos !== state.game.player.pos)) {
+      state = breakAim(state, playerCenter(state));
     }
     // 즉발 사격은 입력 시점에도 가능해 firePrimary에서 직접 기록한다.
     if (next.priority !== 9) state = recordStep(before, state, content);

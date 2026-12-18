@@ -78,3 +78,39 @@ export function mageTraces(hero: keyof typeof standing) {
       walk(13700, 0), walk(17600, null)],
   };
 }
+
+/** 남쪽으로 급강하한 까마귀부터 상대하고 신궁 열 칸 앞에서 멈춘다. */
+export const fortDoor = [
+  look(0, south, -.13), attack(1900, true), attack(4500, false), walk(4500, south),
+  walk(5700, null), look(5700, south, .055),
+];
+
+/** 같은 조준에서 시작한다. 기둥마다 한 발을 유도하고 측면에서는 옆으로 지나친 뒤 45도 돌아선다. */
+export function longbowTraces(hero: string) {
+  const cross = [...fortDoor, walk(7100, east), walk(7400, null), walk(7750, east), walk(8050, south),
+    walk(9250, west), walk(9850, null), look(9850, south, .085)];
+  const turn = Math.PI * .75;
+  const finish = (at: number) => [attack(at, true), attack(at + (hero === 'rogue' ? 1000 : 1750), false), wait(at + 2050)];
+  const runs = {
+    still: [...fortDoor, wait(9000)],
+    straight: [...fortDoor, walk(5700, south), walk(8400, null), look(8400, south),
+      ...finish(8450)],
+    cover: [...cross, walk(12200, west), walk(12500, null), walk(12800, west), walk(13100, south),
+      walk(14600, east), walk(15200, null), look(15200, south), ...finish(15250)],
+    flank: [...fortDoor, walk(5700, east), walk(6900, south), walk(9600, west), look(11100, turn),
+      walk(11100, turn), walk(11250, null), ...finish(11300)],
+  };
+  if (hero === 'ranger' || hero === 'pyromancer') return {
+    ...runs, range: [...cross, attack(9900, true), attack(hero === 'ranger' ? 11650 : 12100, false), wait(12500)],
+  };
+  if (hero !== 'warrior') return runs;
+  return {
+    ...runs,
+    supplies: [...runs.flank, look(13500, 0), walk(13500, east), walk(13700, 0), walk(17700, null)],
+    pillar: [...fortDoor, walk(5700, south), walk(6600, east), walk(6900, null), look(6900, south),
+      walk(7100, west), walk(7400, 0), walk(8000, east), walk(8300, null), wait(8800)],
+    // 까마귀가 뒤따라오는 동안 화살을 먼저 고정하고, 까마귀가 내려앉을 자리를 비운다.
+    intercept: [look(0, south, .055), walk(0, south), walk(1200, null), walk(2700, 0),
+      walk(3300, null), look(3300, south, .055), wait(4600)],
+  };
+}

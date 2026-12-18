@@ -1,3 +1,4 @@
+import type { BowStage } from '../application/longbow.ts';
 import type { Pattern } from '../application/barrage.ts';
 import type { Cue } from './skillLight.ts';
 import type { Coord } from '../engine/types.ts';
@@ -123,6 +124,20 @@ export function createSound() {
       if (locked) voice(3100, 480, .11, gain * 1.8, 0, 'noise');
       voice(hz, hz * (locked ? .5 : 1.5), locked ? .14 : .37, gain, 0, 'triangle');
       if (pattern === 'fan') voice(264, 352, .36, gain, 0, 'sine');
+    },
+    /** 당길 때의 마찰음, 조준 확정의 높은 울림, 발사 순간 시위가 튕기는 소리. */
+    longbow(mix: Mix, pan: number, stage: BowStage) {
+      const gain = level(mix) * .1;
+      if (stage === 'draw') {
+        voice(510, 1270, .75, gain * 1.6, pan, 'noise');
+        voice(184, 290, .68, gain * .72, pan, 'triangle');
+      } else if (stage === 'lock') {
+        voice(1570, 1430, .36, gain, pan, 'sine');
+        voice(2355, 2145, .21, gain * .6, pan, 'sine');
+      } else {
+        voice(2450, 385, .21, gain * 1.8, pan, 'noise');
+        voice(423, 82, .31, gain * 1.54, pan, 'triangle');
+      }
     },
     /** 법구가 떠오르거나 떨어질 때는 긴 두 음을, 장벽에 부딪칠 때는 짧은 두 음을 낸다. */
     orb(mix: Mix, pan: number, stage: 'rise' | 'block' | 'fall') {

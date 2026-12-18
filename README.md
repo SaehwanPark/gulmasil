@@ -18,6 +18,8 @@
 
 일곱 개의 문 입구 남쪽에서는 청옥 마법사가 장벽을 칩니다. [네 발을 옆으로 유도하며 다가가세요](docs/audit/media/barrier-mage.mp4). 법구가 떨어지면 철퇴가 통합니다.
 
+뒤집힌 요새 남쪽에서 금시위 신궁이 활을 당깁니다. [재장전 중에 다음 기둥까지 건너거나 옆길로 돌아가세요](docs/audit/media/longbow-master.mp4). 세 달인과의 싸움은 모두 건너뛸 수 있습니다.
+
 마지막 수호자의 주황색 부채꼴은 선 사이로 걸어서 피하세요. 보라색 연사는 매번 방향이 고정된 뒤 옆으로 움직이거나 기둥 뒤로 숨으세요. 보병이 나타나면 [탄막을 유도해 회복할 시간](docs/audit/media/heart-reinforcements.mp4)을 벌 수도 있습니다. [심장 비교 영상](docs/audit/media/heart-barrage.mp4)
 
 ![모험에서 방패와 철퇴를 들고 종탑의 중정을 바라보는 모습](docs/screenshots/courtyard.jpg)

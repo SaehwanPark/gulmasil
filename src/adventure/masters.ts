@@ -1,3 +1,4 @@
+import type { BowStage } from '../application/longbow.ts';
 import { patterns } from '../application/barrage.ts';
 import { cutWidth } from '../application/draw.ts';
 import { forms } from '../engine/stature.ts';
@@ -38,6 +39,65 @@ export function bladeTrail() {
       }
     }
   };
+}
+
+/** 먼 윤곽에서도 같은 장궁을 그린다. 고정 중에는 촉이 번뜩이고 재장전 중에는 활을 눕혀 화살통으로 손을 돌린다. */
+export function goldstring(box: Box, stage: BowStage | undefined, time: number, reduced: boolean) {
+  const part = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, lit = false) =>
+    box(x, y, z, w, h, d, color, lit, true);
+  const locked = stage === 'lock', drawn = locked || stage === 'draw', loading = stage === 'reload';
+  const ink = 0x202035, red = 0xc03524, brass = 0xffbb46, pale = 0xffefb0;
+  const dip = loading ? .1 : 0;
+  for (const s of [-1, 1]) {
+    part(s * .128, .23, s * .067, .19, .43, .23, ink);
+    part(s * .15, .088, .042 + s * .067, .205, .15, .33, 0x593128);
+    part(s * .137, .3, s * .067, .198, .05, .244, brass);
+    part(s * .21, .66 - dip, .025, .145, .34, .26, red);
+  }
+  part(0, .63 - dip / 2, 0, .38, .55 - dip, .335, ink);
+  part(0, .445, 0, .439, .085, .37, brass);
+  part(0, .856 - dip, 0, .52, .103, .391, red);
+  part(0, .98 - dip, 0, .32, .215, .32, 0x95392b);
+  part(0, 1.105 - dip, .014, .323, .29, .312, ink);
+  for (const side of [-1, 1]) {
+    part(side * .072, 1.112 - dip, .177, .065, .04, .04, pale, !loading);
+    part(side * .197, 1.098 - dip, .055, .053, .179, .128, brass);
+    part(side * .177, .779 - dip, .14, .091, .179, .095, 0x783522);
+  }
+  part(0, .747 - dip, .181, .123, .123, .049, brass);
+  part(0, .747 - dip, .211, .058, .058, .031, red);
+  part(0, 1.188 - dip, .01, .42, .07, .372, brass);
+  part(0, 1.258 - dip, .01, .24, .086, .22, red);
+  part(-.224, .727 - dip, -.176, .193, .525, .22, 0x723921);
+  for (let i = 0; i < 3; i++) {
+    const x = -.26 - i * .061;
+    part(x, 1.046 - dip, -.181, .024, .32, .026, brass);
+    part(x, 1.202 - dip - i * .045, -.181, .053, .15, .057, red, true);
+  }
+  // 좌우 팔과 활시위를 같은 손잡이·당김점에 잇는다.
+  const grip = drawn ? .925 : loading ? .555 : .78;
+  const spread = drawn ? .29 : .38;
+  const string = locked ? -.139 : drawn ? .05 : .236;
+  part(spread, grip - .012, .266, .126, .128, .455, 0x864124);
+  part(spread, grip, .463, .15, .15, .13, brass);
+  part(loading ? -.307 : -.205, loading ? 1.014 : drawn ? .919 : .583, loading ? -.095 : .157, .142, .139, .36, brass);
+  if (drawn) part(.038, .937, .219, .47, .11, .114, 0x8d3929);
+  const tilt = drawn ? .26 : loading ? 1.36 : .63;
+  for (let i = -12; i <= 12; i++) {
+    const t = i / 12, reach = Math.abs(t);
+    const x = spread + .81 * t * Math.sin(tilt);
+    const y = grip + .81 * t * Math.cos(tilt);
+    const tip = reach === 1;
+    part(x, y, .49 - .25 * t * t, .075, .084, .075, tip ? pale : brass, drawn || tip);
+    part(x + Math.max(0, 1 - reach) * (drawn ? -.213 : 0), y, string + reach * (.24 - string),
+      .032, .071, .038, pale, drawn);
+  }
+  if (!drawn) return;
+  const glint = locked ? reduced ? .35 : .35 + .046 * Math.sin(time / 70) : .104;
+  part(.25, grip, .31, .046, .046, .71, pale, true);
+  part(.25, grip, .666, .135, .135, .135, locked ? 0xff6b21 : 0x9b5631, locked);
+  part(.25, grip, .741, glint, .047, .043, 0xfffcda, true);
+  part(.25, grip, .741, .047, glint, .043, 0xfffcda, true);
 }
 
 /** 갑옷 대신 긴 도포와 머리 위의 법구를 그린다. 마지막 발 직후 외곽 고리를 없애고 법구를 바닥에 둔다. */

@@ -1,4 +1,4 @@
-import { masters, salvoPower } from './masters.ts';
+import { longbow, masters, salvoPower } from './masters.ts';
 import { validPatrol } from './patrol.ts';
 import { formSchema, wingOf } from '../engine/stature.ts';
 import { clues, clueError } from './clues.ts';
@@ -697,8 +697,10 @@ export function buildContentPack(raw: RawContentFiles): ContentPack {
     const enemy = enemiesDoc.enemies[i]!;
     const master = masters.find(m => m.kind === enemy.id || m.form === enemy.adventureForm);
     if (master && (master.kind !== enemy.id || master.form !== enemy.adventureForm || enemy.isBoss || enemy.xpValue ||
-      (master.form === 'mage' ? enemy.role !== 'ranged' || enemy.rangedRange !== enemy.fovRadius ||
-        enemy.rangedDamage !== salvoPower : enemy.role !== 'melee' || !enemy.attack || enemy.rangedRange || enemy.rangedDamage))) {
+      (master.form === 'duelist' ? enemy.role !== 'melee' || !enemy.attack || enemy.rangedRange || enemy.rangedDamage
+        : enemy.role !== 'ranged' || enemy.rangedRange !== enemy.fovRadius ||
+          (master.form === 'mage' ? enemy.rangedDamage !== salvoPower
+            : enemy.rangedDamage !== longbow.power || enemy.rangedRange !== longbow.range)))) {
       throw new ContentValidationError('enemies.yaml', `enemies[${i}].adventureForm`, '달인의 전장 명단과 공격 방식이 일치해야 합니다.');
     }
     if (Boolean(wingOf({ form: enemy.adventureForm })) !== Boolean(enemy.wingCourse) ||

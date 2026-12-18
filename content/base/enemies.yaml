@@ -1,6 +1,20 @@
 version: 6
 enemies:
   # 지옥 마실 · 선택 결투
+  - id: fort_archer
+    name: 금시위 신궁
+    adventureForm: longbow
+    silhouette: archer
+    material: organic
+    maxHp: 20
+    attack: 5
+    defense: 0
+    fovRadius: 11
+    xpValue: 0
+    minDepth: 1
+    rangedRange: 11
+    rangedDamage: 17
+    role: ranged
   - id: seal_mage
     name: 청옥 마법사
     adventureForm: mage
