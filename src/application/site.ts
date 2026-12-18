@@ -1,0 +1,187 @@
+import { computeFov } from '../engine/fov.ts';
+import { getCurrentFloorState } from '../engine/step.ts';
+import { createRng, nextInt } from '../engine/rng.ts';
+import type { Coord, DungeonMap, FloorState, GameState, Surface, TileKind } from '../engine/types.ts';
+import { generateField, LayoutError, walking } from './fieldPlan.ts';
+import type { Roll } from './fieldShape.ts';
+import { headroom } from './ground.ts';
+
+/** 3D 명소는 입구·출구와 전투 지점만 고정한다. 실제 적·장비·관문은 원래 생성 예산에서 순서대로 배분한다. */
+export interface Site {
+  readonly map: DungeonMap;
+  readonly forward: readonly Coord[];
+  readonly back: readonly Coord[];
+  readonly throne: Coord;
+  readonly loot: Coord;
+  readonly posts: readonly Coord[];
+  readonly watch: Coord;
+  readonly traps: readonly Coord[];
+}
+
+export type SitePlan = (roll: Roll) => Site;
+
+/** 좌우를 바꿔도 층의 남북 방향은 유지한다. 열과 행의 양 끝을 포함하며 높이 단위는 칸이다. */
+export function yard(width: number, height: number, mirror: boolean) {
+  const tiles: TileKind[][] = Array.from({ length: height }, () => Array<TileKind>(width).fill('wall'));
+  const base = { level: 0, riseX: 0, riseY: 0, ceiling: null };
+  const ground: Surface[][] = tiles.map(row => row.map(() => base));
+  const point = (x: number, y: number) => ({ x: mirror ? width - 1 - x : x, y });
+
+  /** 외곽 한 칸은 항상 막는다. 잘못된 명소 좌표는 시드 재시도 대상이 아니다. */
+  function paint(x1: number, y1: number, x2: number, y2: number, level: number | 'wall' = 0) {
+    if (x1 < 1 || x2 >= width - 1 || y1 < 1 || y2 >= height - 1 || x1 > x2 || y1 > y2) {
+      throw new RangeError('명소 범위 오류 ' + [x1, y1, x2, y2].join(','));
+    }
+    for (let y = y1; y <= y2; y++) {
+      const row = tiles[y], surfaces = ground[y];
+      if (!row || !surfaces) throw new RangeError('명소 행 누락');
+      for (let i = x1; i <= x2; i++) {
+        const { x } = point(i, y);
+        row[x] = level === 'wall' ? 'wall' : 'floor';
+        if (level !== 'wall') surfaces[x] = { ...base, level };
+      }
+    }
+  }
+
+  const map = (x: number, y: number): DungeonMap => ({ tiles, ground, width, height, startPos: point(x, y) });
+  return { paint, point, map };
+}
+
+/** 실제 보행 판정으로 모든 착지점, 귀환·목표·보상이 같은 연결 성분인지 검사한다. */
+export function checkSite(floor: FloorState) {
+  const { map } = floor;
+  const route = walking(map, map.startPos);
+  const safe = walking({ ...map, tiles: map.tiles.map(row => row.map(tile =>
+    tile === 'spike_trap' || tile === 'fire_trap' || tile === 'poison_cloud' ? 'wall' : tile)) }, map.startPos);
+  const occupied = new Set<number>();
+  function reserve(p: Coord, tile: TileKind) {
+    const index = p.y * map.width + p.x;
+    if (map.tiles[p.y]?.[p.x] !== tile || occupied.has(index) || route.distance(p) < 0 || safe.distance(p) < 0) {
+      throw new LayoutError('고립 또는 겹침 ' + [p.x, p.y].join(','));
+    }
+    occupied.add(index);
+  }
+  if (map.stairsUpPos) reserve(map.stairsUpPos, 'stairs_up');
+  else reserve(map.startPos, 'floor');
+  if (map.stairsDownPos) reserve(map.stairsDownPos, 'stairs_down');
+  if (map.exitPos) reserve(map.exitPos, 'stairs_exit');
+  if (floor.relicPos) reserve(floor.relicPos, 'floor');
+  for (const p of floor.portals ?? []) {
+    reserve(p.pos, map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_up' ? 'stairs_up' : 'stairs_down');
+  }
+  for (const entry of [...floor.groundItems, ...floor.encounters, ...floor.enemies, floor.shop, floor.forge]) {
+    if (entry) reserve(entry.pos, 'floor');
+  }
+  for (const [y, row] of map.tiles.entries()) {
+    for (const [x, tile] of row.entries()) {
+      if (tile === 'wall') continue;
+      const surface = map.ground?.[y]?.[x];
+      if (!surface || !headroom(surface) || route.distance({ x, y }) < 0) {
+        throw new LayoutError('착지 후 복귀 불가 ' + [x, y].join(','));
+      }
+    }
+  }
+  return route;
+}
+
+/** 명소에서 가장 가까운 빈칸을 행·열 순서로 고른다. 이미 배정한 명소와 입구는 덮지 않는다. */
+function populate(floor: FloorState, site: Site, roll: Roll): FloorState {
+  const { map, forward, back } = site;
+  const { startPos, width, height } = map;
+  const tiles = map.tiles.map(row => [...row]);
+  const available = new Set<number>();
+  for (const [y, row] of tiles.entries()) {
+    for (const [x, tile] of row.entries()) if (tile === 'floor') available.add(y * width + x);
+  }
+
+  function place(target: Coord | undefined, tile: TileKind = 'floor', radius = 0, safe = 0) {
+    if (!target) throw new LayoutError('명소 수 부족');
+    let best = -1, distance = Infinity;
+    for (const index of available) {
+      const x = index % width, y = Math.floor(index / width);
+      const d = (x - target.x) ** 2 + (y - target.y) ** 2;
+      if (d > radius ** 2 || d >= distance || (x - startPos.x) ** 2 + (y - startPos.y) ** 2 < safe ** 2) continue;
+      distance = d;
+      best = index;
+      if (!d) break;
+    }
+    const x = best % width, y = Math.floor(best / width);
+    const row = tiles[y];
+    if (!row) throw new LayoutError('빈칸 부족 ' + [target.x, target.y].join(','));
+    available.delete(best);
+    row[x] = tile;
+    return { x, y };
+  }
+
+  place(startPos, floor.map.stairsUpPos ? 'stairs_up' : 'floor');
+  const stairsUpPos = floor.map.stairsUpPos && startPos;
+  let out = 0, home = 0;
+  const stairsDownPos = floor.map.stairsDownPos && place(forward[out++], 'stairs_down');
+  const exitPos = floor.map.exitPos && place(forward[out++], 'stairs_exit');
+  const portals = floor.portals?.map(p => {
+    const returning = floor.map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_up';
+    const pos = returning ? place(back[home++], 'stairs_up') : place(forward[out++], 'stairs_down');
+    return { ...p, pos };
+  });
+  const relicPos = floor.relicPos && place(site.throne, 'floor', 3);
+  const shop = floor.shop && { ...floor.shop, pos: place({ x: startPos.x - 2, y: startPos.y }, 'floor', 3) };
+  const forge = floor.forge && { ...floor.forge, pos: place({ x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
+  const groundItems = floor.groundItems.map((item, i) => ({ ...item,
+    pos: place(i === 0 ? site.loot : site.posts[i % site.posts.length], 'floor', 4) }));
+  const encounters = floor.encounters.map(e => ({ ...e, pos: place(site.loot, 'floor', 5) }));
+  const watch = floor.enemies.find(e => !e.isBoss && e.rangedRange);
+  const offset = roll(0, site.posts.length - 1);
+  const patrol = (i: number) => site.posts[(i + offset) % site.posts.length];
+  const enemies = floor.enemies.map((enemy, i) => {
+    const post = enemy.isBoss ? site.throne : enemy === watch ? site.watch : patrol(i);
+    if (!post) throw new LayoutError('초소 누락');
+    const fixed = enemy.isBoss || enemy === watch;
+    const target = fixed ? post : { x: post.x + roll(-3, 3), y: post.y + roll(-2, 2) };
+    return { ...enemy, pos: place(target, 'floor', fixed ? 3 : 7, 7) };
+  });
+  let count = 0;
+  for (const row of floor.map.tiles) {
+    for (const tile of row) {
+      if (tile === 'fire_trap' || tile === 'poison_cloud' || tile === 'spike_trap') {
+        place(site.traps[count++ % site.traps.length], tile, 6, 6);
+      }
+    }
+  }
+  const explored = Array.from({ length: height }, () => Array<boolean>(width).fill(false));
+  return { ...floor, map: { ...map, tiles, stairsUpPos, stairsDownPos, exitPos },
+    portals, relicPos, shop, forge, groundItems, encounters, enemies, explored };
+}
+
+/** 배치 전용 난수열을 사용한다. 전투·전리품 RNG, 관문 조건, 방문 순서와 개체 ID는 유지한다. */
+export function buildSite(floor: FloorState, seed: string, plan: SitePlan) {
+  const id = floor.nodeId ?? (floor.zoneId ?? floor.biome) + '/' + floor.depth;
+  return generateField(seed, id, attempt => {
+    let rng = createRng(JSON.stringify([seed, id, attempt]));
+    const roll = (low: number, high: number) => {
+      const result = nextInt(rng, low, high);
+      rng = result.next;
+      return result.value;
+    };
+    const field = populate(floor, plan(roll), roll);
+    checkSite(field);
+    return field;
+  });
+}
+
+/** 선형 원정은 시작 시 모든 층을, 분기는 새 노드만 변환한다. 방문한 지역의 전리품·탐색 기억은 그대로 둔다. */
+export function arrangeSites(game: GameState, select: (floor: FloorState) => SitePlan | undefined): GameState {
+  const current = getCurrentFloorState(game);
+  let player = game.player, visible = game.visible, changed = false;
+  const floors = game.floors.map(floor => {
+    if (floor.map.ground || floor.nodeId && floor !== current) return floor;
+    const plan = select(floor);
+    if (!plan) return floor;
+    changed = true;
+    const { value } = buildSite(floor, game.seed, plan);
+    if (floor !== current) return value;
+    player = { ...game.player, pos: value.map.startPos };
+    visible = computeFov(value.map, player.pos, player.fovRadius);
+    return { ...value, explored: visible };
+  });
+  return changed ? { ...game, floors, player, visible } : game;
+}
