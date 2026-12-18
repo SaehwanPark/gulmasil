@@ -65,6 +65,29 @@ function monument(box: Box, x: number, z: number, y: number, pier: boolean, deta
   }
 }
 
+/** 묘석의 양면에 뼈 문장과 빛나는 균열을 새기고 높은 묘랑 아래까지 기단을 내린다. */
+function headstone(box: Box, x: number, z: number, y: number, detailed: boolean, seed: number) {
+  const stone = 0x65716e + (seed % 4) * 0x050504;
+  box(x, y - .88, z, 1, 2.16, 1, 0x363544);
+  box(x, y + .32, z, 1.05, .24, 1.05, 0x514e55);
+  box(x, y + 1, z, .94, 1.2, .94, stone);
+  box(x, y + 1.67, z, .82, .18, .82, stone);
+  box(x, y + 1.81, z, .59, .1, .59, stone);
+  if (!detailed) return;
+  for (const [dx, dz] of faces) {
+    const relief = (side: number, level: number, w: number, h: number, color: number, glow = false) =>
+      box(x + dx * (.46 + w / 5) + dz * side, y + level, z + dz * (.46 + w / 5) + dx * side,
+        dx ? .045 : w, h, dz ? .045 : w, color, glow);
+    relief(0, 1.25, .34, .3, 0xd4c8a8);
+    relief(0, 1.05, .18, .14, 0xc3b5a6);
+    for (const side of [-1, 1]) {
+      box(x + dx * .56 + dz * side * .09, y + 1.24, z + dz * .56 + dx * side * .09, .074, .08, .074, 0x94f0ac, true);
+    }
+    relief(0, .82, .46, .05, 0x393c49);
+    relief(0, .69, .27, .05, 0x393c49);
+  }
+}
+
 /** 월드 좌표로 그린다. 공개된 각 면을 독립적으로 처리해 다른 면이 드러나도 등불이 옮겨가지 않는다. */
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
@@ -75,6 +98,7 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
+  if (surface?.cover === 'grave') return headstone(box, x, z, y, detailed, seed);
   if (surface?.cover) return monument(box, x, z, y, surface.cover === 'pier', detailed, surface.ceiling, (a, b) => {
     const tile = tileAt(a, b);
     return tile !== undefined && tile !== 'wall';

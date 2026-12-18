@@ -72,19 +72,21 @@ it.each(['warrior', 'pyromancer'])('중정에서 %s가 거미줄과 2연타를 �
   expect(hits(court, end)).toEqual(spell ? [['실거미', 9], ['날개 가고일', 9]] : [['날개 가고일', 11]]);
 });
 
-it.each(['warrior', 'pyromancer'])('고개 서쪽에서 %s가 돌진과 독침을 피해 저공의 벌을 맞힌다', hero => {
-  const hub = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', hero), pack);
-  const pass = play(hub, { at: 0, command: 'submit', intent: { kind: 'portal', action: {
-    type: 'travel_portal', portalId: 'sc_hub-portal-2-sc_storm_1',
-  } } }, advance(300));
-  const approach = play(pass, steer(0, -Math.PI / 2), steer(2700, 0), steer(3700, null), advance(4050));
-  const times = view(approach).visibleEnemies.flatMap(e => e.warning ? [e.warning.impactAt - pass.timeMs] : []);
-  expect(times.sort()).toEqual([4470, 4920]);
-  const clear = play(approach, steer(0, Math.PI), steer(380, null), advance(1030));
-  expect(view(clear).visibleEnemies.find(e => e.form === 'wasp')).toMatchObject({ lift: .22, recovering: true });
-  const magic = hero === 'pyromancer';
-  const end = play(clear, ...(magic ? [burst(270, 6, 21.5)] : strike(90, 0)), advance(1120));
-  expect(hits(pass, end)).toEqual(magic ? [['독침벌', 9], ['철갑충', 10]] : [['독침벌', 8]]);
+it.each([59, 60] as const)('규칙 %i 고개 서쪽에서 돌진과 독침을 피해 저공의 벌을 맞힌다', rules => {
+  for (const hero of ['warrior', 'pyromancer']) {
+    const hub = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', hero), pack, rules);
+    const pass = play(hub, { at: 0, command: 'submit', intent: { kind: 'portal', action: {
+      type: 'travel_portal', portalId: 'sc_hub-portal-2-sc_storm_1',
+    } } }, advance(300));
+    const approach = play(pass, steer(0, -Math.PI / 2), steer(2700, 0), steer(3700, null), advance(rules === 59 ? 4050 : 4700));
+    const times = view(approach).visibleEnemies.flatMap(e => e.warning ? [e.warning.impactAt - pass.timeMs] : []);
+    expect(times.sort()).toEqual(rules === 59 ? [4470, 4920] : [4720, 5490]);
+    const clear = play(approach, steer(0, Math.PI), steer(380, null), advance(1030));
+    expect(view(clear).visibleEnemies.find(e => e.form === 'wasp')).toMatchObject({ lift: .22, recovering: true });
+    const magic = hero === 'pyromancer';
+    const end = play(clear, ...(magic ? [burst(270, rules === 59 ? 6 : 5, rules === 59 ? 21.5 : 20.5)] : strike(90, 0)), advance(1120));
+    expect(hits(pass, end)).toEqual(magic ? [['독침벌', 9], ['철갑충', 10]] : [['독침벌', 8]]);
+  }
 });
 
 it('좁은 방은 두 적을 강제로 놓지 않고 전편의 혼합전은 연습과 같은 자리를 쓴다', () => {

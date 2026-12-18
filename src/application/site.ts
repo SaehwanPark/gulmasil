@@ -18,7 +18,8 @@ export interface Site {
   readonly posts: readonly Coord[];
   readonly watch: Coord;
   readonly traps: readonly Coord[];
-  readonly guard?: readonly { readonly kind: string; readonly pos: Coord }[];
+  /** existing은 같은 병종이 실제 원본에 있을 때만 해당 초소로 옮긴다. */
+  readonly guard?: readonly { readonly kind: string; readonly pos: Coord; readonly existing?: true }[];
 }
 
 export type SitePlan = (roll: Roll) => Site;
@@ -144,10 +145,12 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   const forge = floor.forge && { ...floor.forge, pos: place({ x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
   // 첫 전투에서 익힐 병종만 고정한다. 같은 종류를 먼저 쓰고 부족한 자리만 일반 졸개로 교체한다.
   const guard = new Map<string, FloorState['enemies'][number]>();
-  for (const { kind, pos } of site.guard ?? []) {
+  for (const { kind, pos, existing } of site.guard ?? []) {
     const def = pack.enemies.get(kind);
-    const available = floor.enemies.filter(e => !guard.has(e.id) && !e.isBoss && !e.eliteTrait && e.tier === 'minion');
-    const actor = available.find(e => e.kind === kind) ?? available[0];
+    const slots = floor.enemies.filter(e => !guard.has(e.id) && !e.isBoss &&
+      (existing || !e.eliteTrait && e.tier === 'minion'));
+    const actor = slots.find(e => e.kind === kind) ?? (existing ? undefined : slots[0]);
+    if (existing && !actor) continue;
     if (!def || !actor) throw new Error('지정 병종 또는 일반 적 부족 ' + kind);
     place(pos);
     guard.set(actor.id, actor.kind === kind ? { ...actor, pos } : transformEnemy(actor, def, pos));

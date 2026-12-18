@@ -39,7 +39,7 @@ function pass(x: number, y: number, bend: number) {
 }
 
 /** 공통 생성에서 고른 적과 보상은 유지하고 최초 진입 때만 새 위치에 놓는다. */
-function buildField(floor: FloorState, bend?: number, ledge = false): FloorState {
+function buildField(floor: FloorState, bend?: number, ledge = false, stairs = false): FloorState {
   const { width, height } = floor.map;
   const tiles: TileKind[][] = [];
   const ground: Surface[][] = [];
@@ -54,7 +54,9 @@ function buildField(floor: FloorState, bend?: number, ledge = false): FloorState
     for (let x = 0; x < width; x++) {
       const { open, surface } = outside ? pass(x, y, bend) : sanctuary(x, y);
       row.push(open ? 'floor' : 'wall');
-      surfaces.push(ledge && y === 14 && x === 15 ? { ...surface, level: surface.level + .6 } : surface);
+      // 고개의 날개 전용 서쪽 턱은 남겨 두고 북쪽으로 두 단을 놓아 지상에서도 전리품을 찾을 수 있다.
+      const rise = !ledge || x !== 15 ? 0 : y === 14 ? .6 : stairs && y === 13 ? .4 : stairs && y === 12 ? .2 : 0;
+      surfaces.push(rise ? { ...surface, level: surface.level + rise } : surface);
       const spawn = outside ? y < 18 && y > 5 && (x !== 14 || y !== 16)
         : y < 15 && (x !== throne.x || y !== throne.y);
       if (open && spawn) free.push({ x, y });
@@ -139,7 +141,7 @@ export function enterExpedition(original: GameState, content: ContentPack, rules
   if (!layout) return game;
   const bend = layout === 'pass' ? nextInt(createRng(game.seed + '::pass'), -1, 1).value : undefined;
   const kind = rules >= 14 && node.adventureFlight;
-  const field = buildField(floor, bend, Boolean(kind));
+  const field = buildField(floor, bend, Boolean(kind), rules >= 60);
   const first = kind && field.enemies.find(/** 비행 대상 중 먼저 등장한 한 명을 급강하 개체로 정한다. */ e => e.kind === kind);
   const guarded = first ? { ...field, enemies: field.enemies.map(
     /** 해당 종류의 나머지 적은 부유시키고 다른 종류의 이동 방식은 보존한다. */

@@ -67,7 +67,7 @@ export const firstBurial: SitePlan = roll => {
 
 /** 측면 계단의 높은 묘랑과 낮은 묘지. 장벽의 틈으로 빠져나와 중앙 또는 후방에 합류한다. */
 export const cemetery: SitePlan = roll => {
-  const { point: p, paint, map } = yard(25, 42, Boolean(roll(0, 1)));
+  const { point: p, paint, map, cover } = yard(25, 42, Boolean(roll(0, 1)));
   paint(4, 23, 21, 40);
   paint(5, 1, 21, 18);
   paint(8, 18, 12, 23);
@@ -77,20 +77,26 @@ export const cemetery: SitePlan = roll => {
     paint(3, 32 + i, 5, 32 + i, 1.25 - i / 4);
     paint(3, 9 - i, 5, 9 - i, 1.25 - i / 4);
   }
-  for (const y of [12, 16, 24, 29]) paint(5, y, 5, y + 1, 'wall');
+  for (const y of [12, 16, 24, 29]) cover('grave', 5, y, 5, y + 1);
   for (const y of [8, 14, 26, 32]) {
     const left = roll(8, 11), right = roll(15, 18);
-    paint(left, y, left + 1, y, 'wall');
-    paint(right, y - 1, right, y + 1, 'wall');
+    cover('grave', left, y, left + 1, y);
+    cover('grave', right, y - 1, right, y + 1);
   }
   // 동쪽 벽은 짧은 매장실 또는 골목을 남긴다. 중앙의 묘비 두 줄과 사선이 다르다.
   paint(19, 16, roll(21, 23), roll(24, 27));
   paint(20, 18, 20, 19, 'wall');
-  paint(12, 19, 12, 21, 'wall');
-  paint(16, 16, 17, 17, 'wall');
+  cover('grave', 12, 19, 12, 21);
+  cover('grave', 16, 16, 17, 17);
   return {
     map: map(13, roll(37, 39)), forward: [p(roll(8, 17), roll(2, 5))], back: [p(12, 38)], throne: p(13, 5),
     loot: p(3, 15), watch: p(13, 26),
+    guard: [
+      { kind: 'goblin_archer', pos: p(13, 26), existing: true },
+      { kind: 'necromancer', pos: p(6, 15), existing: true },
+      { kind: 'skeleton', pos: p(11, 30), existing: true },
+      { kind: 'skeleton', pos: p(17, 28), existing: true },
+    ],
     posts: [p(10, 28), p(18, 27), p(9, 16), p(8, 11), p(17, 12), p(13, 7)],
     traps: [p(11, 25), p(19, 14)],
   };
