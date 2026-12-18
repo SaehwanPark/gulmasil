@@ -40,3 +40,9 @@ basic의 첫 차이는 5750ms 대장 피격, 마지막 처치는 양쪽 16680ms�
 `.agents/check.sh browser e2e/orders.spec.ts`에서 가해자, 대상, 피해량을 대조했다.
 `node --import tsx tools/strollReplay.ts practice_02 warrior basic court-1`로 262개 입력과
 공개 사건 74개를 CLI·stdio MCP에서 확인했다. 사람 조작, 첫 판의 발견과 선호, 청취 평가는 미확인이다.
+
+## 보복 대조 기준
+
+규칙 47(9f8fffe)에서 .55 진입으로 화살을 대신 맞혀도 척후는 사수를 공격하지 않았다.
+첫 피격 6370ms부터 다음 두 발 사이 3400ms 동안 보복이 시작되고 끝나는지,
+그동안 회복이나 직접 공격을 끼울 수 있는지 살핀다. .60과 .67, 기본 정책도 다시 실행한다.
