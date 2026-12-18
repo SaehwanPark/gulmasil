@@ -1,3 +1,4 @@
+import { prepareRevenge, provoke, releaseFeud, revengeContact, type Feud } from './retaliation.ts';
 import { tickFlames, type Flames } from './breath.ts';
 import { advanceWyvern, blocksWyvern, syncGlide, visibleFire, wyvernPose, wyvernView, type Wyvern } from './wyvern.ts';
 import { advanceTo, silk, webbed, type Web } from './web.ts';
@@ -85,8 +86,9 @@ function meleeProfile(style: keyof typeof meleeTimes) {
 
 const PLAYER_TICK_MS = 600;
 
-type Windup = { readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
+type Windup = { readonly reprisal?: true | undefined; readonly second?: true | undefined; readonly rush?: number | undefined; readonly web?: true | undefined; readonly strike?: Strike | undefined; readonly mark?: Coord | undefined; readonly duration?: number | undefined; readonly slope?: number | undefined; readonly yaw: number; readonly ranged: boolean };
 type EnemySchedule = Awareness & {
+  readonly feud?: Feud | undefined;
   readonly wyvern?: Wyvern | undefined;
   readonly staggerAt?: number | undefined;
   readonly recoveryYaw?: number | undefined;
@@ -657,7 +659,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
         const definition = content.enemies.get(kind);
         const schedule = state.enemies.find(/** 보이는 개체의 행동 준비와 이동을 같은 일정에서 읽는다. */ entry => entry.id === id);
         const windup = schedule?.windup;
-        const warning = windup && !windup.mark ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup, true) } : undefined;
+        const rival = schedule?.feud && seen.find(e => e.id === schedule.feud?.target);
+        const warning = windup && !windup.mark && !windup.reprisal ? { ...windup, impactAt: schedule.at, danger: enemyConnects(state, enemy, windup, true) } : undefined;
         return {
           ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
           ...(schedule?.staggerAt !== undefined && state.timeMs - schedule.staggerAt < poiseMs && {
@@ -669,13 +672,18 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
               : Math.atan2(origin.x - center.x, center.y - origin.y)) }),
           ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
             recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike) }),
-          ...(state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
+          ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
           ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
             : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
           ...(enemy.form === 'wyvern' && wyvernView(state, enemy, schedule, origin)),
           ...(wingOf(enemy) && { lift: liftOf(state, enemy),
             flight: wingOf(enemy)?.attack === 'dive' ? 'dive' as const : 'hover' as const }),
           ...(enemy.flight && { flight: enemy.flight, lift: liftOf(state, enemy) }),
+          ...(schedule?.feud && {
+            retaliation: { until: schedule.feud.until, committed: Boolean(windup && !windup.reprisal),
+              ...(rival && { target: { id: rival.id, name: rival.name } }) },
+            facing: windup?.yaw ?? schedule.facing,
+          }),
           id, name, pos: center, stepProgress: schedule?.from ? enemyProgress(state, schedule, enemy) : undefined,
           hp, maxHp, tier, eliteTrait, isBoss, warning,
           role: definition?.role, material: definition?.material ?? 'organic', silhouette: definition?.silhouette,
@@ -1332,7 +1340,8 @@ function syncEnemySchedules(before: ExperimentalClockState, state: ExperimentalC
     return state.rules >= 24 ? { ...state, enemies: releaseOrders(state, state.enemies) } : state;
   }
   const ids = new Set(alive.map(/** 층에 남은 적 ID로 폐기할 일정을 구분한다. */ e => e.id));
-  const schedules = state.enemies.filter(/** 사라진 적의 예약을 제거하고 원래 행동 순서는 유지한다. */ entry => ids.has(entry.id));
+  const schedules = state.enemies.filter(/** 사라진 적의 예약을 제거하고 원래 행동 순서는 유지한다. */ entry => ids.has(entry.id))
+    .map(entry => entry.feud && !ids.has(entry.feud.target) ? releaseFeud(entry) : entry);
   const scheduled = new Set(schedules.map(/** 이미 일정이 있는 적은 첫 행동을 다시 예약하지 않는다. */ entry => entry.id));
   for (const enemy of alive) {
     if (scheduled.has(enemy.id)) continue;
@@ -1361,9 +1370,10 @@ function hitBody(state: ExperimentalClockState, target: GameState['player'], sou
   const result = resolveInfighting(state.game, target, source, power, content, distance);
   const game = openSanctum(fracture(result.game, content));
   const events = publicExperimentalEvents(state.game, game, result.events, known);
-  return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
+  const after = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...state, game, publicEvents: [...state.publicEvents, ...events],
   })));
+  return provoke(after, target.id, source.id, enemyCenter);
 }
 
 /** 층 밖에서 보낸 시간을 기한에 더해 출발 순간 남은 지연만 보존한다. */
@@ -1374,7 +1384,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   const frozen = [...state.frozen.filter(
     /** 이제 활성화할 층을 동결 목록에서 꺼낸다. */
     (floor) => floor.depth !== game.currentFloor), {
-    depth: state.game.currentFloor, leftAt: state.timeMs, enemies: state.enemies, flames: state.flames,
+    depth: state.game.currentFloor, leftAt: state.timeMs, enemies: state.enemies.map(releaseFeud), flames: state.flames,
     enemyTimers: state.enemyTimers, respawnTickAt: state.respawnTickAt,
   }];
   const source = saved ?? createExperimentalClock(game, state.rules);
@@ -1428,7 +1438,8 @@ function alertWitnesses(state: ExperimentalClockState, events: readonly GameEven
     if (!actor) return entry;
     const center = enemyCenter(state, actor);
     if (directed && ids.includes(entry.id)) {
-      return { ...entry, ...struck(state, actor, entry, center, origin, sighting), support: undefined };
+      const released = releaseFeud(entry);
+      return { ...released, ...struck(state, actor, released, center, origin, sighting), support: undefined };
     }
     if (directed && pursuing(entry.sighting)) return entry;
     const saw = hits.some(
@@ -1614,7 +1625,9 @@ function sampleWatches(state: ExperimentalClockState): ExperimentalClockState {
       e => e.id === entry.id);
     if (!actor || actor.pendingTelegraph) return entry;
     const { facing, notice, sighting, sound } = watch(state, actor, entry, player, enemyCenter(state, actor, entry), sampleMs);
-    return { ...entry, facing, notice, sighting, sound };
+    const rival = entry.feud && actors.find(e => e.id === entry.feud?.target);
+    const heading = rival ? entry.windup?.yaw ?? bearing(enemyCenter(state, actor, entry), enemyCenter(state, rival)) : facing;
+    return { ...entry, facing: heading, notice, sighting, sound };
   });
   return { ...state, enemies };
 }
@@ -1708,7 +1721,7 @@ function enemyConnects(state: ExperimentalClockState, enemy: GameState['player']
 }
 
 /** 경로 탐색은 거시 목적지만 정한다. 모서리와 먼저 출발한 몸체의 경로를 재검사한다. */
-function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal: GameState['player']['pos'], visible: boolean) {
+function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal: GameState['player']['pos'], visible: boolean, rival?: string) {
   const floor = getCurrentFloorState(state.game);
   const wing = wingOf(actor);
   const lift = wing?.motion === 'step' ? wing.lift : liftOf(state, actor);
@@ -1719,7 +1732,7 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
       const tile = floor.map.tiles[point.y]?.[point.x];
       return Boolean(tile && tile !== 'wall' && !occupied.some(
         /** 경로 후보가 다른 적의 목적 칸과 겹치는지 검사한다. */
-        other => sameCoord(other.pos, point)));
+        other => other.id !== rival && sameCoord(other.pos, point)));
     },
     floor.map.ground
       ? /** 지면 경유점과 현재 비행 높이에서의 통과 여부를 함께 확인한다. */
@@ -1754,6 +1767,11 @@ function pursuit(state: ExperimentalClockState, actor: GameState['player'], goal
   }
   const to = path?.[0];
   if (to && clear(to)) return to;
+  // 대각선 경사면에서 상대의 칸은 비어 있지 않다. 한 칸 옆의 열린 공격 위치를 먼저 찾는다.
+  if (rival && to && sameCoord(to, goal)) {
+    return DIRECTIONS.map(dir => offsetCoord(actor.pos, dir)).find(p =>
+      Math.hypot(goal.x - p.x, goal.y - p.y) === 1 && clear(p) && clearPath(floor.map.tiles, p, goal));
+  }
   // 같은 인접 칸이라도 중심이 벽 쪽에 치우치면 거리가 길다. 실제로 가까워지는 옆 칸을 찾는다.
   if (!visible || (to ? !sameCoord(to, state.game.player.pos) : !actor.stature || !actor.flight)) return undefined;
   /** 플레이어의 보간된 중심까지 남은 직선거리를 칸 단위로 구한다. */
@@ -1796,7 +1814,7 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
   const rallyAt = rank === 'captain' && sighting && sighting.lostAt === undefined &&
     (state.rules < 27 || !sighting.impact) ? schedule.rallyAt ?? state.timeMs : undefined;
   const leader = actor && sees ? officer(state, actor) : undefined;
-  const common = { id: schedule.id, sighting,
+  const common = { id: schedule.id, sighting, ...(schedule.feud && { feud: schedule.feud }),
     ...(schedule.staggerAt !== undefined && state.timeMs - schedule.staggerAt < poiseMs && { staggerAt: schedule.staggerAt }), ...(facing !== undefined && { facing }), ...(notice && { notice }), ...(sound && !joining && { sound }), ...(rallyAt !== undefined && { rallyAt }),
     ...(leader && { commander: leader.id }), ...(joining && { support, commander: schedule.commander }) };
   if (schedule.phase === 'impact') {
@@ -1812,6 +1830,14 @@ function nextSchedule(state: ExperimentalClockState, schedule: EnemySchedule, ac
     }
     const delay = rank && schedule.windup ? schedule.windup.mark ? 1800 : 950 : ENEMY_RECOVERY_MS;
     return { ...common, phase: 'ready', at: state.timeMs + delay };
+  }
+  if (schedule.feud && actor && !actor.pendingTelegraph) {
+    const aim = isActorStunned(actor, content) ? null : prepareRevenge(state, schedule, actor, enemyCenter);
+    if (aim && state.timeMs + aim.duration >= schedule.feud.until) {
+      return { ...common, phase: 'ready', at: schedule.feud.until };
+    }
+    return { ...common, phase: 'impact', at: state.timeMs + (aim ? aim.duration : ENEMY_WINDUP_MS),
+      from: schedule.from, windup: aim ?? null };
   }
   let aim = state.rules >= 7 && !sees ? null : prepareEnemy(state, schedule.id, content);
   const den = state.rules >= 44 && aim && !rank &&
@@ -1874,6 +1900,23 @@ function incomingDistance(state: ExperimentalClockState, actor: GameState['playe
   return contactDistance(actor.pos, playerCenter(state), windup.yaw, bodyRadius);
 }
 
+/** 보복 추격은 상대의 칸을 목표로만 허용한다. 첫 보폭이 막히면 다음 준비부터 원래 감지를 쓴다. */
+function retaliate(state: ExperimentalClockState, actor: GameState['player'], rival: GameState['player'],
+  content: ContentPack, aim?: Windup | null): ExperimentalClockState {
+  if (isActorStunned(actor, content)) return state;
+  if (aim) {
+    return revengeContact(state, actor, rival, enemyCenter, aim.yaw)
+      ? hitBody(state, rival, actor, actor.attack, content) : state;
+  }
+  const to = pursuit(state, actor, rival.pos, false, rival.id);
+  const floor = getCurrentFloorState(state.game);
+  if (!to) return { ...state, enemies: state.enemies.map(e => e.id === actor.id ? releaseFeud(e) : e) };
+  const enemies = floor.enemies.map(e => e.id === actor.id ? { ...e, pos: to } : e);
+  const floors = state.game.floors.map(f => f === floor ? { ...floor, enemies } : f);
+  return { ...state, game: { ...state.game, floors },
+    enemies: state.enemies.map(e => e.id === actor.id ? { ...e, from: actor.pos } : e) };
+}
+
 /** 한 적의 행동을 공간 판정과 함께 확정하고 착지·회복·공개 사건과 효과 일정을 반영한다. 사라진 적은 건너뛴다. */
 function applyEnemy(state: ExperimentalClockState, id: string, content: ContentPack, windup?: Windup | null): ExperimentalClockState {
   const phase = createEnemyTurnState(state.game);
@@ -1881,6 +1924,12 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   if (index < 0) return state;
   const actor = phase.enemies[index];
   if (!actor) return state;
+  const feud = state.enemies.find(e => e.id === id)?.feud;
+  if (feud && (!windup || windup.reprisal) && !actor.pendingTelegraph) {
+    const rival = phase.enemies.find(e => e.id === feud.target);
+    if (rival) return retaliate(state, actor, rival, content, windup);
+  }
+  if (windup?.reprisal) return state;
   const wing = wingOf(actor);
   if (wing && windup?.mark && !isActorStunned(actor, content)) {
     const floor = getCurrentFloorState(state.game);
@@ -2176,7 +2225,10 @@ function nextEvent(state: ExperimentalClockState) {
     for (const tick of timer.cooldownTicks) consider(tick.at, 1, timer.id);
     consider(timer.telegraphAt, 4, timer.id);
   }
-  for (const enemy of state.enemies) consider(enemy.at, enemy.phase === 'impact' ? 5 : 6, enemy.id);
+  for (const enemy of state.enemies) {
+    consider(enemy.feud?.until, -2, enemy.id);
+    consider(enemy.at, enemy.phase === 'impact' ? 5 : 6, enemy.id);
+  }
   consider(state.respawnTickAt, 7);
   if (state.queued) consider(Math.max(state.timeMs, state.playerReadyAt), 8);
   if (state.primaryHeld) consider(Math.max(state.timeMs, state.playerReadyAt), 9);
@@ -2206,7 +2258,11 @@ export function advanceExperimentalClock(
     const wasAirborne = state.air;
     state = syncGlide(advanceTo(state, next.at));
     const before = state;
-    if (next.priority === -1) {
+    if (next.priority === -2) {
+      // 만료가 같은 시각의 감시보다 앞선다. 다음 탐색은 현재 시각을 건너뛰므로 여기서 한 번 표본을 남긴다.
+      state = { ...state, enemies: state.enemies.map(e => e.feud?.until === state.timeMs ? releaseFeud(e) : e) };
+      if (state.timeMs % sampleMs === 0) state = sampleWatches(state);
+    } else if (next.priority === -1) {
       state = sampleWatches(state);
     } else if (next.priority === 0) {
       state = applyPlayerTick(state, content);

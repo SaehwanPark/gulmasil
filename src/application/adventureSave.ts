@@ -1,3 +1,4 @@
+import { feudSchema, retaliationMs, revengeDuration } from './retaliation.ts';
 import { flameSchema } from './breath.ts';
 import { glideAt, span, wyvernSchema } from './wyvern.ts';
 import { roomToFly } from './wyvernBody.ts';
@@ -41,6 +42,7 @@ const strike = z.enum(['sweep', 'crush', 'fissure']);
 const schedule = {
   flames: flameSchema.optional(),
   enemies: z.array(z.strictObject({ id, at, phase: z.enum(['ready', 'impact']),
+    feud: feudSchema.optional(),
     support: z.strictObject({ pos: z.strictObject({ x: at, y: at }), until: at }).optional(),
     wyvern: wyvernSchema.optional(),
     staggerAt: at.optional(),
@@ -51,7 +53,7 @@ const schedule = {
     notice: z.strictObject({ at, exposure: at.lt(noticeLimit), pos: z.strictObject({ x: at, y: at }).optional() }).optional(),
     sighting: z.strictObject({ impact: z.literal(true).optional(), lostAt: at.optional(), at, pos: z.strictObject({ x: at, y: at }) }).optional(),
     from: z.strictObject({ x: at, y: at }).optional(),
-    windup: z.strictObject({ second: z.literal(true).optional(), rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
+    windup: z.strictObject({ reprisal: z.literal(true).optional(), second: z.literal(true).optional(), rush: at.min(1).max(3).optional(), web: z.literal(true).optional(), strike: strike.optional(), mark: pointSchema.optional(), duration: at.min(200).max(3000).optional(),
       slope: z.number().finite().optional(), yaw: z.number().finite(), ranged: z.boolean() }).nullable().optional() })),
   enemyTimers: z.array(timers), respawnTickAt: at.optional(),
 };
@@ -119,6 +121,8 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     const member = floor.enemies.find(/** 행동 기록의 병종과 수호자 자격을 개체 정의와 대조한다. */ actor => actor.id === entry.id);
     if (entry.staggerAt !== undefined && (entry.staggerAt > time ||
       time - entry.staggerAt < staggerMs && (entry.phase !== 'ready' || entry.at !== entry.staggerAt + staggerMs))) return false;
+    if (entry.feud && ('leftAt' in clock || entry.feud.target === entry.id || !actors.has(entry.feud.target) ||
+      entry.feud.until <= time || entry.feud.until > time + retaliationMs)) return false;
     const w = entry.wyvern;
     if (member?.form === 'wyvern') {
       if (entry.phase !== 'ready' || entry.from || entry.recoveryYaw !== undefined || entry.staggerAt !== undefined ||
@@ -139,6 +143,10 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
     if (member?.form && entry.windup && (entry.windup.ranged || !entry.windup.second && entry.windup.duration !== forms[member.form].windup)) return false;
     const unit = member?.company;
     const guardian = member?.stature === 'shrine' || member?.stature === 'heart';
+    const aim = entry.windup;
+    if (aim?.reprisal && (!entry.feud || entry.at >= entry.feud.until || aim.ranged || aim.mark || aim.strike ||
+      aim.web || aim.second || aim.rush || aim.slope !== undefined ||
+      !member || aim.duration !== revengeDuration(member) || entry.at > time + aim.duration)) return false;
     if ((entry.lastStrike || entry.windup?.strike) && !guardian ||
       entry.windup?.strike && Boolean(entry.windup.mark) !== (entry.windup.strike !== 'sweep')) return false;
     if (entry.rallyAt !== undefined && (entry.rallyAt > time || unit?.rank !== 'captain') ||
@@ -147,7 +155,7 @@ function validFloor(game: GameState, depth: number, time: number, clock: z.infer
         e => e.id === entry.commander &&
           e.company?.rank === 'captain' && e.company.band === unit.band)) ||
       entry.shaken && (!unit || entry.phase !== 'ready') ||
-      entry.windup?.duration && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && !entry.windup.web && wing?.attack !== 'dive' && wing?.attack !== 'pair' && unit?.rank !== 'hex' ||
+      entry.windup?.duration && !entry.windup.reprisal && !unit && !guardian && !member?.form || entry.windup?.mark && (!guardian && !entry.windup.web && wing?.attack !== 'dive' && wing?.attack !== 'pair' && unit?.rank !== 'hex' ||
         !floor.map.tiles[Math.round(entry.windup.mark.y)]?.[Math.round(entry.windup.mark.x)])) return false;
     if (entry.support && (!entry.commander || entry.windup || unit?.rank === 'captain' ||
       entry.support.until > time + 2400 || floor.map.tiles[entry.support.pos.y]?.[entry.support.pos.x] !== 'floor')) return false;
@@ -284,6 +292,7 @@ export function decodeAdventure(raw: string, content: ContentPack) {
       e => watches
         ? Boolean(e.notice && (!e.notice.pos || !e.notice.exposure || e.sighting))
         : e.facing !== undefined || e.notice?.pos || e.sighting?.lostAt !== undefined))) return undefined;
+  if ((!companies || parsed.data.rules < 48) && clock.enemies.some(e => e.feud)) return undefined;
   if (parsed.data.rules < 29 && [clock, ...clock.frozen].some(
     /** 구 규칙에서 비활성 층에 남은 잠행 기록까지 검사한다. */
     f => f.enemies.some(

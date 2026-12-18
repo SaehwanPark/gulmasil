@@ -115,6 +115,11 @@ export function createSound() {
       previousGain = gain;
       ambience.gain.setTargetAtTime(gain, context.currentTime, gain ? 0.35 : 0.012);
     },
+    /** 보복으로 시선이 바뀌는 위치에서 짧은 두 음을 교차시킨다. */
+    retaliation(mix: Mix, pan: number) {
+      voice(215, 440, .18, level(mix) * .09, pan, 'sine');
+      voice(520, 155, .32, level(mix) * .08, pan, 'triangle');
+    },
     /** 서로 다른 세 주파수를 함께 감쇠시켜 종소리를 만든다. */
     bell(mix: Mix) {
       for (const hz of [392, 784, 1180]) voice(hz, hz * .99, 1.6, level(mix) * .06, 0, 'sine');

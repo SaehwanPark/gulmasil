@@ -4,7 +4,7 @@ import type { SceneryCell } from '../application/scenery.ts';
 import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
-import { size } from '../engine/stature.ts';
+import { forms, size } from '../engine/stature.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
@@ -512,6 +512,13 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         actor.rotation.x = -.32;
         actor.rotation.z = .18;
       } else if (enemy.poise === 'braced') actor.rotation.x = .11;
+      if (enemy.retaliation && !enemy.retaliation.committed) {
+        // 회전과 무관한 고정 표식. 동작 감소에서도 보복 중인 몸체를 찾을 수 있다.
+        const top = actor.position.y + (enemy.form ? forms[enemy.form].height : 1.3 * scale) + .18;
+        worldBox(x, top, y, .36, .06, .06, 0xffb43b, true);
+        worldBox(x, top, y, .06, .06, .36, 0xffb43b, true);
+        actor.rotation.x += .14;
+      }
       actor.updateMatrix();
       if (enemy.wyvern) {
         box(x, .009, y, 1.57, .009, 1.27, 0x342337);
