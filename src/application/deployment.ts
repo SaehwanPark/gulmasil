@@ -1,4 +1,5 @@
 import type { FloorState } from '../engine/types.ts';
+import { gildedGate, giantCourt } from './gildedSites.ts';
 import { spiritCamp, spiritHall } from './spiritSites.ts';
 import { flameBank, flameShrine, viperMarsh, viperNest } from './hazardCitadels.ts';
 import { boneSanctum, ironBastion, ironForge, stormSpire } from './citadelSites.ts';
@@ -37,6 +38,8 @@ export function planFor(scenario: string, floor: FloorState, rules: number): Sit
     if (rules >= 78 && floor.nodeId === 'sc_flame_2') return flameShrine;
     if (rules >= 79 && floor.nodeId === 'sc_wraith_1') return spiritCamp;
     if (rules >= 79 && floor.nodeId === 'sc_wraith_2') return spiritHall;
+    if (rules >= 80 && floor.nodeId === 'sc_gold_1') return gildedGate;
+    if (rules >= 80 && floor.nodeId === 'sc_gold_2') return giantCourt;
     if (rules >= 73 && floor.nodeId === 'sc_bone_2') return boneSanctum;
   }
   if (rules >= 59 && scenario === 'deep_campaign') {

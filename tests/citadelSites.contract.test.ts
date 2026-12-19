@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { ledgeHint } from '../src/adventure/guidance.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
@@ -143,4 +144,47 @@ it('망령이 돌아오는 동안 야영지를 조사하거나 석관 안쪽에�
   expect(rest.state.game.player.hp).toBe(31);
   expect(replayClock(rest.state, [{ command: 'submit', at: 6600, intent }], pack))
     .toMatchObject({ ok: false, reason: 'cannot_rest_in_danger' });
+});
+
+it('황금 금고에는 원래 장비 중 희귀한 지팡이를 진열하고 기존 정예를 세운다', () => {
+  const game = createNewRun('siege-1', pack, undefined, 'seven_citadels');
+  const enter = (rules: 79 | 80) => getCurrentFloorState(visit(startAdventure(game, pack, rules), 'sc_gold_1').game);
+  const old = enter(79), now = enter(80);
+  expect(now.groundItems.map(e => e.item)).toEqual(old.groundItems.map(e => e.item));
+  expect(now.groundItems.find(e => e.item.rarity === 'rare'))
+    .toMatchObject({ item: { defId: 'apprentice_staff' }, pos: { x: 24, y: 23 } });
+  const elite = old.enemies.find(e => e.eliteTrait);
+  expect(now.enemies.find(e => e.eliteTrait)).toEqual({ ...elite, pos: { x: 23, y: 29 } });
+});
+
+it('무기고 선택 도중 복원하면 정예의 돌진을 피할 수 있고 재방문해도 보상은 한 번뿐이다', () => {
+  const game = createNewRun('siege-0', pack, undefined, 'seven_citadels');
+  const entry = visit(startAdventure(game, pack, 80), 'sc_gold_1');
+  const offer = replayClock(entry, [
+    { command: 'steer', at: 300, yaw: -Math.PI / 2 }, { command: 'steer', at: 2100, yaw: 0 },
+    { command: 'steer', at: 3300, yaw: null },
+    { command: 'submit', at: 3450, intent: { kind: 'field', action: { type: 'interact', choiceId: 'search_armory' } } },
+    { command: 'advance', at: 3550 },
+  ], pack);
+  if (!offer.ok) throw new Error(offer.reason);
+  const loaded = decodeAdventure(encodeAdventure(offer.state), pack);
+  if (!loaded) throw new Error('무기고 복원 실패');
+  const reward = loaded.state.game.pendingBossReward;
+  expect(reward?.choices).toHaveLength(3);
+  expect(reward).toEqual(offer.state.game.pendingBossReward);
+  expect(observeExperimentalClock(loaded.state, pack).observation.visibleTelegraphs)
+    .toMatchObject([{ targetPos: { x: 9, y: 32 }, earliestImpactAt: 3900 }]);
+  for (const yaw of [null, Math.PI / 2]) {
+    const result = replayClock(loaded.state, [
+      { command: 'claim', at: 3550, index: 0 }, { command: 'resume', at: 3550 },
+      { command: 'steer', at: 3550, yaw },
+      { command: 'steer', at: 4150, yaw: null },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state.game.player.hp < 32).toBe(yaw === null);
+    const back = visit(visit(result.state, 'sc_hub'), 'sc_gold_1');
+    expect(back.game.player.equippedArmor).toEqual(reward?.choices[0]);
+    expect(observeExperimentalClock(back, pack).observation.encounters).toEqual([]);
+    expect(back.game.eventLog.filter(e => e.type === 'encounter_resolved' && e.choiceId === 'search_armory')).toHaveLength(1);
+  }
 });
