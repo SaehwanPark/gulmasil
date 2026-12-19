@@ -24,7 +24,8 @@ jobs:
         env:
           VITEST_MAX_WORKERS: 2
       - run: npm run build
-      - run: npm run test:e2e
+      # 소프트웨어 WebGL에서 두 전투의 동시 렌더링을 피하고 각 검사의 시간 제한을 지킨다.
+      - run: npm run test:e2e -- --workers=1
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
