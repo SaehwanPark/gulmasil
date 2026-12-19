@@ -24,6 +24,8 @@
 
 [은광 계단](docs/audit/media/silver-stairs.mp4)은 양쪽에 있습니다. 부유의 장화는 입구의 푸른 단차와 가시를 건너게 해 줍니다. [두 번 도약](docs/audit/media/silver-leap.mp4)하면 북쪽 턱까지 넘습니다. 왕실 납골당에서는 기둥 옆으로 돌아 망령을 찾고, 폐성채에서는 성벽으로 올라가 약탈왕의 돌진을 피하세요.
 
+[북부 산맥](docs/audit/march-north.md)에서는 서쪽으로 돌아 가고일을 피하세요. 수로에서 수문을 열었다면 [요새 옆마당](docs/audit/media/sluice.mp4)으로 들어갑니다. [산길](docs/audit/media/ridge-west.mp4)에서는 왼쪽 바위 뒤로 올라가세요. 성의 동문과 서문은 모두 편도입니다.
+
 1~6화에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
 중정 동쪽 보관소에서 돌아올 때 [쌍등 아래로 걷거나 계단 쪽으로 건너가세요](docs/audit/media/court-return.mp4). 계단으로 곧장 가면 종탑에 빨리 닿지만 경비가 따라올 수 있습니다.
