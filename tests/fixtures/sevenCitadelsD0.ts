@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parse, stringify } from 'yaml';
+import { loadBaseRaw } from '../../src/content/nodeRaw.ts';
+import { readScenarios } from './baseDocuments.ts';
+import { stringify } from 'yaml';
 import { buildContentPack, type ContentPack } from '../../src/content/schema.ts';
 
 export const SEVEN_CITADELS_D0_SCENARIO_ID = 'seven_citadels_d0';
@@ -15,15 +14,8 @@ let cachedD0Pack: ContentPack | null = null;
 export function getSevenCitadelsD0ContentPack(): ContentPack {
   if (cachedD0Pack) return cachedD0Pack;
 
-  const here = dirname(fileURLToPath(import.meta.url));
-  const baseDir = resolve(here, '../../content/base');
-  const baseScenariosDoc = parse(
-    readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'),
-  ) as {
-    version: number;
-    scenarios: Array<Record<string, unknown>>;
-    encounters: Array<Record<string, unknown>>;
-  };
+  const raw = loadBaseRaw();
+  const baseScenariosDoc = readScenarios(raw.scenariosYaml);
 
   const d0Scenario = {
     id: SEVEN_CITADELS_D0_SCENARIO_ID,
@@ -140,12 +132,8 @@ export function getSevenCitadelsD0ContentPack(): ContentPack {
   });
 
   cachedD0Pack = buildContentPack({
-    statusesYaml: readFileSync(resolve(baseDir, 'statuses.yaml'), 'utf8'),
-    skillsYaml: readFileSync(resolve(baseDir, 'skills.yaml'), 'utf8'),
-    enemiesYaml: readFileSync(resolve(baseDir, 'enemies.yaml'), 'utf8'),
-    itemsYaml: readFileSync(resolve(baseDir, 'items.yaml'), 'utf8'),
+    ...raw,
     scenariosYaml: mergedScenariosYaml,
-    classesYaml: readFileSync(resolve(baseDir, 'classes.yaml'), 'utf8'),
   });
 
   return cachedD0Pack;

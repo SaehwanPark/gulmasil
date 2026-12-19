@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parse, stringify } from 'yaml';
+import { loadBaseRaw } from '../../src/content/nodeRaw.ts';
+import { readScenarios } from './baseDocuments.ts';
+import { stringify } from 'yaml';
 import { buildContentPack, type ContentPack } from '../../src/content/schema.ts';
 
 export const GOLDEN_ABYSS_B0_SCENARIO_ID = 'golden_abyss_b0';
@@ -15,15 +14,8 @@ let cachedB0Pack: ContentPack | null = null;
 export function getGoldenAbyssB0ContentPack(): ContentPack {
   if (cachedB0Pack) return cachedB0Pack;
 
-  const here = dirname(fileURLToPath(import.meta.url));
-  const baseDir = resolve(here, '../../content/base');
-  const baseScenariosDoc = parse(
-    readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'),
-  ) as {
-    version: number;
-    scenarios: Array<Record<string, unknown>>;
-    encounters: Array<Record<string, unknown>>;
-  };
+  const raw = loadBaseRaw();
+  const baseScenariosDoc = readScenarios(raw.scenariosYaml);
 
   const b0Encounters = [
     {
@@ -112,12 +104,8 @@ export function getGoldenAbyssB0ContentPack(): ContentPack {
   });
 
   cachedB0Pack = buildContentPack({
-    statusesYaml: readFileSync(resolve(baseDir, 'statuses.yaml'), 'utf8'),
-    skillsYaml: readFileSync(resolve(baseDir, 'skills.yaml'), 'utf8'),
-    enemiesYaml: readFileSync(resolve(baseDir, 'enemies.yaml'), 'utf8'),
-    itemsYaml: readFileSync(resolve(baseDir, 'items.yaml'), 'utf8'),
+    ...raw,
     scenariosYaml: mergedScenariosYaml,
-    classesYaml: readFileSync(resolve(baseDir, 'classes.yaml'), 'utf8'),
   });
 
   return cachedB0Pack;

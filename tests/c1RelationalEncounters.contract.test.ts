@@ -1,28 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { loadBaseRaw } from '../src/content/nodeRaw.ts';
+import { readScenarios } from './fixtures/baseDocuments.ts';
 import { describe, expect, it } from 'vitest';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { GameSession } from '../src/application/session.ts';
 import {
   buildContentPack,
   ContentValidationError,
 } from '../src/content/schema.ts';
 import { createNewRun, stepGame } from '../src/engine/step.ts';
-
-/** 관계형 조우를 추가할 기본 YAML 묶음을 파일에서 새로 읽는다. */
-function loadBaseRaw() {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const baseDir = resolve(here, '../content/base');
-  return {
-    statusesYaml: readFileSync(resolve(baseDir, 'statuses.yaml'), 'utf8'),
-    skillsYaml: readFileSync(resolve(baseDir, 'skills.yaml'), 'utf8'),
-    enemiesYaml: readFileSync(resolve(baseDir, 'enemies.yaml'), 'utf8'),
-    itemsYaml: readFileSync(resolve(baseDir, 'items.yaml'), 'utf8'),
-    scenariosYaml: readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'),
-    classesYaml: readFileSync(resolve(baseDir, 'classes.yaml'), 'utf8'),
-  };
-}
 
 describe('코어 C1: 관계형 조우·가변 배치·자발적 위험 계약 (#75)',
   /** 조우 정의의 오류부터 층별 배치와 제단 선택의 결과까지 검증한다. */
@@ -31,11 +16,7 @@ describe('코어 C1: 관계형 조우·가변 배치·자발적 위험 계약 (#
       /** 층 조건이 없거나 선택지가 미등록 적을 부르는 팩을 거부해야 한다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: unknown[];
-          encounters: unknown[];
-        };
+        const doc = readScenarios(raw.scenariosYaml);
 
         expect(/** 층을 특정할 수 없는 조우를 정상 팩에 추가한다. */ () =>
           buildContentPack({
@@ -88,11 +69,7 @@ describe('코어 C1: 관계형 조우·가변 배치·자발적 위험 계약 (#
       /** 같은 시드로 두 번 생성해 조우 순서와 상점 층, 제단 수 상한을 대조한다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: Array<Record<string, unknown>>;
-          encounters: Array<Record<string, unknown>>;
-        };
+        const doc = readScenarios(raw.scenariosYaml);
 
         const c1Encounters = [
           {
@@ -216,11 +193,7 @@ describe('코어 C1: 관계형 조우·가변 배치·자발적 위험 계약 (#
       /** 미탐색 제단의 비공개 조건과 고블린 두 마리·활 지급 후 재사용 거부를 확인한다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: Array<Record<string, unknown>>;
-          encounters: Array<Record<string, unknown>>;
-        };
+        const doc = readScenarios(raw.scenariosYaml);
 
         const altarEnc = {
           id: 'c1_altar_spawn',
