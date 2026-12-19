@@ -2,7 +2,7 @@ import { createExperimentalClock } from '../../src/application/experimentalClock
 import { getNodeContentPack } from '../../src/content/nodePack.ts';
 import { computeFov } from '../../src/engine/fov.ts';
 import { createNewRun, getCurrentFloorState } from '../../src/engine/step.ts';
-import type { TileKind } from '../../src/engine/types.ts';
+import type { Actor, TileKind } from '../../src/engine/types.ts';
 import { makeEnemy } from './openArena.ts';
 
 /** 북쪽 관문까지 21칸. 서쪽 골짜기에서만 능선이 탑을 가린다. */
@@ -56,4 +56,16 @@ export function corridor(closed = false) {
   const room = { ...floor, portals: [], enemies: [], explored: visible, map };
   return createExperimentalClock({ ...game, player: { ...game.player, pos }, visible,
     floors: [room, ...game.floors.slice(1)] });
+}
+
+/** (3,18) 북쪽 표적과의 연속 거리로 정수 플레이어 칸과 실제 시야를 다시 계산한다. */
+export function corridorTarget(base: ReturnType<typeof corridor>, distance: number, enemies: Actor[]) {
+  const { game } = base;
+  const floor = getCurrentFloorState(game);
+  const position = { x: 3, y: 18 + distance };
+  const pos = { x: 3, y: Math.round(position.y) };
+  const visible = computeFov(floor.map, pos, game.player.fovRadius);
+  const state = createExperimentalClock({ ...game, visible, player: { ...game.player, pos },
+    floors: [{ ...floor, enemies, explored: visible }, ...game.floors.slice(1)] });
+  return { ...state, position, gaze: { yaw: 0, pitch: 0 } };
 }

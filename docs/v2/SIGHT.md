@@ -8,6 +8,8 @@
 
 v2.124.5부터 [횃불과 발광 버섯](../audit/distance-light.md)은 공개된 면과 그 앞쪽에 빛을 남긴다. 카메라와 가까운 네 곳을 골라 켜던 방식은 폐기했다. 같은 칸을 비추는 등불을 최대 네 개로 제한한다. 시야·지도 기억과 조준에는 영향을 주지 않는다.
 
+v2.124.6부터 [익명 몸체](../audit/distance-enemy.md)는 공개된 발 높이와 크기, 허용된 특수 체형으로 그린다. 일반 몸체는 식별 전후에 어깨와 팔다리 비율을 공유한다. 이름, 체력, 장비, 공격 정보의 공개 시점과 조준선은 그대로다.
+
 ## 사라지는 원인
 
 v2.31.0의 [캐릭터 반경](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/engine/step.ts#L1097)은 7칸이다. [시야 계산](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/engine/fov.ts#L64-L95)은 칸 중심 사이 거리 7.5칸과 시선을 검사한다. 자유 이동 중 [타일 진입](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/motion.ts#L48-L64)에 맞춰 갱신하고 [적 공개](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/experimentalClock.ts#L275-L278)는 칸 공개 여부와 실제 고도를 함께 쓴다. 이미 아는 [일반 지형](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/crypt.ts#L156-L158)도 가로·세로 중 한 축이 9칸을 넘으면 생략한다. [카메라 원경](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/sky.ts#L58-L73)은 실내 16칸, 야외 70칸이다. 세 제한이 서로 다르다.
