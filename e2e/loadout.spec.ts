@@ -259,7 +259,7 @@ test('영문 장비명과 전투 칸이 경고·조준선과 겹치지 않고 �
     for (let i = 0; i < 7; i++) await page.clock.fastForward(400);
     await expect(page.locator('.warning')).toBeVisible();
     await expect(page.locator('.loadout')).toContainText('Hunting Shortbow');
-    for (const [width, height] of [[320, 568], [568, 320], [700, 390], [800, 540]] as const) {
+    for (const [width, height] of [[320, 568], [540, 320], [568, 320], [700, 390], [800, 540]] as const) {
       await page.setViewportSize({ width, height });
       await page.clock.fastForward(20);
       await expect(page.getByRole('button', { name: 'W Forward', exact: true })).toBeInViewport({ ratio: 1 });
