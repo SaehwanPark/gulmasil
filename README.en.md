@@ -34,6 +34,8 @@ Take the eastern ridge or the western valley in the [Storm Citadel](docs/audit/c
 
 Jumping [into a poison cloud](docs/audit/media/viper-air.mp4) in the [Viper Citadel](docs/audit/citadel-viper.md) still poisons you. [Follow the edge of the ford](docs/audit/media/viper-dry.mp4). In the nest, move three tiles away from the Queen’s mark.
 
+Walk up the slopes of the [Flame Citadel](docs/audit/citadel-flame.md). Move two tiles from the [elemental’s mark](docs/audit/media/flame-ascent.mp4) or three from the [Archduke’s](docs/audit/media/flame-lord.mp4) to dodge the blast.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).

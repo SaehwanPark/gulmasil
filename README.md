@@ -34,6 +34,8 @@
 
 [독사 성채](docs/audit/citadel-viper.md)의 [독구름 속으로 뛰면](docs/audit/media/viper-air.mp4) 공중에서도 중독됩니다. [여울 가장자리](docs/audit/media/viper-dry.mp4)를 따라가고, 둥지에서는 여왕이 겨눈 자리에서 세 칸 벗어나세요.
 
+[화염 성채](docs/audit/citadel-flame.md)에서는 비탈을 걸어 올라가세요. [정령](docs/audit/media/flame-ascent.mp4)의 폭발은 중심에서 두 칸, [대공](docs/audit/media/flame-lord.mp4)의 폭발은 세 칸을 옆으로 이동하면 피할 수 있습니다.
+
 1~6화에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
 중정 동쪽 보관소에서 돌아올 때 [쌍등 아래로 걷거나 계단 쪽으로 건너가세요](docs/audit/media/court-return.mp4). 계단으로 곧장 가면 종탑에 빨리 닿지만 경비가 따라올 수 있습니다.
