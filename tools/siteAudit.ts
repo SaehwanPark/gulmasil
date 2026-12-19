@@ -40,7 +40,7 @@ function survey(floor: FloorState, origin = floor.map.startPos) {
   const exit = map.stairsDownPos ?? map.exitPos ?? onward?.pos ?? back;
   if (!exit) throw new Error('출구 누락');
   const boss = floor.enemies.find(e => e.id === floor.gateBossId ||
-    e.isBoss && onward?.requiredBossIds?.includes(e.kind));
+    e.isBoss && (floor.grantsSealId !== undefined || onward?.requiredBossIds?.includes(e.kind)));
   const area = walking(map, origin).count;
   let from = origin, steps = 0, orthogonal = 0;
   const prize = !onward && back ? floor.encounters[0]?.pos : undefined;
@@ -64,7 +64,7 @@ function distribution(values: number[]) {
 }
 
 const samples = z.coerce.number().int().min(1).max(10000).parse(process.argv[2] ?? '100');
-const scenario = z.enum(['deep_campaign', 'golden_abyss', 'crypt_relic', 'deep_gauntlet', 'forgotten_kingdom', 'mist_march']).optional().parse(process.argv[3]);
+const scenario = z.enum(['deep_campaign', 'golden_abyss', 'crypt_relic', 'deep_gauntlet', 'forgotten_kingdom', 'mist_march', 'seven_citadels']).optional().parse(process.argv[3]);
 type Measures = ReturnType<typeof survey>;
 type RecordRow = { seed: string; before: Measures; after: Measures; detour: number };
 const groups = new Map<string, { variants: Set<string>; rows: RecordRow[]; retries: number }>();
@@ -108,9 +108,12 @@ function branch(game: GameState, seen: Set<string>) {
     if (seen.has(portal.targetNodeId) || floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up') continue;
     const explored = floor.explored.map((row, y) => y === portal.pos.y
       ? row.map((known, x) => known || x === portal.pos.x) : row);
+    // 표본은 1차 출정 기준이다. 최종 관문을 생성할 때만 실제 성채의 인장 네 가지를 주입한다.
+    const seals = portal.targetNodeId === 'sc_demon_gate'
+      ? ['seal_bone', 'seal_steel', 'seal_storm', 'seal_viper'] : game.collectedSeals;
     const step = stepGame({ ...game, player: { ...game.player, pos: portal.pos },
       defeatedBossIds: [...game.defeatedBossIds, ...portal.requiredBossIds ?? []],
-      collectedSeals: floor.grantsSealId ? [floor.grantsSealId] : game.collectedSeals,
+      collectedSeals: floor.grantsSealId ? [floor.grantsSealId] : seals,
       floors: game.floors.map(f => f === floor ? { ...f, gateBossId: undefined, explored } : f),
     }, { type: 'travel_portal', portalId: portal.id, confirmOneWay: true }, pack);
     if (!step.ok) throw new Error(nodeId + ' ' + step.message);
@@ -122,7 +125,7 @@ for (let i = 0; i < samples; i++) {
   const seed = 'sites-' + i;
   if (scenario) {
     const game = createNewRun(seed, pack, undefined, scenario);
-    if (scenario === 'forgotten_kingdom' || scenario === 'mist_march') {
+    if (scenario === 'forgotten_kingdom' || scenario === 'mist_march' || scenario === 'seven_citadels') {
       branch(game, new Set());
       continue;
     }
