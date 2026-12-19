@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parse, stringify } from 'yaml';
+import { loadBaseRaw } from '../../src/content/nodeRaw.ts';
+import { readScenarios } from './baseDocuments.ts';
+import { stringify } from 'yaml';
 import { buildContentPack, type ContentPack } from '../../src/content/schema.ts';
 
 export const FORGOTTEN_KINGDOM_A0_SCENARIO_ID = 'forgotten_kingdom_a0';
@@ -14,15 +13,8 @@ let cachedA0Pack: ContentPack | null = null;
 export function getForgottenKingdomA0ContentPack(): ContentPack {
   if (cachedA0Pack) return cachedA0Pack;
 
-  const here = dirname(fileURLToPath(import.meta.url));
-  const baseDir = resolve(here, '../../content/base');
-  const baseScenariosDoc = parse(
-    readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'),
-  ) as {
-    version: number;
-    scenarios: Array<Record<string, unknown>>;
-    encounters: Array<Record<string, unknown>>;
-  };
+  const raw = loadBaseRaw();
+  const baseScenariosDoc = readScenarios(raw.scenariosYaml);
 
   const a0Encounters = [
     {
@@ -210,12 +202,8 @@ export function getForgottenKingdomA0ContentPack(): ContentPack {
   });
 
   cachedA0Pack = buildContentPack({
-    statusesYaml: readFileSync(resolve(baseDir, 'statuses.yaml'), 'utf8'),
-    skillsYaml: readFileSync(resolve(baseDir, 'skills.yaml'), 'utf8'),
-    enemiesYaml: readFileSync(resolve(baseDir, 'enemies.yaml'), 'utf8'),
-    itemsYaml: readFileSync(resolve(baseDir, 'items.yaml'), 'utf8'),
+    ...raw,
     scenariosYaml: mergedScenariosYaml,
-    classesYaml: readFileSync(resolve(baseDir, 'classes.yaml'), 'utf8'),
   });
 
   return cachedA0Pack;

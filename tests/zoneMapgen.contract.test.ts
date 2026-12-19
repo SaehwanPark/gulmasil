@@ -10,8 +10,7 @@ import {
   stepGame,
   type GameState,
 } from '../src/engine/index.ts';
-import fs from 'node:fs';
-import path from 'node:path';
+import { loadBaseRaw } from '../src/content/nodeRaw.ts';
 
 const content = getNodeContentPack();
 
@@ -160,7 +159,6 @@ describe('Campaign B: 구역 기반 진행 · 대형 지도 · 생성 계약',
     it('구역 정의에서 층 누락이나 중복이 있으면 ContentValidationError를 던진다',
       /** 구역 사이에 빠진 3층을 정의 오류로 잡아야 한다. */
       () => {
-        const dir = path.resolve(process.cwd(), 'content/base');
         const badScenarios = `
 version: 1
 scenarios:
@@ -183,14 +181,7 @@ scenarios:
 encounters: []
 `;
         expect(/** 4층 중 3층만 어느 구역에도 속하지 않는 팩을 만든다. */ () =>
-          buildContentPack({
-            statusesYaml: fs.readFileSync(path.join(dir, 'statuses.yaml'), 'utf8'),
-            skillsYaml: fs.readFileSync(path.join(dir, 'skills.yaml'), 'utf8'),
-            enemiesYaml: fs.readFileSync(path.join(dir, 'enemies.yaml'), 'utf8'),
-            itemsYaml: fs.readFileSync(path.join(dir, 'items.yaml'), 'utf8'),
-            scenariosYaml: badScenarios,
-            classesYaml: fs.readFileSync(path.join(dir, 'classes.yaml'), 'utf8'),
-          }),
+          buildContentPack({ ...loadBaseRaw(), scenariosYaml: badScenarios }),
         ).toThrow(ContentValidationError);
       });
   });

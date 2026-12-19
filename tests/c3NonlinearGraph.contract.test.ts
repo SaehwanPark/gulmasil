@@ -1,27 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { loadBaseRaw } from '../src/content/nodeRaw.ts';
+import { readScenarios } from './fixtures/baseDocuments.ts';
 import { describe, expect, it } from 'vitest';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { GameSession } from '../src/application/session.ts';
 import { buildContentPack, ContentValidationError } from '../src/content/schema.ts';
 import { buildRunRecord } from '../src/engine/records.ts';
 import { deserializeSave, serializeSave } from '../src/engine/save.ts';
 import { createNewRun, stepGame } from '../src/engine/step.ts';
-
-/** 공간 그래프를 바꿔 조립할 원본 팩의 YAML을 읽는다. */
-function loadBaseRaw() {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const baseDir = resolve(here, '../content/base');
-  return {
-    statusesYaml: readFileSync(resolve(baseDir, 'statuses.yaml'), 'utf8'),
-    skillsYaml: readFileSync(resolve(baseDir, 'skills.yaml'), 'utf8'),
-    enemiesYaml: readFileSync(resolve(baseDir, 'enemies.yaml'), 'utf8'),
-    itemsYaml: readFileSync(resolve(baseDir, 'items.yaml'), 'utf8'),
-    scenariosYaml: readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'),
-    classesYaml: readFileSync(resolve(baseDir, 'classes.yaml'), 'utf8'),
-  };
-}
 
 describe('코어 C3: 비선형 공간 연결·진행 조건·저장 및 기록 계약 (#77)',
   /** 출구 도달 조건과 성채의 진행 단계, 선형 저장 호환을 묶어 확인한다. */
@@ -30,11 +15,7 @@ describe('코어 C3: 비선형 공간 연결·진행 조건·저장 및 기록 �
       /** 획득할 수 있는 인장 수보다 많은 인장을 요구하는 길을 거부한다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: unknown[];
-          encounters: unknown[];
-        };
+        const doc = readScenarios(raw.scenariosYaml);
         expect(/** 출구를 열 방법이 없는 그래프를 콘텐츠 검증에 넘긴다. */ () =>
           buildContentPack({
             ...raw,
@@ -86,11 +67,7 @@ describe('코어 C3: 비선형 공간 연결·진행 조건·저장 및 기록 �
       /** 봉인과 일방 통행을 구분하고 성채 두 곳의 장비 단계와 승리 기록을 대조한다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: Array<Record<string, unknown>>;
-          encounters: unknown[];
-        };
+        const doc = readScenarios(raw.scenariosYaml);
 
         const citadelNodes = Array.from({ length: 7 }, /** 진입 순서와 독립적인 성채 일곱 곳을 정의한다. */ (_, i) => ({
           id: `citadel_${i + 1}`,

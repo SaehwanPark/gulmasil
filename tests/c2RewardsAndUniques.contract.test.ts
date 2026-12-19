@@ -1,38 +1,20 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { loadBaseRaw } from '../src/content/nodeRaw.ts';
+import { readEnemies, readScenarios } from './fixtures/baseDocuments.ts';
 import { parse, stringify } from 'yaml';
+import { z } from 'zod';
+import { describe, expect, it } from 'vitest';
 import { GameSession } from '../src/application/session.ts';
 import { buildContentPack, ContentValidationError } from '../src/content/schema.ts';
 import { createBaseItemInstance } from '../src/engine/loot.ts';
 import { deserializeSave, serializeSave } from '../src/engine/save.ts';
 import { createNewRun, stepGame } from '../src/engine/step.ts';
 
-/** 보상 후보와 고유 효과를 바꿔 볼 원본 콘텐츠를 다시 읽는다. */
-function loadBaseRaw() {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const baseDir = resolve(here, '../content/base');
-  return {
-    statusesYaml: readFileSync(resolve(baseDir, 'statuses.yaml'), 'utf8'),
-    skillsYaml: readFileSync(resolve(baseDir, 'skills.yaml'), 'utf8'),
-    enemiesYaml: readFileSync(resolve(baseDir, 'enemies.yaml'), 'utf8'),
-    itemsYaml: readFileSync(resolve(baseDir, 'items.yaml'), 'utf8'),
-    scenariosYaml: readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'),
-    classesYaml: readFileSync(resolve(baseDir, 'classes.yaml'), 'utf8'),
-  };
-}
-
 describe('코어 C2: 주요 보상·고유 장비 효과·장기 성장 계약 (#76)',
   /** 조우·보스의 보상 선택과 장비별 공격 효과를 함께 검증한다. */
   () => {
     it('존재하지 않는 rewardPoolIds를 검증 오류로 거부한다', /** 없는 아이템을 보상 풀로 참조하면 팩 조립에 실패해야 한다. */ () => {
       const raw = loadBaseRaw();
-      const doc = parse(raw.scenariosYaml) as {
-        version: number;
-        scenarios: unknown[];
-        encounters: unknown[];
-      };
+      const doc = readScenarios(raw.scenariosYaml);
       expect(/** 잘못된 보상 참조를 포함한 조우로 검증을 실행한다. */ () =>
         buildContentPack({
           ...raw,
@@ -59,18 +41,18 @@ describe('코어 C2: 주요 보상·고유 장비 효과·장기 성장 계약 (
             ],
           }),
         }),
-      ).toThrow(ContentValidationError);
+      ).toThrow(expect.toSatisfy((error: unknown) =>
+        error instanceof ContentValidationError &&
+        error.sourceFile === 'scenarios.yaml' &&
+        error.fieldPath === `encounters[${doc.encounters.length}].choices[0].rewardPoolIds`,
+      ));
     });
 
     it('조우 주요 보상은 직업 적합 후보를 포함해 2~3개를 시드 확정하고, 가방 만석·저장/로드 후에도 재추첨하지 않는다',
       /** 궁수에게 제시한 세 후보가 복원과 가방 만석을 거쳐 선택될 때까지 유지되는지 본다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: Array<Record<string, unknown>>;
-          encounters: Array<Record<string, unknown>>;
-        };
+        const doc = readScenarios(raw.scenariosYaml);
         const twinChest = {
           id: 'c2_twin_chest',
           name: '쌍둥이 보물함',
@@ -184,11 +166,7 @@ describe('코어 C2: 주요 보상·고유 장비 효과·장기 성장 계약 (
       /** 단계 밖 무기를 제외하고 각 후보에 지정한 등급과 접사가 생기는지 본다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: Array<Record<string, unknown>>;
-          encounters: Array<Record<string, unknown>>;
-        };
+        const doc = readScenarios(raw.scenariosYaml);
         const encounter = {
           id: 'c2_major_reward_options',
           name: '명시적 주요 보상',
@@ -271,11 +249,7 @@ describe('코어 C2: 주요 보상·고유 장비 효과·장기 성장 계약 (
       /** 철검의 기본 단계보다 일찍 열리는 보상을 검증 오류로 처리해야 한다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.scenariosYaml) as {
-          version: number;
-          scenarios: Array<Record<string, unknown>>;
-          encounters: Array<Record<string, unknown>>;
-        };
+        const doc = readScenarios(raw.scenariosYaml);
         const invalidEncounter = {
           id: 'bad_major_reward_options',
           name: '잘못된 주요 보상',
@@ -311,11 +285,9 @@ describe('코어 C2: 주요 보상·고유 장비 효과·장기 성장 계약 (
       /** 수호자 처치로 받은 희귀 단검에 접사가 두 개 붙어야 한다. */
       () => {
         const raw = loadBaseRaw();
-        const doc = parse(raw.enemiesYaml) as {
-          version: number;
-          enemies: Array<Record<string, unknown>>;
-        };
-        const guardian = doc.enemies.find(/** 고정 보상을 단계별 옵션으로 바꿀 수호자를 고른다. */ (enemy) => enemy.id === 'crypt_guardian')!;
+        const doc = readEnemies(raw.enemiesYaml);
+        const guardian = doc.enemies.find(/** 고정 보상을 단계별 옵션으로 바꿀 수호자를 고른다. */ (enemy) => enemy.id === 'crypt_guardian');
+        if (!guardian) throw new Error('기본 적 정의에 crypt_guardian이 없습니다.');
         delete guardian.bossRewardIds;
         guardian.majorRewardOptions = [
           { itemId: 'short_sword', rarity: 'rare', minStage: 1 },
@@ -369,11 +341,11 @@ describe('코어 C2: 주요 보상·고유 장비 효과·장기 성장 계약 (
       /** 도끼의 타격 수와 관통 사격 순서, 화염 폭발의 기본 반경과 확장 후 명중을 검사한다. */
       () => {
         const raw = loadBaseRaw();
-        const itemsDoc = parse(raw.itemsYaml) as {
-          version: number;
-          items: Array<Record<string, unknown>>;
-          affixes: Array<Record<string, unknown>>;
-        };
+        const itemsDoc = z.object({
+          version: z.number(),
+          items: z.array(z.unknown()),
+          affixes: z.array(z.unknown()),
+        }).parse(parse(raw.itemsYaml));
         const uniqueItems = [
           {
             id: 'c2_twin_axe',

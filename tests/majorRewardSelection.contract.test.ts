@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { loadBaseRaw } from '../src/content/nodeRaw.ts';
+import { readEnemies, readScenarios } from './fixtures/baseDocuments.ts';
 import { describe, expect, it } from 'vitest';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { buildContentPack } from '../src/content/schema.ts';
 import { GameSession } from '../src/application/session.ts';
 import {
@@ -16,20 +15,6 @@ import {
 import { createRng } from '../src/engine/rng.ts';
 import { deserializeSave, serializeSave } from '../src/engine/save.ts';
 import { createNewRun, stepGame } from '../src/engine/step.ts';
-
-/** 테스트 모듈 위치에서 기본 YAML 원문을 읽어 특정 보상 정의만 바꿀 수 있게 한다. */
-function loadBaseRaw() {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const baseDir = resolve(here, '../content/base');
-  return {
-    statusesYaml: readFileSync(resolve(baseDir, 'statuses.yaml'), 'utf8'),
-    skillsYaml: readFileSync(resolve(baseDir, 'skills.yaml'), 'utf8'),
-    enemiesYaml: readFileSync(resolve(baseDir, 'enemies.yaml'), 'utf8'),
-    itemsYaml: readFileSync(resolve(baseDir, 'items.yaml'), 'utf8'),
-    scenariosYaml: readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'),
-    classesYaml: readFileSync(resolve(baseDir, 'classes.yaml'), 'utf8'),
-  };
-}
 
 describe('주요 보상 이력 및 후보 선택 계약', /** 보상 추첨 전의 이력·후보 가중치와 추첨 후의 확정·보존 조건을 대조한다. */ () => {
   it('새 런은 비어 있는 보상 이력을 명시적으로 시작한다',
@@ -45,10 +30,7 @@ describe('주요 보상 이력 및 후보 선택 계약', /** 보상 추첨 전�
     /** 직업 선호 장비를 후보 풀 뒤쪽에 두고도 보스 보상에 포함되는지 검사한다. */
     () => {
       const raw = loadBaseRaw();
-      const enemyDoc = parse(raw.enemiesYaml) as {
-        version: number;
-        enemies: Array<Record<string, unknown>>;
-      };
+      const enemyDoc = readEnemies(raw.enemiesYaml);
       const enemies = enemyDoc.enemies.map(/** 다른 적 정의는 유지한 채 심연의 감시자 후보만 교체한다. */ (enemy) =>
         enemy.id === 'abyss_warden'
           ? {
@@ -383,11 +365,7 @@ describe('주요 보상 이력 및 후보 선택 계약', /** 보상 추첨 전�
     /** 위험 조우의 예약된 보상이 조건을 만족하기 전에는 숨고 복원 뒤에도 바뀌지 않는지 본다. */
     () => {
       const raw = loadBaseRaw();
-      const scenarioDoc = parse(raw.scenariosYaml) as {
-        version: number;
-        scenarios: Array<Record<string, unknown>>;
-        encounters: Array<Record<string, unknown>>;
-      };
+      const scenarioDoc = readScenarios(raw.scenariosYaml);
       const riskEncounter = {
         id: 'major_reward_risk_contract',
         name: '수호자의 보물',

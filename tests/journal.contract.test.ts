@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { loadBaseRaw } from '../src/content/nodeRaw.ts';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
@@ -8,8 +8,6 @@ import { buildContentPack } from '../src/content/schema.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { journal } from '../src/application/journal.ts';
 
-/** 단서 시나리오와 결합할 기본 정의 한 종류를 UTF-8로 읽는다. */
-const base = (name: string) => readFileSync(new URL('../content/base/' + name + '.yaml', import.meta.url), 'utf8');
 const destinations = ['channel', 'cache'];
 const sites = destinations.map(/** 두 곁길마다 숲 입구와 레버 해결 조건을 지정한다. */ destination => ({
   entrance: 'forest', destination, rumor: '서쪽 물길', report: '물레방아 아래',
@@ -39,8 +37,10 @@ function load(oneWay = false, targets = destinations) {
     id, name: id, description: id, targetFloor: 1,
     choices: [{ id: 'read', label: '조사', hpCost: 0, staminaCost: 0, xpReward: 0 }],
   }));
-  return buildContentPack({ statusesYaml: base('statuses'), skillsYaml: base('skills'), enemiesYaml: base('enemies'),
-    classesYaml: base('classes'), itemsYaml: base('items'), scenariosYaml: stringify({ version: 6, scenarios: [scenario], encounters }) });
+  return buildContentPack({
+    ...loadBaseRaw(),
+    scenariosYaml: stringify({ version: 6, scenarios: [scenario], encounters }),
+  });
 }
 
 const pack = load();

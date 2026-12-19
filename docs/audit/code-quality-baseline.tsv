@@ -120,9 +120,6 @@ tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	enc	state0.floo
 tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	enc	state0.floors[0]!.encounters.find(/** 위험 예고와 보상 유형을 읽을 소환 제단을 찾는다. */ (e) => e.defId === 'c1_altar_spawn')!
 tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	도전 제단 확정 시 적 출현·퇴로 보존·1회 지급이 보장되며, 미탐색 조우는 관찰에 누출되지 않는다	res.state.floors[0]!
 tests/c1RelationalEncounters.contract.test.ts	non-null-assertion	도전 제단 확정 시 적 출현·퇴로 보존·1회 지급이 보장되며, 미탐색 조우는 관찰에 누출되지 않는다	state0.floors[0]!
-tests/c1RelationalEncounters.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
-tests/c1RelationalEncounters.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
-tests/c1RelationalEncounters.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: unknown[]; encounters: unknown[]; }
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	boss	floor.enemies[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	chosenId	pending!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	chosenId	pending!.choices[0]!
@@ -133,7 +130,6 @@ tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	enc	sRanger.floors
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	filler	pack.items.get('healing_potion')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	floor	base.floors[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	floor0	baseState.floors[0]!
-tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	guardian	doc.enemies.find(/** 고정 보상을 단계별 옵션으로 바꿀 수호자를 고른다. */ (enemy) => enemy.id === 'crypt_guardian')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	pierceBow	pack.items.get('c2_pierce_bow')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	placed	run.floors[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	placed	run.floors[0]!.encounters.find( /** 단계와 등급을 지정한 조우를 찾아 상호작용한다. */ (entry) => entry.defId === 'c2_major_reward_options', )!
@@ -142,12 +138,6 @@ tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	pyroReady	pyroBase
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	pyroReady	pyroBase.floors[0]!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	sunStaff	pack.items.get('c2_sun_staff')!
 tests/c2RewardsAndUniques.contract.test.ts	non-null-assertion	twinAxe	pack.items.get('c2_twin_axe')!
-tests/c2RewardsAndUniques.contract.test.ts	unsafe-assertion	doc	parse(raw.enemiesYaml) as { version: number; enemies: Array<Record<string, unknown>>; }
-tests/c2RewardsAndUniques.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
-tests/c2RewardsAndUniques.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
-tests/c2RewardsAndUniques.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
-tests/c2RewardsAndUniques.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: unknown[]; encounters: unknown[]; }
-tests/c2RewardsAndUniques.contract.test.ts	unsafe-assertion	itemsDoc	parse(raw.itemsYaml) as { version: number; items: Array<Record<string, unknown>>; affixes: Array<Record<string, unknown>>; }
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	7중 4인장 그래프·성채 진입 단계 확정·일방향 확인·재방문 상태 보존 및 저장/복원이 동작한다	droppedItem!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	7중 4인장 그래프·성채 진입 단계 확정·일방향 확인·재방문 상태 보존 및 저장/복원이 동작한다	loaded.state.floors[1]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	7중 4인장 그래프·성채 진입 단계 확정·일방향 확인·재방문 상태 보존 및 저장/복원이 동작한다	loaded.state.floors[2]!
@@ -173,8 +163,6 @@ tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC1	state1.floors[0]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC2	backHub.state.floors[0]!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC2	backHub.state.floors[0]!.portals!
 tests/c3NonlinearGraph.contract.test.ts	non-null-assertion	pC2	backHub.state.floors[0]!.portals!.find(/** 두 번째 장비 단계를 확인할 성채로 향한다. */ (p) => p.targetNodeId === 'citadel_2')!
-tests/c3NonlinearGraph.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: unknown[]; }
-tests/c3NonlinearGraph.contract.test.ts	unsafe-assertion	doc	parse(raw.scenariosYaml) as { version: number; scenarios: unknown[]; encounters: unknown[]; }
 tests/c3NonlinearGraph.contract.test.ts	unsafe-assertion	parsed	JSON.parse(serializeSave(linear)) as Record<string, unknown>
 tests/campaignRewardDesign.contract.test.ts	non-null-assertion	firstDefinition	selected.choices[0]!
 tests/campaignRewardDesign.contract.test.ts	non-null-assertion	floor	base.floors[0]!
@@ -231,9 +219,6 @@ tests/finiteRespawn.contract.test.ts	non-null-assertion	단기 시나리오(cryp
 tests/finiteRespawn.contract.test.ts	non-null-assertion	단기 시나리오(crypt_relic)와 보스 층에서는 재출현이 비활성이고 심층 캠페인 일반 층에서만 동작한다	deepRun.floors[3]!
 tests/finiteRespawn.contract.test.ts	non-null-assertion	단기 시나리오(crypt_relic)와 보스 층에서는 재출현이 비활성이고 심층 캠페인 일반 층에서만 동작한다	shortRun.floors[0]!
 tests/finiteRespawn.contract.test.ts	non-null-assertion	재출현 적은 XP 35%·골드 0·처치 회복 불가로 무한 파밍을 방지하고 계단 이동 시 오프층 시계가 동결된다	floor2State.floors[0]!
-tests/fixtures/forgottenKingdomA0.ts	unsafe-assertion	baseScenariosDoc	parse( readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'), ) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
-tests/fixtures/goldenAbyssB0.ts	unsafe-assertion	baseScenariosDoc	parse( readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'), ) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
-tests/fixtures/sevenCitadelsD0.ts	unsafe-assertion	baseScenariosDoc	parse( readFileSync(resolve(baseDir, 'scenarios.yaml'), 'utf8'), ) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
 tests/forgeEconomy.contract.test.ts	non-null-assertion	away	state.floors[0]!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	choices	content.items.get('leather_armor')!
 tests/forgeEconomy.contract.test.ts	non-null-assertion	choices	content.items.get('short_sword')!
@@ -330,8 +315,6 @@ tests/majorRewardSelection.contract.test.ts	non-null-assertion	secondFloor	activ
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	unique	content.items.get('ga_storm_longbow')!
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	waitedOnAnotherFloor	activated.state.floors[0]!
 tests/majorRewardSelection.contract.test.ts	non-null-assertion	구형 저장은 확인 가능한 현재 보유품만 활용하고 과거 획득 이력을 만들지 않는다	loaded.state.rewardHistory!
-tests/majorRewardSelection.contract.test.ts	unsafe-assertion	enemyDoc	parse(raw.enemiesYaml) as { version: number; enemies: Array<Record<string, unknown>>; }
-tests/majorRewardSelection.contract.test.ts	unsafe-assertion	scenarioDoc	parse(raw.scenariosYaml) as { version: number; scenarios: Array<Record<string, unknown>>; encounters: Array<Record<string, unknown>>; }
 tests/messageLog.contract.test.ts	non-null-assertion	explored이지만 현재 시야(visible) 밖인 아이템/유물은 발견 메시지 및 주변 시야 요약에 누출하지 않는다	allHiddenVisible[p.y]!
 tests/packsAndBosses.contract.test.ts	non-null-assertion	bossAfter1	getCurrentFloorState(r1.state).enemies[0]!
 tests/packsAndBosses.contract.test.ts	non-null-assertion	bossAfter2	getCurrentFloorState(r2.state).enemies[0]!
