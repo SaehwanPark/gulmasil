@@ -12,7 +12,7 @@ Gulmasil is an open-source, single-player roguelike RPG for desktop browsers. St
 
 In a new adventure, **Space** jumps and **P** pauses. Older saves from episodes 1–5 and both short adventures retain Space to pause. Press **M** to pause and open the map. Pin a known gate, then follow your turquoise trail back to the white entrance marker.
 
-Dodge the hound in the Forgotten Crypt, then [slip past the sarcophagi](docs/audit/media/ossuary-direct.mp4) or [jump across the gallery for loot](docs/audit/media/ossuary-loot.mp4). Gold lines mark the high side of a ledge on the map. If you drop down, you can walk back up.
+Dodge the hound in the Forgotten Crypt, then [slip past the sarcophagi](docs/audit/media/ossuary-direct.mp4) or [jump across the gallery for loot](docs/audit/media/ossuary-loot.mp4). Gold lines mark the high side of a ledge on the map. If you drop down, you can walk back up. Cross the broken causeway on floor 3, then draw the Guardian onto the wide central staircase on [floor 4](docs/audit/deep-remaster.md).
 
 In episodes 1–3, episode 5 and Hell Stroll, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
