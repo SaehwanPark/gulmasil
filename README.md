@@ -36,6 +36,8 @@
 
 [화염 성채](docs/audit/citadel-flame.md)에서는 비탈을 걸어 올라가세요. [정령](docs/audit/media/flame-ascent.mp4)의 폭발은 중심에서 두 칸, [대공](docs/audit/media/flame-lord.mp4)의 폭발은 세 칸을 옆으로 이동하면 피할 수 있습니다.
 
+[망령 성채](docs/audit/citadel-wraith.md)의 석관을 돌아 [자동 휴식](docs/audit/media/camp-chase.mp4)을 시작해도 추격자가 보이면 멈춥니다. 입구에 야영지가 보이면 E로 [회복 물약](docs/audit/media/camp-resupply.mp4)을 챙기세요.
+
 1~6화에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
 중정 동쪽 보관소에서 돌아올 때 [쌍등 아래로 걷거나 계단 쪽으로 건너가세요](docs/audit/media/court-return.mp4). 계단으로 곧장 가면 종탑에 빨리 닿지만 경비가 따라올 수 있습니다.
