@@ -6,7 +6,9 @@ import { observeExperimentalClock, startAdventure, type ExperimentalClockState }
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { visit } from '../tests/fixtures/expedition.ts';
-import { corridor } from '../tests/fixtures/pass.ts';
+import { makeEnemy } from '../tests/fixtures/openArena.ts';
+import { projectilePath } from '../src/application/projectile.ts';
+import { corridor, corridorTarget } from '../tests/fixtures/pass.ts';
 
 declare const distanceProbe: typeof import('./drawDistance.ts');
 
@@ -95,5 +97,29 @@ test('문틀 양쪽의 등불은 각각 자기 쪽 벽과 바닥만 비춘다', 
     expect(both).toEqual(front);
     expect(front[0]).toBeGreaterThan(20);
     expect(front[1]).toBeGreaterThan(8);
+  }
+});
+
+test('식별 경계를 왕복해도 조준선에 한 몸만 있고 어깨와 발이 이어진다', async ({ page }) => {
+  await installRenderer(page);
+  const base = corridor(), pack = getNodeContentPack();
+  const frames = [7.51, 7.49, 7.51].map(distance => {
+    const state = corridorTarget(base, distance, [makeEnemy('guard', 3, 18)]);
+    const { map, explored } = getCurrentFloorState(state.game);
+    const view = observeExperimentalClock(state, pack).observation;
+    const path = projectilePath(view, { kind: 'aim', attack: 'shoot', yaw: 0 });
+    expect(path?.impacts).toHaveLength(1);
+    expect(path?.distance).toBeCloseTo(distance - .37);
+    expect(view.visibleEnemies).toHaveLength(distance > 7.5 ? 0 : 1);
+    expect(view.outlines ?? []).toEqual(distance > 7.5 ? [{ pos: { x: 3, y: 18 }, foot: 0, scale: 1 }] : []);
+    return { view, floor: { map, explored } };
+  });
+  const [far, near, back] = await page.evaluate(input => distanceProbe.bodyBounds(input), frames);
+  if (!far || !near) throw new Error('몸체 표본 부족');
+  expect(back).toEqual(far);
+  expect(far.right - far.left).toBeGreaterThan(25);
+  expect(far.foot - far.top).toBeGreaterThan(55);
+  for (const key of ['left', 'right', 'top', 'foot'] as const) {
+    expect(Math.abs(far[key] - near[key]), key).toBeLessThanOrEqual(2);
   }
 });

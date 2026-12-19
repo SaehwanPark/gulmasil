@@ -66,7 +66,8 @@ export function wings(box: Box, time: number, reduced: boolean) {
 }
 
 /** 깃 끝과 판막을 독립적으로 접는다. 동작 감소 때도 예고·착지 자세는 정지 형태로 남는다. */
-export function wingBody(box: Box, enemy: View['visibleEnemies'][number], now: number, reduced: boolean, folding: boolean) {
+export function wingBody(box: Box, enemy: Pick<View['visibleEnemies'][number], 'form' | 'lift' | 'recovering' | 'warning'>,
+  now: number, reduced: boolean, folding: boolean) {
   const bird = enemy.form === 'raven', insect = enemy.form === 'wasp';
   const stone = enemy.form === 'stone';
   const skin = bird ? 0x20203b : insect ? 0xe39c34 : stone ? 0x757d89 : 0x4a506a;

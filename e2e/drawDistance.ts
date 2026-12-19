@@ -172,3 +172,43 @@ export async function reflectedLamp({ view, floor }: Sample) {
     scene.dispose();
   }
 }
+
+/** 같은 위치에서 빈 복도와 다른 픽셀로 몸체의 투영 범위를 잰다. 그림자보다 높은 어깨 폭도 따로 본다. */
+export async function bodyBounds(samples: Sample[]) {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'width:960px;height:540px;display:block';
+  document.body.replaceChildren(canvas);
+  const scene = createCrypt(canvas);
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) throw new Error('몸체 표본 없음');
+  const mix = effectMix(defaults(false));
+  try {
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return samples.map(({ view, floor }) => {
+      const { x, y } = view.position;
+      const pixels = (input: View) => {
+        scene.invalidate();
+        scene.draw(x, y, 0, 0, input, () => distantScenery(floor.map, view.position, floor.explored),
+          0, mix, new Map(), new Map(), 0);
+        ctx.drawImage(canvas, 440, 230, 80, 100, 0, 0, 80, 100);
+        return ctx.getImageData(0, 0, 80, 100).data;
+      };
+      const empty = pixels({ ...view, outlines: [], visibleEnemies: [] });
+      const body = pixels(view);
+      let left = 80, right = -1, top = 100, foot = -1;
+      for (let i = 0; i < body.length; i += 4) {
+        if (body[i] === empty[i] && body[i + 1] === empty[i + 1] && body[i + 2] === empty[i + 2]) continue;
+        const y = Math.floor(i / 320);
+        top = Math.min(top, y);
+        foot = Math.max(foot, y);
+        if (y >= 40 && y <= 46) {
+          left = Math.min(left, i / 4 % 80);
+          right = Math.max(right, i / 4 % 80);
+        }
+      }
+      return { left, right, top, foot };
+    });
+  } finally {
+    scene.dispose();
+  }
+}

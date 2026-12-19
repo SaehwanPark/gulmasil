@@ -4,7 +4,7 @@ import type { SceneryCell } from '../application/scenery.ts';
 import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
-import { forms, size } from '../engine/stature.ts';
+import { forms, size, wingOf } from '../engine/stature.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
@@ -22,7 +22,7 @@ import { sweep } from '../application/guardian.ts';
 import { arcs } from '../application/direct.ts';
 import { enemyScale, eyeHeight } from '../application/projectile.ts';
 import { dangerTiles } from './threats.ts';
-import { hound, ornaments, creature, prizeLight } from './ornaments.ts';
+import { hound, humanoid, ornaments, creature, prizeLight } from './ornaments.ts';
 import { createRig } from './rig.ts';
 import { castLight, pose, type Strike, type Mix } from './feel.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
@@ -497,10 +497,16 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       box(x, 0.34, y, 0.13, 0.35, 0.13, 0xffc24b, true);
       box(x, 0.55, y, 0.32, 0.14, 0.32, 0xffe99c, true);
     }
+    /** 지면 표식보다 낮은 접지 그림자다. 원경에서 발 높이와 지면이 다르면 공중에 그림자를 만들지 않는다. */
+    function shadow(x: number, y: number, scale: number, opacity: number) {
+      box(x, 0.003, y, 0.57 * scale * opacity, 0.004, 0.39 * scale, 0x382e3c);
+      box(x, 0.006, y, 0.43 * scale * opacity, 0.004, 0.49 * scale, 0x382e3c);
+    }
     for (const outline of view.outlines ?? []) {
       const { x, y: z } = outline.pos;
       const h = outline.foot - groundHeight(ground, outline.pos);
       const s = outline.scale;
+      if (h === 0) shadow(x, z, s, 1);
       if (outline.form === 'wyvern' || outline.form === 'longbow') {
         actor.position.set(x, outline.foot, z);
         actor.scale.setScalar(1);
@@ -510,27 +516,25 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         else wyvern(box, undefined, h, now, mix.level <= .35);
         continue;
       }
+      // 익명 몸체는 공개된 발 위치와 크기만 따른다. 식별자·보행 기록으로 직전 적을 찾지 않는다.
+      actor.position.set(x, outline.foot, z);
+      actor.scale.setScalar(s);
+      actor.rotation.set(0, Math.atan2(view.position.x - x, view.position.y - z), 0);
+      actor.updateMatrix();
       if (outline.form === 'hound') {
-        box(x, h + .38, z, .48, .34, .65, 0x78432e);
-        box(x, h + .53, z, .31, .25, .39, 0x4f3032);
-        for (const side of [-1, 1]) box(x + side * .14, h + .13, z, .1, .26, .32, 0x473438);
-        continue;
+        hound(box, undefined, true);
+      } else if (outline.form === 'weaver' || outline.form === 'beetle') {
+        creature(box, outline.form === 'weaver' ? 'spider' : 'beetle');
+      } else if (outline.form && wingOf(outline)) {
+        wingBody(box, { form: outline.form, lift: h, warning: undefined }, now, mix.level <= .35, false);
+      } else if (s === size.gallery) {
+        wings(box, time, mix.level <= .35);
+        creature(box, 'spirit');
+      } else if (s >= size.gallery) {
+        armor(box, { phase: 1 }, time, true);
+      } else {
+        humanoid(box);
       }
-      if (s >= size.gallery) {
-        // 공개된 윤곽 크기만으로 멀리 있는 어깨와 투구를 그린다. HP·단계·공격 예고는 없다.
-        actor.position.set(x, outline.foot, z);
-        actor.scale.setScalar(s);
-        actor.rotation.set(0, Math.atan2(view.position.x - x, view.position.y - z), 0);
-        actor.updateMatrix();
-        if (s === size.gallery) {
-          wings(box, time, mix.level <= .35);
-          creature(box, 'spirit');
-        } else armor(box, { phase: 1 }, time, true);
-        continue;
-      }
-      box(x, h + 1.12 * s, z, .34 * s, .34 * s, .34 * s, 0x91a361);
-      box(x, h + .67 * s, z, .47 * s, .6 * s, .38 * s, 0x754343);
-      for (const side of [-1, 1]) box(x + side * .12 * s, h + .2 * s, z, .16 * s, .4 * s, .21 * s, 0x473438);
     }
     blade(box, view, time);
     let fading = 0;
@@ -600,9 +604,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const offset = enemy.form || enemy.stature ? 0 : lean - (ranged ? 0.035 : 0.14) * thrust / Math.max(.1, Math.hypot(dx, dy));
       const x = pos.x + dx * offset, y = pos.y + dy * offset;
       const scale = enemyScale(enemy);
-      // 표식보다 낮게 두어 경고선이 끊기지 않게 한다.
-      box(x, 0.003, y, 0.57 * scale * opacity, 0.004, 0.39 * scale, 0x382e3c);
-      box(x, 0.006, y, 0.43 * scale * opacity, 0.004, 0.49 * scale, 0x382e3c);
+      shadow(x, y, scale, opacity);
       const { swing, bounce } = walkingPose(enemy.stepProgress ?? pos.t, mix.level <= 0.35);
       const squash = enemy.silhouette === 'ooze' || enemy.silhouette === 'cap' ? bounce * 0.17 : 0;
       actor.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5).multiplyScalar(scale);
@@ -669,33 +671,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const raised = enemy.silhouette === 'shield' ? Boolean(enemy.warning) :
         enemy.form === 'weaver' && view.visibleTelegraphs.some(t => t.actorId === enemy.id);
       if (creature(box, enemy.silhouette, thrust, swing, raised)) continue;
-      const skin = enemy.material === 'organic' ? 0x91a361 : 0xd3c9b4;
-      const cloth = enemy.isBoss ? 0x5a2564 : enemy.eliteTrait ? 0x8954af : 0x754343;
-      const helmet = enemy.material === 'metal' ? 0x848898 : 0x50444b;
-      box(0, 0.63, 0, 0.38, 0.49, 0.27, cloth, false, true);
-      box(0, 0.48, 0, 0.4, 0.087, 0.3, 0x372732, false, true);
-      box(0, 0.48, 0.15, 0.083, 0.082, 0.03, 0xdda345, false, true);
-      box(0, 1.04, 0, 0.36, 0.34, 0.36, skin, false, true);
-      box(0, 1.19, 0, 0.41, 0.13, 0.4, helmet, false, true);
-      box(0, 1.27, 0, 0.29, 0.065, 0.31, helmet, false, true);
-      box(0, 0.95, 0.18, 0.19, 0.045, 0.02, 0x332334, false, true);
-      for (const side of [-1, 1]) {
-        const reach = side * swing * 0.15;
-        const lift = Math.max(0, side * swing) * 0.12 - bounce * 0.045;
-        box(side * 0.11, 0.2 + lift / 2, reach * 0.5, 0.14, 0.4 - lift, 0.17, 0x463941, false, true);
-        box(side * 0.11, 0.08 + lift, 0.023 + reach, 0.17, 0.16, 0.23, 0x332631, false, true);
-        const extension = side > 0 ? thrust : 0;
-        box(side * 0.25, 0.64 + extension * 0.14, 0.03 - reach + extension * 0.17,
-          0.11, 0.4 - extension * 0.25, 0.14 + extension * 0.29, skin, false, true);
-        if (extension > 0) {
-          box(0.25, 0.78, 0.12 + extension * 0.32, 0.15, 0.16, 0.16, skin, false, true);
-          if (ranged) box(0.29, 0.78, 0.22 + extension * 0.35, 0.06 * extension, 0.06 * extension, 0.5, 0xffb76a, true, true);
-        }
-        box(side * 0.25, 0.8, 0, 0.17, 0.16, 0.24, helmet, false, true);
-        box(side * 0.085, 1.06, 0.182, 0.12, 0.088, 0.02, 0x291d29, false, true);
-        box(side * 0.08, 1.06, 0.2, 0.057, 0.038, 0.02, 0xff5432, true, true);
-        box(side * 0.065, 0.95, 0.195, 0.033, 0.05, 0.02, 0xffecbd, false, true);
-      }
+      humanoid(box, { enemy, swing, bounce, thrust, ranged });
     }
     lamps.update(width, view.tiles.length, lampTint, flames, tileAt);
     for (const mesh of [blocks, lights, ...fades]) {

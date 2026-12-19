@@ -1,10 +1,9 @@
 import { approach, firstRise } from '../stroll/wyvern.ts';
-import { corridor, pass } from '../../tests/fixtures/pass.ts';
+import { corridor, corridorTarget, pass } from '../../tests/fixtures/pass.ts';
 import { makeEnemy } from '../../tests/fixtures/openArena.ts';
 import { replayClock } from '../../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../../src/content/nodePack.ts';
-import { computeFov } from '../../src/engine/fov.ts';
 import { createNewRun, getCurrentFloorState } from '../../src/engine/step.ts';
 import type { Sample } from '../../e2e/drawDistance.ts';
 
@@ -34,17 +33,10 @@ function hall(base: Frame, distance: number, isolated: boolean, fungal = false, 
       biome: fungal ? 'fungal_cavern' as const : view.biome } };
 }
 
-/** 연속 위치와 그 위치가 속한 정수 칸의 시야를 같이 갱신한다. */
+/** 같은 거리의 첫 줄부터 다섯 마리씩 배치한다. */
 function target(base: ExperimentalClockState, distance: number, count = 1) {
-  const { game } = base;
-  const floor = getCurrentFloorState(game);
-  const position = { x: 3, y: 18 + distance };
-  const pos = { x: 3, y: Math.round(position.y) };
-  const visible = computeFov(floor.map, pos, game.player.fovRadius);
   const enemies = Array.from({ length: count }, (_, i) => makeEnemy('g' + i, 3 + (i * 2 + 2) % 5 - 2, 18 + Math.floor(i / 5)));
-  const state = createExperimentalClock({ ...game, visible, player: { ...game.player, pos },
-    floors: [{ ...floor, enemies, explored: visible }, ...game.floors.slice(1)] });
-  return frame({ ...state, position, gaze: { yaw: 0, pitch: 0 } });
+  return frame(corridorTarget(base, distance, enemies));
 }
 
 /** @throws 재생 중 거부된 입력이 있으면 불완전한 장면을 쓰지 않는다. */
@@ -69,6 +61,12 @@ export function scenes(): Record<string, Frame[]> {
     return frame(createExperimentalClock({ ...ridge.game, floors: [{ ...floor, map: { ...floor.map, ground } },
       ...ridge.game.floors.slice(1)] }));
   });
+  const forms = ['crypt_weaver', 'iron_beetle', 'sky_wasp', 'wild_hound', 'fort_archer'].flatMap(kind => {
+    const form = pack.enemies.get(kind)?.adventureForm;
+    if (!form) throw new Error(kind);
+    const enemy = { ...makeEnemy('shape', 3, 18), kind, form };
+    return [7.51, 7.49].map(d => frame(corridorTarget(base, d, [enemy])));
+  });
   const sweep = (base: Frame) => steps.map(offset => ({ ...base, yaw: base.yaw + offset * 2 }));
   return {
     torch: [12, 9.01, 8.99, 3].map(d => hall(open, d, true)),
@@ -77,7 +75,9 @@ export function scenes(): Record<string, Frame[]> {
     crypt: steps.map(d => hall(open, 9.5 + d, false, false, 3)),
     fungus: steps.map(d => hall(open, 9.5 + d, false, true, 3)),
     enemy: steps.map(d => target(base, 7.5 + d)),
-    crowd: [0, 1, 5, 10, 20].map(n => target(base, 7.51, n)),
+    forms,
+    blank: steps.map(d => target(base, 7.5 + d, 0)),
+    ...Object.fromEntries([0, 1, 5, 10, 20].map(n => ['count' + n, [target(base, 7.51, n)]])),
     door: [closed, open],
     cover,
     court: sweep(frame(practice('practice_02'))),
