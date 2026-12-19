@@ -113,3 +113,32 @@ it('좁은 방은 두 적을 강제로 놓지 않고 전편의 혼합전은 연�
     expect(now.gateBossId).toEqual(previous.gateBossId);
   }
 });
+
+it('포자 동굴에서 낮은 턱을 뛰어넘거나 옆 굴로 걸어 같은 공동까지 간다', () => {
+  const trial = { scenario: 'deep_campaign', hero: 'warrior', seed: 'audit-0', rules: 62, policy: 'defensive', delay: 0 } as const;
+  const { inputs } = simulateAdventure(trial, pack, 800);
+  const down = inputs.filter(c => c.command === 'submit' && c.intent.kind === 'descend')[3];
+  if (!down) throw new Error('파수꾼 봉인을 풀지 못함');
+  const base = startAdventure(createNewRun(trial.seed, pack, undefined, trial.scenario, trial.hero), pack, trial.rules);
+  const arrival = play(base, ...inputs.slice(0, inputs.indexOf(down) + 1), advance(down.at + 100));
+  const save = decodeAdventure(encodeAdventure(arrival), pack);
+  if (!save) throw new Error('5층 계단 복원 실패');
+  const entry = play(save.state, { at: 0, command: 'resume' }, advance(400));
+  expect(entry.game.currentFloor).toBe(5);
+  expect(entry.game.eventLog.filter(e => e.type === 'boss_reward_claimed')).toHaveLength(1);
+  const approach = play(entry, steer(0, 0), advance(2700));
+  const stopped = play(approach, advance(900));
+  const jump = play(approach, { command: 'jump', at: 0, down: true }, { command: 'jump', at: 0, down: false }, advance(2700));
+  const walk = play(entry, steer(0, 0), steer(1800, Math.PI / 2), steer(4200, 0), steer(7800, -Math.PI / 2), advance(10200));
+  expect(stopped.game.player.pos.y).toBeGreaterThan(jump.game.player.pos.y);
+  expect(jump.game.player.pos).toEqual(walk.game.player.pos);
+  expect(jump.timeMs).toBeLessThan(walk.timeMs);
+  expect(walk.game.player.hp).toBe(entry.game.player.hp);
+  expect(jump.game.player.hp).toBeLessThan(entry.game.player.hp);
+});
+
+it('6층 계단 양쪽에서 슬라임과 포자 야수가 번갈아 보일 때도 공개 경로로 공동을 벗어난다', () => {
+  const { metrics } = simulateAdventure({ scenario: 'deep_campaign', hero: 'warrior', seed: 'sites-8',
+    rules: 62, policy: 'defensive', delay: 0 }, pack, 1500);
+  expect(metrics.floor).toBeGreaterThan(6);
+});
