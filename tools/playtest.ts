@@ -81,51 +81,73 @@ export interface RunMetric {
   readonly deathCauseText?: string | undefined;
 }
 
-export interface PlaytestExperienceMetric {
-  readonly majorRewardOffers: number;
-  readonly majorRewardCandidates: number;
-  readonly worthwhileMajorRewardOffers: number;
-  readonly worthwhileMajorRewardCandidates: number;
-  readonly worthlessMajorRewardOffers: number;
-  readonly longestWorthlessRewardStreak: number;
-  readonly repeatedPerformanceSignatureCandidates: number;
-  readonly ownedPerformanceSignatureCandidates: number;
-  readonly uniqueRewardCandidates: number;
-  readonly repeatedUniqueRewardCandidates: number;
-  readonly ownedUniqueRewardCandidates: number;
-  readonly previouslyAcquiredUniqueRewardCandidates: number;
-  readonly equipmentPickedUp: number;
-  readonly equipmentRewarded: number;
-  readonly rewardItemsEquippedWithin10Turns: number;
-  readonly rewardItemsObservedWithin10Turns: number;
-  readonly rewardItemEquippedTurns: number;
-  readonly equipmentBought: number;
-  readonly equipmentEquipped: number;
-  readonly equippedItemTurns: number;
-  readonly uniqueEffectItemTurns: number;
-  readonly uniqueEffectAttackEvents: number;
-  readonly uniqueEffectTriggers: number;
-  readonly commonEquipmentAcquired: number;
-  readonly magicEquipmentAcquired: number;
-  readonly rareEquipmentAcquired: number;
-  readonly uniqueEquipmentAcquired: number;
-  readonly riskyEncounterOpportunities: number;
-  readonly riskyEncounterAccepted: number;
-  readonly riskyEncountersWithMajorReward: number;
-  readonly shopsVisited: number;
-  readonly shopEquipmentOffers: number;
-  readonly shopPurchases: number;
-  readonly inventoryCleanupActions: number;
-  readonly shardsEarned: number;
-  readonly shardsSpent: number;
-  readonly rewardShardConversions: number;
-  readonly salvagedItems: number;
-  readonly forgeCrafts: number;
-  readonly forgeLocationsSeen: number;
-  readonly forgeLocationsVisited: number;
-  readonly forgeCraftOpportunities: number;
-  readonly goldSpent: number;
-  readonly goldEarned: number;
+/** 실행과 보고서마다 필드 순서가 같은 새 누적기를 만든다. */
+function emptyExperience() {
+  return {
+    majorRewardOffers: 0,
+    majorRewardCandidates: 0,
+    worthwhileMajorRewardOffers: 0,
+    worthwhileMajorRewardCandidates: 0,
+    worthlessMajorRewardOffers: 0,
+    longestWorthlessRewardStreak: 0,
+    repeatedPerformanceSignatureCandidates: 0,
+    ownedPerformanceSignatureCandidates: 0,
+    uniqueRewardCandidates: 0,
+    repeatedUniqueRewardCandidates: 0,
+    ownedUniqueRewardCandidates: 0,
+    previouslyAcquiredUniqueRewardCandidates: 0,
+    equipmentPickedUp: 0,
+    equipmentRewarded: 0,
+    rewardItemsEquippedWithin10Turns: 0,
+    rewardItemsObservedWithin10Turns: 0,
+    rewardItemEquippedTurns: 0,
+    equipmentBought: 0,
+    equipmentEquipped: 0,
+    equippedItemTurns: 0,
+    uniqueEffectItemTurns: 0,
+    uniqueEffectAttackEvents: 0,
+    uniqueEffectTriggers: 0,
+    commonEquipmentAcquired: 0,
+    magicEquipmentAcquired: 0,
+    rareEquipmentAcquired: 0,
+    uniqueEquipmentAcquired: 0,
+    riskyEncounterOpportunities: 0,
+    riskyEncounterAccepted: 0,
+    riskyEncountersWithMajorReward: 0,
+    shopsVisited: 0,
+    shopEquipmentOffers: 0,
+    shopPurchases: 0,
+    inventoryCleanupActions: 0,
+    shardsEarned: 0,
+    shardsSpent: 0,
+    rewardShardConversions: 0,
+    salvagedItems: 0,
+    forgeCrafts: 0,
+    forgeLocationsSeen: 0,
+    forgeLocationsVisited: 0,
+    forgeCraftOpportunities: 0,
+    goldSpent: 0,
+    goldEarned: 0,
+  };
+}
+
+export type PlaytestExperienceMetric = Readonly<ReturnType<typeof emptyExperience>>;
+
+/** 연속 기록은 실행 경계를 넘지 않으므로 최댓값을 취하고 나머지 수치만 합산한다. */
+export function sumExperienceMetrics(
+  runs: readonly Pick<RunMetric, 'experience'>[],
+): PlaytestExperienceMetric {
+  const total = emptyExperience();
+  for (const { experience } of runs) {
+    let key: keyof PlaytestExperienceMetric;
+    for (key in total) {
+      if (!Object.hasOwn(total, key)) continue;
+      total[key] = key === 'longestWorthlessRewardStreak'
+        ? Math.max(total[key], experience[key])
+        : total[key] + experience[key];
+    }
+  }
+  return total;
 }
 
 /** 공개된 장착 전후 수치의 차이에 직업별 가중치를 적용한다. 맞지 않는 무기나 비교 정보가 없는 후보에는 -999를 준다. */
@@ -262,52 +284,7 @@ function majorRewardCandidateHasValue(
  * The recorder is per run so repeated offers and equipment ownership stay scoped to that run.
  */
 export class PlaytestExperienceRecorder {
-  private readonly metrics = {
-    majorRewardOffers: 0,
-    majorRewardCandidates: 0,
-    worthwhileMajorRewardOffers: 0,
-    worthwhileMajorRewardCandidates: 0,
-    worthlessMajorRewardOffers: 0,
-    longestWorthlessRewardStreak: 0,
-    repeatedPerformanceSignatureCandidates: 0,
-    ownedPerformanceSignatureCandidates: 0,
-    uniqueRewardCandidates: 0,
-    repeatedUniqueRewardCandidates: 0,
-    ownedUniqueRewardCandidates: 0,
-    previouslyAcquiredUniqueRewardCandidates: 0,
-    equipmentPickedUp: 0,
-    equipmentRewarded: 0,
-    rewardItemsEquippedWithin10Turns: 0,
-    rewardItemsObservedWithin10Turns: 0,
-    rewardItemEquippedTurns: 0,
-    equipmentBought: 0,
-    equipmentEquipped: 0,
-    equippedItemTurns: 0,
-    uniqueEffectItemTurns: 0,
-    uniqueEffectAttackEvents: 0,
-    uniqueEffectTriggers: 0,
-    commonEquipmentAcquired: 0,
-    magicEquipmentAcquired: 0,
-    rareEquipmentAcquired: 0,
-    uniqueEquipmentAcquired: 0,
-    riskyEncounterOpportunities: 0,
-    riskyEncounterAccepted: 0,
-    riskyEncountersWithMajorReward: 0,
-    shopsVisited: 0,
-    shopEquipmentOffers: 0,
-    shopPurchases: 0,
-    inventoryCleanupActions: 0,
-    shardsEarned: 0,
-    shardsSpent: 0,
-    rewardShardConversions: 0,
-    salvagedItems: 0,
-    forgeCrafts: 0,
-    forgeLocationsSeen: 0,
-    forgeLocationsVisited: 0,
-    forgeCraftOpportunities: 0,
-    goldSpent: 0,
-    goldEarned: 0,
-  };
+  private readonly metrics = emptyExperience();
 
   private readonly knownItems = new Map<string, ItemInstance>();
   private readonly acquiredUniqueDefs = new Set<string>();
@@ -1573,71 +1550,6 @@ export function simulateRun(
         ? formatDeathCause(finalObs.deathCause)
         : undefined,
   };
-}
-
-/** 여러 실행의 장비·조우·보상 경험을 전체 누적값으로 묶는다. */
-function sumExperienceMetrics(
-  runs: readonly RunMetric[],
-): PlaytestExperienceMetric {
-  return runs.reduce(
-    /** 최장 무가치 보상 연속 길이는 최댓값을 취하고 횟수와 턴은 합산한다. */
-    (acc, run) => {
-      for (const key of Object.keys(acc) as (keyof PlaytestExperienceMetric)[]) {
-        if (key === 'longestWorthlessRewardStreak') {
-          acc[key] = Math.max(acc[key], run.experience[key]);
-        } else {
-          acc[key] += run.experience[key];
-        }
-      }
-      return acc;
-    },
-    {
-      majorRewardOffers: 0,
-      majorRewardCandidates: 0,
-      worthwhileMajorRewardOffers: 0,
-      worthwhileMajorRewardCandidates: 0,
-      worthlessMajorRewardOffers: 0,
-      longestWorthlessRewardStreak: 0,
-      repeatedPerformanceSignatureCandidates: 0,
-      ownedPerformanceSignatureCandidates: 0,
-      uniqueRewardCandidates: 0,
-      repeatedUniqueRewardCandidates: 0,
-      ownedUniqueRewardCandidates: 0,
-      previouslyAcquiredUniqueRewardCandidates: 0,
-      equipmentPickedUp: 0,
-      equipmentRewarded: 0,
-      rewardItemsEquippedWithin10Turns: 0,
-      rewardItemsObservedWithin10Turns: 0,
-      rewardItemEquippedTurns: 0,
-      equipmentBought: 0,
-      equipmentEquipped: 0,
-      equippedItemTurns: 0,
-      uniqueEffectItemTurns: 0,
-      uniqueEffectAttackEvents: 0,
-      uniqueEffectTriggers: 0,
-      commonEquipmentAcquired: 0,
-      magicEquipmentAcquired: 0,
-      rareEquipmentAcquired: 0,
-      uniqueEquipmentAcquired: 0,
-      riskyEncounterOpportunities: 0,
-      riskyEncounterAccepted: 0,
-      riskyEncountersWithMajorReward: 0,
-      shopsVisited: 0,
-      shopEquipmentOffers: 0,
-      shopPurchases: 0,
-      inventoryCleanupActions: 0,
-      shardsEarned: 0,
-      shardsSpent: 0,
-      rewardShardConversions: 0,
-      salvagedItems: 0,
-      forgeCrafts: 0,
-      forgeLocationsSeen: 0,
-      forgeLocationsVisited: 0,
-      forgeCraftOpportunities: 0,
-      goldSpent: 0,
-      goldEarned: 0,
-    },
-  );
 }
 
 /** 명령줄의 시드 수와 행동 한도를 적용해 직업·정책 조합별 결과와 총계를 표준 출력에 남긴다. */
