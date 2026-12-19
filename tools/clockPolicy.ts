@@ -16,7 +16,7 @@ import { clockMovement, findKnownPath, findNearestExplorationTarget, projectObse
 import { advanceExperimentalClock, startAdventure, observeExperimentalClock, stepMs, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { decideAuto, type AutoPlan } from '../src/application/clockAuto.ts';
-import { chooseActionForPolicy, forgeLocation, type PlaytestRunOptions, type PolicyName } from './playtest.ts';
+import { chooseActionForPolicy, forgeLocation, hasUndefeatedCitadelLord, type PlaytestRunOptions, type PolicyName } from './playtest.ts';
 
 type Input = z.infer<typeof clockInput>;
 export const pace = z.enum(['run', 'sneak']);
@@ -54,6 +54,7 @@ interface Memory {
   readonly encounterNode: Trial['encounterNode'];
   readonly kingdomRoute: Trial['kingdomRoute'];
   sideReward?: string;
+  sweep?: { node: string; seen: Set<number> };
   plan: AutoPlan;
   steering?: { id: string; pos: Coord; attempts: number; frontier?: Coord };
   boss?: { id: string; pos: Coord; floor: number };
@@ -188,8 +189,29 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
   return action;
 }
 
+/**
+ * 적과 엇갈려 군주를 한 번도 보지 못한 채 지도를 다 밝히면, 탐색한 통로를 한 번 더 훑는다.
+ * 재수색 중 보이는 칸만 지운다. 좌표 순서로 남은 바닥을 찾아가며 미확인 지형은 통과하지 않는다.
+ */
+function sweepHall(obs: PlayerObservation, memory: Memory) {
+  const node = obs.currentNodeId;
+  if (!node || !hasUndefeatedCitadelLord(obs) && !(node === 'sc_demon_throne' && obs.gateSealed)) return;
+  if (memory.sweep?.node !== node) memory.sweep = { node, seen: new Set() };
+  const { seen } = memory.sweep;
+  for (const [y, row] of obs.visible.entries()) {
+    for (const [x, visible] of row.entries()) if (visible) seen.add(y * obs.mapWidth + x);
+  }
+  for (const [y, row] of obs.tiles.entries()) {
+    for (const [x, tile] of row.entries()) {
+      if (tile !== 'floor' || seen.has(y * obs.mapWidth + x)) continue;
+      const next = findKnownPath(obs, { x, y }, memory.movement)?.[0];
+      if (next) return next;
+    }
+  }
+}
+
 /** 정책의 선택을 지정 시각(ms)의 입력으로 바꾼다. 관리 명령은 같은 시각에 정지와 재개로 감싸고 선택할 수 없으면 빈 목록을 돌려준다. */
-function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory: Memory): Input[] {
+function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory: Memory, rules: Trial['rules']): Input[] {
   const boss = obs.visibleEnemies.find(/** 실시간 시야에 들어온 군주의 위치만 기억한다. */ e => e.id === obs.visibleBoss?.id);
   if (boss) memory.boss = { id: boss.id, pos: boss.pos, floor: obs.currentFloor };
   if (memory.boss && (memory.boss.floor !== obs.currentFloor || obs.defeatedBossIds.includes(memory.boss.id))) delete memory.boss;
@@ -223,9 +245,9 @@ function commands(obs: PlayerObservation, policy: PolicyName, at: number, memory
     [{ at, command: 'submit', intent }];
   switch (action.type) {
     case 'wait': {
-      if (!memory.boss || obs.visibleEnemies.length || obs.visibleTelegraphs.length ||
-        findNearestExplorationTarget(obs, memory.movement)) return [];
-      const next = findKnownPath(obs, memory.boss.pos, memory.movement)?.[0];
+      if (obs.visibleEnemies.length || obs.visibleTelegraphs.length || findNearestExplorationTarget(obs, memory.movement)) return [];
+      const last = memory.boss && findKnownPath(obs, memory.boss.pos, memory.movement)?.[0];
+      const next = last ?? (rules >= 81 ? sweepHall(obs, memory) : undefined);
       const dir = next && directionBetween(obs.player.pos, next);
       return dir ? submit({ kind: 'move', dir }) : [];
     }
@@ -451,7 +473,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
       if (obs.status !== 'playing') break;
     }
     sawEnemy = obs.visibleEnemies.length > 0;
-    const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs, memory);
+    const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory, trial.rules), state, content, obs, memory);
     let batch = state.rules >= 7 ? roundCorner(obs, spatial, memory, trial.rules) : spatial;
     if (state.rules >= 62) batch = finishApproach(obs, batch, memory, trial.rules);
     if (trial.pace) {

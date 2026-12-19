@@ -52,6 +52,7 @@ describe('헤드리스 일곱 성채 경로', /** 일곱 성채에서 봉인 해
 
   it.each([
     { hero: 'warrior', seed: 'siege-4', order: ['storm', 'flame', 'gold', 'steel'], target: 'sc_demon_gate' },
+    { hero: 'warrior', seed: 'siege-2', order: ['gold', 'bone', 'steel', 'storm'], target: 'sc_steel_1' },
     { hero: 'ranger', seed: 'siege-0', order: ['bone', 'storm', 'flame', 'gold'], target: 'sc_gold_2' },
   ])('모험 $seed에서 마지막으로 본 군주나 벽 너머의 적에게 길을 찾아 $target에 도달한다',
     { timeout: 20_000 },

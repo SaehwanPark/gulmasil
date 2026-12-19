@@ -738,7 +738,7 @@ const SEVEN_CITADELS_LORDS_BY_NODE: Readonly<Record<string, string>> = {
 };
 
 /** 일곱 성채의 현재 군주 구역에서 대응하는 군주의 처치 기록이 없는지 확인한다. */
-function hasUndefeatedCitadelLord(observation: PlayerObservation): boolean {
+export function hasUndefeatedCitadelLord(observation: PlayerObservation): boolean {
   if (observation.scenarioId !== 'seven_citadels') return false;
   const lordId = observation.currentNodeId
     ? SEVEN_CITADELS_LORDS_BY_NODE[observation.currentNodeId]
