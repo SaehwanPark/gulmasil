@@ -1,3 +1,5 @@
+import { MathUtils } from 'three';
+import type { stoneFaces } from './stone.ts';
 import type { Lamp } from './lamp.ts';
 import type { District } from '../application/fieldShape.ts';
 import { masonry, relief } from './masonry.ts';
@@ -215,7 +217,8 @@ function pine(box: Box, x: number, z: number, y: number, seed: number, detailed:
 /** 월드 좌표로 그린다. 공개된 각 면을 독립적으로 처리해 다른 면이 드러나도 등불이 옮겨가지 않는다. */
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
-  seed: number, detailed: boolean, flames: Lamp[], field?: District) {
+  seed: number, distance: number, flames: Lamp[], panels: ReturnType<typeof stoneFaces>, field?: District) {
+  const detailed = distance <= 9;
   const y = surface?.level ?? 0;
   const height = surface ? (surface.ceiling ?? y + 3) - y : 1.8;
   const base = surface ? 4 : 0;
@@ -253,7 +256,9 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
     if (!open(x + dx, z + dz)) continue;
     const torch = (x + z * 2) % 4 === 0;
     if (torch) lamp(box, x, y, z, dx, dz, fungal, flames);
-    if (!detailed) continue;
+    const quiet = field === 'court' || field === 'gallery';
+    const tint = stone + (quiet ? seed % 2 : 1 + seed % 3) * 0x060605;
+    panels.add(x, y, z, dx, dz, tint, distance);
     if (field) {
       const end = open(x - dz, z - dx) && open(x + dz, z + dx);
       relief(/** 면의 수평 오프셋을 월드 축에 맞추고 천장을 넘는 부조를 잘라 그린다. */ (u, h, width, length, depth, tint, lit) => {
@@ -262,20 +267,7 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
         if (size <= 0) return;
         box(x + (dx ? dx * (.5 + depth / 2) : u), y + h + (size - length) / 2,
           z + (dz ? dz * (.5 + depth / 2) : u), dx ? depth : width, size, dz ? depth : width, tint, lit);
-      }, field, dx ? z : x, seed, torch, end);
-    }
-    // 교전 배경은 돌결을 유지하고 눈높이 아래 세 단만 크게 나눈다.
-    const rows = field === 'court' || field === 'gallery' ? 3 : 6;
-    const course = 1.8 / rows;
-    for (let j = 0; j < rows; j++) {
-      const split = j % 2 ? .31 : .64;
-      for (const side of [-1, 1]) {
-        const shade = stone + ((seed + j * 3 + side) % (rows === 3 ? 2 : 5)) * 0x060605;
-        const width = side < 0 ? split : 1 - split;
-        const offset = side * (1 - width) / 2;
-        box(x + (dx ? dx * .5 : offset), y + (j + .5) * course, z + (dz ? dz * .5 : offset),
-          dx ? .038 : width - .013, course - .014, dz ? .04 : width - .013, shade);
-      }
+      }, field, dx ? z : x, seed, torch, end, 1 - MathUtils.smoothstep(distance, 10, 16));
     }
   }
 }

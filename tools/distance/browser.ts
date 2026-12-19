@@ -2,7 +2,7 @@ import { createCrypt } from '../../src/adventure/crypt.ts';
 import { defaults, effectMix } from '../../src/adventure/options.ts';
 import { distantScenery } from '../../src/application/scenery.ts';
 import type { Frame } from './scenes.ts';
-import type { Scene, WebGLRenderer } from 'three';
+import { InstancedMesh, type Scene, type WebGLRenderer } from 'three';
 
 declare global {
   var distanceScene: Scene;
@@ -40,15 +40,19 @@ export async function setup(groups: Record<string, Frame[]>) {
       distanceRenderer.info.autoReset = false;
       distanceRenderer.info.reset();
       draw(frame, low);
-      const instances: number[] = [];
+      const instances: number[] = [], limits: number[] = [];
       let points = 0;
       distanceScene.traverseVisible(object => {
         if (object.type === 'PointLight' && 'intensity' in object && object.intensity !== 0) points++;
-        if ('isInstancedMesh' in object && 'count' in object && typeof object.count === 'number') instances.push(object.count);
+        if (object instanceof InstancedMesh) {
+          if (object.count > object.instanceMatrix.count) throw new Error(name + ' 인스턴스 초과 ' + object.count);
+          instances.push(object.count);
+          limits.push(object.instanceMatrix.count);
+        }
       });
       const error = gl.getError();
       if (error) throw new Error('WebGL ' + error);
-      return { calls: distanceRenderer.info.render.calls, instances, points, width: canvas.width, height: canvas.height,
+      return { calls: distanceRenderer.info.render.calls, instances, limits, points, width: canvas.width, height: canvas.height,
         image: png ? canvas.toDataURL().split(',')[1] : undefined };
     },
     /** 동일 관찰열을 먼저 두 바퀴 그린 뒤 rAF 시작 시각 차이만 모은다. */
