@@ -26,6 +26,8 @@ export interface Site {
   readonly encounter?: Coord;
   /** 장비가 생성되면 첫 무기나 방어구만 따로 진열한다. 종류·옵션과 나머지 아이템 순서는 유지한다. */
   readonly equipment?: Coord;
+  /** 황금 성채의 선택 금고에는 원래 있던 정예 한 명과 가장 희귀한 바닥 장비만 옮긴다. */
+  readonly treasury?: { readonly guard: Coord; readonly shelf: Coord };
   readonly shop?: Coord;
   readonly forge?: Coord;
   readonly posts: readonly Coord[];
@@ -151,6 +153,13 @@ export function checkSite(floor: FloorState, reserved: readonly Coord[] = []) {
   return route;
 }
 
+/** 금고에서는 희귀도, 그 밖의 진열대에서는 생성 순서로 고른다. 일반 바닥에는 고유 장비가 나오지 않는다. */
+function displayGear(floor: FloorState, site: Site) {
+  if (!site.treasury) return site.equipment && floor.groundItems.find(e => e.item.kind !== 'consumable');
+  const gear = floor.groundItems.filter(e => e.item.kind !== 'consumable');
+  return gear.find(e => e.item.rarity === 'rare') ?? gear.find(e => e.item.rarity === 'magic') ?? gear[0];
+}
+
 /** 명소에서 가장 가까운 빈칸을 행·열 순서로 고른다. 이미 배정한 명소와 입구는 덮지 않는다. */
 function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack): FloorState {
   const { map, forward, back } = site;
@@ -199,6 +208,10 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   const forge = floor.forge && { ...floor.forge, pos: place(site.forge ?? { x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
   // 첫 전투에서 익힐 병종만 고정한다. 같은 종류를 먼저 쓰고 부족한 자리만 일반 졸개로 교체한다.
   const guard = new Map<string, FloorState['enemies'][number]>();
+  if (site.treasury) {
+    const elite = floor.enemies.find(e => e.eliteTrait && !e.isBoss);
+    if (elite) guard.set(elite.id, { ...elite, pos: place(site.treasury.guard) });
+  }
   for (const { kind, pos, existing, flight } of site.guard ?? []) {
     const def = pack.enemies.get(kind);
     const slots = floor.enemies.filter(e => !guard.has(e.id) && !e.isBoss &&
@@ -214,8 +227,8 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   }
   const lookout = site.lookout && createGuard(pack, site.lookout, place(site.watch));
   const encounter = site.encounter && floor.encounters.length ? place(site.encounter) : undefined;
-  const equipment = site.equipment && floor.groundItems.find(e => e.item.kind !== 'consumable');
-  const shelf = equipment && place(site.equipment);
+  const equipment = displayGear(floor, site);
+  const shelf = equipment && place(site.treasury?.shelf ?? site.equipment);
   const groundItems = floor.groundItems.map((item, i) => ({ ...item,
     pos: shelf && item === equipment ? shelf : place(i === 0 ? site.loot : site.posts[i % site.posts.length], 'floor', 4) }));
   const encounters = floor.encounters.map((e, i) => ({ ...e,
