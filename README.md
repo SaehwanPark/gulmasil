@@ -18,7 +18,7 @@
 
 2화 [황금 광산](docs/audit/golden-mine.md)에서 금색 마름모는 멀리 보이는 장비입니다. 실거미 옆 높은 바위턱을 돌아서면 계단이 있습니다. 2층에서는 독침벌을 처리한 뒤 입구 양쪽에서 거래와 재련을 할 수 있습니다. [미궁과 왕들의 금고](docs/audit/royal-vaults.md)에서는 정문을 돌파하거나 높은 통로로 경비를 피하세요. 진열대 너머 계단으로 나갈 수 있습니다. 마지막 [보물왕](docs/audit/media/crown-finale.mp4)을 쓰러뜨린 뒤에도 출구에서 E를 눌러야 합니다.
 
-3화 갈림길에서 두 관문에 다가가 단서를 읽으세요. [광산 운반로](docs/audit/media/mine-drop.mp4)에서는 적에게 뛰어내릴 수 있습니다. [왕실 묘지](docs/audit/media/crypt-gallery.mp4)에서는 석관에 몸을 숨기고 양옆 회랑을 살피세요. [지하 호수](docs/audit/media/lake-flank.mp4)의 얕은 물은 걸어서 건널 수 있습니다. 호수의 사원과 도시의 비밀 금고에서 보상을 챙긴 뒤 들어온 관문으로 돌아오세요.
+3화 갈림길에서 두 관문에 다가가 단서를 읽으세요. [광산 운반로](docs/audit/media/mine-drop.mp4)에서는 적에게 뛰어내릴 수 있습니다. [왕실 묘지](docs/audit/media/crypt-gallery.mp4)에서는 석관에 몸을 숨기고 양옆 회랑을 살피세요. [지하 호수](docs/audit/media/lake-flank.mp4)의 얕은 물은 걸어서 건널 수 있습니다. 호수의 사원과 도시의 비밀 금고에서 보상을 챙긴 뒤 들어온 관문으로 돌아오세요. [왕의 성채](docs/audit/media/royal-breach.mp4)에서는 성벽에서 옥좌로 내려서거나 중앙 계단을 오르세요. 타락한 왕을 처치한 뒤 출구에서 E를 누르면 됩니다.
 
 1~3화, 5화와 지옥 마실에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
