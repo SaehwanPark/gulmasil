@@ -29,6 +29,7 @@
 - [verifyAdventure.ts](verifyAdventure.ts) — 모험의 입력 저장과 브라우저 상태 저장을 각각 복원해 전체 재생과 대조한다.
 - [verifyTransport.ts](verifyTransport.ts) — CLI와 stdio MCP에 별도 프로세스로 입력을 보내고 관찰·공개 사건을 확인한다.
 - [scenarioAudit.ts](scenarioAudit.ts) — 정식 모험별 입력·브라우저 저장과 공개 세션 재생의 종료 결과를 대조한다.
+- [remasterAudit.ts](remasterAudit.ts) — `scenarioAudit.ts capture` 출력을 표준 입력으로 받아 [시작 배치와 세 장면의 교전](../docs/audit/remaster-action.md)을 같은 간격으로 측정한다.
 - [loot-qa.ts](loot-qa.ts) — 보상 가중치와 기준 콘텐츠를 바꿔 캠페인별 장비 결과를 집계한다.
 - [expeditionAudit.ts](expeditionAudit.ts) — 폭풍 성채의 능선과 골짜기를 통과하며 교전·퇴각과 입력을 기록한다.
 - [marchAudit.ts](marchAudit.ts) — 영지 경로의 결과를 계측하고 MCP 재생과 저장 복원을 대조한다.
