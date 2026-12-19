@@ -27,6 +27,7 @@ npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed c
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
 npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300 --trace '[{"at":40,"command":"look","yaw":1.57,"pitch":0.25}]'
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
+npm run experiment:clock -- --scenario crypt_relic --seed travel-1 --advance 22000 --trace - < tests/fixtures/clock-relic.json
 npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
@@ -43,6 +44,8 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 모험 CLI·MCP의 [공개 전투 기록](docs/v2/ENGINE.md#v2513-공개-전투-시각)은 공격 시작과 판정 시각을 공개 사건에 연결합니다. [첫 경험 비교](docs/audit/stroll-cycle.md)에서 중정·전편 결과와 [대표 전장 실행 방법](docs/hell-stroll/EXPERIMENTS.md#대표-전장-쌍-비교)을 확인하세요.
 
 [세 갈래 감옥 결투](docs/audit/sword-master.md)는 `node --import tsx tools/strollMasters.ts prison warrior --stdio`로 재생합니다. [일곱 개의 문 난사](docs/audit/barrier-mage.md)는 `node --import tsx tools/strollMasters.ts doors ranger --stdio`로 확인합니다. [요새의 장궁](docs/audit/longbow-master.md)은 `node --import tsx tools/strollMasters.ts fort warrior --stdio`로 비교합니다. 각 줄에는 한 가지 대응의 입력 전체와 공개 사건이 있습니다.
+
+단기 모험은 브라우저 설정에서 테스트 모드를 켜고 시작합니다. CLI의 `--scenario`를 생략한 1층 실험은 규칙 81을 유지합니다. 시나리오를 명시하면 현재 버전으로 시작하며 `--rules N`을 추가해 옛 규칙의 고정 입력을 재생할 수 있습니다. [성배 회수](docs/audit/crypt-relic.md)의 시드 비교는 `node --import tsx tools/shortAudit.ts crypt_relic 30`으로 실행합니다.
 
 심장의 [증원·회피와 생환 비교](docs/audit/heart-reinforcements.md)는 `node --import tsx tools/strollHeart.ts ranger route-1`로 재현합니다. 직업과 시드를 바꿔 연습과 전편의 이전 규칙, 새 규칙, 적끼리의 피격을 뺀 실험 결과를 JSON 한 줄씩 읽을 수 있습니다. 마지막 항목은 저장할 수 없는 대조군입니다.
 

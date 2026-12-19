@@ -42,6 +42,8 @@
 
 네 인장으로 [마왕의 성](docs/audit/citadel-throne.md)이 열리면 외성 입구 양옆에서 마지막 정비를 할 수 있습니다. [옥좌 제단](docs/audit/media/wake-demon.mp4)은 추가 도전입니다. [마왕을 쓰러뜨리고 북쪽 계단에서 E](docs/audit/media/demon-escape.mp4)를 눌러 탈출하세요.
 
+테스트 모드의 [심연의 납골당](docs/audit/crypt-relic.md)은 세 층입니다. 석관을 끼고 전진하세요. 2층에서 양옆 계단을 이용하거나 황동 턱을 뛰어넘고, 3층 북쪽 단상에서 성배를 회수해 [남쪽 입구 옆 계단으로 탈출](docs/audit/media/chalice.mp4)하세요.
+
 1~6화에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
 중정 동쪽 보관소에서 돌아올 때 [쌍등 아래로 걷거나 계단 쪽으로 건너가세요](docs/audit/media/court-return.mp4). 계단으로 곧장 가면 종탑에 빨리 닿지만 경비가 따라올 수 있습니다.
