@@ -8,9 +8,30 @@ import type { GameEvent } from '../src/engine/types.ts';
 import {
   PlaytestExperienceRecorder,
   simulateRun,
+  sumExperienceMetrics,
 } from '../tools/playtest.ts';
 
 describe('플레이테스트 보상 경험 계량', /** 보상 제시와 고유 효과, 정책의 실제 진행을 계측 결과에 대조한다. */ () => {
+  it('실행별 최장 연속 기록만 최댓값을 유지하고 다음 묶음은 모두 0에서 시작한다', () => {
+    const zero = sumExperienceMetrics([]);
+    const first = { ...zero };
+    const second = { ...zero };
+    let key: keyof typeof zero;
+    for (key in zero) {
+      expect(zero[key]).toBe(0);
+      first[key] = 3;
+      second[key] = 2;
+    }
+
+    const total = sumExperienceMetrics([{ experience: first }, { experience: second }]);
+    for (key in zero) {
+      expect(total[key], key).toBe(key === 'longestWorthlessRewardStreak' ? 3 : 5);
+    }
+    expect(sumExperienceMetrics([])).toStrictEqual(zero);
+    expect(sumExperienceMetrics([{ experience: second }])).toStrictEqual(second);
+    expect(new PlaytestExperienceRecorder().result()).toStrictEqual(zero);
+  });
+
   it('같은 보상 관찰을 중복 세지 않고 재제시된 고유 장비의 이전 획득을 구분한다',
     /** 같은 관찰의 반복과 실제 재제시를 구별하고 획득·착용·공격별 계수를 검사한다. */
     () => {

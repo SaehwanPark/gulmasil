@@ -450,10 +450,8 @@ tools/loot-qa.ts	non-null-assertion	raw	skillsYaml!
 tools/loot-qa.ts	non-null-assertion	raw	statusesYaml!
 tools/loot-qa.ts	non-null-assertion	runQaBatch	args[++index]!
 tools/loot-qa.ts	non-null-assertion	summarizeRuns	runs[0]!
-tools/loot-qa.ts	unsafe-assertion	experience	Object.keys(total) as (keyof PlaytestExperienceMetric)[]
 tools/playtest.ts	non-null-assertion	bestReward	[...obs.pendingBossReward.choices].sort( /** 보류된 보상 중 현재 직업에 이득이 큰 후보부터 나열한다. */ (a, b) => scoreEquipmentUpgrade(b, obs) - scoreEquipmentUpgrade(a, obs), )[0]!
 tools/playtest.ts	non-null-assertion	current	queue.shift()!
 tools/playtest.ts	non-null-assertion	nearest	[...obs.visibleEnemies].sort( /** 공개 적 중 체비쇼프 거리가 가장 짧은 적을 우선한다. */ (a, b) => chebyshevDistance(obs.player.pos, a.pos) - chebyshevDistance(obs.player.pos, b.pos), )[0]!
 tools/playtest.ts	non-null-assertion	runBatchCli	args[i + 1]!
 tools/playtest.ts	non-null-assertion	runBatchCli	args[i + 1]!
-tools/playtest.ts	unsafe-assertion	sumExperienceMetrics	Object.keys(acc) as (keyof PlaytestExperienceMetric)[]
