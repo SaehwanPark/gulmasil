@@ -38,3 +38,31 @@ it('서쪽 숲 정면의 화살은 예고한 시각에 발사되고 서쪽 그�
   expect(arrival.portalHere?.targetNodeId).toBe('channel');
   expect(arrival.player.hp).toBe(forest.game.player.hp);
 });
+
+it('납골당에서 격자 시야가 기둥을 걸쳐도 가려진 망령의 이름·체력과 지정 공격은 공개하지 않는다', () => {
+  const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
+  const crypt = ['forest', 'abbey', 'crypt'].reduce((s, id) => visit(s, id, pack), start);
+  const at = crypt.playerReadyAt;
+  const walk = replayClock(crypt, Array.from({ length: 15 }, (_, i) => ({
+    command: 'submit' as const, at: at + i * 300,
+    intent: { kind: 'move' as const, dir: i < 6 ? 'w' as const : i < 13 ? 'n' as const : 'e' as const },
+  })), pack);
+  if (!walk.ok) throw new Error(walk.reason);
+  const end = at + 4500;
+  const hidden = replayClock(walk.state, [{ command: 'look', at: end, yaw: Math.atan2(4, 3), pitch: 0 }], pack);
+  if (!hidden.ok) throw new Error(hidden.reason);
+  const v = observeExperimentalClock(hidden.state, pack).observation;
+  expect(v.player.pos).toEqual({ x: 6, y: 12 });
+  expect(v.visible[9]?.[10]).toBe(true);
+  expect(v.visibleEnemies).toHaveLength(0);
+  expect(v.visibleBoss).toBeNull();
+  const step = replayClock(hidden.state, [
+    { command: 'submit', at: end, intent: { kind: 'move', dir: 'e' } },
+    { command: 'advance', at: end + 300 },
+  ], pack);
+  if (!step.ok) throw new Error(step.reason);
+  const target = observeExperimentalClock(step.state, pack).observation.visibleEnemies[0];
+  if (!target?.isBoss) throw new Error('기둥을 벗어난 망령 누락');
+  expect(replayClock(hidden.state, [{ command: 'submit', at: end, intent: { kind: 'melee', targetId: target.id } }], pack))
+    .toMatchObject({ ok: false, reason: 'no_target' });
+});

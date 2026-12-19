@@ -11,20 +11,20 @@ export interface Outline {
   readonly form?: Form | undefined;
 }
 
-/** 원경은 고정된 논리 시야각을 사용한다. 화면 설정으로 관찰 범위가 바뀌지 않는다. */
-export function visibleSamples(map: DungeonMap, origin: Coord, gaze: { yaw: number; pitch: number }, body: Outline, foot = groundHeight(map.ground, origin)) {
+/** 원경은 고정된 논리 시야각을 사용한다. 근거리 격자 시야 안에서는 방향 제한 없이 같은 몸체 차폐를 검사한다. */
+export function visibleSamples(map: DungeonMap, origin: Coord, gaze: { yaw: number; pitch: number } | null, body: Outline, foot = groundHeight(map.ground, origin)) {
   const dx = body.pos.x - origin.x, dy = body.pos.y - origin.y;
   const distance = Math.hypot(dx, dy);
   const points: Coord[] = [];
   const eye = foot + eyeHeight;
-  if (!distance || dx * Math.sin(gaze.yaw) - dy * Math.cos(gaze.yaw) < distance * Math.cos(Math.PI / 3)) return points;
+  if (!distance || gaze && dx * Math.sin(gaze.yaw) - dy * Math.cos(gaze.yaw) < distance * Math.cos(Math.PI / 3)) return points;
   const edge = (body.form ? forms[body.form].radius : bodyRadius * body.scale) / distance;
   for (const offset of [0, edge, -edge]) {
     const point = { x: body.pos.x - dy * offset, y: body.pos.y + dx * offset };
     if (!clearPath(map.tiles, origin, point)) continue;
     for (const height of [.65, 1.29, .05]) {
       const end = body.foot + height * (body.form ? forms[body.form].height / 1.3 : body.scale);
-      if (Math.abs(Math.atan2(end - eye, distance) - gaze.pitch) > Math.PI / 4) continue;
+      if (gaze && Math.abs(Math.atan2(end - eye, distance) - gaze.pitch) > Math.PI / 4) continue;
       if (!map.ground || !surfaceHit(map.ground, origin, point, eye, end)) {
         points.push(point);
         break;

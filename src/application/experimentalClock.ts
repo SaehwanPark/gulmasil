@@ -429,8 +429,16 @@ function visibleBody(state: ExperimentalClockState, enemy: GameState['player'], 
   const origin = playerCenter(state);
   const eye = eyeHeight + (state.air ? state.air.foot - groundHeight(ground, origin) : 0);
   const height = (enemy.form ? forms[enemy.form].height : 1.29 * (enemy.stature ? enemyScale(enemy) : 1)) + liftOf(state, enemy);
-  return state.game.visible[tile.y]?.[tile.x] && exposed(ground, origin, pos, eye, height) &&
-    (enemy.form !== 'longbow' || clearPath(getCurrentFloorState(state.game).map.tiles, origin, pos));
+  if (!state.game.visible[tile.y]?.[tile.x] || !exposed(ground, origin, pos, eye, height)) return false;
+  // 보행면이 없는 평면에서는 모서리로 본 적을 자동 조준 후보에서만 제외하는 기존 계약을 따른다.
+  if ((!ground || state.rules < 71) && enemy.form !== 'longbow') return true;
+  const map = getCurrentFloorState(state.game).map;
+  if (clearPath(map.tiles, origin, pos)) return true;
+  // 격자는 두 방향 중 하나만 열려도 보인다. 실제 몸체까지 전부 가린 기둥 너머의 이름은 공개하지 않는다.
+  if (enemy.form === 'longbow') return false;
+  return visibleSamples(map, origin, null, {
+    pos, form: enemy.form, foot: groundHeight(ground, pos) + liftOf(state, enemy), scale: enemyScale(enemy),
+  }, state.air?.foot).length > 0;
 }
 
 /** 전투 직전 몸체가 시야에 있었던 대상만 처치나 이동 직후에도 식별할 수 있다. */
