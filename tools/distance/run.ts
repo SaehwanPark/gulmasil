@@ -39,10 +39,10 @@ const full = process.env.GULMASIL_DRAW_ALL === '1';
 const builds = await Promise.all(roots.map(bundle));
 // shell은 Playwright 회귀와 같은 실행 파일, 해상도와 동작 감소를 쓴다. GPU 종류는 결과에 따로 남긴다.
 const shell = mode === 'shell';
-const timed = mode === 'bench' || shell;
 const browser = await chromium.launch(shell ? {} : { channel: 'chromium' });
 try {
-  for (let run = 0; run < (timed || mode === 'batch' ? 3 : 1); run++) {
+  // 화면 읽기는 첫 회차에만, 해당 장면의 시간 표본을 모은 뒤에 수행한다.
+  for (let run = 0; run < (mode === 'capture' ? 1 : 3); run++) {
     for (const [index, content] of builds.entries()) {
       const dir = resolve(out, String(index));
       mkdirSync(dir, { recursive: true });
@@ -72,7 +72,7 @@ try {
               if (mode !== 'capture') {
                 const times = await page.evaluate(p => probe.measure(p.name, p.fov, p.low, 60), params);
                 results.push({ ...params, times });
-                if (timed) continue;
+                if (mode !== 'matrix' || run > 0) continue;
               }
               for (const i of frames.keys()) {
                 const { image, ...stats } = await page.evaluate(p => probe.capture(p.name, p.i, p.fov, p.low, p.png),
