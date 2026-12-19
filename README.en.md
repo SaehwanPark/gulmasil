@@ -22,6 +22,8 @@ At the fork in episode 3, approach both gates to read their clues. [Drop from th
 
 In episode 4, run down the dirt track through the [western forest](docs/audit/march-scout.md) to get past the archer’s aim. For a quieter approach, circle behind the pines on the west ridge. Defeat the archer to enable fast travel back through the woods from the abbey.
 
+Take either set of [stairs in the Silver Mine](docs/audit/media/silver-stairs.mp4). Floating Boots carry you across the blue ledge and spikes at the entrance. [Two jumps](docs/audit/media/silver-leap.mp4) will take you past the next ledge, too. Look around the pillars for the spirit in the Royal Crypt. In the ruins, climb the ramparts to dodge the raider’s charge.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
