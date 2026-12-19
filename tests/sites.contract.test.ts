@@ -7,6 +7,7 @@ import { createExperimentalClock, observeExperimentalClock, startAdventure } fro
 import { LayoutError, walking } from '../src/application/fieldPlan.ts';
 import { arrangeSites, checkSite } from '../src/application/site.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { computeFov } from '../src/engine/fov.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { visit } from './fixtures/expedition.ts';
 
@@ -112,4 +113,24 @@ it('폭풍 고개의 고립됐던 사수 발판에 북쪽 계단으로 걸어 �
   };
   expect(distance(59)).toBe(-1);
   expect(distance(60)).toBeGreaterThan(0);
+});
+
+it('낮은 길과 제단으로 출구에 먼저 닿아도 세 구역의 보스를 지나칠 수 없다', () => {
+  const original = createNewRun('audit-0', pack, undefined, 'deep_campaign');
+  const { game } = startAdventure(original, pack);
+  for (const depth of [4, 8, 12]) {
+    const field = game.floors[depth - 1];
+    const exit = field?.map.stairsDownPos ?? field?.map.exitPos;
+    const guardian = field?.enemies.find(e => e.id === field.gateBossId);
+    if (!field || !exit || !guardian) throw new Error('수호자 또는 출구 누락');
+    const walk = checkSite(field);
+    expect(walk.distance(guardian.pos)).toBeGreaterThan(0);
+    expect(walk.distance(exit)).toBeGreaterThan(0);
+    // 이동은 생략하고 보스가 살아 있는 제단 위에서 실제 계단 명령만 실행한다.
+    const player = { ...game.player, pos: exit };
+    const attempt = createExperimentalClock({ ...game, currentFloor: depth, player,
+      visible: computeFov(field.map, player.pos, player.fovRadius) });
+    expect(replayClock(attempt, [{ command: 'submit', at: 0, intent: { kind: 'descend' } }], pack))
+      .toMatchObject({ ok: false, reason: 'gate_sealed' });
+  }
 });

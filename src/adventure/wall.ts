@@ -117,6 +117,24 @@ function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: 
   }
 }
 
+/** 성소의 현무암 열주. 큰 붉은 결정과 받침의 실루엣은 먼 거리에서도 남긴다. */
+function basalt(box: Box, x: number, z: number, y: number, top: number, detailed: boolean) {
+  box(x, y - 1.74, z, 1.1, 4.52, 1.1, 0x3c3142);
+  box(x, (y + top) / 2, z, 1, top - y, 1, 0x262132);
+  for (const h of [y + .48, y + 2.2, top - .29]) {
+    box(x, h, z, 1.09, .15, 1.09, 0x936045);
+    box(x, h + .1, z, 1.07, .055, 1.07, 0xfc632e, true);
+  }
+  for (const [dx, dz] of faces) {
+    box(x + dx * .51, y + 1.38, z + dz * .51, .12, .61, .12, 0xff481d, true);
+    if (!detailed) continue;
+    box(x + dx * .57, y + 1.38, z + dz * .57, .08, .26, .08, 0xffd57e, true);
+    for (const side of [-1, 1]) {
+      box(x + dx * .5 + dz * side * .32, y + 1.36, z + dz * .5 + dx * side * .32, .085, 1.43, .085, 0x79524b);
+    }
+  }
+}
+
 /** 월드 좌표로 그린다. 공개된 각 면을 독립적으로 처리해 다른 면이 드러나도 등불이 옮겨가지 않는다. */
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
@@ -127,6 +145,9 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
+  if (biome === 'obsidian_sanctum' && surface?.cover === 'pier') {
+    return basalt(box, x, z, y, surface.ceiling ?? y + 3.5, detailed);
+  }
   if (surface?.cover === 'rock' || surface?.cover === 'cap') {
     return outcrop(box, x, z, y, surface.cover === 'cap', seed, detailed, stone);
   }

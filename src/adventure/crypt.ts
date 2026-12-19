@@ -355,6 +355,15 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
               box(x, h / 2, z + 0.34 - k * 0.17, 0.86, h, 0.17, 0x938578);
               box(x, h, z + 0.41 - k * 0.17, 0.83, 0.014, 0.022, 0xffd46e, true);
             }
+          } else if (volcanic && view.rules >= 63 && surface && tile === 'fire_trap' && !surface.crossing) {
+            // 이미 발견한 화염 칸만 채운다. 석로와 닿은 경계를 남겨 안전한 폭을 읽게 한다.
+            box(x, .009, z, .98, .016, .98, 0xbf3217, true);
+            for (const side of [-1, 1]) {
+              const glow = side * (.11 + seed % 4 * .06);
+              box(x + glow, .024, z + side * .18, .54, .014, .21, 0xff6213, true);
+              box(x + glow, .033, z + side * .21, .28, .01, .07, 0xffd453, true);
+            }
+            if (detailed) box(x, .04, z, .31, .052, .18, 0x3b2834);
           } else if (tile !== 'floor') {
             for (const offset of [-0.32, 0, 0.32]) box(x, 0.012, z + offset, 0.8, 0.02, 0.054,
               surface?.crossing ? 0x38ddff : tile === 'poison_cloud' ? 0xa0d668 : 0xf46138, true);
