@@ -1,4 +1,4 @@
-import { allowShortScenarios } from './shortScenario.ts';
+import { allowShortScenarios, legacyGauntlet } from './shortScenario.ts';
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(allowShortScenarios);
@@ -124,7 +124,7 @@ test('동작 감소에서도 일반 적이 한 걸음 안에서 계속 다가온
   async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 540 });
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-370');
+    await page.goto(await legacyGauntlet(page, 'crypt-370'));
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');

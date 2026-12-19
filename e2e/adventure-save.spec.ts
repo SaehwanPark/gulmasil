@@ -25,10 +25,10 @@ test('이동 중 저장을 첫 화면에서 정지 복원하고 기존 클래식
     await page.getByText('모험 이어하기').click();
     await expect(page.getByText('저장된 모험 · 일시 정지')).toBeVisible();
     await page.clock.pauseAt(new Date('2026-01-01T01:01:00Z'));
-    await expect(page.getByRole('img')).toHaveAccessibleName('지도 20, 8 · 북서쪽');
+    await expect(page.getByRole('img')).toHaveAccessibleName('지도 9, 14 · 북쪽');
     await page.keyboard.press('p');
     await page.clock.fastForward(80);
-    await expect(page.getByRole('img')).toHaveAccessibleName('지도 19, 7 · 북서쪽');
+    await expect(page.getByRole('img')).toHaveAccessibleName('지도 9, 13 · 북쪽');
     expect(await page.evaluate(
       /** 복원 후 클래식 저장과 이력을 브라우저에서 직접 읽는다. */
       () => [localStorage.getItem('gulmasil:save:v1'), localStorage.getItem('gulmasil:history:v1')]))

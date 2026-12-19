@@ -1,3 +1,4 @@
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import {
@@ -55,23 +56,23 @@ it('칸이 그대로여도 적 시야 반경을 넘어가면 공격 준비를 �
     expect(warning({ ...outside, rules: 6 })).toMatchObject({ ranged: true });
   });
 
-it('거리가 시야 반경보다 한 칸 넘게 벌어지면 기억 시간이 남아도 추격을 끝낸다',
-  /** 거리 한계를 벗어나면 기억 만료 전이라도 추격을 중단해야 한다. */
-  () => {
+it.each([82, currentClockRules] as const)('규칙 %i에서 직선 추격을 끝내는 거리와 시야 조건을 구분한다',
+  /** 구 규칙은 시야 반경보다 한 칸 더 멀어지면 멈춘다. 새 규칙은 식별한 표적이 보이면 추격한다. */
+  rules => {
     const enemy = { ...makeEnemy('watcher', 1, 4), fovRadius: 4 };
-    const start = createExperimentalClock(makeOpenArena(game, player, [enemy]));
+    const start = createExperimentalClock(makeOpenArena(game, player, [enemy]), rules);
     const seen = advance(start, 800);
     expect(position(seen)).not.toEqual(enemy.pos);
     const escaped = advance(steer(seen, Math.PI / 2), 4400);
-    expect(position(escaped)).toEqual(position(seen));
+    expect(position(escaped)).toEqual(rules === 82 ? position(seen) : { x: 8, y: 3 });
     expect(escaped.game.player.hp).toBe(game.player.hp);
   });
 
-it('시야를 잃고 2400ms까지 마지막 목격 지점을 찾으며 복원 후에도 같은 시각에 멈춘다',
+it('규칙 82에서 시야를 잃고 2400ms까지 마지막 목격 지점을 찾으며 복원 후에도 같은 시각에 멈춘다',
   /** 목격 위치 수색의 만료 시각과 정지 복원·잘못된 기억 거부를 확인한다. */
   () => {
     const arena = makeOpenArena(game, { x: 7, y: 1 }, [makeEnemy('watcher', 1, 1)], { x: 6, y: 2 });
-    const start = createExperimentalClock({ ...arena, floors: [...arena.floors, ...game.floors.slice(1)] });
+    const start = createExperimentalClock({ ...arena, floors: [...arena.floors, ...game.floors.slice(1)] }, 82);
     const seen = advance(start, 800);
     const hidden = steer(advance(steer(seen, Math.PI), 1400), null);
     const raw = encodeAdventure(hidden);

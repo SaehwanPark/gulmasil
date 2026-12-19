@@ -115,10 +115,10 @@ it('공중·착지 후 300ms와 공격 준비·효과 후 600ms에는 저속 입
     expect(view(play(held, to(960))).sneaking).toBe(true);
   });
 
-it('시련의 같은 복도에서 경계만 받고 지나가거나 직접 발견된 뒤 엄폐한다',
+it('규칙 82 시련의 같은 복도에서 경계만 받고 지나가거나 직접 발견된 뒤 엄폐한다',
   /** 같은 복도에서 빠르게 이동한 뒤 숨는 경로와 잠행한 경로의 반응을 대조한다. */
   () => {
-    const start = startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
+    const start = startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack, 82);
     const run = play(start, steer(0, 0, false), steer(300, null, false), to(600));
     /** 비교 대상 경비의 현재 공개 반응을 읽는다. */
     const reaction = (state: ExperimentalClockState) => view(state).visibleEnemies.find(

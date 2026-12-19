@@ -1,0 +1,15 @@
+[
+  {"at": 0, "command": "steer", "yaw": 0},
+  {"at": 900, "command": "primary", "down": true},
+  {"at": 2500, "command": "primary", "down": false},
+  {"at": 3900, "command": "steer", "yaw": null},
+  {"at": 4000, "command": "submit", "intent": {"kind": "descend"}},
+  {"at": 4300, "command": "steer", "yaw": 0},
+  {"at": 5600, "command": "jump", "down": true},
+  {"at": 5600, "command": "jump", "down": false},
+  {"at": 7000, "command": "steer", "yaw": null},
+  {"at": 7100, "command": "submit", "intent": {"kind": "pickup"}},
+  {"at": 7400, "command": "steer", "yaw": 0},
+  {"at": 8600, "command": "steer", "yaw": null},
+  {"at": 8800, "command": "submit", "intent": {"kind": "use_exit"}}
+]

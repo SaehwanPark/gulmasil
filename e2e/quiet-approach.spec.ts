@@ -16,7 +16,7 @@ test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 저장 전용');
 /** 잠행 검사에 쓸 시련이나 중정 상태를 원본과 비교할 수 있도록 정지 복원한다. */
 async function enter(page: Page, court = false, yaw?: number, rules?: 36 | 50) {
   const state = court ? startAdventure(createNewRun('court-1', pack, undefined, 'practice_02', 'orc'), pack, rules)
-    : startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
+    : startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack, 82);
   await page.addInitScript(/** 해당 모드 저장과 무음 설정을 동시에 설치한다. */ ({ save, key, options }) => {
     localStorage.setItem(key, save);
     localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(options));

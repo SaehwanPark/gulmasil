@@ -4,7 +4,7 @@ import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
 import { openClockSession } from '../src/application/clockSession.ts';
 import { projectilePath } from '../src/application/projectile.ts';
 import { arcs, contacts } from '../src/application/direct.ts';
-import { createExperimentalClock, observeExperimentalClock } from '../src/application/experimentalClock.ts';
+import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, ENGINE_VERSION } from '../src/engine/step.ts';
 import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
@@ -77,10 +77,10 @@ it('대각선의 몸체 거리와 벽이 무기별 도달 범위를 제한한다
     expect(contacts(blocked, origin, 0, { reach: 6, halfAngle: 0 }, [makeEnemy('far', 5, 1)])).toEqual([]);
   });
 
-it('공개 사격 예고를 정지 저장해도 방향이 유지되고 회피 시각에 따라 명중이 달라진다',
+it('규칙 82의 공개 사격 예고를 정지 저장해도 방향이 유지되고 회피 시각에 따라 명중이 달라진다',
   /** 정지 저장한 사격 예고의 방향과 회피 타이밍에 따른 피해를 비교한다. */
   () => {
-    const start = createExperimentalClock(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'));
+    const start = createExperimentalClock(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), 82);
     const ready = replayClock(start, [{ at: 1800, command: 'advance' }], pack);
     if (!ready.ok) throw new Error(ready.reason);
     const saved = decodeAdventure(encodeAdventure(ready.state, 0, 0), pack);
@@ -97,6 +97,25 @@ it('공개 사격 예고를 정지 저장해도 방향이 유지되고 회피 �
       expect(observeExperimentalClock(result.state, pack).observation.visibleEnemies[0]?.warning).toBeUndefined();
     }
   });
+
+it('석주 옆 궁수의 예고를 복원한 뒤 발사와 도착 사이에도 횡이동으로 피할 수 있다', () => {
+  const start = startAdventure(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet', 'ranger'), pack);
+  const ready = replayClock(start, [{ at: 2400, command: 'advance' }], pack);
+  if (!ready.ok) throw new Error(ready.reason);
+  const saved = decodeAdventure(encodeAdventure(ready.state), pack);
+  if (!saved) throw new Error('저장 복원 실패');
+  const warning = observeExperimentalClock(saved.state, pack).observation.visibleEnemies[0]?.warning;
+  expect(warning).toMatchObject({ impactAt: 3150, duration: 750, danger: true, ranged: true });
+  expect(warning?.yaw).toBeCloseTo(Math.atan2(1, -4));
+  for (const [at, hp] of [[3700, 24], [3750, 23]] as const) {
+    const run = replayClock(saved.state, [
+      { command: 'resume', at: 2400 }, { command: 'steer', at, yaw: Math.PI / 2 },
+      { command: 'advance', at: 3800 },
+    ], pack);
+    if (!run.ok) throw new Error(run.reason);
+    expect(run.state.game.player.hp).toBe(hp);
+  }
+});
 
 it.each(['ranger', 'pyromancer'])('%s 직선 공격이 8칸 앞의 보이는 적까지 닿는다',
   /** 여덟 칸 거리의 보이는 표적까지 직선 공격이 통하는지 본다. */
@@ -179,8 +198,9 @@ it('arrow-46 입력 이력은 기록한 버전의 사거리와 상하각으로 �
     expect(replay('2.9.0', 0)).toEqual([]);
     expect(replay('2.11.0', -.11)).toEqual(replay('2.83.0', -.11));
     expect(replay('2.83.0', -.11)).toMatchObject([{ targetId: 'f1-goblin_archer-4', damage: 9, targetHpAfter: 0 }]);
-    expect(replay(ENGINE_VERSION, -.11)).toMatchObject([
-      { targetId: 'f1-goblin_archer-4', damage: 8, targetHpAfter: 1, attenuated: true },
-    ]);
-    expect(replay(ENGINE_VERSION, -.26)).toEqual([]);
+    // 규칙 83의 중앙 초소에는 원래 있던 두 번째 고블린 궁수가 선다.
+    for (const [version, targetId] of [['2.123.0', 'f1-goblin_archer-4'], [ENGINE_VERSION, 'f1-goblin_archer-2']] as const) {
+      expect(replay(version, -.11)).toMatchObject([{ targetId, damage: 8, targetHpAfter: 1, attenuated: true }]);
+      expect(replay(version, -.26)).toEqual([]);
+    }
   });

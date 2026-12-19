@@ -1,4 +1,4 @@
-import { allowShortScenarios } from './shortScenario.ts';
+import { allowShortScenarios, legacyGauntlet } from './shortScenario.ts';
 import { readFileSync } from 'node:fs';
 import { clockTrace } from '../src/application/clockReplay.ts';
 import { expect, test } from '@playwright/test';
@@ -11,7 +11,7 @@ test('모험 시계 정지 및 시점 기준 이동과 안전 정지',
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1');
     const map = page.getByRole('img');
-    await expect(map).toHaveAccessibleName('지도 20, 8 · 북서쪽');
+    await expect(map).toHaveAccessibleName('지도 9, 14 · 북쪽');
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await expect(map.locator('rect, circle, text')).toHaveCount(1);
     await page.keyboard.press('w');
@@ -19,21 +19,21 @@ test('모험 시계 정지 및 시점 기준 이동과 안전 정지',
     await page.getByText('탐험 시작').click();
     await page.getByText('W 전진').click();
     await page.clock.fastForward(100);
-    await expect(map).toHaveAccessibleName('지도 19, 7 · 북서쪽');
+    await expect(map).toHaveAccessibleName('지도 9, 13 · 북쪽');
     await expect(map.locator('rect')).toHaveCount(2);
     await page.keyboard.press('ArrowRight');
-    await expect(map).toHaveAccessibleName('지도 19, 7 · 북쪽');
+    await expect(map).toHaveAccessibleName('지도 9, 13 · 북동쪽');
     await page.evaluate(/** 창이 초점을 잃은 상황을 페이지에 전달한다. */ () => window.dispatchEvent(new Event('blur')));
     await expect(page.getByText('포커스 이탈')).toBeVisible();
     await page.keyboard.press('w');
-    await expect(map).toHaveAccessibleName('지도 19, 7 · 북쪽');
+    await expect(map).toHaveAccessibleName('지도 9, 13 · 북동쪽');
     await page.clock.fastForward(400);
     await expect(page.locator('header')).toContainText('0.1 s');
     await page.getByText('탐험 계속').click();
     await page.clock.fastForward(200);
     await page.keyboard.press('w');
     await page.clock.fastForward(100);
-    await expect(map).toHaveAccessibleName('지도 19, 6 · 북쪽');
+    await expect(map).toHaveAccessibleName('지도 10, 12 · 북동쪽');
   });
 
 for (const language of ['ko', 'en']) test('travel-1 ' + language + ' 키 입력으로 전투와 층 이동, 지연 정지, 유물 획득과 탈출',
@@ -42,7 +42,7 @@ for (const language of ['ko', 'en']) test('travel-1 ' + language + ' 키 입력�
     test.setTimeout(120000);
     await page.setViewportSize({ width: 800, height: 540 });
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=travel-1&lang=' + language);
+    await page.goto(await legacyGauntlet(page, 'travel-1', 'warrior', language));
     const en = language === 'en';
     await page.getByText(en ? 'Start Adventure' : '탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
@@ -142,7 +142,7 @@ test('crypt-1728 무대응 화염술사의 사망 후에는 입력으로 시계�
   /** 무대응 사망 후 재개 입력을 차단하고 기록에 시드가 남는지 본다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=pyromancer');
+    await page.goto(await legacyGauntlet(page, 'crypt-1728', 'pyromancer'));
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
@@ -161,7 +161,7 @@ test('화염 작렬의 조준 취소, 지도 정지 예약 및 효과 시 비용
   /** 화염 작렬을 취소한 뒤 지도에서 예약하고 실제 효과 시점에 비용과 피해를 확인한다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=pyromancer');
+    await page.goto(await legacyGauntlet(page, 'crypt-1728', 'pyromancer'));
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');
@@ -193,7 +193,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
       await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-      await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=ranger');
+      await page.goto(await legacyGauntlet(page, 'crypt-1728', 'ranger'));
       await page.getByText('탐험 시작').waitFor();
       await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
       await page.keyboard.press('p');
@@ -210,7 +210,7 @@ test('crypt-1728 사격 예고 뒤 횡이동으로 사선을 벗어난다',
   /** 궁수의 사격 예고를 보고 옆으로 이동한 뒤 체력이 온전해야 한다. */
   async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.goto('/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=ranger');
+    await page.goto(await legacyGauntlet(page, 'crypt-1728', 'ranger'));
     await page.getByText('탐험 시작').waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('p');

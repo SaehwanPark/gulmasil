@@ -1,3 +1,4 @@
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { decideAuto } from '../src/application/clockAuto.ts';
 import { projectObservation } from '../src/application/session.ts';
 import { expect, it } from 'vitest';
@@ -16,7 +17,7 @@ const pack = getNodeContentPack();
 const rest = { kind: 'field', action: { type: 'rest_turn' } } as const;
 
 /** 고개의 표적 근처와 벽 뒤, 먼 곳에 목격 후보를 나눠 배치한다. */
-function patrol() {
+function patrol(rules: 82 | typeof currentClockRules = currentClockRules) {
   const { game } = pass(10);
   const floor = getCurrentFloorState(game);
   const tiles = floor.map.tiles.map(
@@ -24,9 +25,11 @@ function patrol() {
     (row, y) => row.map(
       /** 좌표 (9, 5)에만 벽을 세운다. */
       (tile, x) => y === 5 && x === 9 ? 'wall' as const : tile));
-  const enemies = [...floor.enemies, makeEnemy('near', 12, 5), makeEnemy('behind', 8, 5), makeEnemy('far', 16, 5)];
+  // 시야각이 생긴 뒤에는 피격자가 목격자의 남서쪽에 보이도록 배치한다.
+  const near = rules === 82 ? makeEnemy('near', 12, 5) : makeEnemy('near', 11, 4);
+  const enemies = [...floor.enemies, near, makeEnemy('behind', 8, 5), makeEnemy('far', 16, 5)];
   return createExperimentalClock({ ...game, player: { ...game.player, hp: 10 },
-    floors: [{ ...floor, map: { ...floor.map, tiles }, enemies }, ...game.floors.slice(1)] });
+    floors: [{ ...floor, map: { ...floor.map, tiles }, enemies }, ...game.floors.slice(1)] }, rules);
 }
 
 /**
@@ -52,10 +55,10 @@ function shoot(state: ExperimentalClockState) {
   return result.state;
 }
 
-it('피격 당사자와 가까운 목격자만 발사 지점으로 접근하고 새 위치는 모른다',
+it.each([82, currentClockRules] as const)('규칙 %i 피격 당사자와 가까운 목격자만 발사 지점으로 접근하고 새 위치는 모른다',
   /** 피격자와 목격자만 사격 원점을 기억하고 이탈한 플레이어를 따라가지 않아야 한다. */
-  () => {
-    const start = patrol();
+  rules => {
+    const start = patrol(rules);
     /** 병사별 이동을 비교할 수 있게 현재 위치를 ID로 묶는다. */
     const positions = (state: ExperimentalClockState) => new Map(getCurrentFloorState(state.game).enemies.map(
       /** 한 적의 ID와 좌표를 연결한다. */
@@ -69,7 +72,7 @@ it('피격 당사자와 가까운 목격자만 발사 지점으로 접근하고 
     const after = advance(moved.state, 1600);
     for (const id of ['behind', 'far']) expect(positions(after).get(id)).toEqual(positions(start).get(id));
     for (const id of ['guard', 'near']) {
-      expect(positions(after).get(id)?.y).toBeGreaterThan(5);
+      expect(positions(after).get(id)?.y).toBeGreaterThan(positions(start).get(id)?.y ?? Infinity);
       expect(after.enemies.find(
         /** 피격자 또는 가까운 목격자에게 남은 목격 지점을 읽는다. */
         e => e.id === id)?.sighting?.pos).toEqual(start.game.player.pos);
