@@ -315,31 +315,9 @@ export function resolveKeyIntent(
     return { kind: 'none' };
   }
 
-  if (mode.kind === 'encounter') {
-    if (!event.repeat && (event.code === 'Escape' || event.code === 'KeyF')) {
-      return { kind: 'cancel' };
-    }
-    if (!event.repeat && event.key === '?') {
-      return { kind: 'open_help' };
-    }
-    if (event.code === 'ArrowUp' || event.code === 'KeyK') {
-      return { kind: 'modal_nav', delta: -1 };
-    }
-    if (event.code === 'ArrowDown' || event.code === 'KeyJ') {
-      return { kind: 'modal_nav', delta: 1 };
-    }
-    if (!event.repeat && /^(Digit|Numpad)[1-9]$/.test(event.code)) {
-      const idx = Number(event.code.slice(-1)) - 1;
-      return { kind: 'modal_confirm_index', index: idx };
-    }
-    if (!event.repeat && event.code === 'Enter' && !nativeControlFocused) {
-      return { kind: 'modal_confirm' };
-    }
-    return { kind: 'none' };
-  }
-
-  if (mode.kind === 'portal') {
-    if (!event.repeat && event.code === 'Escape') {
+  if (mode.kind === 'encounter' || mode.kind === 'portal') {
+    const closeEncounter = mode.kind === 'encounter' && event.code === 'KeyF';
+    if (!event.repeat && (event.code === 'Escape' || closeEncounter)) {
       return { kind: 'cancel' };
     }
     if (!event.repeat && event.key === '?') {

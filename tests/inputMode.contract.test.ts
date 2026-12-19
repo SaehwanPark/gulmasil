@@ -10,6 +10,7 @@ import {
   validateTargetCursor,
   type InteractionMode,
   type KeyInputEvent,
+  type UiIntent,
 } from '../src/ui/inputMode.ts';
 
 /** 수정 키·반복·조합이 없는 본문 키 입력에 사례별 차이만 덮어쓴다. */
@@ -162,30 +163,6 @@ describe('UI 입력 모드 및 타겟팅 계약 (#23)', /** 모드별 키 해석
       expectedKind: 'modal_drop',
     },
     {
-      name: 'encounter 모드에서 Digit1은 1번 선택지 즉시 확정',
-      mode: { kind: 'encounter' },
-      event: { code: 'Digit1', key: '1', targetTagName: 'DIV' },
-      expectedKind: 'modal_confirm_index',
-    },
-    {
-      name: 'encounter 모드에서 Numpad2는 2번 선택지 즉시 확정',
-      mode: { kind: 'encounter' },
-      event: { code: 'Numpad2', key: '2', targetTagName: 'DIV' },
-      expectedKind: 'modal_confirm_index',
-    },
-    {
-      name: 'encounter 모드에서 ArrowDown은 다음 선택지로 이동',
-      mode: { kind: 'encounter' },
-      event: { code: 'ArrowDown', key: 'ArrowDown', targetTagName: 'DIV' },
-      expectedKind: 'modal_nav',
-    },
-    {
-      name: 'encounter 모드에서 Enter는 선택지 확정',
-      mode: { kind: 'encounter' },
-      event: { code: 'Enter', key: 'Enter', targetTagName: 'DIV' },
-      expectedKind: 'modal_confirm',
-    },
-    {
       name: 'play 모드에서 V/M/F는 각각 상세/메뉴/조우 열기',
       mode: { kind: 'play' },
       event: { code: 'KeyV', key: 'v' },
@@ -194,6 +171,33 @@ describe('UI 입력 모드 및 타겟팅 계약 (#23)', /** 모드별 키 해석
   ])('$name', /** 모드와 실제 키 조합에서 나온 의도 종류를 기대값과 비교한다. */ ({ mode, event, expectedKind }) => {
     const intent = resolveKeyIntent(mode, makeKey(event));
     expect(intent.kind).toBe(expectedKind);
+  });
+
+  it.each(['encounter', 'portal'] as const)('%s 목록은 이동만 반복하고 확정 입력을 한 번만 처리한다', kind => {
+    const cases: [Partial<KeyInputEvent>, UiIntent][] = [
+      [{ code: 'Escape' }, { kind: 'cancel' }],
+      [{ code: 'KeyF' }, { kind: kind === 'encounter' ? 'cancel' : 'none' }],
+      [{ code: 'Slash', key: '?', shiftKey: true }, { kind: 'open_help' }],
+      [{ code: 'Enter' }, { kind: 'modal_confirm' }],
+      [{ code: 'Enter', targetTagName: 'BUTTON' }, { kind: 'none' }],
+      [{ code: 'Digit0' }, { kind: 'none' }],
+      [{ code: 'KeyJ' }, { kind: 'modal_nav', delta: 1 }],
+      [{ code: 'ArrowDown' }, { kind: 'modal_nav', delta: 1 }],
+      [{ code: 'KeyK' }, { kind: 'modal_nav', delta: -1 }],
+      [{ code: 'ArrowUp' }, { kind: 'modal_nav', delta: -1 }],
+      [{ code: 'Digit1' }, { kind: 'modal_confirm_index', index: 0 }],
+      [{ code: 'Digit9' }, { kind: 'modal_confirm_index', index: 8 }],
+      [{ code: 'Numpad1' }, { kind: 'modal_confirm_index', index: 0 }],
+      [{ code: 'Numpad2' }, { kind: 'modal_confirm_index', index: 1 }],
+      [{ code: 'Numpad9' }, { kind: 'modal_confirm_index', index: 8 }],
+    ];
+    for (const [event, intent] of cases) {
+      expect(resolveKeyIntent({ kind }, makeKey(event)), event.code).toStrictEqual(intent);
+      const repeated = makeKey({ ...event, repeat: true });
+      expect(resolveKeyIntent({ kind }, repeated), `${event.code} 반복`).toStrictEqual(
+        intent.kind === 'modal_nav' ? intent : { kind: 'none' },
+      );
+    }
   });
 
   it('타겟 후보 정렬은 거리 → y → x 순으로 결정적이며, Tab 순환 및 경계 클램프가 정확하다',
