@@ -9,3 +9,7 @@ Node 22.24.0에서 경로 계산과 이동 충돌을 따로 바꿔 보았다. �
 [CI](../../.github/workflows/ci.yml)의 npm test에만 Vitest 동시 작업 수 2를 적용했다. 파일 격리와 사례당 5초 한도, 입력 시각·결과·검사 대상은 유지한다. 총 작업 시간은 늘어날 수 있다. 기본 설정의 [원격 대조](https://github.com/SaehwanPark/gulmasil/actions/runs/50418844936)와 [동시 실행 조정](https://github.com/SaehwanPark/gulmasil/actions/runs/50420049411)은 각각 92초와 127초에 계약 검사를 완료했다. 개별 러너 부하가 달라 재발 가능성은 남는다.
 
 로컬 Node 22에서 `VITEST_MAX_WORKERS=2 .agents/check.sh verify`로 계약 953개와 Chromium 182개가 통과했다. 전용 빌드 10개는 이 실행에서 제외했다. 재현할 때는 `VITEST_MAX_WORKERS=2 npm test -- tests/vaults.contract.test.ts tests/garrison.contract.test.ts tests/court.contract.test.ts --reporter=verbose`로 원정 세 파일의 실제 소요 시간을 구별한다.
+
+## GitHub 검증에서 3D 모험 두 판의 동시 렌더링 경합 해소 (#506)
+
+한영 성배 완주 두 건이 19~21초 지점에 함께 실행 제한을 넘었다. 같은 빌드와 입력·해상도·판정·시간 제한을 유지하고 실행 병렬도에 따른 비용을 비교한다.
