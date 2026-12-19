@@ -24,6 +24,8 @@ In episode 4, run down the dirt track through the [western forest](docs/audit/ma
 
 Take either set of [stairs in the Silver Mine](docs/audit/media/silver-stairs.mp4). Floating Boots carry you across the blue ledge and spikes at the entrance. [Two jumps](docs/audit/media/silver-leap.mp4) will take you past the next ledge, too. Look around the pillars for the spirit in the Royal Crypt. In the ruins, climb the ramparts to dodge the raider’s charge.
 
+In the [northern mountains](docs/audit/march-north.md), take the western path past the gargoyle. Opening the sluice in the old waterway leads to the [fort’s side yard](docs/audit/media/sluice.mp4). On the [mountain pass](docs/audit/media/ridge-west.mp4), climb behind the rocks on your left. Both castle gates are one way.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
