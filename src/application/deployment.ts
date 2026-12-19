@@ -4,13 +4,15 @@ import { cloister, vault, wake } from './cryptSites.ts';
 import { hollow, nursery, rift, spring } from './cavernSites.ts';
 import { causeway, crossing, furnace, highAltar } from './sanctumSites.ts';
 import { goldMine, undercity } from './goldSites.ts';
+import { kingsVault, labyrinth } from './strongroomSites.ts';
 import type { SitePlan } from './site.ts';
 
 /** 원정 시작과 후속 지역 생성에서 같은 배포 경계를 사용한다. 저장된 보행면은 재생성하지 않는다. */
 export function planFor(scenario: string, floor: FloorState, rules: number): SitePlan | undefined {
   if (rules >= 64 && scenario === 'golden_abyss') {
     if (floor.depth <= 4) return goldMine[floor.depth - 1];
-    return undercity[floor.depth - 5];
+    if (floor.depth <= 8) return undercity[floor.depth - 5];
+    if (rules >= 65) return floor.depth <= 12 ? labyrinth[floor.depth - 9] : kingsVault[floor.depth - 13];
   }
   if (rules >= 60 && scenario === 'seven_citadels' && floor.nodeId === 'sc_bone_1') return cemetery;
   if (rules >= 59 && scenario === 'deep_campaign') {

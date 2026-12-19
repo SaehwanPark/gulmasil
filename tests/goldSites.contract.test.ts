@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { walking } from '../src/application/fieldPlan.ts';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure, observeExperimentalClock, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
@@ -58,4 +59,20 @@ it('독침벌을 지나 대장간에 서도 제작이 거부되고 처치한 뒤
   expect(loaded.state.game.player.inventory).toContainEqual(item);
   expect(view(loaded.state).forgeHere).toEqual({ ...forge, remainingUses: 0 });
   expect(replayClock(loaded.state, [craft(safe.timeMs)], pack).ok).toBe(false);
+});
+
+it('감시대 아래서 본 파수병과 금고 진열대 너머 출구까지 긴 우회 없이 걸을 수 있다', () => {
+  const maze = startAdventure(createNewRun('audit-22', pack, undefined, 'golden_abyss', 'paladin'), pack, 65).game.floors[9];
+  const vault = startAdventure(base, pack, 65).game.floors[12];
+  if (!maze || !vault?.map.stairsDownPos) throw new Error('미궁·금고 누락');
+  // 두 높이에서 번갈아 적을 보며 남쪽 계단을 왕복하던 지점이다. 중앙 횡단로에서 높이를 바꾼다.
+  const steps = walking(maze.map, { x: 31, y: 17 }).distance({ x: 32, y: 10 });
+  expect(steps).toBeGreaterThan(0);
+  expect(steps).toBeLessThanOrEqual(16);
+  const gear = vault.groundItems.find(e => e.item.kind !== 'consumable');
+  if (!gear) throw new Error('왕실 진열대 누락');
+  const path = walking(vault.map, gear.pos);
+  const exit = path.distance(vault.map.stairsDownPos);
+  expect(exit).toBeGreaterThan(0);
+  expect(exit).toBeLessThan(path.distance(vault.map.startPos));
 });
