@@ -71,6 +71,7 @@
 - [journal.contract.test.ts](journal.contract.test.ts) — 지도와 일지 단서의 발견 조건·영지 연결을 대조한다.
 - [settlements.contract.test.ts](settlements.contract.test.ts) — 안전 이동의 출발지·방문 기록과 제한을 검증한다.
 - [survey.contract.test.ts](survey.contract.test.ts) — 수문·봉인과 숨은 관문이 공개 관찰에 주는 영향을 확인한다.
+- [forest.contract.test.ts](forest.contract.test.ts) — 숲의 사선과 은폐, 왕실 납골당 기둥을 벗어났을 때의 식별과 대상 지정을 확인한다.
 - [boots.contract.test.ts](boots.contract.test.ts) — 부유 장화로 이동 가능한 단차와 공개 경로가 일치하는지 확인한다.
 
 ## 모험 시간·이동·전투
