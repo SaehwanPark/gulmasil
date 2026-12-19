@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 전장 지도');
 
@@ -31,6 +31,11 @@ test('중정에서 방문한 길을 정지 지도에 남기고 저장 뒤에도 
     expect(await map.getAttribute('aria-label')).toBe(position);
   });
 
+/** 이동 키의 총 유지 시간(ms)을 보존하면서 500ms 지연 정지 이내의 중간 프레임만 묶는다. */
+async function advance(page: Page, ms: number) {
+  for (let left = ms; left > 0; left -= 450) await page.clock.fastForward(Math.min(450, left));
+}
+
 test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀 뒤 내려서서 장착한다',
   /** 두 번째 턱에서 공개되는 깃발과 장비를 확인한 뒤 착지해 장착한다. */
   async ({ page }) => {
@@ -40,35 +45,31 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
     await page.goto('/?mode=adventure&scenario=practice_02&hero=orc&seed=field-1');
     await page.getByRole('button', { name: '전장 지도 보기' }).waitFor();
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
-    /** 가상 시간을 한 번에 450ms 이하로 나눠 지연 정지를 피한다. */
-    const advance = async (ms: number) => {
-      for (let left = ms; left > 0; left -= 450) await page.clock.fastForward(Math.min(450, left));
-    };
     await page.keyboard.press('p');
     await expect(page.locator('.prize')).toHaveCount(0);
     await expect(page.getByRole('img', { name: /^지도 .*입구/ })).toHaveCount(0);
     await page.keyboard.down('w');
-    await advance(900);
+    await advance(page, 900);
     await page.keyboard.up('w');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.down('w');
-    await advance(6300);
+    await advance(page, 6300);
     await expect(page.locator('footer')).toContainText('황동 턱 · Space 점프');
     await expect(page.getByRole('img', { name: /^지도 .*서쪽 · 입구 동쪽/ })).toBeVisible();
     await page.keyboard.down('Space');
-    await advance(900);
+    await advance(page, 900);
     await page.keyboard.up('Space');
     await page.keyboard.down('Space');
-    await advance(300);
+    await advance(page, 300);
     await expect(page.locator('header')).toContainText('올라가는 중');
-    await advance(1420);
+    await advance(page, 1420);
     await page.keyboard.up('Space');
     await page.keyboard.up('w');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.down('w');
-    await advance(300);
+    await advance(page, 300);
     await expect(page.locator('.prize')).toContainText('희귀 무기');
     await expect(page.locator('.elites')).toContainText('무기고 정예 대장');
     await expect(page.locator('.prize')).toContainText('회랑 파수창');
@@ -83,9 +84,9 @@ test('무기고 지붕에서 두 번째 턱을 잡아 깃발과 장비를 살핀
     await expect(page.locator('.survey')).toContainText('동쪽으로 복귀 · 경비가 막으면 회랑 남쪽 줄로');
     await page.keyboard.press('p');
     await page.keyboard.down('w');
-    await advance(300);
+    await advance(page, 300);
     await page.keyboard.up('w');
-    await advance(400);
+    await advance(page, 400);
     await expect(page.locator('.vitals')).toContainText('회랑 파수창');
     await expect(page.locator('.prize')).toHaveCount(0);
   });
@@ -100,7 +101,7 @@ test('동쪽 보관소에서 계단을 바라볼 때 먼 경비와 아직 걷지
   /** 북쪽을 보며 보관소에 다가간 뒤 서쪽으로 돌아 실제 갈림길을 지난다. 한 칸은 300ms다. */
   async function walk(key: string, cells: number) {
     await page.keyboard.down(key);
-    for (let i = 0; i < cells; i++) await page.clock.fastForward(300);
+    await advance(page, cells * 300);
     await page.keyboard.up(key);
   }
   await walk('w', 3);
