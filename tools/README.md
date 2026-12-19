@@ -6,7 +6,7 @@
 
 - [stroll](stroll/README.md) — 전장별 정책·경로·계측을 구현한다.
 - `node --import tsx tools/chronicleAudit.ts --stdio`는 [모험 30개·클래식 20개 완주](../docs/audit/chronicle.md)와 선택 보상 생략·장비 제한을 비교한다. 옵션을 빼면 외부 CLI와 MCP 대조만 생략한다.
-- `node --import tsx tools/scenarioAudit.ts`는 모험 18종의 복원과 완주를 검사한다.
+- `node --import tsx tools/scenarioAudit.ts`는 모험 18종의 복원과 완주를 검사한다. `--stdio`로 CLI와 MCP를 대조하고 `capture`와 `check`로 [버전 간 저장과 입력](../docs/audit/remaster-compat.md)을 검증한다.
 - `node --import tsx tools/strollReplay.ts hell_stroll orc bonus route-1 clear`는 보상 경유 전편을 재생한다.
 
 ## 명령과 정책
