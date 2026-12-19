@@ -42,6 +42,8 @@ Follow the crown pillars in the [Gold Citadel](docs/audit/citadel-gold.md) to th
 
 Four seals open the [Demon King’s Castle](docs/audit/citadel-throne.md). Resupply on either side of the entrance. The [altar](docs/audit/media/wake-demon.mp4) is optional. [Defeat the Demon King and press E at the north stairs](docs/audit/media/demon-escape.mp4) to escape.
 
+In test mode, the [Abyssal Crypt](docs/audit/crypt-relic.md) has three floors. Use the sarcophagus for cover. On the second floor, climb the side stairs or jump up the brass ledge. Recover the chalice on the north dais of the third floor and [escape by the south entrance](docs/audit/media/chalice.mp4).
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
