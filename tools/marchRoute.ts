@@ -66,7 +66,7 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
   }
   /** 회복과 교전을 우선하며 지정된 경유점까지 가로축부터 맞춘다. */
   function go(x: number, y: number) {
-    let wait = 0;
+    let approach = false;
     for (;;) {
       const v = view();
       const p = v.player.pos;
@@ -80,6 +80,10 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
       } else if (foe && p.x === 10 && v.wielded === 'spell' && v.player.mana >= 4 && !v.player.cooldowns.firebolt &&
         Math.hypot(foe.pos.x - p.x, foe.pos.y - p.y) <= 5) {
         submit({ kind: 'aim', attack: 'skill', skillId: 'firebolt', yaw: Math.atan2(foe.pos.x - v.position.x, v.position.y - foe.pos.y) });
+      } else if (v.rules >= 71 && v.currentNodeId === 'castle' && target?.isBoss &&
+        v.wielded === 'spell' && p.x === 10 && p.y < 12 && v.player.mana >= 4 && v.player.cooldowns.firebolt) {
+        // 지팡이를 휘두르는 대신 다음 화염 탄환을 준비하며 중앙의 평지에서 한 걸음 물러난다.
+        submit({ kind: 'move', dir: 's' });
       } else if (target) {
         submit({ kind: 'aim', attack: 'melee', yaw: Math.atan2(target.pos.x - v.position.x, v.position.y - target.pos.y) });
       } else if (p.x === x && p.y > y && v.visibleEnemies.some(
@@ -89,11 +93,13 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
       } else if (p.x === x - 1 && p.y > y && v.visibleEnemies.some(
         e => e.form === 'winged' && Math.round(e.pos.x) === x && Math.round(e.pos.y) <= p.y)) {
         submit({ kind: 'move', dir: 'n' });
-      } else if (v.rules >= 71 && p.x === x && p.y === y && x === 10 && y === 9 &&
-        foe?.isBoss && foe.reaction === '추격' && wait < 30) {
-        // 서로 엇갈리면 적이 마지막으로 본 곳에서 최대 3초까지 접근을 기다린다.
-        wait++;
-        run({ command: 'advance', at: state.timeMs + 100 });
+      } else if (v.rules >= 71 && x === 10 && y === 9 && (approach || p.x === x && p.y === y) &&
+        v.currentNodeId === 'silver' && foe?.isBoss && Math.hypot(p.x - foe.pos.x, p.y - foe.pos.y) <= 3) {
+        // 짧은 단검은 대각선에 있는 수호자에게 닿지 않는다. 마주 보이는 쪽으로 한 걸음 더 접근한다.
+        approach = true;
+        const dx = foe.pos.x - p.x, dy = foe.pos.y - p.y;
+        const dir = Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? 'e' : 'w' : dy > 0 ? 's' : 'n';
+        submit({ kind: 'move', dir });
       } else if (p.x !== x) submit({ kind: 'move', dir: p.x < x ? 'e' : 'w' });
       else if (p.y !== y) submit({ kind: 'move', dir: p.y < y ? 's' : 'n' });
       else break;
@@ -102,7 +108,7 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
   /** 진입 방향과 상단 우회 조건에 맞춰 중앙 통로를 가로지른다. */
   function cross(lower = false, upper = false) {
     if (view().rules >= 71 && view().currentNodeId === 'ruins') {
-      // 성벽을 따라가면 약탈왕과 서로 엇갈린다. 열린 중앙에서 맞고 출구 앞 함정은 서쪽으로 돌아간다.
+      // 성벽을 따라가면 약탈왕과 서로 엇갈린다. 열린 중앙에서 싸우고 출구 앞 함정은 서쪽으로 돌아간다.
       go(10, 12);
       go(9, 12);
       go(10, 9);
@@ -266,12 +272,6 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     if (north === 'pass') go(3, 2);
     enter(north);
     cross(north === 'fort', true);
-    // 편도 경고 전에 사선 밖에서 부족한 체력을 회복한다.
-    if (view().rules >= 71) {
-      while (!view().visibleEnemies.length && view().player.hp < view().player.maxHp) {
-        submit({ kind: 'field', action: { type: 'rest_turn' } });
-      }
-    }
     enter('castle');
     cross(true, true);
     go(10, 1);

@@ -71,6 +71,7 @@ it('정의 ID별 이름·설명·경로·선택지와 원문의 변경을 검사
   });
 
 it.each([
+  ['↗ [보스] 광산 수호자 · −5 HP', '↗ [Boss] Mine Guardian · −5 HP'],
   ['[정예:광폭] 오크 전사 #1', '[Elite · Berserk] Orc Warrior #1'],
   ['고블린 궁수의 중독 지속 피해로 사망 (피해 2)', 'Killed by Goblin Archer’s Poison over time (2 damage)'],
   ['정밀의 강철 검 (흡혈의)', 'Precise Steel Sword (Vampiric)'],

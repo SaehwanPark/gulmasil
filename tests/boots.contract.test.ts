@@ -50,3 +50,25 @@ it.each([...pack.classes.keys()])('%s 은광의 부유 길은 장비와 공개�
     expect(replayClock(crossed.state, [{ command: 'submit', at: at + 1350, intent: change }], pack))
       .toMatchObject({ ok: false, reason: 'item_not_equippable' });
   });
+
+it('은광의 장화 건널목 뒤 두 번째 턱은 장화 없이도 별도 점프로 앞지른다', () => {
+  const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
+  const mine = ['road', 'village', 'silver'].reduce((s, id) => visit(s, id, pack), start);
+  const at = mine.playerReadyAt;
+  const approach = { command: 'steer', at, yaw: 0 } as const;
+  const walk = replayClock(mine, [approach, { command: 'advance', at: at + 900 }], pack);
+  if (!walk.ok) throw new Error(walk.reason);
+  expect(walk.state.game.player).toMatchObject({ pos: { x: 10, y: 17 }, hp: mine.game.player.hp - 4 });
+
+  const takeoff = replayClock(mine, [approach, { command: 'jump', down: true, at },
+    { command: 'jump', down: false, at }, { command: 'advance', at: at + 1600 }], pack);
+  if (!takeoff.ok) throw new Error(takeoff.reason);
+  for (const jump of [false, true]) {
+    const crossed = replayClock(takeoff.state, [
+      { command: 'jump', down: jump, at: at + 1600 }, { command: 'advance', at: at + 2100 },
+    ], pack);
+    if (!crossed.ok) throw new Error(crossed.reason);
+    expect(crossed.state.game.player).toMatchObject({ pos: { x: 10, y: jump ? 12 : 13 }, hp: mine.game.player.hp });
+    expect(crossed.state.air).toBeUndefined();
+  }
+});

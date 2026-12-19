@@ -18,6 +18,8 @@ export interface Site {
   readonly back: readonly Coord[];
   readonly throne: Coord;
   readonly loot: Coord;
+  /** 단서를 읽고 돌아갈 수 있도록 첫 조우의 위치를 장비와 별도로 예약한다. */
+  readonly encounter?: Coord;
   /** 장비가 생성되면 첫 무기나 방어구만 따로 진열한다. 종류·옵션과 나머지 아이템 순서는 유지한다. */
   readonly equipment?: Coord;
   readonly shop?: Coord;
@@ -41,7 +43,7 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
   const point = (x: number, y: number) => ({ x: mirror ? width - 1 - x : x, y });
 
   /** 외곽 한 칸은 항상 막는다. 잘못된 명소 좌표는 시드 재시도 대상이 아니다. */
-  function paint(x1: number, y1: number, x2: number, y2: number, level: number | 'wall' | 'poison_cloud' | 'fire_trap' = 0) {
+  function paint(x1: number, y1: number, x2: number, y2: number, level: number | 'wall' | 'poison_cloud' | 'fire_trap' | 'spike_trap' = 0) {
     if (x1 < 1 || x2 >= width - 1 || y1 < 1 || y2 >= height - 1 || x1 > x2 || y1 > y2) {
       throw new RangeError('명소 범위 오류 ' + [x1, y1, x2, y2].join(','));
     }
@@ -83,8 +85,19 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
     }
   }
 
+  /** 두 발판의 단차만 부유 장화로 건널 수 있게 한다. 북쪽의 가시는 일반 보행에서만 발동한다. */
+  function crossing(x: number, y: number) {
+    paint(x, y - 1, x, y - 1, 'spike_trap');
+    for (const j of [y - 1, y]) {
+      const i = point(x, j).x;
+      const row = ground[j], cell = row?.[i];
+      if (!row || !cell || j === y && tiles[j]?.[i] !== 'floor') throw new RangeError('부유 발판 누락');
+      row[i] = { ...cell, crossing: true };
+    }
+  }
+
   const map = (x: number, y: number): DungeonMap => ({ tiles, ground, width, height, startPos: point(x, y) });
-  return { paint, point, map, cover, stairs };
+  return { paint, point, map, cover, stairs, crossing };
 }
 
 /** 실제 보행 판정으로 모든 착지점, 귀환·목표·보상이 같은 연결 성분인지 검사한다. */
@@ -181,11 +194,13 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     guard.set(actor.id, actor.kind === kind ? { ...actor, pos } : transformEnemy(actor, def, pos));
   }
   const lookout = site.lookout && createGuard(pack, site.lookout, place(site.watch));
+  const encounter = site.encounter && floor.encounters.length ? place(site.encounter) : undefined;
   const equipment = site.equipment && floor.groundItems.find(e => e.item.kind !== 'consumable');
   const shelf = equipment && place(site.equipment);
   const groundItems = floor.groundItems.map((item, i) => ({ ...item,
     pos: shelf && item === equipment ? shelf : place(i === 0 ? site.loot : site.posts[i % site.posts.length], 'floor', 4) }));
-  const encounters = floor.encounters.map(e => ({ ...e, pos: place(site.loot, 'floor', 5) }));
+  const encounters = floor.encounters.map((e, i) => ({ ...e,
+    pos: i === 0 && encounter ? encounter : place(site.loot, 'floor', 5) }));
   const watch = site.guard ? undefined : floor.enemies.find(e => e.kind === 'goblin_archer') ??
     floor.enemies.find(e => !e.isBoss && e.rangedRange);
   const offset = roll(0, site.posts.length - 1);

@@ -1104,6 +1104,7 @@ export const english = {
   "맹독": "Venom",
   "수호": "Guard",
   "[정예:{0}] {1} #{2}": "[Elite · {0}] {1} #{2}",
+  "[보스]": "[Boss]",
   "[보스] {0}": "[Boss] {0}",
   "떠돌이 상인": "Traveling Merchant",
   "화염 함정": "Fire trap",

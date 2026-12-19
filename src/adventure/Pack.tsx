@@ -219,7 +219,7 @@ export function Pack({ hud, driver }: { hud: Hud; driver: ReturnType<typeof conn
         /** 창을 닫아도 시계를 자동으로 재개하지 않는다. */
         () => driver.command('Escape')}>{tr('닫기 Esc')}</button>}
       <b>{tr('시간 정지 ·')} {view.gold}G · Lv.{view.level}{view.reforgeShards !== null && ' ' + tr('· 재련 조각') + ' ' + view.reforgeShards}</b>
-      <div role="status">{reward ? tr('보상 선택 ·') + ' ' + hud.note : hud.note}</div>
+      <div role="status">{reward && tr('보상 선택 ·') + ' '}{localText(hud.note)}</div>
     </div>
     {!skills && view.meleeProfiles && <p className="melee-comparison">
       {tr('기본 근접 ·')} {localText(meleeSummary(view.meleeProfiles.current))}<br/>
