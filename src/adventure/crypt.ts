@@ -170,7 +170,9 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
     const forest = view.rules >= 70 && view.currentNodeId === 'forest';
-    const flooded = view.rules >= 68 && (view.currentNodeId === 'fk_lake' || view.currentNodeId === 'fk_sunken_temple');
+    const snow = view.rules >= 72 && (view.currentNodeId === 'peaks' || view.currentNodeId === 'pass');
+    const flooded = view.rules >= 68 && (view.currentNodeId === 'fk_lake' || view.currentNodeId === 'fk_sunken_temple') ||
+      view.rules >= 72 && view.currentNodeId === 'fort';
     const volcanic = view.biome === 'obsidian_sanctum';
     const field = fieldSigns ? view.court ? 'court' : view.street ?? view.hall : undefined;
     const palette = field && masonry[field];
@@ -271,6 +273,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           const water = flooded && surface?.level === 0 && tile === 'floor';
           const trail = x === 10 || z === 2 || z === 19;
           const tint = forest ? (trail ? 0x806345 : 0x435833) + variation * 0x020201
+            : snow ? (surface && surface.level >= 1 ? 0xa9b9cb : 0x535a67) + (seed % 6) * 0x030303
             : water ? 0x18506a + (seed % 5) * 0x020404
             : (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + variation * 0x030303;
           if (surface) {
@@ -279,6 +282,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
               0, 0, 1, z, 0, 0, 0, 1);
             blocks.setMatrixAt(blocks.count, matrix);
             blocks.setColorAt(blocks.count++, color.setHex(tint));
+            if (snow && detailed && tile === 'floor' && surface.level >= 1 && seed < 4) {
+              worldBox(x - .15, surface.level + .012, z + .19, .62, .026, .25, 0xe6eff7);
+              worldBox(x + .06, surface.level + .014, z + .04, .32, .03, .19, 0xd9e3ef);
+            }
             if (forest && detailed && !trail && seed < 3 && tile === 'floor') {
               const y = surface.level;
               worldBox(x - .18, y + .03, z + .2, .24, .06, .15, 0x566536);

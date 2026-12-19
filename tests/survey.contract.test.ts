@@ -65,6 +65,12 @@ it('수문을 열어도 봉인은 유지되며 요새 첫 진입 위치만 바�
     expect(exposed(side)).toBe(false);
     expect(side.game.player.pos).not.toEqual(front.game.player.pos);
     expect(side.game.floors.at(-1)?.enemies).toEqual(front.game.floors.at(-1)?.enemies);
+    // 같은 적의 첫 사격을 제자리에서 기다린다. 옆마당은 가려져 있고 정문만 맞는다.
+    for (const [entry, hit] of [[front, true], [side, false]] as const) {
+      const result = replayClock(entry, [{ command: 'advance', at: entry.timeMs + 3000 }], pack);
+      if (!result.ok) throw new Error(result.reason);
+      expect(result.state.game.player.hp < entry.game.player.hp).toBe(hit);
+    }
   });
 
 it('탐험 전 관문의 ID와 목적지를 바꿔도 관찰과 직접 입력 거부가 같다',

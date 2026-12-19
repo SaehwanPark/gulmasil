@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { replayClock, type clockInput } from '../src/application/clockReplay.ts';
 import { advanceExperimentalClock, observeExperimentalClock, startAdventure, type ClockIntent } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
+import { groundHeight } from '../src/engine/elevation.ts';
 import { createNewRun } from '../src/engine/step.ts';
 
 const pack = getNodeContentPack();
@@ -39,8 +40,9 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
     state = result.state;
   }
   /** 행동 후 보상과 정지를 처리하고 다음 조작 시점까지 진행한 뒤 재방문과 발견 간격을 기록한다. */
-  function submit(intent: ClockIntent) {
-    run({ command: 'submit', intent, at: state.timeMs });
+  function submit(intent?: ClockIntent) {
+    if (intent) run({ command: 'submit', intent, at: state.timeMs });
+    else run({ command: 'advance', at: state.timeMs + 100 });
     while (view().status === 'playing') {
       const obs = observe();
       if (obs.observation.pendingBossReward) run({ command: 'claim', at: obs.timeMs, index: 0 });
@@ -54,38 +56,46 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
       } else break;
     }
     const current = view();
-    if (intent.kind === 'move') {
+    if (intent?.kind === 'move') {
       const key = JSON.stringify([current.currentNodeId, current.player.pos]);
       if (steps.has(key)) repeat++;
       steps.add(key);
       if (current.visibleEnemies.length || current.encounterHere || current.itemsHere.length || current.portalHere) empty = 0;
       else longest = Math.max(longest, ++empty);
     } else empty = 0;
-    if (intent.kind === 'portal' || intent.kind === 'field' && intent.action.type === 'interact') discoveries.push(state.timeMs);
+    if (intent?.kind === 'portal' || intent?.kind === 'field' && intent.action.type === 'interact') discoveries.push(state.timeMs);
     if (current.status === 'defeat') fail('defeat');
   }
   /** 회복과 교전을 우선하며 지정된 경유점까지 가로축부터 맞춘다. */
   function go(x: number, y: number) {
-    let approach = false;
+    let approach = false, waits = 0;
     for (;;) {
       const v = view();
       const p = v.player.pos;
+      const northGate = v.rules >= 72 && (v.currentNodeId === 'castle' || v.currentNodeId === 'fort');
       const target = v.visibleEnemies.find(/** 현재 닿는 적 중 공개 목록의 첫 대상을 고른다. */ e => v.meleeTargets.includes(e.id));
       const foe = target ?? v.visibleEnemies.find(/** 근접 상대가 없을 때 원거리에서 상대할 보스를 찾는다. */ e => e.isBoss);
+      const pitch = v.rules >= 72 && foe && v.currentNodeId === 'pass' ?
+        Math.atan2(groundHeight(v.ground, foe.pos) - groundHeight(v.ground, v.position),
+          Math.hypot(foe.pos.x - v.position.x, foe.pos.y - v.position.y)) : undefined;
       const potion = v.inventory.find(/** 체력 12 이하에서 먼저 쓸 회복 물약을 찾는다. */ item => item.defId === 'healing_potion');
       if (v.player.hp <= 12 && potion) {
         submit({ kind: 'field', action: { type: 'use_item', itemId: potion.id } });
       } else if (foe && p.x === 10 && v.wielded === 'bow') {
-        submit({ kind: 'aim', attack: 'shoot', yaw: Math.atan2(foe.pos.x - v.position.x, v.position.y - foe.pos.y) });
+        submit({ kind: 'aim', attack: 'shoot', pitch, yaw: Math.atan2(foe.pos.x - v.position.x, v.position.y - foe.pos.y) });
       } else if (foe && p.x === 10 && v.wielded === 'spell' && v.player.mana >= 4 && !v.player.cooldowns.firebolt &&
         Math.hypot(foe.pos.x - p.x, foe.pos.y - p.y) <= 5) {
-        submit({ kind: 'aim', attack: 'skill', skillId: 'firebolt', yaw: Math.atan2(foe.pos.x - v.position.x, v.position.y - foe.pos.y) });
+        submit({ kind: 'aim', attack: 'skill', skillId: 'firebolt', pitch, yaw: Math.atan2(foe.pos.x - v.position.x, v.position.y - foe.pos.y) });
       } else if (v.rules >= 71 && v.currentNodeId === 'castle' && target?.isBoss &&
         v.wielded === 'spell' && p.x === 10 && p.y < 12 && v.player.mana >= 4 && v.player.cooldowns.firebolt) {
         // 지팡이를 휘두르는 대신 다음 화염 탄환을 준비하며 중앙의 평지에서 한 걸음 물러난다.
         submit({ kind: 'move', dir: 's' });
       } else if (target) {
         submit({ kind: 'aim', attack: 'melee', yaw: Math.atan2(target.pos.x - v.position.x, v.position.y - target.pos.y) });
+      } else if (v.rules >= 72 && p.y === 2 && y === 2 && v.visibleEnemies.some(
+        e => e.form === 'winged' && Math.round(e.pos.y) === 2 && Math.round(e.pos.x) === p.x + Math.sign(x - p.x))) {
+        // 봉화굴과 산길 사이의 북쪽 난간으로 비켜 간다.
+        submit({ kind: 'move', dir: 'n' });
       } else if (p.x === x && p.y > y && v.visibleEnemies.some(
         e => e.form === 'winged' && Math.round(e.pos.x) === x && Math.round(e.pos.y) === p.y - 1)) {
         // 공중의 가고일 아래는 걸을 수 없다. 착지를 기다리며 윤곽과 겹치지 않는 옆 칸으로 비킨다.
@@ -93,8 +103,13 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
       } else if (p.x === x - 1 && p.y > y && v.visibleEnemies.some(
         e => e.form === 'winged' && Math.round(e.pos.x) === x && Math.round(e.pos.y) <= p.y)) {
         submit({ kind: 'move', dir: 'n' });
+      } else if (northGate && foe?.isBoss && foe.stepProgress &&
+        Math.hypot(foe.pos.x - p.x, foe.pos.y - p.y) < 2.5 && waits < 6) {
+        // 눈앞의 문지기가 한 걸음을 끝내기 전에 같은 칸으로 진입하지 않는다.
+        waits++;
+        submit();
       } else if (v.rules >= 71 && x === 10 && y === 9 && (approach || p.x === x && p.y === y) &&
-        v.currentNodeId === 'silver' && foe?.isBoss && Math.hypot(p.x - foe.pos.x, p.y - foe.pos.y) <= 3) {
+        (v.currentNodeId === 'silver' || northGate) && foe?.isBoss && Math.hypot(p.x - foe.pos.x, p.y - foe.pos.y) <= 3) {
         // 짧은 단검은 대각선에 있는 수호자에게 닿지 않는다. 마주 보이는 쪽으로 한 걸음 더 접근한다.
         approach = true;
         const dx = foe.pos.x - p.x, dy = foe.pos.y - p.y;
