@@ -12,6 +12,8 @@ import { headroom } from './ground.ts';
 export interface Site {
   readonly map: DungeonMap;
   readonly forward: readonly Coord[];
+  /** 발견된 관문에만 표시하는 다음 지역의 전술 단서. 원본의 보상과 편도 경고는 유지한다. */
+  readonly hints?: Readonly<Record<string, string>>;
   readonly back: readonly Coord[];
   readonly throne: Coord;
   readonly loot: Coord;
@@ -155,7 +157,8 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   const portals = floor.portals?.map(p => {
     const returning = floor.map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_up';
     const pos = returning ? place(back[home++], 'stairs_up') : place(forward[out++], 'stairs_down');
-    return { ...p, pos };
+    const hint = site.hints?.[p.targetNodeId];
+    return hint ? { ...p, pos, themeHint: hint } : { ...p, pos };
   });
   // 양방향 관문으로 들어온 자리에서는 E 한 번으로 바로 돌아갈 수 있다.
   if (!portals?.some(p => sameCoord(p.pos, startPos))) place(startPos, stairsUpPos ? 'stairs_up' : 'floor');

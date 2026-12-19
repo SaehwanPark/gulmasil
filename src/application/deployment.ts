@@ -6,10 +6,12 @@ import { causeway, crossing, furnace, highAltar } from './sanctumSites.ts';
 import { goldMine, undercity } from './goldSites.ts';
 import { kingsVault, labyrinth } from './strongroomSites.ts';
 import { treasury } from './treasurySites.ts';
+import { kingdomFork } from './kingdomSites.ts';
 import type { SitePlan } from './site.ts';
 
 /** 원정 시작과 후속 지역 생성에서 같은 배포 경계를 사용한다. 저장된 보행면은 재생성하지 않는다. */
 export function planFor(scenario: string, floor: FloorState, rules: number): SitePlan | undefined {
+  if (rules >= 67 && scenario === 'forgotten_kingdom' && floor.nodeId) return kingdomFork.get(floor.nodeId);
   if (rules >= 64 && scenario === 'golden_abyss') {
     if (floor.depth <= 4) return goldMine[floor.depth - 1];
     if (floor.depth <= 8) return undercity[floor.depth - 5];

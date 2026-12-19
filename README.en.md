@@ -18,6 +18,8 @@ On floor 5, [jump onto the ledge](docs/audit/media/spore-ledge.mp4) or [take the
 
 In the [Gold Mine](docs/audit/golden-mine.md), a gold diamond marks distant gear. Look for stairs behind the ledge near the weaver. On floor 2, clear the wasp to trade and forge on either side of the entrance. In the [labyrinth and the Vault of Kings](docs/audit/royal-vaults.md), breach the gate or sneak above its guards. Take the stairs beyond the display to leave. Once the [Treasure King](docs/audit/media/crown-finale.mp4) falls, press E at the exit to escape.
 
+At the fork in episode 3, approach both gates to read their clues. [Drop from the mine tracks](docs/audit/media/mine-drop.mp4) onto an enemy or [take cover behind a sarcophagus](docs/audit/media/crypt-gallery.mp4) and check the side galleries.
+
 In episodes 1–3, episode 5 and Hell Stroll, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).

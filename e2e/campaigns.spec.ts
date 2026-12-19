@@ -1,7 +1,7 @@
 import { allowShortScenarios } from './shortScenario.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { encodeAdventure } from '../src/application/adventureSave.ts';
-import { createExperimentalClock } from '../src/application/experimentalClock.ts';
+import { createExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov, createNewRun, mergeExplored, type Coord, type GameState } from '../src/engine/index.ts';
 
@@ -31,13 +31,16 @@ async function loadAt(page: Page, game: GameState, depth: number, pos: Coord) {
 test('잊힌 왕국의 편도 경고는 취소할 수 있고 확정 뒤 재개해야 이동한다',
   /** 편도 경고를 취소한 뒤 재확정하고 재개 시점의 지역 변화를 확인한다. */
   async ({ page }) => {
-    const game = createNewRun('audit-0', getNodeContentPack(), undefined, 'forgotten_kingdom');
+    const pack = getNodeContentPack();
+    const game = startAdventure(createNewRun('audit-0', pack, undefined, 'forgotten_kingdom'), pack).game;
     const gate = game.floors[0]?.portals?.find(/** 입구에서 광산 상층으로 떠날 포탈을 찾는다. */ p => p.targetNodeId === 'fk_mine_1');
     if (!gate?.oneWayWarning) throw new Error('광산 경고 누락');
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await loadAt(page, game, 1, gate.pos);
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.keyboard.press('e');
+    await expect(page.getByRole('article').filter({ hasText: '운반로' })).toContainText('금화·무기');
+    await expect(page.getByRole('article').filter({ hasText: '회랑 매복' })).toContainText('성물·방어구');
     const route = page.getByRole('article').filter({ hasText: '발밑' });
     await route.getByText('편도 경로 확인').click();
     await expect(route.getByRole('alert')).toHaveText(gate.oneWayWarning);

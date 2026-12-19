@@ -29,6 +29,8 @@ export interface Trial {
   rules: Exclude<ExperimentalClockState['rules'], 3 | 4 | 5>;
   /** 거점에서 먼저 고를 미방문 성채 입구를 순서대로 지정하는 검증 경로다. */
   citadelOrder?: readonly string[];
+  /** 왕국의 분기 순서를 고정한다. 실제로 발견한 관문에서만 확인하고 이동한다. */
+  kingdomRoute?: readonly string[];
   /** 선택 장비를 생략하고 동선상 자동 착용을 유지하거나 시작 장비로 되돌린다. */
   gearPolicy?: 'incidental' | 'initial';
   /** 조우·곁길 보상만 생략하고 일반 장비 선택을 유지한다. */
@@ -47,6 +49,7 @@ interface Memory {
   readonly visitedForges: Set<string>;
   readonly initialItems: readonly string[];
   readonly citadelOrder: Trial['citadelOrder'];
+  readonly kingdomRoute: Trial['kingdomRoute'];
   plan: AutoPlan;
   steering?: { id: string; pos: Coord; attempts: number; frontier?: Coord };
   boss?: { id: string; pos: Coord; floor: number };
@@ -168,7 +171,10 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
     rest() { action ??= { type: 'rest_turn' }; },
   }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear,
     forgePolicy: memory.forgePolicy, visitedForges: memory.visitedForges,
-    skipSideRewards: memory.skipSideRewards, citadelOrder: memory.citadelOrder });
+    skipSideRewards: memory.skipSideRewards, citadelOrder: memory.citadelOrder,
+    destination: obs.scenarioId === 'forgotten_kingdom' && !obs.gateSealed &&
+      obs.currentNodeId !== 'fk_sunken_temple' && obs.currentNodeId !== 'fk_secret_vault'
+      ? memory.kingdomRoute?.find(id => !obs.visitedNodeIds.includes(id)) : undefined });
   return action;
 }
 
@@ -398,7 +404,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   const memory: Memory = {
     movement: clockMovement(trial.rules), skipOptionalGear: Boolean(trial.gearPolicy), plan: { mode: 'explore', steps: 0 },
     forgePolicy: trial.forgePolicy, visitedForges: new Set(),
-    citadelOrder: trial.citadelOrder, skipSideRewards: Boolean(trial.skipSideRewards),
+    citadelOrder: trial.citadelOrder, kingdomRoute: trial.kingdomRoute, skipSideRewards: Boolean(trial.skipSideRewards),
     initialItems: trial.gearPolicy === 'initial' ? [equippedWeapon, equippedArmor].flatMap(
       /** 비어 있던 슬롯에는 되돌릴 장비가 없다. */ item => item ? [item.id] : []) : [],
   };
