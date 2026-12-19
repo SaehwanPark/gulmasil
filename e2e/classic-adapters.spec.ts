@@ -67,6 +67,11 @@ test('비용이 부족한 조우도 번호와 사유를 유지하고 두 번째 
     await page.keyboard.press('f');
     const choices = page.getByRole('listbox', { name: 'Encounter options' }).getByRole('option');
     await expect(choices.first()).toContainText('Not enough stamina');
+    await page.keyboard.press('f');
+    await expect(choices).toHaveCount(0);
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect(viewport).toHaveAttribute('data-rendered-turn', String(view.turn));
+    await page.keyboard.press('f');
     await expect(choices.first()).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByRole('button', { name: 'Confirm (Enter)' })).toBeDisabled();
     await choices.first().dblclick({ force: true });

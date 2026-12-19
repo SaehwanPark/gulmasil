@@ -739,7 +739,23 @@ test.describe('Browser first-frame & renderer lifecycle (#10)',
         }
 
         // 일곱 성채 거점에서 관문 이동 모달 열기 -> 뼈의 성채로 이동
-        await page.getByRole('button', { name: '관문 이동' }).click();
+        const openGates = page.getByRole('button', { name: '관문 이동' });
+        const gates = page.getByRole('dialog', { name: '연결 관문 선택' });
+        const turn = await viewport.getAttribute('data-rendered-turn');
+        if (turn === null) throw new Error('현재 턴이 없습니다.');
+        await openGates.click();
+        await expect(gates.locator('.modal-card')).toBeFocused();
+        await page.keyboard.press('KeyF');
+        await expect(gates).toBeVisible();
+        await page.keyboard.press('KeyJ');
+        await expect(gates.locator('.selected')).toContainText('[2]');
+        await page.keyboard.press('Tab');
+        await expect(gates.getByRole('button', { name: '닫기 (Esc)' })).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(gates).toHaveCount(0);
+        await expect(page.getByRole('main')).toBeFocused();
+        await expect(viewport).toHaveAttribute('data-rendered-turn', turn);
+        await openGates.click();
         await expect(page.locator('#portal-modal-title')).toContainText('연결 관문 선택');
         await page.keyboard.press('Digit1');
         await expect(page.locator('.floor-badge')).toContainText('뼈의 성채 외곽');
