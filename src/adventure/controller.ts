@@ -526,7 +526,13 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     if (view.searchUntil || engagedByBow(view)) return pause(tr('원거리 교전 중'));
     const distant = view.rules >= 17 && view.outlines
       ? { outlines: view.outlines, detailRadius: state.game.player.fovRadius + .5 } : undefined;
-    const decision = decideAuto(projectObservation(state.game, pack), auto, distant, clockMovement(state.rules));
+    const grid = projectObservation(state.game, pack);
+    // 가려진 적의 칸 때문에 멈추거나 우회하지 않는다. 익명 지면 예고와 눈앞의 투사체는 여전히 위협이다.
+    if (view.rules >= 75 && (view.visibleEnemies.length || view.visibleTelegraphs.length || view.bolts?.length)) {
+      return pause(tr('위협 발견'));
+    }
+    const observation = view.rules >= 75 ? { ...grid, visibleEnemies: [], visibleTelegraphs: [] } : grid;
+    const decision = decideAuto(observation, auto, distant, clockMovement(state.rules));
     if ('stop' in decision) return pause(decision.stop);
     const result = submitClockIntent(state, decision.intent, pack);
     if (!result.ok) return pause(tr('자동 행동 불가'));

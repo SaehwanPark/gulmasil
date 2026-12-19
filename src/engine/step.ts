@@ -72,7 +72,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.115.0';
+export const ENGINE_VERSION = '2.116.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -484,10 +484,17 @@ function replaceCurrentFloor(
   );
 }
 
+/** 모험은 보간한 몸체의 차폐를 판정한 뒤 전달한다. 클래식에서는 현재 칸의 시야를 따른다. */
+function enemyInSight(state: GameState, impact?: Impact) {
+  return impact?.enemyInSight ?? getCurrentFloorState(state).enemies.some(
+    /** 가시 칸의 생존자만 정비를 막는다. */ enemy => enemy.hp > 0 && Boolean(state.visible[enemy.pos.y]?.[enemy.pos.x]));
+}
+
 /** 분해·재련 관련 명령의 비용과 조건을 검사한다. 다른 명령은 null로 다음 처리에 넘긴다. */
 function resolveReforgeAction(
   state: GameState,
   action: GameAction,
+  impact?: Impact,
 ): GameStepResult | null {
   if (action.type === 'salvage_item') {
     if (!state.reforgeEnabled) {
@@ -578,11 +585,7 @@ function resolveReforgeAction(
     if (forge.remainingUses <= 0) {
       return reject('invalid_command', '이 대장간의 제작 기회를 모두 사용했습니다.');
     }
-    const enemyInSight = floor.enemies.some(
-      /** 보이는 생존 적이 있으면 제작을 막되 시야 밖 적은 드러내지 않는다. */
-      (enemy) => enemy.hp > 0 && Boolean(state.visible[enemy.pos.y]?.[enemy.pos.x]),
-    );
-    if (enemyInSight) {
+    if (enemyInSight(state, impact)) {
       return reject('cannot_rest_in_danger', '적이 보이는 동안에는 대장간을 사용할 수 없습니다.');
     }
     const offer = forge.offers.find(/** 요청한 제작 등급에 맞는 비용과 후보를 찾는다. */ (entry) => entry.tier === action.tier);
@@ -2099,6 +2102,8 @@ export function applyPlayerAction(
 }
 
 type Impact = {
+  /** 외부 공간 엔진이 휴식·거래·교체 시점에 실제로 식별한 적의 유무다. */
+  readonly enemyInSight?: boolean;
   readonly barrierId?: string | undefined;
   readonly canPush?: Parameters<typeof resolveKnockback>[6];
   readonly weakPointId?: string | undefined;
@@ -2156,7 +2161,7 @@ function resolvePlayerAction(
     };
   }
 
-  const reforgeResult = action.type === 'melee_hit' ? undefined : resolveReforgeAction(state, action);
+  const reforgeResult = action.type === 'melee_hit' ? undefined : resolveReforgeAction(state, action, impact);
   if (reforgeResult) return reforgeResult;
 
   if (action.type === 'buy_item' || action.type === 'sell_item') {
@@ -2165,11 +2170,7 @@ function resolvePlayerAction(
     if (!shop || !sameCoord(state.player.pos, shop.pos)) {
       return reject('invalid_command', '상점 위치에 서 있어야 거래할 수 있습니다.');
     }
-    const enemyInSight = floorNow.enemies.some(
-      /** 가시 범위의 살아 있는 적을 기준으로 거래를 제한한다. */
-      (e) => e.hp > 0 && Boolean(state.visible[e.pos.y]?.[e.pos.x]),
-    );
-    if (enemyInSight) {
+    if (enemyInSight(state, impact)) {
       return reject(
         'cannot_rest_in_danger',
         '적이 시야에 있을 때는 상점 거래를 할 수 없습니다.',
@@ -2363,12 +2364,7 @@ function resolvePlayerAction(
     if (!skillDef) {
       return reject('skill_not_found', '존재하지 않는 스킬입니다.');
     }
-    const floorNow = getCurrentFloorState(state);
-    const enemyInSight = floorNow.enemies.some(
-      /** 시야에 적이 있을 때 기술 교체를 막는다. */
-      (e) => e.hp > 0 && Boolean(state.visible[e.pos.y]?.[e.pos.x]),
-    );
-    if (enemyInSight) {
+    if (enemyInSight(state, impact)) {
       return reject(
         'cannot_rest_in_danger',
         '적이 시야에 있을 때는 스킬을 교체할 수 없습니다.',
@@ -2463,11 +2459,7 @@ function resolvePlayerAction(
       turnEvents.push({ type: 'waited', actorId: player.id });
     }
   } else if (action.type === 'rest_turn') {
-    const enemyInSight = enemies.some(
-      /** 생존한 적이 보이면 휴식 회복을 허용하지 않는다. */
-      (e) => e.hp > 0 && Boolean(state.visible[e.pos.y]?.[e.pos.x]),
-    );
-    if (enemyInSight) {
+    if (enemyInSight(state, impact)) {
       return reject(
         'cannot_rest_in_danger',
         '적이 보이는 상태에서는 휴식할 수 없습니다.',

@@ -4,7 +4,7 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
-import { visit } from './fixtures/expedition.ts';
+import { behindPillar, visit } from './fixtures/expedition.ts';
 
 const pack = getNodeContentPack();
 
@@ -40,29 +40,53 @@ it('서쪽 숲 정면의 화살은 예고한 시각에 발사되고 서쪽 그�
 });
 
 it('납골당에서 격자 시야가 기둥을 걸쳐도 가려진 망령의 이름·체력과 지정 공격은 공개하지 않는다', () => {
-  const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
-  const crypt = ['forest', 'abbey', 'crypt'].reduce((s, id) => visit(s, id, pack), start);
-  const at = crypt.playerReadyAt;
-  const walk = replayClock(crypt, Array.from({ length: 15 }, (_, i) => ({
-    command: 'submit' as const, at: at + i * 300,
-    intent: { kind: 'move' as const, dir: i < 6 ? 'w' as const : i < 13 ? 'n' as const : 'e' as const },
-  })), pack);
-  if (!walk.ok) throw new Error(walk.reason);
-  const end = at + 4500;
-  const hidden = replayClock(walk.state, [{ command: 'look', at: end, yaw: Math.atan2(4, 3), pitch: 0 }], pack);
-  if (!hidden.ok) throw new Error(hidden.reason);
-  const v = observeExperimentalClock(hidden.state, pack).observation;
+  const hidden = behindPillar();
+  const end = hidden.timeMs;
+  const v = observeExperimentalClock(hidden, pack).observation;
   expect(v.player.pos).toEqual({ x: 6, y: 12 });
   expect(v.visible[9]?.[10]).toBe(true);
   expect(v.visibleEnemies).toHaveLength(0);
   expect(v.visibleBoss).toBeNull();
-  const step = replayClock(hidden.state, [
+  const step = replayClock(hidden, [
     { command: 'submit', at: end, intent: { kind: 'move', dir: 'e' } },
     { command: 'advance', at: end + 300 },
   ], pack);
   if (!step.ok) throw new Error(step.reason);
   const target = observeExperimentalClock(step.state, pack).observation.visibleEnemies[0];
   if (!target?.isBoss) throw new Error('기둥을 벗어난 망령 누락');
-  expect(replayClock(hidden.state, [{ command: 'submit', at: end, intent: { kind: 'melee', targetId: target.id } }], pack))
+  expect(replayClock(hidden, [{ command: 'submit', at: end, intent: { kind: 'melee', targetId: target.id } }], pack))
     .toMatchObject({ ok: false, reason: 'no_target' });
+});
+
+it('엄폐 시 휴식과 기술 교체를 허용하고 옆으로 걸어 망령이 보이면 두 명령을 다시 막는다', () => {
+  const hidden = behindPillar();
+  const next = replayClock(hidden, [
+    { command: 'submit', at: hidden.timeMs, intent: { kind: 'move', dir: 'e' } },
+    { command: 'advance', at: hidden.timeMs + 300 },
+  ], pack);
+  if (!next.ok) throw new Error(next.reason);
+  for (const original of [behindPillar(74), hidden, next.state]) {
+    // 체력 손실만 주입한다. 구 규칙의 거절은 당시의 입력 재생 계약이다.
+    const player = { ...original.game.player, hp: original.game.player.hp - 3 };
+    const state = { ...original, game: { ...original.game, player } };
+    const allowed = original === hidden;
+    const view = observeExperimentalClock(state, pack).observation;
+    expect(view.canSwapSkills).toBe(allowed);
+    expect(view.skillLock === undefined).toBe(allowed);
+    const at = state.timeMs;
+    const rest = replayClock(state, [
+      { command: 'submit', at, intent: { kind: 'field', action: { type: 'rest_turn' } } },
+      { command: 'advance', at: at + 100 },
+    ], pack);
+    const skill = player.skills[1];
+    if (!skill) throw new Error('기술 슬롯 누락');
+    const equip = replayClock(state, [{ command: 'pause', at },
+      { command: 'manage', at, action: { type: 'equip_skill', skillId: skill, slotIndex: 0 } }], pack);
+    if (allowed) {
+      expect(rest).toMatchObject({ ok: true, state: { game: { player: { hp: player.hp + 1 } } } });
+      expect(equip.ok && equip.state.game.player.skills[0]).toBe(skill);
+    } else {
+      for (const result of [rest, equip]) expect(result).toMatchObject({ ok: false, reason: 'cannot_rest_in_danger' });
+    }
+  }
 });
