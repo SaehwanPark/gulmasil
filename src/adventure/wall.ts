@@ -151,6 +151,27 @@ function depot(box: Box, x: number, z: number, y: number, stall: boolean, seed: 
   }
 }
 
+/** 보물왕의 문장이다. 꼭대기 세 갈래와 금띠는 먼 거리에서도 엄폐 높이를 알린다. */
+function crown(box: Box, x: number, z: number, y: number, detailed: boolean) {
+  box(x, y - .25, z, 1, 5.2, 1, 0x442d42);
+  box(x, y + .19, z, 1.09, .38, 1.09, 0x81502c);
+  for (const h of [.36, 1.85, 2.26]) {
+    box(x, y + h, z, 1.08, .12, 1.08, 0xe9ad4c);
+  }
+  for (const [dx, dz] of faces) {
+    const band = (u: number, h: number, w: number, length: number, color: number, lit = false) =>
+      box(x + dx * .51 + dz * u, y + h, z + dz * .51 + dx * u, dx ? .055 : w, length, dz ? .055 : w, color, lit);
+    band(0, 2.53, .23, .57, 0xd68823);
+    band(0, 2.83, .17, .11, 0xffcf65, true);
+    for (const side of [-1, 1]) band(side * .38, 2.41, .18, .39, 0xc67d2c);
+    if (!detailed) continue;
+    for (const side of [-1, 1]) band(side * .39, 1.09, .06, 1.34, 0x966539);
+    band(0, 1.26, .12, .51, 0xff8f36, true);
+    band(0, 1.29, .37, .18, 0xffbf58, true);
+    band(0, .83, .28, .065, 0xd69442);
+  }
+}
+
 /** 성소의 현무암 열주. 큰 붉은 결정과 받침의 실루엣은 먼 거리에서도 남긴다. */
 function basalt(box: Box, x: number, z: number, y: number, top: number, detailed: boolean) {
   box(x, y - 1.74, z, 1.1, 4.52, 1.1, 0x3c3142);
@@ -179,6 +200,7 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
+  if (surface?.cover === 'crown') return crown(box, x, z, y, detailed);
   if (surface?.cover === 'ore' || surface?.cover === 'stall') {
     return depot(box, x, z, y, surface.cover === 'stall', seed, detailed);
   }

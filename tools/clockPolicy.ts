@@ -93,18 +93,23 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory, rul
 
 /** 긴 계단 양쪽의 적이 번갈아 보이면 두 칸보다 긴 순환도 생긴다. 최근 16보 안의 세 번째 방문에서만
  * 마지막으로 본 적 또는 미탐험 경계까지 공개 경로를 유지한다. 공격·예고·층 전환은 즉시 우선한다. */
-function finishApproach(obs: PlayerObservation, batch: Input[], memory: Memory): Input[] {
+function finishApproach(obs: PlayerObservation, batch: Input[], memory: Memory, rules: Trial['rules']): Input[] {
   const first = batch[0];
   const floor = obs.currentFloor, node = obs.currentNodeId;
   if (memory.approach?.floor !== floor || memory.approach.node !== node || obs.visibleTelegraphs.length ||
       first?.command === 'submit' && first.intent.kind !== 'move' && first.intent.kind !== 'self') {
     memory.approach = { floor, node, recent: [] };
   }
-  if (obs.visibleTelegraphs.length || first?.command !== 'submit' || first.intent.kind !== 'move') return batch;
+  // 사격 각도가 막힌 뒤의 120ms 조향도 접근이다. 경계를 찾을 때까지 먼 적을 다시 보아도 같은 절벽으로 돌아가지 않는다.
+  const steering = first?.command === 'steer' && rules >= 66;
+  if (obs.visibleTelegraphs.length || !steering && (first?.command !== 'submit' || first.intent.kind !== 'move')) return batch;
   const route = memory.approach;
   const from = obs.player.pos;
-  const repeated = route.recent.filter(p => sameCoord(p, from)).length >= 2;
-  route.recent = [...route.recent.slice(-15), from];
+  // 한 칸을 지나려면 조향 입력이 두세 번 필요하다. 같은 칸에 서 있는 시간은 재방문으로 세지 않는다.
+  const last = route.recent.at(-1);
+  const entering = !steering || !last || !sameCoord(last, from);
+  const repeated = entering && route.recent.filter(p => sameCoord(p, from)).length >= 2;
+  if (entering) route.recent = [...route.recent.slice(-15), from];
   if (!route.goal && repeated) {
     const target = obs.visibleEnemies.find(e => findKnownPath(obs, e.pos, memory.movement)?.length);
     const goal = target?.pos ?? findNearestExplorationTarget(obs, memory.movement);
@@ -119,7 +124,7 @@ function finishApproach(obs: PlayerObservation, batch: Input[], memory: Memory):
   }
   delete memory.corner;
   memory.plan = { mode: 'explore', steps: 0 };
-  return [{ ...first, intent: { kind: 'move', dir } }];
+  return [{ command: 'submit', at: first.at, intent: { kind: 'move', dir } }];
 }
 
 /** 거절된 이동 한 번만 우회한다. 거절 원인이나 점유자의 신원은 알지 못한다. */
@@ -432,7 +437,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
     sawEnemy = obs.visibleEnemies.length > 0;
     const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory), state, content, obs, memory);
     let batch = state.rules >= 7 ? roundCorner(obs, spatial, memory, trial.rules) : spatial;
-    if (state.rules >= 62) batch = finishApproach(obs, batch, memory);
+    if (state.rules >= 62) batch = finishApproach(obs, batch, memory, trial.rules);
     if (trial.pace) {
       const position = observeExperimentalClock(state, content).observation.position;
       const walk = manualStride(batch, obs, position, sneak);
