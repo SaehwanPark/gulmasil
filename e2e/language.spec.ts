@@ -1,3 +1,4 @@
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { allowShortScenarios } from './shortScenario.ts';
 import { deserializeSave } from '../src/engine/save.ts';
 import { decodeAdventure } from '../src/application/adventureSave.ts';
@@ -165,4 +166,38 @@ test('영문 전장에서 물약·조작·큰 지도·XP의 표시 이름에 원
     await page.keyboard.press('p');
     await expect(page.locator('footer')).toContainText('Healing Potion');
     await checkText();
+  });
+
+test('정규·단기·연습의 모험 순위를 규칙별로 나누고 언어 변경 후에도 섞지 않는다',
+  /** 더 빠른 옛 기록이 새 규칙의 순위에 끼어들지 않아야 한다. */
+  async ({ page }) => {
+    const key = 'gulmasil:adventure:history:v1';
+    const scenarios = getNodeContentPack().scenarios;
+    /** 같은 시나리오에 과거 승리와 신규 규칙의 두 완주를 저장 순서대로 만든다. */
+    function rows(id: string) {
+      return [55, currentClockRules, currentClockRules].map((rules, i) => ({
+        mode: 'adventure', rules, runId: id + i, scenario: scenarios.get(id)?.name, hero: '방패 전사', seed: id + '-' + i,
+        floor: 1, timeMs: i === 0 ? 1000 : i === 1 ? 3000 : 2000, actions: 20, victory: true, result: '탈출 성공',
+      }));
+    }
+    const run = JSON.stringify([...rows('deep_campaign'), ...rows('deep_gauntlet')]);
+    const practice = JSON.stringify(rows('practice_02'));
+    await page.addInitScript(({ key, run, practice }) => {
+      localStorage.setItem(key, run);
+      localStorage.setItem(key + ':practice', practice);
+    }, { key, run, practice });
+    await page.goto('/?lang=ko');
+    const history = page.locator('.adventure-history');
+    for (const [id, title] of [
+      ['deep_campaign', '모험 기록 ·'], ['deep_gauntlet', '테스트 기록'], ['practice_02', '전장 연습 기록'],
+    ] as const) {
+      const group = history.locator('details').filter({ hasText: title });
+      await group.locator('summary').click();
+      await expect(group.locator('h3')).toHaveText(['모험 규칙 ' + currentClockRules, '모험 규칙 55']);
+      await expect(group.locator('ol').first().locator('li')).toContainText([id + '-2', id + '-1']);
+      await expect(group.locator('ol').last().locator('li')).toContainText(id + '-0');
+    }
+    await page.locator('[name=lang]').selectOption('en');
+    await expect(history.getByText('Adventure ruleset 55', { exact: true })).toHaveCount(3);
+    expect(await page.evaluate(k => [localStorage.getItem(k), localStorage.getItem(k + ':practice')], key)).toEqual([run, practice]);
   });

@@ -59,26 +59,30 @@ export function AdventureHistory({ tests, language, content }: { tests: boolean;
       {result} · {elapsed} · {count(language, record.actions, '회')} · {t('시드')} {record.seed}</li>;
   }
 
+  /** 이미 정렬된 기록을 같은 규칙끼리 모아 목록 번호를 1부터 다시 시작한다. */
+  function ranked(entries: readonly AdventureRecord[]) {
+    const groups = new Map<number, AdventureRecord[]>();
+    for (const record of entries) {
+      const group = groups.get(record.rules);
+      if (group) group.push(record);
+      else groups.set(record.rules, [record]);
+    }
+    return [...groups].map(([rules, group]) =>
+      <div key={rules}><h3>{t('모험 규칙 {0}', rules)}</h3><ol>{group.map(row)}</ol></div>);
+  }
+
   return <div className="adventure-history">
     {tests && short && short.length > 0 && <details>
       <summary>{t('테스트 기록')}</summary>
-      <ol>{short.map(row)}</ol>
+      {ranked(short)}
     </details>}
     {training && training.length > 0 && <details>
       <summary>{t('전장 연습 기록')}</summary>
-      <ol>{training.map(row)}</ol>
+      {ranked(training)}
     </details>}
     <details>
       <summary>{t('모험 기록 · 클래식 기록은 게임 안에서 Shift+H')}</summary>
-      {!records ? <p>{t('모험 기록을 읽을 수 없습니다.')}</p> : records.length === 0 ? <p>{t('완료한 모험이 없습니다.')}</p> :
-        [...new Set(records.map(
-          /** 기록 순서대로 모험 규칙 번호를 추출한다. */
-          record => record.rules))].map(
-          /** 규칙이 다른 완주 기록을 별도 목록으로 나눈다. */
-          rules =>
-            <div key={rules}><h3>{t('모험 규칙 {0}', rules)}</h3>
-            <ol>{records.filter(/** 해당 규칙으로 진행한 기록만 남긴다. */ record => record.rules === rules).map(row)}</ol>
-          </div>)}
+      {!records ? <p>{t('모험 기록을 읽을 수 없습니다.')}</p> : records.length === 0 ? <p>{t('완료한 모험이 없습니다.')}</p> : ranked(records)}
     </details>
   </div>;
 }
