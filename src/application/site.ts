@@ -34,7 +34,7 @@ export interface Site {
   readonly lookout?: 'goblin_archer';
   readonly traps: readonly Coord[];
   /** existing은 같은 병종이 실제 원본에 있을 때만 해당 초소로 옮긴다. */
-  readonly guard?: readonly { readonly kind: string; readonly pos: Coord; readonly existing?: true }[];
+  readonly guard?: readonly { readonly kind: string; readonly pos: Coord; readonly existing?: true; readonly flight?: 'dive' }[];
 }
 
 export type SitePlan = (roll: Roll) => Site;
@@ -89,6 +89,15 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
     }
   }
 
+  /** 북쪽과 남쪽 바닥을 한 칸 길이의 연속 경사로 잇는다. 양 끝 높이는 절대 고도다. */
+  function ramp(x1: number, x2: number, y: number, north: number, south: number) {
+    const level = (north + south) / 2;
+    paint(x1, y, x2, y, level);
+    const row = ground[y];
+    if (!row) throw new RangeError('경사 행 누락');
+    for (let i = x1; i <= x2; i++) row[point(i, y).x] = { ...base, level, riseY: south - north };
+  }
+
   /** 두 발판의 단차만 부유 장화로 건널 수 있게 한다. 북쪽의 가시는 일반 보행에서만 발동한다. */
   function crossing(x: number, y: number) {
     paint(x, y - 1, x, y - 1, 'spike_trap');
@@ -101,7 +110,7 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
   }
 
   const map = (x: number, y: number): DungeonMap => ({ tiles, ground, width, height, startPos: point(x, y) });
-  return { paint, point, map, cover, stairs, crossing };
+  return { paint, point, map, cover, stairs, ramp, crossing };
 }
 
 /** 실제 보행 판정으로 모든 착지점, 귀환·목표·보상이 같은 연결 성분인지 검사한다. */
@@ -190,7 +199,7 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   const forge = floor.forge && { ...floor.forge, pos: place(site.forge ?? { x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
   // 첫 전투에서 익힐 병종만 고정한다. 같은 종류를 먼저 쓰고 부족한 자리만 일반 졸개로 교체한다.
   const guard = new Map<string, FloorState['enemies'][number]>();
-  for (const { kind, pos, existing } of site.guard ?? []) {
+  for (const { kind, pos, existing, flight } of site.guard ?? []) {
     const def = pack.enemies.get(kind);
     const slots = floor.enemies.filter(e => !guard.has(e.id) && !e.isBoss &&
       (existing || !e.eliteTrait && e.tier === 'minion'));
@@ -201,7 +210,7 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     // 교체한 병종은 정의의 기본 능력치로 돌아간다. 기존 병종의 보정은 중복하지 않는다.
     const assigned = actor.kind === kind ? { ...actor, pos }
       : scaleCitadelEnemy(transformEnemy(actor, def, pos), floor.citadelStage ?? 1);
-    guard.set(actor.id, assigned);
+    guard.set(actor.id, flight ? { ...assigned, flight, name: '급강하 ' + assigned.name } : assigned);
   }
   const lookout = site.lookout && createGuard(pack, site.lookout, place(site.watch));
   const encounter = site.encounter && floor.encounters.length ? place(site.encounter) : undefined;

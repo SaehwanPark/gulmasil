@@ -95,7 +95,8 @@ function branch(game: GameState, seen: Set<string>) {
   const plan = march ? marchPlan(nodeId, currentClockRules) : planFor(game.scenarioId, floor, currentClockRules);
   if (plan) {
     // 영지는 변경 전에도 모험 전용 방을 썼다. 같은 시드·노드에서 그 방을 먼저 조립해 비교한다.
-    const previous = march ? getCurrentFloorState(enterExpedition(game, pack, 69)) : floor;
+    const previous = march ? getCurrentFloorState(enterExpedition(game, pack, 69))
+      : nodeId === 'sc_storm_2' ? getCurrentFloorState(enterExpedition(game, pack, 74)) : floor;
     const key = game.scenarioId + '/' + nodeId;
     if (march && nodeId === 'castle') {
       // 영주의 성은 공통 시작점에 발을 디디지 않는다. 동서문은 같은 지형의 별도 경로다.

@@ -125,3 +125,44 @@ export const ironForge: SitePlan = roll => {
     posts: [p(5, 22), p(6, 25), p(22, 18), p(4, 9), p(24, 9), p(11, 4), p(21, 4)],
   };
 };
+
+/** 외곽과 같은 방향의 높은 동쪽 능선과 낮은 서쪽 골짜기. 두 길에서 군주의 단상으로 올라간다. */
+export const stormSpire: SitePlan = roll => {
+  const { point: p, paint, map, cover, stairs, ramp } = yard(31, 28, false);
+  paint(4, 20, 26, 26, 1);
+  paint(2, 2, 28, 7, 1);
+  paint(3, 8, 27, 12);
+  paint(2, 12, 10, 19);
+  stairs(6, 9, 20, 1, -1);
+  stairs(5, 8, 7, 1, 1);
+  paint(14, 14, 27, 20, 1);
+  ramp(14, 24, 13, 0, 1);
+  ramp(16, 21, 8, 1, 0);
+  // 전열을 정리하고 사수를 향해 내려갈 수 있게 양쪽 길목에 각기 다른 크기의 바위를 둔다.
+  const west = roll(3, 5);
+  cover('rock', west, 15, west, roll(16, 18));
+  cover('rock', 9, 11, 10, 13);
+  // 서쪽 계단의 위아래에서 독 화살과 군주의 공격이 동시에 시작되지 않게 나눈다.
+  cover('rock', 4, 9, 6, 9);
+  cover('rock', 11, 7, 11, 9);
+  const ridge = roll(21, 24);
+  cover('rock', ridge, 16, ridge, roll(18, 20));
+  cover('rock', 11, 20, 11, 22);
+  cover('rock', 18, 14, 19, 15);
+  cover('rock', 12, 10, 15, 10);
+  cover('rock', 21, 10, roll(22, 25), 10);
+  for (const x of [10, 19]) cover('pier', x, 4, x, roll(5, 7));
+  for (const x of [6, 24]) cover('rock', x, 3, x, roll(4, 5));
+  const field = map(14, 24);
+  return {
+    map: field, back: [field.startPos], forward: [p(13, 23)], throne: p(14, 5), fixedBoss: true,
+    watch: p(22, 9), loot: p(25, 14), traps: [p(12, 11)],
+    guard: [
+      { kind: 'wraith', pos: p(16, 17), flight: 'dive' },
+      { kind: 'cave_archer', pos: p(27, 8), existing: true },
+      { kind: 'ga_gold_raider', pos: p(25, 16), existing: true },
+      { kind: 'cave_archer', pos: p(4, 4), existing: true },
+    ],
+    posts: [p(3, 19), p(5, 13), p(26, 20), p(5, 5), p(14, 12), p(25, 11), p(23, 4), p(26, 6)],
+  };
+};
