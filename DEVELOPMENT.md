@@ -57,7 +57,7 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 [지옥 마실](docs/hell-stroll/README.md)에서 다섯 직업을 고를 수 있습니다. 이전 링크·저장·CLI·MCP에서 명시한 `goblin_archer`, `orc`, `fire_elemental`은 기존 종족으로 재현합니다. 전편(`hell_stroll`) 또는 전장 연습(`practice_01`~`practice_10`)을 고르세요. 연습은 초기 장비로 시작하며 저장과 기록이 따로 남습니다.
 
-[열 전장 비교 결과](docs/audit/ten-fields.md)에서 직행과 장비 탐험의 시간, 브라우저 성능과 이전 저장 검사를 확인하세요. 같은 시드로 다섯 직업과 이전 세 종족을 비교하려면 `node --import tsx tools/strollBalance.ts campaign field-1`을 실행하고, 독립 연습은 `campaign`을 `practice`로 바꾸세요.
+[열 전장 비교 결과](docs/audit/ten-fields.md)에서 직행과 장비 탐험의 시간, 브라우저 성능과 이전 저장 검사를 확인하세요. 같은 시드로 다섯 직업과 이전 세 종족을 비교하려면 `node --import tsx tools/strollBalance.ts campaign field-1`을 실행하고, 독립 연습은 `campaign`을 `practice`로 바꾸세요. [리마스터 검증](docs/audit/remaster-routes.md)에서 기본 경로와 고정 조향의 실패, 시드 뒤에 `guarded`를 붙인 귀환 보정 결과를 비교할 수 있습니다.
 
 CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class warrior --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
 

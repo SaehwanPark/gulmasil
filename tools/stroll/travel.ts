@@ -1,5 +1,6 @@
 import type { ClockRules } from '../../src/application/clockRules.ts';
 import { full, practices, practiceStage } from '../../src/content/stroll.ts';
+import { follow } from './return.ts';
 import { raidInputs } from './raid.ts';
 import { z } from 'zod';
 import { sneakScale } from '../../src/application/awareness.ts';
@@ -15,7 +16,7 @@ export const route = z.union([journey, z.enum(practices.map(
   /** 정식 전편 경로 외에 지정 가능한 연습 시나리오 ID를 수집한다. */
   p => p.id))]);
 export const aim = z.enum(['body', 'core']);
-export const movement = z.enum(['instant', 'turn', 'clear', 'sneak']);
+export const movement = z.enum(['instant', 'turn', 'clear', 'sneak', 'guarded']);
 export const itinerary = z.strictObject({
   classId: hero, route, seed: z.string().trim().min(1).max(256), aim,
 });
@@ -48,11 +49,13 @@ function blocker(view: View, yaw: number) {
   });
 }
 
-/** 전편 경로를 아는 진단. 결투는 별도 제어기로, 일반 이동은 즉시 회전·제한 회전·전방 돌파·전 구간 잠행으로 대조한다. */
+/** 전편 경로를 아는 진단. 결투는 별도 제어기로, 일반 이동은 즉시 회전·제한 회전·전방 돌파·전 구간 잠행·귀환 보정으로 대조한다. */
 export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode: z.infer<typeof movement> = 'instant',
   comparison?: { readonly rules: ClockRules; readonly trial?: 'noCrossfire' }) {
   const { classId, route, aim, seed } = spec;
   const sneak = mode === 'sneak';
+  const guarded = mode === 'guarded';
+  const instant = mode === 'instant' || guarded;
   const pace = sneak ? { sneak: true } : {};
   const practice = practiceStage(route);
   const floors = practice ? [practice] : full;
@@ -105,7 +108,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
     const arrived = (pos: typeof v.position) => Math.abs(pos.x - x) <= .12 && Math.abs(pos.y - y) <= .12;
     const yaw = Math.atan2(x - v.position.x, v.position.y - y);
     const pitch = attack ? Math.atan(.25) : 0;
-    if (mode === 'instant') command({ command: 'look', at: state.timeMs, yaw, pitch });
+    if (instant) command({ command: 'look', at: state.timeMs, yaw, pitch });
     else {
       if (arrived(v.position)) return true;
       for (const frame of turn(v, yaw, pitch)) {
@@ -122,7 +125,7 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       const position = playerCenter(state);
       if (arrived(position)) {
         restControls();
-        return mode === 'instant' || advance(Math.max(0, observe().playerReadyAt - state.timeMs));
+        return instant || advance(Math.max(0, observe().playerReadyAt - state.timeMs));
       }
       if (!firing && (mode === 'clear' || sneak) && i > 0) {
         blocked = Math.hypot(position.x - previous.x, position.y - previous.y) < .01 ? blocked + 60 : 0;
@@ -167,6 +170,15 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       xp: state.game.player.xp, remaining: state.game.floors[v.currentFloor - 1]?.enemies.length };
   }
   type Step = [number, number, boolean?] | 'pickup' | 'train' | 'weapon' | 'armor' | 'cell_bolt' | 'mine_winch' | 'fort_lock' | 'guard' | 'heart';
+  /** 보관소 귀환과 뒤이은 요새 통과에서만 사용한다. 사망과 경유점 미도달을 구별한다. */
+  function trace({ inputs, arrived }: ReturnType<typeof follow>) {
+    const hp = state.game.player.hp;
+    command(...inputs);
+    damage += Math.max(0, hp - state.game.player.hp);
+    if (state.game.status !== 'playing') return false;
+    if (!arrived) throw new Interrupted('stalled', '귀환 경유점 정체');
+    return advance(Math.max(0, observe().playerReadyAt - state.timeMs));
+  }
   /** 경로표 한 단계를 입구 기준의 이동이나 보상·결투 입력으로 변환한다. 지원 밖 배치나 정체는 중단 사유로 남긴다. */
   function perform(step: Step, entry: View['player']['pos']) {
     const { timeMs: at, observation: v } = observe();
@@ -174,7 +186,9 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
       const course = floors[v.currentFloor - 1]?.course;
       const court = course === 'court';
       const startY = court ? 24 : course === 'bridge' || course === 'market' ? 20 : 19;
-      return walk(entry.x + step[0] - (court ? 12 : 9), entry.y + step[1] - startY, step[2]);
+      const x = entry.x + step[0] - (court ? 12 : 9), y = entry.y + step[1] - startY;
+      if (guarded && course === 'fort' && (route === 'rush' || route === 'forge')) return trace(follow(state, pack, [{ x, y }]));
+      return walk(x, y, step[2]);
     }
     if (step === 'guard' || step === 'heart') return fight(step === 'guard' ? 2 : 4, entry);
     if (step === 'weapon' || step === 'armor') {
@@ -186,10 +200,15 @@ export function travel(spec: z.infer<typeof itinerary>, pack: ContentPack, mode:
         e => e.item.kind === kind && e.item.rarity === 'rare');
       if (!field || !prize || !course) throw new Interrupted('unsupported', '보관소 위치 없음');
       const plan = raidInputs(at, entry, prize.pos, course);
-      command(...plan.inputs);
+      if (guarded) {
+        const { stops, prefix } = plan.home('inputs');
+        if (!trace(follow(state, pack, stops, prefix))) return false;
+      } else {
+        command(...plan.inputs);
+        damage += Math.max(0, v.player.hp - state.game.player.hp);
+        if (state.game.status !== 'playing') return false;
+      }
       const after = observe().observation;
-      damage += Math.max(0, v.player.hp - after.player.hp);
-      if (after.status !== 'playing') return false;
       if (after[kind]?.id !== prize.item.id || Math.hypot(after.position.x - v.position.x, after.position.y - v.position.y) > .15) {
         throw new Interrupted('stalled', '보관소 탈취 또는 귀환 정체');
       }

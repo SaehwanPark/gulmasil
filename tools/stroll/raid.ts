@@ -69,5 +69,19 @@ export function raidInputs(start: number, entry: Coord, prize: Coord, course: ty
     i => i.at >= exit).map(
     /** 착지와 우회 시간 차이만큼 귀환 명령의 시각을 일괄 이동한다. */
     i => ({ ...i, at: i.at + shift })));
-  return { inputs, launch, second, edge, pickup, end: at, retreat };
+  /** 최초 두 도약과 보상 접근은 그대로 두고 돌아오는 보행 구간만 실측 위치로 보정할 수 있게 나눈다. */
+  function home(path: 'inputs' | 'retreat') {
+    const at = path === 'inputs' ? pickup + 1800 : release + 600;
+    const prefix = (path === 'inputs' ? inputs : retreat).filter(
+      /** 경로가 갈라지는 순간부터는 고정 귀환 조향을 버린다. */
+      i => i.at < at);
+    prefix.push({ command: 'advance', at });
+    const sign = Math.sign(out);
+    const x = prize.x - sign * 8, y = approach + offset;
+    const bend = entry.x + sign * back;
+    const stops = [{ x, y: path === 'inputs' ? prize.y + 4 : approach }, { x, y },
+      { x: bend, y }, { x: bend, y: corner }, { x: entry.x, y: corner }, entry];
+    return { prefix, stops };
+  }
+  return { inputs, launch, second, edge, pickup, end: at, retreat, home };
 }

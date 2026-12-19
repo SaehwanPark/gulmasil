@@ -11,6 +11,7 @@
 - [travel.ts](travel.ts) — 미리 정한 경로에서 전장별 이동·교전·회수와 다음 전환을 연결한다.
 - [duel.ts](duel.ts) — 강적과의 교전에서 높이·거리·약점에 맞는 조준과 회피를 구성한다.
 - [raid.ts](raid.ts) — 보관소 좌표로 접근해 도약·회수·복귀하는 시각별 입력을 만든다.
+- [return.ts](return.ts) — 경로를 아는 `guarded` 대조군이 실제 위치로 경유점을 다시 조준하고 멎었을 때 보이는 적을 상대한다. [입력과 한계](../../docs/audit/remaster-routes.md)를 참고한다.
 - [metrics.ts](metrics.ts) — 실행 기록으로 조우·노출과 교전 구간, 입력 결과를 집계한다.
 - [pressure.ts](pressure.ts) — 입력 재생 뒤 내부 적 상태를 읽어 동시 위협과 전장별 압박을 분석한다.
 - [compare.ts](compare.ts) — 실험 계획과 기준 결과를 검증해 배치가 같은 실행을 짝짓고 차이를 구한다.
