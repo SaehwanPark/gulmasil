@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { computeFov } from '../src/engine/fov.ts';
-import { createExperimentalClock } from '../src/application/experimentalClock.ts';
+import { createExperimentalClock, observeExperimentalClock } from '../src/application/experimentalClock.ts';
 import { groundWaypoint } from '../src/application/ground.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { findPath } from '../src/engine/pathfinding.ts';
@@ -80,3 +80,25 @@ it('단상에서 실제 근접 타격으로 군주를 처치한 뒤 재방문하
     expect(getCurrentFloorState(back.game).enemies).toEqual([]);
     expect(back.game.eventLog.filter(/** 수집 사건이 한 번만 발생했는지 센다. */ e => e.type === 'relic_collected')).toHaveLength(1);
   });
+
+it('성소의 첫 급강하는 예고한 칸에 착지하고 능선에서 두 칸 비키면 피한다', () => {
+  const game = createNewRun('siege-0', pack, undefined, 'seven_citadels');
+  const enter = (rules: 75 | 76) => visit(visit(createExperimentalClock(game, rules), 'sc_storm_1'), 'sc_storm_2');
+  const previous = getCurrentFloorState(enter(75).game);
+  expect(previous.enemies.some(e => e.flight)).toBe(false);
+  const shrine = enter(76);
+  const at = shrine.timeMs + 2600;
+  const before = replayClock(shrine, [{ command: 'advance', at }], pack);
+  if (!before.ok) throw new Error(before.reason);
+  const warning = observeExperimentalClock(before.state, pack).observation.visibleTelegraphs[0];
+  expect(warning).toMatchObject({ targetPos: shrine.game.player.pos, earliestImpactAt: at + 600 });
+  for (const dodge of [true, false]) {
+    const result = replayClock(before.state, [
+      { command: 'steer', at, yaw: dodge ? Math.PI / 2 : null }, { command: 'advance', at: at + 600 },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const view = observeExperimentalClock(result.state, pack).observation;
+    expect(view.visibleEnemies.find(e => e.id === warning?.actorId)).toMatchObject({ flight: 'dive', lift: 0 });
+    expect(view.player.hp < shrine.game.player.hp).toBe(!dodge);
+  }
+});

@@ -1,5 +1,5 @@
 import type { FloorState } from '../engine/types.ts';
-import { boneSanctum, ironBastion, ironForge } from './citadelSites.ts';
+import { boneSanctum, ironBastion, ironForge, stormSpire } from './citadelSites.ts';
 import { cemetery, firstBurial } from './burialSites.ts';
 import { cloister, vault, wake } from './cryptSites.ts';
 import { hollow, nursery, rift, spring } from './cavernSites.ts';
@@ -28,6 +28,7 @@ export function planFor(scenario: string, floor: FloorState, rules: number): Sit
     if (rules >= 60 && floor.nodeId === 'sc_bone_1') return cemetery;
     if (rules >= 74 && floor.nodeId === 'sc_steel_1') return ironBastion;
     if (rules >= 74 && floor.nodeId === 'sc_steel_2') return ironForge;
+    if (rules >= 76 && floor.nodeId === 'sc_storm_2') return stormSpire;
     if (rules >= 73 && floor.nodeId === 'sc_bone_2') return boneSanctum;
   }
   if (rules >= 59 && scenario === 'deep_campaign') {
