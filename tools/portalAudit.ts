@@ -37,7 +37,7 @@ export function measurePortals(initial: State, expected: State, inputs: Inputs, 
   }
   function visit() {
     return { node: floor().nodeId, start: state.timeMs, steps: 0, repeated: 0, cover: 0, hits: 0, damage: 0,
-      choices: new Array<string>() };
+      terrain: 0, poison: 0, burn: 0, choices: new Array<string>() };
   }
   let region = visit();
   function record(before: State) {
@@ -54,6 +54,11 @@ export function measurePortals(initial: State, expected: State, inputs: Inputs, 
       if (e.type === 'attacked' && e.targetId === state.game.player.id) {
         region.hits++;
         region.damage += e.damage;
+      }
+      if (e.type === 'terrain_triggered' && e.actorId === state.game.player.id) region.terrain += e.damage;
+      if (e.type === 'status_ticked' && e.targetId === state.game.player.id) {
+        if (e.statusId === 'poisoned') region.poison += e.damage;
+        if (e.statusId === 'burning') region.burn += e.damage;
       }
       if (e.type === 'encounter_resolved') region.choices.push(e.choiceId);
     }

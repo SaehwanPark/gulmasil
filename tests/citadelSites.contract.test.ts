@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { replayClock } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { checkSite } from '../src/application/site.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -53,3 +54,23 @@ it.each([
     const budget = (field: typeof old) => field.enemies.map(e => [e.id, e.eliteTrait, e.xpValue, e.eliteTrait && e.kind]);
     expect(budget(now)).toEqual(budget(old));
   });
+
+it('독사 외곽의 첫 구름은 공중에서도 중독시키고 양쪽 여울은 뛰지 않고도 지날 수 있다', () => {
+  const game = createNewRun('siege-0', pack, undefined, 'seven_citadels');
+  const marsh = visit(startAdventure(game, pack, 77), 'sc_viper_1');
+  const start = marsh.playerReadyAt;
+  for (const side of [-1, 0, 1]) {
+    const result = replayClock(marsh, [
+      { command: 'steer', at: start, yaw: side * Math.PI / 2 },
+      { command: 'steer', at: start + 1200, yaw: 0 },
+      { command: 'jump', at: start + 1200, down: side === 0 },
+      { command: 'advance', at: start + (side ? 2400 : 1200) + 300 },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const state = result.state;
+    const view = observeExperimentalClock(state, pack).observation;
+    expect(view.player.pos).toEqual({ x: 13 + 4 * side, y: 30 });
+    expect(Boolean(state.air)).toBe(side === 0);
+    expect(view.player.statuses.some(s => s.statusId === 'poisoned')).toBe(side === 0);
+  }
+});
