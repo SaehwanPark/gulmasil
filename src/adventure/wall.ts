@@ -190,6 +190,30 @@ function basalt(box: Box, x: number, z: number, y: number, top: number, detailed
   }
 }
 
+/** 한 칸짜리 줄기와 높은 가지다. 눈높이의 갈색 부분 전체가 사격을 막는다. */
+function pine(box: Box, x: number, z: number, y: number, seed: number, detailed: boolean) {
+  const crown = y + 3.3 + (seed % 4) * .35;
+  const bark = 0x59392e + (seed % 3) * 0x060300;
+  box(x, y - 1.5, z, 1, 4, 1, 0x41352f);
+  box(x, (y + crown) / 2, z, 1, crown - y, 1, bark);
+  for (const [i, width] of [3.1, 2.4, 1.7, .92].entries()) {
+    const h = crown + i * .72;
+    box(x, h, z, width, .86, width, 0x1f4a3d + i * 0x070b05);
+    if (detailed) {
+      const shade = 0x386447 + i * 0x050a06;
+      box(x, h + .1, z, width * .6, .92, width + .72, shade);
+      box(x, h + .1, z, width + .72, .92, width * .6, shade);
+    }
+  }
+  if (!detailed) return;
+  for (const [i, [dx, dz]] of faces.entries()) {
+    const h = .5 + ((i + seed) % 3) * .4;
+    box(x + dx * .5, y + h, z + dz * .5, dx ? .05 : .23, h * 2, dz ? .05 : .23, bark + 0x1e140d);
+    box(x + dx * .49, y + .15, z + dz * .49, dx ? .44 : .68, .3, dz ? .44 : .68, 0x485932);
+    box(x + dx * .59, crown - .65, z + dz * .59, dx ? .57 : .21, .23, dz ? .57 : .21, bark);
+  }
+}
+
 /** 월드 좌표로 그린다. 공개된 각 면을 독립적으로 처리해 다른 면이 드러나도 등불이 옮겨가지 않는다. */
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
@@ -200,6 +224,7 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
+  if (surface?.cover === 'pine') return pine(box, x, z, y, seed, detailed);
   if (surface?.cover === 'crown') return crown(box, x, z, y, detailed);
   if (surface?.cover === 'ore' || surface?.cover === 'stall') {
     return depot(box, x, z, y, surface.cover === 'stall', seed, detailed);

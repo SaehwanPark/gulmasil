@@ -169,6 +169,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   function update(view: View, scenery: readonly SceneryCell[], walks: Walks, reactions: Reactions, now: number, mix: Mix, strike?: Strike, flinch = 0, time = 0) {
     ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
+    const forest = view.rules >= 70 && view.currentNodeId === 'forest';
     const flooded = view.rules >= 68 && (view.currentNodeId === 'fk_lake' || view.currentNodeId === 'fk_sunken_temple');
     const volcanic = view.biome === 'obsidian_sanctum';
     const field = fieldSigns ? view.court ? 'court' : view.street ?? view.hall : undefined;
@@ -268,7 +269,9 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           }
           const variation = quiet ? seed % 3 : seed;
           const water = flooded && surface?.level === 0 && tile === 'floor';
-          const tint = water ? 0x18506a + (seed % 5) * 0x020404
+          const trail = x === 10 || z === 2 || z === 19;
+          const tint = forest ? (trail ? 0x806345 : 0x435833) + variation * 0x020201
+            : water ? 0x18506a + (seed % 5) * 0x020404
             : (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + variation * 0x030303;
           if (surface) {
             // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
@@ -276,6 +279,12 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
               0, 0, 1, z, 0, 0, 0, 1);
             blocks.setMatrixAt(blocks.count, matrix);
             blocks.setColorAt(blocks.count++, color.setHex(tint));
+            if (forest && detailed && !trail && seed < 3 && tile === 'floor') {
+              const y = surface.level;
+              worldBox(x - .18, y + .03, z + .2, .24, .06, .15, 0x566536);
+              worldBox(x - .08, y + .11, z + .2, .04, .21, .06, 0x8a9741);
+              if (!seed) worldBox(x + .07, y + .08, z + .32, .09, .15, .04, 0x879456);
+            }
             // 얕은 물은 보행 높이를 바꾸지 않는다. 보이는 수면에만 파문을 올려 함정과 턱의 색을 가리지 않는다.
             if (water && detailed && seed < 5 && view.visible[z]?.[x]) {
               const wave = mix.level <= .35 ? 0 : .09 * Math.sin(time * .0025 + x + z * 2);
@@ -569,10 +578,14 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           for (let d = .35; d <= (arrow ? 4 : arcs.sword.reach); d += .2) {
             const px = pos.x + Math.sin(angle) * d, py = pos.y - Math.cos(angle) * d;
             if (!view.visible[Math.round(py)]?.[Math.round(px)] || view.tiles[Math.round(py)]?.[Math.round(px)] === 'wall') break;
-            if (arrow && Math.hypot(px - view.position.x, py - view.position.y) < .72) break;
-            if (arrow) worldBox(px, groundHeight(ground, pos) + eyeHeight + d * (enemy.warning.slope ?? 0),
-              py, .09, .06, .09, 0xffdb5e, true);
-            else box(px, .08, py, .09, .06, .09, 0xff6734, true);
+            if (arrow) {
+              const distance = Math.hypot(px - view.position.x, py - view.position.y);
+              if (distance < .72) break;
+              // 카메라로 곧장 향하는 사선은 가까운 점이 사수의 활과 얼굴까지 덮는다. 화면에서 보이는 각폭을 제한한다.
+              const size = Math.min(.065, distance * .011);
+              worldBox(px, groundHeight(ground, pos) + eyeHeight + d * (enemy.warning.slope ?? 0),
+                py, size, size * .68, size, 0xffdb5e, true);
+            } else box(px, .08, py, .09, .06, .09, 0xff6734, true);
           }
         }
       }

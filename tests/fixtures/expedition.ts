@@ -1,5 +1,5 @@
 import { replayClock } from '../../src/application/clockReplay.ts';
-import type { ExperimentalClockState } from '../../src/application/experimentalClock.ts';
+import { observeExperimentalClock, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../../src/content/nodePack.ts';
 import { getCurrentFloorState } from '../../src/engine/step.ts';
 
@@ -25,4 +25,27 @@ export function visit(state: ExperimentalClockState, target: string, pack = getN
   if (!result.ok) throw new Error(result.reason);
   if (getCurrentFloorState(result.state.game).nodeId !== target) throw new Error('전환 미완료');
   return result.state;
+}
+
+/** survey-3의 숲을 동쪽으로 가로질러 사수가 사격을 준비하는 동안 접근해 두 번 친다. */
+export function clearForest(state: ExperimentalClockState) {
+  const pack = getNodeContentPack();
+  const start = state.playerReadyAt;
+  const walk = replayClock(state, Array.from({ length: 9 }, (_, i) => ({
+    at: start + i * 300, command: 'submit' as const,
+    intent: { kind: 'move' as const, dir: i < 7 ? 'n' as const : 'e' as const },
+  })), pack);
+  if (!walk.ok) throw new Error(walk.reason);
+  const at = start + 2700;
+  const ready = replayClock(walk.state, [{ command: 'advance', at }], pack);
+  if (!ready.ok) throw new Error(ready.reason);
+  const targetId = observeExperimentalClock(ready.state, pack).observation.meleeTargets[0];
+  if (!targetId) throw new Error('숲의 초소 접근 실패');
+  const intent = { kind: 'melee', targetId } as const;
+  const battle = replayClock(ready.state, [
+    { command: 'submit', at, intent }, { command: 'submit', at: at + 700, intent },
+    { command: 'advance', at: at + 1400 },
+  ], pack);
+  if (!battle.ok) throw new Error(battle.reason);
+  return battle.state;
 }

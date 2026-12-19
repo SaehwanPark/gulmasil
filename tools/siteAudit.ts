@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { cemetery, firstBurial } from '../src/application/burialSites.ts';
 import { currentClockRules } from '../src/application/clockRules.ts';
+import { marchPlan } from '../src/application/marchSites.ts';
+import { enterExpedition } from '../src/application/expedition.ts';
 import { planFor } from '../src/application/deployment.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure } from '../src/application/experimentalClock.ts';
@@ -32,12 +34,13 @@ function source(seed: string, linear: boolean) {
 function survey(floor: FloorState) {
   const { map } = floor;
   const doors = floor.portals?.filter(p => map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_down');
-  const onward = doors?.find(p => !p.bidirectional) ?? doors?.[0];
+  const onward = doors?.find(p => p.targetNodeId === 'abbey' || !p.bidirectional) ?? doors?.[0];
   // 곁길은 되돌아갈 문을 기준으로 한다. 보상이 있으면 먼저 회수하러 걸어간다.
   const back = floor.portals?.[0]?.pos;
   const exit = map.stairsDownPos ?? map.exitPos ?? onward?.pos ?? back;
   if (!exit) throw new Error('출구 누락');
-  const boss = floor.enemies.find(e => e.id === floor.gateBossId);
+  const boss = floor.enemies.find(e => e.id === floor.gateBossId ||
+    e.isBoss && onward?.requiredBossIds?.includes(e.kind));
   const area = walking(map, map.startPos).count;
   let from = map.startPos, steps = 0, orthogonal = 0;
   const prize = !onward && back ? floor.encounters[0]?.pos : undefined;
@@ -61,13 +64,13 @@ function distribution(values: number[]) {
 }
 
 const samples = z.coerce.number().int().min(1).max(10000).parse(process.argv[2] ?? '100');
-const scenario = z.enum(['deep_campaign', 'golden_abyss', 'crypt_relic', 'deep_gauntlet', 'forgotten_kingdom']).optional().parse(process.argv[3]);
+const scenario = z.enum(['deep_campaign', 'golden_abyss', 'crypt_relic', 'deep_gauntlet', 'forgotten_kingdom', 'mist_march']).optional().parse(process.argv[3]);
 type Measures = ReturnType<typeof survey>;
 type RecordRow = { seed: string; before: Measures; after: Measures; detour: number };
 const groups = new Map<string, { variants: Set<string>; rows: RecordRow[]; retries: number }>();
 
 /** 한 번 생성한 원본에서 각 층의 적·보상·시설과 목표를 유지한 채 지형만 교체한다. */
-function record(site: string, seed: string, base: FloorState, plan: SitePlan) {
+function record(site: string, seed: string, base: FloorState, plan: SitePlan, previous = base) {
   const group = groups.get(site) ?? { variants: new Set<string>(), rows: [], retries: 0 };
   const { value, reasons } = buildSite(base, seed, plan, pack);
   group.retries += reasons.length;
@@ -75,7 +78,7 @@ function record(site: string, seed: string, base: FloorState, plan: SitePlan) {
   // 적·함정·전리품 위치만 다른 경우에는 고유 지형 수를 늘리지 않는다.
   const geometry = [tiles.map(row => row.map(t => t === 'wall')), ground];
   group.variants.add(createHash('sha256').update(JSON.stringify(geometry)).digest('hex'));
-  const before = survey(base), after = survey(value);
+  const before = survey(previous), after = survey(value);
   group.rows.push({ seed, before, after, detour: after.steps - before.steps });
   groups.set(site, group);
 }
@@ -86,13 +89,21 @@ function branch(game: GameState, seen: Set<string>) {
   const { nodeId, portals } = floor;
   if (!nodeId || seen.has(nodeId)) return;
   seen.add(nodeId);
-  const plan = planFor(game.scenarioId, floor, currentClockRules);
-  if (!plan) return;
-  record(game.scenarioId + '/' + nodeId, game.seed, floor, plan);
+  const march = game.scenarioId === 'mist_march';
+  const plan = march ? marchPlan(nodeId, currentClockRules) : planFor(game.scenarioId, floor, currentClockRules);
+  if (plan) {
+    // 영지는 변경 전에도 모험 전용 방을 썼다. 같은 시드·노드에서 그 방을 먼저 조립해 비교한다.
+    const previous = march ? getCurrentFloorState(enterExpedition(game, pack, 69)) : floor;
+    record(game.scenarioId + '/' + nodeId, game.seed, floor, plan, previous);
+  }
   for (const portal of portals ?? []) {
-    if (seen.has(portal.targetNodeId)) continue;
+    if (seen.has(portal.targetNodeId) || floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up') continue;
+    const explored = floor.explored.map((row, y) => y === portal.pos.y
+      ? row.map((known, x) => known || x === portal.pos.x) : row);
     const step = stepGame({ ...game, player: { ...game.player, pos: portal.pos },
-      floors: game.floors.map(f => f === floor ? { ...f, gateBossId: undefined } : f),
+      defeatedBossIds: [...game.defeatedBossIds, ...portal.requiredBossIds ?? []],
+      collectedSeals: floor.grantsSealId ? [floor.grantsSealId] : game.collectedSeals,
+      floors: game.floors.map(f => f === floor ? { ...f, gateBossId: undefined, explored } : f),
     }, { type: 'travel_portal', portalId: portal.id, confirmOneWay: true }, pack);
     if (!step.ok) throw new Error(nodeId + ' ' + step.message);
     branch(step.state, seen);
@@ -103,7 +114,7 @@ for (let i = 0; i < samples; i++) {
   const seed = 'sites-' + i;
   if (scenario) {
     const game = createNewRun(seed, pack, undefined, scenario);
-    if (scenario === 'forgotten_kingdom') {
+    if (scenario === 'forgotten_kingdom' || scenario === 'mist_march') {
       branch(game, new Set());
       continue;
     }

@@ -1,5 +1,6 @@
 import { planFor } from './deployment.ts';
-import { arrangeSites } from './site.ts';
+import { arrangeSites, buildSite } from './site.ts';
+import { marchPlan } from './marchSites.ts';
 import { addRoost } from './roost.ts';
 import { placePatrol, patrolAt } from './mixedFields.ts';
 import { journal } from './journal.ts';
@@ -121,7 +122,10 @@ export function enterExpedition(original: GameState, content: ContentPack, rules
   if (node?.rooms) {
     // 규칙 21부터는 회피장·지옥 마실에만 영향을 준다. 기존 원정의 같은 시드에서 방 배치를 바꾸지 않는다.
     const layoutRules = rules >= 21 ? 20 : rules;
-    const rooms = placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, layoutRules, node.id]), node.crossing, Boolean(node.sideEntry));
+    const plan = game.scenarioId === 'mist_march' && marchPlan(node.id, rules);
+    const rooms = plan ? buildSite(floor, game.seed, plan, content).value
+      : placeRooms(floor, node.rooms, JSON.stringify([game.seed, game.scenarioId, layoutRules, node.id]),
+        node.crossing, Boolean(node.sideEntry));
     const next = rules >= 44 ? placePatrol(rooms, content, node.adventurePatrol) : rooms;
     const clues = content.scenarios.get(game.scenarioId)?.graph?.clues;
     const side = node.sideEntry && clues && journal(game, clues).some(

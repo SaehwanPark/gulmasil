@@ -4,7 +4,7 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
-import { visit } from './fixtures/expedition.ts';
+import { clearForest, visit } from './fixtures/expedition.ts';
 
 const pack = getNodeContentPack();
 const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
@@ -34,7 +34,12 @@ it.each([
     expect(/** 방문 전 정착지로 바로 이동을 시도한다. */ () => revisit(start, town)).toThrow('no_stairs');
     const path = visit(start, road, pack);
     expect(/** 경유지에서 거점행 안전 이동을 시도한다. */ () => revisit(path, 'border')).toThrow('no_stairs');
-    const arrived = visit(path, town, pack);
+    if (road === 'forest') {
+      const bypass = visit(path, town, pack);
+      expect(view(bypass).campaign?.returns).toEqual([]);
+      expect(() => revisit(bypass, 'border')).toThrow('no_stairs');
+    }
+    const arrived = visit(road === 'forest' ? clearForest(path) : path, town, pack);
     const at = arrived.playerReadyAt;
     const result = replayClock(arrived, [
       { at, command: 'submit', intent: { kind: 'move', dir: 'w' } },
