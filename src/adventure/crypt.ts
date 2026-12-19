@@ -389,6 +389,11 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         actor.position.set(x + offset, level + .026, z);
         if (item.rarity === 'rare') {
           prizeLight(worldBox, x + offset, level, z, item.kind === 'weapon');
+        } else if (view.rules >= 64 && view.campaignCombat && !stacked &&
+          (item.kind === 'weapon' || item.kind === 'armor') && Math.hypot(p.x - x, p.y - y) >= 3) {
+          // 현재 보이는 장비만 멀리서도 읽힌다. 등급·옵션과 무관하게 같은 빛을 쓴다.
+          worldBox(x, level + .91, z, .065, .31, .065, 0xffdc8a, true);
+          worldBox(x, level + .91, z, .23, .07, .23, 0xfff1c8, true);
         }
         actor.scale.setScalar(stacked ? .62 : .84);
         const side = weaponShape(item) === 'bow' ? Math.PI / 2 : 0;

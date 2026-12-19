@@ -82,7 +82,8 @@ test('1화 탈출 뒤 2화 패배·재도전·저장 복원에도 첫 완주는 
     expect(restored.state.rules).toBe(currentClockRules);
     const game = restored.state.game;
     const fresh = createNewRun(game.seed, pack, undefined, 'golden_abyss', 'pyromancer');
-    expect(game.player).toEqual(fresh.player);
+    const entrance = startAdventure(fresh, pack).game.player.pos;
+    expect(game.player).toEqual({ ...fresh.player, pos: entrance });
     await page.getByText('시작 화면').click();
     await page.reload();
     await expect(page.locator('#chronicle li').first()).toContainText('완주 · 방패 전사');

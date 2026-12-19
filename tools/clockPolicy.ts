@@ -16,7 +16,7 @@ import { clockMovement, findKnownPath, findNearestExplorationTarget, projectObse
 import { advanceExperimentalClock, startAdventure, observeExperimentalClock, stepMs, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { clockInput, replayClock } from '../src/application/clockReplay.ts';
 import { decideAuto, type AutoPlan } from '../src/application/clockAuto.ts';
-import { chooseActionForPolicy, type PolicyName } from './playtest.ts';
+import { chooseActionForPolicy, forgeLocation, type PlaytestRunOptions, type PolicyName } from './playtest.ts';
 
 type Input = z.infer<typeof clockInput>;
 export const pace = z.enum(['run', 'sneak']);
@@ -33,6 +33,8 @@ export interface Trial {
   gearPolicy?: 'incidental' | 'initial';
   /** 조우·곁길 보상만 생략하고 일반 장비 선택을 유지한다. */
   skipSideRewards?: boolean;
+  /** 공개한 대장간만 찾아가며 이미 방문한 곳에는 제작 기회가 없어도 되돌아가지 않는다. */
+  forgePolicy?: PlaytestRunOptions['forgePolicy'];
   overlap?: boolean;
   pace?: z.infer<typeof pace>;
 }
@@ -41,6 +43,8 @@ interface Memory {
   readonly movement: Movement;
   readonly skipOptionalGear: boolean;
   readonly skipSideRewards: boolean;
+  readonly forgePolicy: Trial['forgePolicy'];
+  readonly visitedForges: Set<string>;
   readonly initialItems: readonly string[];
   readonly citadelOrder: Trial['citadelOrder'];
   plan: AutoPlan;
@@ -136,6 +140,7 @@ function sidestep(input: Input | undefined, obs: PlayerObservation, memory: Memo
 /** 같은 정책의 첫 행동만 취한다. 무료 명령 뒤에도 새 관찰로 다시 판단한다. */
 function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
   let action: GameAction | undefined;
+  if (obs.forgeHere) memory.visitedForges.add(forgeLocation(obs, obs.forgeHere.id));
   const previous = memory.plan;
   memory.plan = { mode: 'explore', steps: 0 };
   chooseActionForPolicy(obs, policy, {
@@ -157,6 +162,7 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
     /** 앞서 선택한 행동이 없을 때만 한 차례의 휴식을 제안한다. */
     rest() { action ??= { type: 'rest_turn' }; },
   }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear,
+    forgePolicy: memory.forgePolicy, visitedForges: memory.visitedForges,
     skipSideRewards: memory.skipSideRewards, citadelOrder: memory.citadelOrder });
   return action;
 }
@@ -386,6 +392,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   const { equippedWeapon, equippedArmor } = policyObservation(state, content).player;
   const memory: Memory = {
     movement: clockMovement(trial.rules), skipOptionalGear: Boolean(trial.gearPolicy), plan: { mode: 'explore', steps: 0 },
+    forgePolicy: trial.forgePolicy, visitedForges: new Set(),
     citadelOrder: trial.citadelOrder, skipSideRewards: Boolean(trial.skipSideRewards),
     initialItems: trial.gearPolicy === 'initial' ? [equippedWeapon, equippedArmor].flatMap(
       /** 비어 있던 슬롯에는 되돌릴 장비가 없다. */ item => item ? [item.id] : []) : [],

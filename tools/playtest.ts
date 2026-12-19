@@ -55,6 +55,11 @@ interface PolicyOptions extends PlaytestRunOptions {
   readonly visitedForges?: ReadonlySet<string>;
 }
 
+/** 탐색한 대장간을 원정 내에서 한 번만 방문하도록 지역·층과 공개 ID를 묶는다. */
+export function forgeLocation(obs: PlayerObservation, id: string) {
+  return (obs.currentNodeId ?? 'linear') + ':' + obs.currentFloor + ':' + id;
+}
+
 export interface RunMetric {
   readonly seed: string;
   readonly classId: string;
@@ -539,9 +544,7 @@ export class PlaytestExperienceRecorder {
   /** 대장간 발견·방문과 실제 허용된 등급별 제작 기회를 독립적으로 중복 제거한다. */
   private recordForgeObservation(observation: PlayerObservation): void {
     const forge = observation.visibleForge;
-    const forgeKey = forge
-      ? `${observation.currentNodeId ?? 'linear'}:${observation.currentFloor}:${forge.id}`
-      : undefined;
+    const forgeKey = forge && forgeLocation(observation, forge.id);
     if (forgeKey && !this.seenForgeLocations.has(forgeKey)) {
       this.seenForgeLocations.add(forgeKey);
       this.metrics.forgeLocationsSeen += 1;
@@ -1015,7 +1018,7 @@ export function chooseActionForPolicy(
     obs.visibleEnemies.length === 0 &&
     (obs.reforgeShards ?? 0) >= 5
   ) {
-    const forgeKey = `${obs.currentNodeId ?? 'linear'}:${obs.currentFloor}:${obs.visibleForge.id}`;
+    const forgeKey = forgeLocation(obs, obs.visibleForge.id);
     if (!options.visitedForges?.has(forgeKey)) {
       const next = route(obs.visibleForge.pos)?.[0];
       const dir = next && directionBetween(obs.player.pos, next);
