@@ -13,10 +13,14 @@ import { headroom } from './ground.ts';
 export interface Site {
   readonly map: DungeonMap;
   readonly forward: readonly Coord[];
+  /** 지형 조립 후에 배치되는 입장 지점·고정 순찰대가 아이템과 겹치지 않게 비워 둔다. */
+  readonly reserved?: readonly Coord[];
   /** 발견된 관문에만 표시하는 다음 지역의 전술 단서. 원본의 보상과 편도 경고는 유지한다. */
   readonly hints?: Readonly<Record<string, string>>;
   readonly back: readonly Coord[];
   readonly throne: Coord;
+  /** 진입 직후 정해진 사거리를 가르치는 보스는 일반 적의 최소 이격 거리와 별도로 제자리를 확보한다. */
+  readonly fixedBoss?: true;
   readonly loot: Coord;
   /** 단서를 읽고 돌아갈 수 있도록 첫 조우의 위치를 장비와 별도로 예약한다. */
   readonly encounter?: Coord;
@@ -101,7 +105,7 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
 }
 
 /** 실제 보행 판정으로 모든 착지점, 귀환·목표·보상이 같은 연결 성분인지 검사한다. */
-export function checkSite(floor: FloorState) {
+export function checkSite(floor: FloorState, reserved: readonly Coord[] = []) {
   const { map } = floor;
   const route = walking(map, map.startPos);
   const safe = walking({ ...map, tiles: map.tiles.map(row => row.map(tile =>
@@ -118,6 +122,7 @@ export function checkSite(floor: FloorState) {
   else if (!floor.portals?.some(p => sameCoord(p.pos, map.startPos))) reserve(map.startPos, 'floor');
   if (map.stairsDownPos) reserve(map.stairsDownPos, 'stairs_down');
   if (map.exitPos) reserve(map.exitPos, 'stairs_exit');
+  for (const p of reserved) reserve(p, 'floor');
   if (floor.relicPos) reserve(floor.relicPos, 'floor');
   for (const p of floor.portals ?? []) {
     reserve(p.pos, map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_up' ? 'stairs_up' : 'stairs_down');
@@ -178,6 +183,8 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   });
   // 양방향 관문으로 들어온 자리에서는 E 한 번으로 바로 돌아갈 수 있다.
   if (!portals?.some(p => sameCoord(p.pos, startPos))) place(startPos, stairsUpPos ? 'stairs_up' : 'floor');
+  for (const p of site.reserved ?? []) place(p);
+  const boss = site.fixedBoss && floor.enemies.some(e => e.isBoss) ? place(site.throne) : undefined;
   const relicPos = floor.relicPos && place(site.throne, 'floor', 3);
   const shop = floor.shop && { ...floor.shop, pos: place(site.shop ?? { x: startPos.x - 2, y: startPos.y }, 'floor', 3) };
   const forge = floor.forge && { ...floor.forge, pos: place(site.forge ?? { x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
@@ -206,6 +213,7 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   const offset = roll(0, site.posts.length - 1);
   const patrol = (i: number) => site.posts[(i + offset) % site.posts.length];
   const enemies = floor.enemies.map((enemy, i) => {
+    if (boss && enemy.isBoss) return { ...enemy, pos: boss };
     const assigned = guard.get(enemy.id);
     if (assigned) return assigned;
     const post = enemy.isBoss ? site.throne : enemy === watch ? site.watch : patrol(i);
@@ -238,8 +246,9 @@ export function buildSite(floor: FloorState, seed: string, plan: SitePlan, pack:
       rng = result.next;
       return result.value;
     };
-    const field = populate(floor, plan(roll), roll, pack);
-    checkSite(field);
+    const site = plan(roll);
+    const field = populate(floor, site, roll, pack);
+    checkSite(field, site.reserved);
     return field;
   });
 }

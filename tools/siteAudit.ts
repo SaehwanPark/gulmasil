@@ -13,7 +13,7 @@ import { buildSite, type SitePlan } from '../src/application/site.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { findPath } from '../src/engine/pathfinding.ts';
 import { createNewRun, getCurrentFloorState, stepGame } from '../src/engine/step.ts';
-import type { FloorState, GameState } from '../src/engine/types.ts';
+import type { Coord, FloorState, GameState } from '../src/engine/types.ts';
 
 const pack = getNodeContentPack();
 
@@ -31,7 +31,7 @@ function source(seed: string, linear: boolean) {
 }
 
 /** 보스와 유물이 있으면 먼저 그 자리까지 간다. 전투·수집 시간과 적 점유는 포함하지 않는다. */
-function survey(floor: FloorState) {
+function survey(floor: FloorState, origin = floor.map.startPos) {
   const { map } = floor;
   const doors = floor.portals?.filter(p => map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_down');
   const onward = doors?.find(p => p.targetNodeId === 'abbey' || !p.bidirectional) ?? doors?.[0];
@@ -41,8 +41,8 @@ function survey(floor: FloorState) {
   if (!exit) throw new Error('출구 누락');
   const boss = floor.enemies.find(e => e.id === floor.gateBossId ||
     e.isBoss && onward?.requiredBossIds?.includes(e.kind));
-  const area = walking(map, map.startPos).count;
-  let from = map.startPos, steps = 0, orthogonal = 0;
+  const area = walking(map, origin).count;
+  let from = origin, steps = 0, orthogonal = 0;
   const prize = !onward && back ? floor.encounters[0]?.pos : undefined;
   for (const goal of [boss?.pos, floor.relicPos, prize, exit]) {
     if (!goal) continue;
@@ -70,7 +70,7 @@ type RecordRow = { seed: string; before: Measures; after: Measures; detour: numb
 const groups = new Map<string, { variants: Set<string>; rows: RecordRow[]; retries: number }>();
 
 /** 한 번 생성한 원본에서 각 층의 적·보상·시설과 목표를 유지한 채 지형만 교체한다. */
-function record(site: string, seed: string, base: FloorState, plan: SitePlan, previous = base) {
+function record(site: string, seed: string, base: FloorState, plan: SitePlan, previous = base, origin?: Coord) {
   const group = groups.get(site) ?? { variants: new Set<string>(), rows: [], retries: 0 };
   const { value, reasons } = buildSite(base, seed, plan, pack);
   group.retries += reasons.length;
@@ -78,7 +78,7 @@ function record(site: string, seed: string, base: FloorState, plan: SitePlan, pr
   // 적·함정·전리품 위치만 다른 경우에는 고유 지형 수를 늘리지 않는다.
   const geometry = [tiles.map(row => row.map(t => t === 'wall')), ground];
   group.variants.add(createHash('sha256').update(JSON.stringify(geometry)).digest('hex'));
-  const before = survey(previous), after = survey(value);
+  const before = survey(previous, origin), after = survey(value, origin);
   group.rows.push({ seed, before, after, detour: after.steps - before.steps });
   groups.set(site, group);
 }
@@ -94,7 +94,15 @@ function branch(game: GameState, seen: Set<string>) {
   if (plan) {
     // 영지는 변경 전에도 모험 전용 방을 썼다. 같은 시드·노드에서 그 방을 먼저 조립해 비교한다.
     const previous = march ? getCurrentFloorState(enterExpedition(game, pack, 69)) : floor;
-    record(game.scenarioId + '/' + nodeId, game.seed, floor, plan, previous);
+    const key = game.scenarioId + '/' + nodeId;
+    if (march && nodeId === 'castle') {
+      // 영주의 성은 공통 시작점에 발을 디디지 않는다. 동서문은 같은 지형의 별도 경로다.
+      record(key + '/west', game.seed, floor, plan, previous, { x: 3, y: 19 });
+      record(key + '/east', game.seed, floor, plan, previous, { x: 17, y: 19 });
+    } else {
+      record(key, game.seed, floor, plan, previous);
+      if (march && nodeId === 'fort') record(key + '/side', game.seed, floor, plan, previous, { x: 4, y: 12 });
+    }
   }
   for (const portal of portals ?? []) {
     if (seen.has(portal.targetNodeId) || floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up') continue;

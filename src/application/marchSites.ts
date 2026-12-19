@@ -1,3 +1,4 @@
+import { northernMarch } from './marchNorth.ts';
 import { yard, type SitePlan } from './site.ts';
 
 /** 서쪽 소나무 뒤는 수도원으로 향하는 그늘길이다. 물레방아로 곧장 가면 동쪽 궁수에게 측면을 보인다. */
@@ -156,4 +157,5 @@ export function marchPlan(node: string, rules: number): SitePlan | undefined {
     if (node === 'ruins') return ramparts;
   }
   if (rules >= 70 && node === 'forest') return westWood;
+  if (rules >= 72) return northernMarch.get(node);
 }

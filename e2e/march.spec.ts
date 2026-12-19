@@ -195,10 +195,9 @@ for (const [rules, before] of [[69, 74000], [undefined, 98000]] as const) {
   });
 }
 
-test('서문 경고를 취소하고 다시 확정해 실내로 진입한다',
-  /** 서문 경고를 취소했다가 다시 확정해 실내 진입 화면을 비교한다. */
-  async ({ page }) => {
-    await resume(page, marchRoute('survey-3', 'warrior', 'silver', 'fort').checkpoints.at(-2));
+for (const [road, gate, zone, x] of [['fort', '서문', '수문 요새', 3], ['pass', '동문', '산길 관문', 17]] as const) {
+  test(gate + ' 경고를 취소하고 다시 확정하면 해당 방향으로 진입한다', async ({ page }) => {
+    await resume(page, marchRoute('survey-3', 'warrior', 'silver', road).checkpoints.at(-2));
     await page.keyboard.press('e');
     const route = page.getByRole('article').filter({ hasText: '발밑' });
     await route.getByText('편도 경로 확인').click();
@@ -206,32 +205,41 @@ test('서문 경고를 취소하고 다시 확정해 실내로 진입한다',
     await route.getByText('취소').click();
     await route.getByText('편도 경로 확인').click();
     await route.getByText('편도 이동 확정').click();
-    await expect(page.locator('header')).toContainText('수문 요새');
+    await expect(page.locator('header')).toContainText(zone);
     await play(page);
     await expect(page.locator('header')).toContainText('영주의 성');
     await expect(page.locator('header')).not.toContainText(/낮|밤|비|안개/);
+    await expect(page.getByRole('img', { name: new RegExp('지도 ' + x + ', 19') })).toBeVisible();
   });
+}
 
-test('영주에게 마지막 일격을 넣은 뒤에도 탈출 전에는 승리가 아니다',
-  /** 영주 처치 직전까지 재생한 뒤 직접 공격해도 탈출 전에는 승리 표시가 없어야 한다. */
-  async ({ page }) => {
-    const { inputs } = marchRoute('survey-3', 'warrior', 'silver', 'fort');
-    const last = inputs.map(
-      /** 마지막 조준 공격 직전까지 자를 위치를 표시한다. */
-      i => i.command === 'submit' && i.intent.kind === 'aim').lastIndexOf(true);
-    const state = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
-    const before = replayClock(state, inputs.slice(0, last), pack);
-    if (!before.ok) throw new Error(before.reason);
-    await resume(page, before.state);
-    await expect(page.locator('.boss')).toContainText('안개의 영주');
-    await expect(page.locator('.story')).not.toContainText('이송장');
-    await page.keyboard.press('p');
-    await test.info().attach('lord', { body: await page.screenshot(), contentType: 'image/png' });
-    await page.keyboard.press('f');
-    await page.clock.fastForward(300);
-    await expect(page.locator('.boss')).toHaveCount(0);
-    await expect(page.getByText('탈출 성공')).toHaveCount(0);
-  });
+for (const rules of [71, undefined] as const) {
+  test((rules ? '규칙 71 ' : '') + '영주에게 마지막 일격을 넣은 뒤에도 탈출 전에는 승리가 아니다',
+    /** 영주 처치 직전까지 재생한 뒤 직접 공격해도 탈출 전에는 승리 표시가 없어야 한다. */
+    async ({ page }) => {
+      const { inputs } = marchRoute('survey-3', 'warrior', 'silver', 'fort', 'skip', rules);
+      const last = inputs.map(
+        /** 마지막 조준 공격 직전까지 자를 위치를 표시한다. */
+        i => i.command === 'submit' && i.intent.kind === 'aim').lastIndexOf(true);
+      const state = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack, rules);
+      const before = replayClock(state, inputs.slice(0, last), pack);
+      if (!before.ok) throw new Error(before.reason);
+      await resume(page, before.state);
+      await expect(page.locator('.boss')).toContainText('안개의 영주');
+      await expect(page.locator('.story')).not.toContainText('이송장');
+      await page.keyboard.press('p');
+      // 저장의 초기 시선은 북쪽이다. 새 서문에서 접근한 전사는 서쪽의 영주를 향해 돈다.
+      if (!rules) {
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('ArrowLeft');
+      }
+      await test.info().attach('lord', { body: await page.screenshot(), contentType: 'image/png' });
+      await page.keyboard.press('f');
+      await page.clock.fastForward(300);
+      await expect(page.locator('.boss')).toHaveCount(0);
+      await expect(page.getByText('탈출 성공')).toHaveCount(0);
+    });
+}
 
 test('영주 처치 후 E로 탈출하고 첫 방문 순서를 기록한다',
   /** 영주 처치 후 E로 나가 승리와 첫 방문 경로의 기록을 확인한다. */
