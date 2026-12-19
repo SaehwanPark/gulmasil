@@ -36,7 +36,7 @@ node --import tsx tools/chronicleAudit.ts --stdio  # Replay 50 clears through MC
 npm run playtest   # Run paired-seed policy balance simulation
 ```
 
-See [all 18 adventures and six Classic scenarios](docs/audit/scenario-coverage.md) for controls and ground routes. New adventures use ruleset 83. To compare earlier runs, follow the [capture and restore procedure](docs/audit/remaster-compat.md). Use `scenarioAudit.ts capture` and `check` to compare the original inputs and final random state. M and Tab while aiming open maps in the browser. The CLI and MCP use public observations for navigation.
+See [all 18 adventures and six Classic scenarios](docs/audit/scenario-coverage.md) for controls and ground routes. New adventures use ruleset 83. To compare earlier runs, follow the [capture and restore procedure](docs/audit/remaster-compat.md). Use `scenarioAudit.ts capture` and `check` to compare the original inputs and final random state. To [check saves during combat](docs/audit/combat-resume.md), use `pushes` for knockbacks and `intervals` for a sample between each pair of inputs. M and Tab while aiming open maps in the browser. The CLI and MCP use public observations for navigation.
 
 From rules 57, every new adventure reports `jumpEnabled`. Send `{"at":0,"command":"jump","down":true}` to jump and `down:false` to release. Check the observation first on resumed runs.
 

@@ -1,6 +1,6 @@
 # 3D 모험 리마스터 출시 검증
 
-2026-12-19 · [총괄 #492](https://github.com/SaehwanPark/gulmasil/issues/492) · [최종 검증 #506](https://github.com/SaehwanPark/gulmasil/issues/506) · 2.124.3 · 팩 `1.1.6.3.6.1-stroll.1` · 모험 규칙 83
+2026-12-19 · [총괄 #492](https://github.com/SaehwanPark/gulmasil/issues/492) · [최종 검증 #506](https://github.com/SaehwanPark/gulmasil/issues/506) · 2.124.4 · 팩 `1.1.6.3.6.1-stroll.1` · 모험 규칙 83
 
 [18종 적용표](scenario-coverage.md) · [전후 교전과 영상](remaster-action.md) · [구판 저장과 재생](remaster-compat.md) · [직업과 경로별 실패 사례](remaster-routes.md) · [2.0.0 출시 당시 기록](#모험-mvp-출시-판정)
 
@@ -34,7 +34,7 @@
 |[#503](https://github.com/SaehwanPark/gulmasil/issues/503)|[#524](https://github.com/SaehwanPark/gulmasil/pull/524) · [#526](https://github.com/SaehwanPark/gulmasil/pull/526) · [#527](https://github.com/SaehwanPark/gulmasil/pull/527)|[숲](march-scout.md) → [세 봉인](march-seals.md) → [산맥·요새·영주의 성](march-north.md)|
 |[#504](https://github.com/SaehwanPark/gulmasil/issues/504)|[#528](https://github.com/SaehwanPark/gulmasil/pull/528) · [#529](https://github.com/SaehwanPark/gulmasil/pull/529) · [#530](https://github.com/SaehwanPark/gulmasil/pull/530) · [#532](https://github.com/SaehwanPark/gulmasil/pull/532) · [#533](https://github.com/SaehwanPark/gulmasil/pull/533) · [#534](https://github.com/SaehwanPark/gulmasil/pull/534) · [#535](https://github.com/SaehwanPark/gulmasil/pull/535) · [#536](https://github.com/SaehwanPark/gulmasil/pull/536)|[일곱 공성전과 옥좌](citadel-throne.md), 네 인장과 추가 도전|
 |[#505](https://github.com/SaehwanPark/gulmasil/issues/505)|[#537](https://github.com/SaehwanPark/gulmasil/pull/537) · [#538](https://github.com/SaehwanPark/gulmasil/pull/538)|[성배를 들고 귀환](crypt-relic.md), [인장을 들고 전진](gauntlet.md)|
-|[#506](https://github.com/SaehwanPark/gulmasil/issues/506)|[#539](https://github.com/SaehwanPark/gulmasil/pull/539) · [#540](https://github.com/SaehwanPark/gulmasil/pull/540) · [#541](https://github.com/SaehwanPark/gulmasil/pull/541) · [#543](https://github.com/SaehwanPark/gulmasil/pull/543) · [#542](https://github.com/SaehwanPark/gulmasil/pull/542)|[구 저장](remaster-compat.md), [경로](remaster-routes.md), [교전·화면](remaster-action.md), [적용표](scenario-coverage.md)|
+|[#506](https://github.com/SaehwanPark/gulmasil/issues/506)|[#539](https://github.com/SaehwanPark/gulmasil/pull/539) · [#540](https://github.com/SaehwanPark/gulmasil/pull/540) · [#541](https://github.com/SaehwanPark/gulmasil/pull/541) · [#543](https://github.com/SaehwanPark/gulmasil/pull/543) · [#545](https://github.com/SaehwanPark/gulmasil/pull/545) · [#542](https://github.com/SaehwanPark/gulmasil/pull/542)|[구 저장](remaster-compat.md), [경로](remaster-routes.md), [교전·화면](remaster-action.md), [밀침 직후 저장](combat-resume.md), [적용표](scenario-coverage.md)|
 |[#492](https://github.com/SaehwanPark/gulmasil/issues/492)|[#520](https://github.com/SaehwanPark/gulmasil/pull/520) · [#525](https://github.com/SaehwanPark/gulmasil/pull/525) · [#531](https://github.com/SaehwanPark/gulmasil/pull/531) · [#544](https://github.com/SaehwanPark/gulmasil/pull/544)|[검사 부하](stroll-performance.md), [미니맵](remaster.md), [엄폐 뒤 휴식과 자동 행동](cover-rest.md)|
 
 ## 재현 방법
@@ -53,7 +53,8 @@ VITE_GULMASIL_PROBE=1 .agents/check.sh browser e2e/probe.spec.ts --workers=1
 
 - `scenarioAudit.ts`는 시나리오마다 지상 경로를 하나 재생한다. 새 입력 15,599개와 공개 사건 15,304개다. 1·2·3·5화와 단기는 공개 관찰을 쓴다. 영지와 지옥 마실은 목적지 순서나 경유점을 알고 이동하는 진단이다. 키보드 전체 완주는 [단기 고정 입력](gauntlet.md), 긴 원정의 영상은 해당 저장에서 시작하는 구간 조작이다.
 - [대표 교전](remaster-action.md)의 실시간 영상은 한국어·영어, 기본 음량·무음·동작 감소를 포함한다. 구판과 신판의 60회 재개에서 프레임 간격 95백분위의 중앙값은 16.8ms로 같았다. 별도의 첫 녹화에서는 최대 133.2ms 간격도 있었다.
-- 2.124.3에서 구판과 신판의 18개 경로, 구 저장 17개의 재저장과 클래식 24개 완주를 다시 확인했다. 신판의 입력·끝 관찰·사건·난수와 중간 저장은 2.124.2와 같았다. 저장의 표시 버전만 맞춰 대조했다.
+- 2.124.4에서 구판과 신판의 18개 경로, 구 저장 17개의 재저장과 클래식 24개 완주를 다시 확인했다. 신판의 입력·끝 관찰·사건·난수와 중간 저장은 2.124.2 및 2.124.3과 같았다. 표시 버전만 맞춰 대조했다.
+- [밀침 직후 저장](combat-resume.md) 333개 중 구판 1개와 신판 12개가 복원을 거부하던 문제를 2.124.4에서 고쳤다. 해당 시점과 입력 사이 33,368개 표본에서 정지 직후와 400ms 뒤 공개 관찰·사건·난수에 차이가 없었다. 다가오는 적이 방패에 밀려 원래 칸으로 돌아와도 같은 시각에서 다시 시작할 수 있다.
 
 ## 늘어난 면적과 실제로 걸어야 하는 거리
 
@@ -91,7 +92,8 @@ done
 
 - `node --import tsx tools/scenarioAudit.ts capture`의 18개 `record`를 다시 재생했다. 입력 번호가 0부터 8의 배수일 때 그 입력을 처리하기 직전, 현재 층의 살아 있는 적 가운데 `visibleEnemies`에 없는 적을 골랐다. 복사본에서 이들의 이름을 각각 `__secret-test__`와 ID를 이은 값으로 바꾸고 현재·최대 HP에 17씩 더했다. [공개 관찰](../../src/application/experimentalClock.ts)의 반환값은 1,889개 시점에서 모두 원본과 같았다. 적은 같은 개체의 반복 관찰을 포함해 48,587건이며, 격자 시야 안에 있지만 몸이 가려진 경우 180건과 발사자가 익명인 예고가 있는 시점 3개를 포함한다. 원본 입력으로만 진행해 마지막 승리와 난수를 다시 확인했다.
 - [입력의 3분의 1 이후 첫 결정](../../tools/verifyAdventure.ts)에서 저장한 문자열의 `length`를 비교했다. 1화 880,216 → 525,052, 2화 1,368,038 → 797,737, 18종 합계 4,465,662 → 3,116,084다. 배치와 경로, 중간 시각도 달라져 저장 형식만의 효과를 분리할 수 없다. 브라우저가 할당한 바이트 수와도 다르다.
-- 2.124.3 새 빌드에서 [한국어](../../public/manual/index.html)·[영어](../../public/manual/en.html) 설명서를 열었다. 320×568, 568×320, 800×540, 1280×720에서 각 11개 항목을 키보드로 모두 열고 닫아 가로 스크롤이 없음을 확인했다. 언어 전환과 두 언어에서 총 26개 게임 링크의 시작 화면을 800×540에서 확인했다. 단기 시련 링크는 테스트 모드를 켠 상태다.
+- 2.124.4 새 빌드에서 [한국어](../../public/manual/index.html)·[영어](../../public/manual/en.html) 설명서를 열었다. 320×568, 568×320, 800×540, 1280×720에서 각 11개 항목을 키보드로 모두 열고 닫아 가로 스크롤이 없음을 확인했다. 언어 전환과 두 언어에서 총 26개 게임 링크의 시작 화면을 800×540에서 확인했다. 단기 시련 링크는 테스트 모드를 켠 상태다.
+- 이번 변경에서 추가한 영상 40개(총 375.3초)와 화면 13개의 문서 링크를 대조하고 FFmpeg로 전부 디코딩했다. 게임 효과음을 포함한 영상은 5개다. [기본 공격·이동 사격의 음향](remaster-action.md#실제-입력과-타격-반응)과 무음판은 따로 비교했다.
 - 별도 probe 빌드에서 15개 통과, 일반 빌드 전용 1개 제외다. 검사 후 일반 빌드를 다시 만들어 설명서와 복원 동작을 확인했다.
 
 ## 실패와 미확인 범위

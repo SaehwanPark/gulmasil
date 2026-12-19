@@ -2,9 +2,9 @@
 
 ## 리마스터 적용표
 
-2026-12-19 · [#506](https://github.com/SaehwanPark/gulmasil/issues/506) · 2.124.3 · 정식 팩 `1.1.6.3.6.1-stroll.1` · 새 모험 규칙 83
+2026-12-19 · [#506](https://github.com/SaehwanPark/gulmasil/issues/506) · 2.124.4 · 정식 팩 `1.1.6.3.6.1-stroll.1` · 새 모험 규칙 83
 
-[출시 판정](v2-release.md) · [시드·입력과 소요 시간](remaster-action.md) · [구 저장과 클래식](remaster-compat.md) · [다섯 직업과 세 종족의 경로별 결과](remaster-routes.md)
+[출시 판정](v2-release.md) · [시드·입력과 소요 시간](remaster-action.md) · [구 저장과 클래식](remaster-compat.md) · [밀치기 직후 복원](combat-resume.md) · [다섯 직업과 세 종족의 경로별 결과](remaster-routes.md)
 
 **새 모험 18종 모두** P 정지, Space 점프·턱 잡기, M 큰 지도, 지점 조준 중 Tab 전술 지도다. WASD 이동, Q 기본 공격 유지, Shift 잠행, E 조사, O 자동 탐색, R 휴식도 공통이다. 설정에서 키를 바꾸면 다른 원정에도 적용되므로 보이지 않는 배정이 바뀔 때도 적용 전에 알려 준다.
 
