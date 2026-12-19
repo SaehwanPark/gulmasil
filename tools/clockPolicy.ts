@@ -104,7 +104,7 @@ function roundCorner(obs: PlayerObservation, batch: Input[], memory: Memory, rul
 
 /** 긴 계단 양쪽의 적이 번갈아 보이면 두 칸보다 긴 순환도 생긴다. 최근 16보 안의 세 번째 방문에서만
  * 마지막으로 본 적 또는 미탐험 경계까지 공개 경로를 유지한다. 공격·예고·층 전환은 즉시 우선한다. */
-function finishApproach(obs: PlayerObservation, batch: Input[], memory: Memory, rules: Trial['rules']): Input[] {
+function finishApproach(obs: PlayerObservation, batch: Input[], memory: Memory, { rules, pace }: Trial): Input[] {
   const first = batch[0];
   const floor = obs.currentFloor, node = obs.currentNodeId;
   if (memory.approach?.floor !== floor || memory.approach.node !== node || obs.visibleTelegraphs.length ||
@@ -127,7 +127,11 @@ function finishApproach(obs: PlayerObservation, batch: Input[], memory: Memory, 
     if (goal) route.goal = goal;
   }
   if (!route.goal) return batch;
-  const next = findKnownPath(obs, route.goal, memory.movement)?.[0];
+  const target = findKnownPath(obs, route.goal, memory.movement)?.[0];
+  // 격자의 대각선 한 보가 둑을 돌아가는 두 구간일 수 있다. 연속 조향은 첫 모서리까지 이동한 뒤 다시 판단한다.
+  const via = pace && repeated && !obs.visibleEnemies.length && target &&
+    groundWaypoint(obs.tiles, obs.ground, from, target, 0, obs.player.equippedArmor?.buoyant);
+  const next = via && Number.isInteger(via.x) && Number.isInteger(via.y) ? via : target;
   const dir = next && directionBetween(from, next);
   if (!next || !dir || obs.visibleEnemies.some(e => sameCoord(e.pos, next))) {
     delete route.goal;
@@ -483,7 +487,7 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
     sawEnemy = obs.visibleEnemies.length > 0;
     const spatial = spatialCommands(commands(obs, policy, state.timeMs, memory, trial.rules), state, content, obs, memory);
     let batch = state.rules >= 7 ? roundCorner(obs, spatial, memory, trial.rules) : spatial;
-    if (state.rules >= 62) batch = finishApproach(obs, batch, memory, trial.rules);
+    if (state.rules >= 62) batch = finishApproach(obs, batch, memory, trial);
     if (trial.pace) {
       const position = observeExperimentalClock(state, content).observation.position;
       const walk = manualStride(batch, obs, position, sneak);

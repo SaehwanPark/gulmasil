@@ -110,8 +110,16 @@ function choices(game: GameState, variant: Variant) {
   return { encounters: encounters.length, ignored };
 }
 
+type Controls = { delay: number; pace?: 'run' };
+
+/** 규칙 55에서 탈출한 같은 시드와 전투 정책을 유지하고 이동 방식이나 적이 보일 때의 반응 시간만 바꾼다. */
+function adjustment(scenario: Episode, hero: Hero): Controls | undefined {
+  if (hero === 'pyromancer' && (scenario === 'deep_campaign' || scenario === 'seven_citadels')) return { delay: 0, pace: 'run' };
+  if (scenario === 'forgotten_kingdom' && (hero === 'pyromancer' || hero === 'rogue')) return { delay: 120 };
+}
+
 /** 지형 지식이 있는 두 화는 입구 기준 이동 순서를 명시한다. 다른 화의 경로 선택은 정책에 맡긴다. */
-function journey(scenario: Episode, hero: Hero, variant: Variant) {
+function journey(scenario: Episode, hero: Hero, variant: Variant, controls: Controls = { delay: 0 }) {
   const skip = variant === 'skip' || variant === 'alternate';
   if (scenario === 'mist_march') {
     const seed = 'survey-3', choice = skip ? 'skip' : 'read';
@@ -122,7 +130,7 @@ function journey(scenario: Episode, hero: Hero, variant: Variant) {
     return { seed, policy: route + '/clear', trial: travel({ seed, classId: hero, route, aim: 'body' }, pack, 'clear') };
   }
   const [seed, policy] = routeFor(routes[scenario].adventure[hero], variant);
-  return { seed, policy, trial: simulateAdventure({ scenario, seed, hero, policy, delay: 0,
+  return { seed, policy, trial: simulateAdventure({ scenario, seed, hero, policy, ...controls,
     rules: currentClockRules, skipSideRewards: skip, ...(variant === 'restricted' && { gearPolicy: 'incidental' }) }, pack, limit) };
 }
 
@@ -146,14 +154,14 @@ function sections({ state, inputs }: ReturnType<typeof journey>['trial']) {
 }
 
 /** 모험은 연속 실행과 CLI·브라우저 저장의 중간 복구 결과를 대조한다. 실패 대조군도 원인을 표시한다. */
-async function adventure(scenarioId: Episode, classId: Hero, variant: Variant, client?: Client) {
-  const { seed, policy, trial } = journey(scenarioId, classId, variant);
+async function adventure(scenarioId: Episode, classId: Hero, variant: Variant, client?: Client, controls?: Controls) {
+  const { seed, policy, trial } = journey(scenarioId, classId, variant, controls);
   const { game } = trial.state;
   const spec = { scenarioId, classId, seed };
   const result = verifyAdventure(pack, spec, trial);
   if (client) await checkClockTransport(client, pack, spec, trial, result);
   const detail = scenarioId === 'mist_march' || scenarioId === 'hell_stroll' ? {} : choices(game, variant);
-  return { ...result, ...detail, mode: 'adventure', policy, variant, actions: game.turn, sections: sections(trial),
+  return { ...result, ...detail, ...controls, mode: 'adventure', policy, variant, actions: game.turn, sections: sections(trial),
     cause: game.deathCause && formatDeathCause(game.deathCause) };
 }
 
@@ -203,10 +211,17 @@ async function audit(mode: Mode, id: Episode, hero: Hero, client?: Client) {
     variants.push('restricted');
     if (routes[id][mode][hero][2]) variants.push('alternate');
   }
+  const controls = mode === 'adventure' ? adjustment(id, hero) : undefined;
   let cleared = false;
   for (const variant of variants) {
+    // 종전 조건의 사망·승리를 다시 재생한다. 승리 경로와 별개로 저장·복원과 결정 상한을 검사한다.
+    if (controls) {
+      const original = await adventure(id, hero, variant);
+      ok(original.status === 'defeat' || original.status === 'victory');
+      console.log(JSON.stringify({ ...original, comparison: 'step', delay: 0, stdio: false }));
+    }
     const check = variant === 'standard' ? client : undefined;
-    const row = await (mode === 'adventure' ? adventure : classic)(id, hero, variant, check);
+    const row = mode === 'adventure' ? await adventure(id, hero, variant, check, controls) : await classic(id, hero, variant, check);
     console.log(JSON.stringify({ ...row, stdio: Boolean(check) }));
     ok(row.status === 'defeat' || row.status === 'victory', [mode, id, hero, variant].join('/'));
     if (variant === 'standard') equal(row.status, 'victory', [mode, id, hero].join('/'));
