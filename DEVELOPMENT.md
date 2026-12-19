@@ -23,12 +23,14 @@ npm run test:e2e   # Playwright 브라우저 스모크 테스트 실행
 npm run cli -- --seed abyss-0 --commands "e,e,wait"
 npm run experiment:clock -- --scenario practice_02 --class pyromancer --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
 npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # 모험 이동·독립 적 시계
-npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
+npm run experiment:clock -- --scenario deep_gauntlet --rules 82 --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
 npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
 npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300 --trace '[{"at":40,"command":"look","yaw":1.57,"pitch":0.25}]'
 npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
 npm run experiment:clock -- --scenario crypt_relic --seed travel-1 --advance 22000 --trace - < tests/fixtures/clock-relic.json
-npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
+npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 8900 --trace - < tests/fixtures/clock-gauntlet.json
+npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 13400 --trace - < tests/fixtures/clock-bypass.json
+npm run experiment:clock -- --scenario deep_gauntlet --rules 82 --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
 npm run mcp        # stdio MCP 서버 실행
@@ -45,7 +47,7 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 [세 갈래 감옥 결투](docs/audit/sword-master.md)는 `node --import tsx tools/strollMasters.ts prison warrior --stdio`로 재생합니다. [일곱 개의 문 난사](docs/audit/barrier-mage.md)는 `node --import tsx tools/strollMasters.ts doors ranger --stdio`로 확인합니다. [요새의 장궁](docs/audit/longbow-master.md)은 `node --import tsx tools/strollMasters.ts fort warrior --stdio`로 비교합니다. 각 줄에는 한 가지 대응의 입력 전체와 공개 사건이 있습니다.
 
-단기 모험은 브라우저 설정에서 테스트 모드를 켜고 시작합니다. CLI의 `--scenario`를 생략한 1층 실험은 규칙 81을 유지합니다. 시나리오를 명시하면 현재 버전으로 시작하며 `--rules N`을 추가해 옛 규칙의 고정 입력을 재생할 수 있습니다. [성배 회수](docs/audit/crypt-relic.md)의 시드 비교는 `node --import tsx tools/shortAudit.ts crypt_relic 30`으로 실행합니다.
+단기 모험은 브라우저 설정에서 테스트 모드를 켜고 시작합니다. CLI의 `--scenario`를 생략한 1층 실험은 규칙 81을 유지합니다. 시나리오를 명시하면 현재 버전으로 시작하며 `--rules N`을 추가해 옛 규칙의 고정 입력을 재생할 수 있습니다. [성배 회수](docs/audit/crypt-relic.md)의 시드 비교는 `node --import tsx tools/shortAudit.ts crypt_relic 30`, [인장 회수](docs/audit/gauntlet.md)는 `node --import tsx tools/shortAudit.ts deep_gauntlet 30`으로 실행합니다.
 
 심장의 [증원·회피와 생환 비교](docs/audit/heart-reinforcements.md)는 `node --import tsx tools/strollHeart.ts ranger route-1`로 재현합니다. 직업과 시드를 바꿔 연습과 전편의 이전 규칙, 새 규칙, 적끼리의 피격을 뺀 실험 결과를 JSON 한 줄씩 읽을 수 있습니다. 마지막 항목은 저장할 수 없는 대조군입니다.
 

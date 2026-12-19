@@ -12,10 +12,11 @@ const run = createNewRun('travel-1', content, undefined, 'deep_gauntlet');
 const initial = turnView(createExperimentalClock(run), 1.2, -.2);
 const trace = clockTrace.parse(JSON.parse(readFileSync('tests/fixtures/clock-travel.json', 'utf8')));
 
-it.each([50, 13600, 14250])('travel-1 %ims 중간 저장에서 정지 복원 후 같은 탈출 결과를 낸다',
+it.each([50, 13600, 14250])('규칙 82 travel-1 %ims 중간 저장에서 정지 복원 후 같은 탈출 결과를 낸다',
   /** 이동 도중 여러 시점에 저장을 나눠 복원 직후의 정지와 재개 후 최종 탈출을 검증한다. */
   at => {
-    const first = replayClock(initial, [...trace.filter(
+    const previous = turnView(createExperimentalClock(run, 82), 1.2, -.2);
+    const first = replayClock(previous, [...trace.filter(
       /** 저장 시각과 같은 입력까지 첫 재생에 넣는다. */
       input => input.at <= at), { command: 'advance', at }], content);
     if (!first.ok) throw new Error(first.reason);

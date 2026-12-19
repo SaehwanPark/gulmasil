@@ -60,3 +60,43 @@ it('탈출 계단은 성배를 요구하고 회수 직전 복원해도 감시자
   expect(escaped.game.status).toBe('victory');
   expect(getCurrentFloorState(escaped.game).enemies.some(e => e.isBoss && e.hp > 0)).toBe(true);
 });
+
+const seal = startAdventure(createNewRun('travel-1', pack, undefined, 'deep_gauntlet'), pack);
+const sprint = clockTrace.parse(JSON.parse(readFileSync('tests/fixtures/clock-gauntlet.json', 'utf8')));
+const bypass = clockTrace.parse(JSON.parse(readFileSync('tests/fixtures/clock-bypass.json', 'utf8')));
+
+it('중앙을 달리기만 하면 궁수에게 막히고 도랑에 떨어져도 양옆 경사로로 빠져나온다', () => {
+  const stopped = play(seal, [{ at: 0, command: 'steer', yaw: 0 }, { at: 4000, command: 'advance' }]);
+  expect(stopped.game.player).toMatchObject({ hp: 29, pos: { x: 9, y: 8 } });
+  const trench = play(seal, [...sprint.filter(i => i.at < 5600), { at: 7000, command: 'advance' }]);
+  expect(trench.game.player.pos).toEqual({ x: 9, y: 10 });
+  for (const sign of [-1, 1]) {
+    const ramp = play(trench, [
+      { at: 7000, command: 'steer', yaw: sign * Math.PI / 2 }, { at: 8200, command: 'steer', yaw: 0 },
+      { at: 8500, command: 'steer', yaw: -sign * Math.PI / 2 }, { at: 9700, command: 'steer', yaw: 0 },
+      { at: 10600, command: 'steer', yaw: null },
+    ]);
+    expect(observeExperimentalClock(ramp, pack).observation).toMatchObject({ relicHere: true, relicCollected: false });
+  }
+});
+
+it.each([
+  ['속공', sprint, 7100, 8900],
+  ['우회', bypass, 11600, 13400],
+] as const)('인장 %s 경로에서 회수 직전 복원과 미회수 탈출 거부를 지킨다', (_, inputs, pickup, end) => {
+  const before = play(seal, inputs.filter(i => i.at < pickup));
+  expect(observeExperimentalClock(before, pack).observation).toMatchObject({ relicHere: true, relicCollected: false });
+  const missed = play(before, inputs.filter(i => i.at > pickup && i.at < end - 100));
+  expect(replayClock(missed, [{ at: end - 100, command: 'submit', intent: { kind: 'use_exit' } }], pack))
+    .toMatchObject({ ok: false, reason: 'objective_incomplete' });
+  const saved = decodeAdventure(encodeAdventure(before), pack);
+  if (!saved) throw new Error('인장 회수 직전 복원 거부');
+  const escaped = play(saved.state, [
+    { at: before.timeMs, command: 'resume' }, ...inputs.filter(i => i.at >= pickup), { at: end, command: 'advance' },
+  ]);
+  expect(escaped.game).toMatchObject({ status: 'victory', relicCollected: true, player: { hp: 32 } });
+  if (inputs === bypass) {
+    expect(inputs.some(i => i.command === 'jump' || i.command === 'primary')).toBe(false);
+    expect(escaped.publicEvents.some(e => e.type === 'attacked' && e.attackerId === 'player')).toBe(false);
+  }
+});

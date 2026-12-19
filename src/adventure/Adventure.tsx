@@ -30,6 +30,10 @@ import './adventure.css';
 
 /** 전장과 목표 진행도·부대 규칙에 따라 지금 해야 할 일을 한영 문구로 안내한다. */
 function objective(view: Hud['view'], formations: boolean, scenario: string | undefined) {
+  if (view.rules >= 83 && scenario === 'deep_gauntlet' && view.relicRequired) {
+    if (view.currentFloor === 1) return tr('중앙 궁수 돌파 또는 양옆 석주로 우회');
+    return view.relicCollected ? tr('인장을 들고 북쪽 계단으로 탈출') : tr('도랑을 돌아 북쪽 인장 회수 · 중앙 점프 가능');
+  }
   if (view.rules >= 82 && scenario === 'crypt_relic' && view.relicRequired) {
     if (view.currentFloor === 1) return tr('석관으로 화살을 피하고 북쪽 계단 찾기');
     if (view.currentFloor === 2) return tr('양옆 돌계단 또는 중앙 턱 점프 · 북쪽으로 이동');

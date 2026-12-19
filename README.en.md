@@ -44,6 +44,8 @@ Four seals open the [Demon King’s Castle](docs/audit/citadel-throne.md). Resup
 
 In test mode, the [Abyssal Crypt](docs/audit/crypt-relic.md) has three floors. Use the sarcophagus for cover. On the second floor, climb the side stairs or jump up the brass ledge. Recover the chalice on the north dais of the third floor and [escape by the south entrance](docs/audit/media/chalice.mp4).
 
+The two-floor [Abyssal Gauntlet](docs/audit/gauntlet.md) is also available in test mode. [Attack as you advance](docs/audit/media/gauntlet.mp4) or [slip past the pillars](docs/audit/media/bypass.mp4). Take a side ramp or jump the trench. Recover the seal and keep heading north to escape.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).

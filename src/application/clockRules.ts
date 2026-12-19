@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
 /** 새 모험과 감사의 기본값. 저장 형식과 별도로 올려 기록 순위와 복원 호환성을 구분한다. */
-export const currentClockRules = 82;
+export const currentClockRules = 83;
 
 /** 입력 재생과 저장 복원은 과거 기록에 명시된 원래 규칙을 보존한다. */
 export const clockRules = z.literal([
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
-  29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, currentClockRules,
+  29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, currentClockRules,
 ]);
 export type ClockRules = z.infer<typeof clockRules>;
 
@@ -14,7 +14,7 @@ export type ClockRules = z.infer<typeof clockRules>;
 export function campaignCombat(id: string, rules: number) {
   return rules >= 58 && ['deep_campaign', 'golden_abyss', 'forgotten_kingdom'].includes(id) ||
     rules >= 60 && id === 'seven_citadels' || rules >= 70 && id === 'mist_march' ||
-    rules >= 82 && id === 'crypt_relic';
+    rules >= 82 && id === 'crypt_relic' || rules >= 83 && id === 'deep_gauntlet';
 }
 
 /** 같은 배치를 대조할 때만 측정기가 주입한다. 입력·저장 스키마에서는 받지 않는다. */

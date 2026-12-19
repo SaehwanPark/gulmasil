@@ -37,7 +37,7 @@ test('설정은 정지 중에만 적용하며 물리 키 교환과 저자극 설
     await expect(page.getByText('F 전진')).toBeVisible();
     await page.keyboard.press('f');
     await page.clock.fastForward(300);
-    await expect(page.getByRole('img')).toHaveAccessibleName('지도 19, 7 · 북서쪽');
+    await expect(page.getByRole('img')).toHaveAccessibleName('지도 9, 13 · 북쪽');
     await page.keyboard.press('q');
     await expect(page.getByText('탐험 계속')).toBeVisible();
   });

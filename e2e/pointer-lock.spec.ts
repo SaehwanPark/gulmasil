@@ -1,4 +1,4 @@
-import { allowShortScenarios } from './shortScenario.ts';
+import { allowShortScenarios, legacyGauntlet } from './shortScenario.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(allowShortScenarios);
@@ -45,7 +45,7 @@ test('실제 포인터 잠금을 풀면 명시적으로 재개할 때까지 정�
 test('crypt-1728 이동 중 휠을 돌려도 우클릭 배정과 확정한 시전을 유지',
   /** 이동 중 휠을 돌려도 우클릭 배정과 확정된 기술 판정을 유지해야 한다. */
   async ({ page }) => {
-    await openAdventure(page, '/?mode=adventure&scenario=deep_gauntlet&seed=crypt-1728&hero=pyromancer');
+    await openAdventure(page, await legacyGauntlet(page, 'crypt-1728', 'pyromancer'));
     await page.keyboard.press('p');
     await lockPointer(page);
     const current = page.getByRole('group', { name: '마우스 기술' }).getByRole('button').nth(1);

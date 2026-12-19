@@ -4,6 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { simulateAdventure } from '../tools/clockPolicy.ts';
 import { createGulmasilMcpServer } from '../tools/mcp-server.ts';
@@ -32,6 +33,22 @@ async function withClock(test: (call: Call) => Promise<void>) {
     await client.close();
     await server.close();
   }
+}
+
+/**
+ * 첫 교전과 시드 좌표가 고정된 2.123.0 시련 이력을 읽어 당시 규칙으로 계속한다.
+ * @throws 과거 이력 복원을 거부하면 검사에 실패한다.
+ */
+async function legacyGauntlet(call: Call, seed: string, classId = 'warrior') {
+  const save = JSON.stringify({
+    schema: 1, mode: 'adventure', version: '2.123.0', contentVersion: getNodeContentPack().version,
+    scenarioId: 'deep_gauntlet', classId, seed, timeMs: 0, inputs: [],
+  });
+  const run = session.parse(await call('restore_replay', { save }));
+  expect(await call('advance_time', {
+    sessionId: run.sessionId, targetMs: 0, inputs: [{ at: 0, command: 'resume' }],
+  })).toMatchObject({ paused: false });
+  return run;
 }
 
 it('모험 MCP는 진행 중인 이동을 정지 복원하고 CLI와 같은 시각에 같은 결과를 낸다',
@@ -65,31 +82,29 @@ it('모험 MCP는 진행 중인 이동을 정지 복원하고 CLI와 같은 시�
       expect(await call('end_run', { sessionId })).toMatchObject({ ended: true });
       expect(await call('export_replay', { sessionId })).toEqual({ reason: 'no_clock' });
 
-      const exposed = session.parse(await call('new_run', {
-        mode: 'adventure', seed: 'crypt-1728', scenarioId: 'deep_gauntlet', classId: 'pyromancer',
-      }));
+      const exposed = await legacyGauntlet(call, 'crypt-1728', 'pyromancer');
       expect(await call('advance_time', { sessionId: exposed.sessionId, targetMs: 20000 }))
         .toMatchObject({ timeMs: 14600, observation: { status: 'defeat' } });
 
       const trace = readFileSync('tests/fixtures/clock-travel.json', 'utf8');
-      const run = session.parse(await call('new_run', { mode: 'adventure', seed: 'travel-1', scenarioId: 'deep_gauntlet' }));
+      const run = await legacyGauntlet(call, 'travel-1');
       const victory = await call('advance_time', { sessionId: run.sessionId, inputs: JSON.parse(trace), targetMs: 26000 });
       expect(victory).toMatchObject({ timeMs: 25400, observation: {
         status: 'victory', currentFloor: 2, relicCollected: true, turn: 78,
       } });
       const cliVictory = execFileSync(process.execPath, ['--import', 'tsx', 'tools/virtual-clock.ts',
-        '--seed', 'travel-1', '--scenario', 'deep_gauntlet', '--trace', trace, '--advance', '26000'], { encoding: 'utf8' });
+        '--rules', '82', '--seed', 'travel-1', '--scenario', 'deep_gauntlet', '--trace', trace, '--advance', '26000'], { encoding: 'utf8' });
       expect(victory).toEqual(JSON.parse(cliVictory));
     }));
 
-it('공개 위치로 조준한 정책 입력을 MCP에서 정지 복원해도 CLI 일괄 완주와 일치한다',
+it.each([82, currentClockRules] as const)('규칙 %i 공개 위치로 조준한 정책 입력을 MCP에서 정지 복원해도 CLI 일괄 완주와 일치한다',
   /** 대상 ID 없이 진행한 입력열이 전송과 정지 복원을 거쳐도 같은 관찰로 끝나는지 검사한다. */
-  () =>
+  rules =>
     withClock(/** 정책을 실제 실행한 뒤 첫 조준 시점에서 MCP 저장과 나머지 입력을 나눈다. */ async call => {
       const seed = 'audit-0';
       const scenario = 'deep_gauntlet';
       const { inputs, metrics } = simulateAdventure({
-        seed, scenario, hero: 'warrior', policy: 'aggressive', delay: 0, rules: 10,
+        seed, scenario, hero: 'warrior', policy: 'aggressive', delay: 0, rules: rules === 82 ? 10 : rules,
       }, getNodeContentPack(), 650);
       expect(metrics.status).toBe('victory');
       expect(inputs.some(/** 재생에 실시간 방향 조작이 들어 있는지 확인한다. */ input => input.command === 'steer')).toBe(true);
@@ -101,7 +116,8 @@ it('공개 위치로 조준한 정책 입력을 MCP에서 정지 복원해도 CL
         input => input.command === 'submit' && input.intent.kind === 'aim');
       const aim = inputs[first];
       if (!aim) throw new Error('방향 공격 입력 없음');
-      const run = session.parse(await call('new_run', { mode: 'adventure', seed, scenarioId: scenario }));
+      const run = rules === 82 ? await legacyGauntlet(call, seed)
+        : session.parse(await call('new_run', { mode: 'adventure', seed, scenarioId: scenario }));
       await call('advance_time', { sessionId: run.sessionId, targetMs: aim.at, inputs: inputs.slice(0, first + 1) });
       const save = await call('export_replay', { sessionId: run.sessionId });
       const restored = session.parse(await call('restore_replay', { save: JSON.stringify(save) }));
@@ -110,7 +126,7 @@ it('공개 위치로 조준한 정책 입력을 MCP에서 정지 복원해도 CL
         inputs: [{ at: aim.at, command: 'resume' }, ...inputs.slice(first + 1)] });
       expect(victory).toMatchObject({ observation: { status: 'victory', currentFloor: 2 } });
       const cli = execFileSync(process.execPath, ['--import', 'tsx', 'tools/virtual-clock.ts',
-        '--seed', seed, '--scenario', scenario, '--trace', JSON.stringify(inputs), '--advance', String(metrics.ms)], { encoding: 'utf8' });
+        '--rules', String(rules), '--seed', seed, '--scenario', scenario, '--trace', JSON.stringify(inputs), '--advance', String(metrics.ms)], { encoding: 'utf8' });
       expect(victory).toEqual(JSON.parse(cli));
     }));
 
