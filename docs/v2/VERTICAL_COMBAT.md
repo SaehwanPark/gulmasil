@@ -29,7 +29,7 @@
 | 매달림과 올라가기 | 턱을 잡은 순간을 시각·음향으로 알린다. 놓거나 뒤로 물러나면 낙하하고, 유지하면 짧게 몸을 당겨 올라선다. 양손을 쓰는 동안 새 공격을 시작할 수 없고 피격된다. 긴 대기와 매달린 채 옆 이동은 유보한다. |
 | 착지 | 짧은 낙차에는 조작 잠금이나 피해를 주지 않는다. 일반 지형은 낙하 피해 없이 먼저 검증한다. 필요하면 충분히 경고한 큰 낙차에서만 비용을 비교한다. 실패하면 가까운 길로 다시 합류할 수 있게 한다. |
 
-**키 배치.** 신규 이동을 쓰는 플레이 중에는 Space로 점프, P로 정지·재개, E로 조사한다. [현재 Space와 P](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/controller.ts#L421-L430)가 공유하는 정지 기능과 [영문자 중심의 키 설정](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/options.ts#L5-L16)을 함께 다룬다. 이전 설정·기존 조작을 유지하거나 명확한 선택으로 전환한다. 시작·정지 화면의 재개와 버튼 활성화가 점프를 일으키지 않아야 한다. 숫자키 없이 WASD, 시점, 좌우 클릭과 휠로 전투를 끝낼 수 있어야 한다.
+**키 배치.** 신규 이동을 쓰는 플레이 중에는 Space로 점프, P로 정지·재개, E로 조사한다. [규칙 전환 전 Space와 P](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/controller.ts#L421-L430)가 공유하는 정지 기능과 [영문자 중심의 키 설정](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/options.ts#L5-L16)을 함께 다룬다. 이전 설정·기존 조작을 유지하거나 명확한 선택으로 전환한다. 시작·정지 화면의 재개와 버튼 활성화가 점프를 일으키지 않아야 한다. 숫자키 없이 WASD, 시점, 좌우 클릭과 휠로 전투를 끝낼 수 있어야 한다.
 
 ### 처음 비교할 수치
 

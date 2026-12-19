@@ -34,10 +34,13 @@ npm run experiment:clock -- --scenario deep_gauntlet --rules 82 --seed travel-1 
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
 npm run mcp        # stdio MCP 서버 실행
+node --import tsx tools/scenarioAudit.ts --stdio  # 모험 18종을 엔진과 CLI·MCP에서 재생
 node --import tsx tools/chronicleAudit.ts --stdio  # 연대기 50개 완주와 생략·장비 비교, CLI·MCP 재생
 npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
 npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
 ```
+
+[모험 18종과 클래식 6종](docs/audit/scenario-coverage.md)의 조작과 지상 완주를 확인했습니다. 새 모험은 규칙 83입니다. 이전 입력을 검증할 때는 [원본 생성과 복원](docs/audit/remaster-compat.md)을 따라 `scenarioAudit.ts capture`와 `check`로 같은 입력과 난수 상태를 대조하세요. [교전 도중 저장](docs/audit/combat-resume.md)은 같은 기록에서 `pushes`로 밀침 순간을, `intervals`로 각 입력 사이를 검사합니다. M과 조준 중 Tab은 브라우저에서 지도를 여는 키입니다. CLI·MCP는 공개 관찰로 경로를 고릅니다.
 
 규칙 57부터 새 모험은 모두 `jumpEnabled`입니다. CLI와 MCP에서 `{"at":0,"command":"jump","down":true}`로 뛰고 `down:false`로 놓습니다. 복원한 원정에서는 먼저 관찰을 확인하세요.
 
