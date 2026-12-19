@@ -1,4 +1,11 @@
-import { equal } from 'node:assert/strict';
+import { deepStrictEqual, equal, ok } from 'node:assert/strict';
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { clockSave, openClockSession, runClockBatch } from '../src/application/clockSession.ts';
+import { observeExperimentalClock, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { supportsMode } from '../src/application/scenarioAccess.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -6,7 +13,8 @@ import { practiceStage } from '../src/content/stroll.ts';
 import { simulateAdventure } from './clockPolicy.ts';
 import { marchRoute } from './marchRoute.ts';
 import { travel } from './stroll/travel.ts';
-import { verifyAdventure } from './verifyAdventure.ts';
+import { resumeInputs, verifyAdventure } from './verifyAdventure.ts';
+import { checkClockTransport, openAuditClient } from './verifyTransport.ts';
 
 const pack = getNodeContentPack();
 
@@ -28,10 +36,87 @@ function journey(scenarioId: string) {
   }, pack, 6000) };
 }
 
-for (const scenario of pack.scenarios.values()) {
-  if (!supportsMode(scenario, 'adventure')) continue;
-  const { seed, classId, policy, trial } = journey(scenario.id);
-  const result = verifyAdventure(pack, { scenarioId: scenario.id, classId, seed }, trial);
-  console.log(JSON.stringify({ ...result, policy }));
-  equal(result.status, 'victory', scenario.id);
+const fixture = z.strictObject({
+  record: clockSave, saved: z.string(), result: z.json(), rules: z.number().int().positive(),
+  saveIndex: z.number().int().nonnegative(), saveMs: z.number().int().nonnegative(), pressPrimary: z.boolean().optional(),
+});
+
+/** 버전 문자열만 따로 검증한다. 공개 관찰 전체와 사건 순서, 종료 후 난수 상태는 JSON 형식으로 비교한다. */
+function outcome(state: ExperimentalClockState): unknown {
+  const frame = observeExperimentalClock(state, pack);
+  const observation = { ...frame.observation, version: undefined };
+  return JSON.parse(JSON.stringify({ frame: { ...frame, observation }, events: state.publicEvents, rng: state.game.rng }));
+}
+
+/** 다음 결정 직전까지의 경과 시간도 명시적인 advance로 기록한다. */
+function cut(record: z.infer<typeof clockSave>, index: number, timeMs: number, paused: boolean) {
+  const inputs = [...record.inputs.slice(0, index), { command: 'advance', at: timeMs }];
+  return openClockSession({ ...record, inputs, timeMs }, pack, paused);
+}
+
+/**
+ * 기준 버전의 정책으로만 입력을 만든다. 기록을 검사하는 버전에서는 같은 입력을 다시 고르지 않는다.
+ * @throws 기본 재생과 중간 복원에 실패하거나 패배한 경로는 기준선에 포함하지 않는다.
+ */
+async function survey(scenarioId: string, capture: boolean, client?: Client) {
+  const { seed, classId, policy, trial } = journey(scenarioId);
+  const result = verifyAdventure(pack, { scenarioId, classId, seed }, trial);
+  equal(result.status, 'victory', scenarioId);
+  if (client) await checkClockTransport(client, pack, { scenarioId, classId, seed }, trial, result);
+  if (!capture) return { ...result, policy, ...(client && { stdio: true }) };
+  const { saveIndex, saveMs, pressPrimary, version, rules } = result;
+  const record = clockSave.parse({ schema: 1, mode: 'adventure', version, contentVersion: pack.version,
+    scenarioId, seed, classId, inputs: trial.inputs, timeMs: result.endMs });
+  const before = cut(record, saveIndex, saveMs, false);
+  ok(before, scenarioId);
+  return { record, saved: encodeAdventure(before.state), saveIndex, saveMs, pressPrimary, rules, result: outcome(trial.state) };
+}
+
+/**
+ * 입력 전체, 실제 저장 파일, 중간 입력 기록을 각각 원본과 대조한다.
+ * @throws 복원 거부·시각 불일치·사건 차이가 있으면 해당 모험에서 중단한다.
+ */
+function check(scenarioId: string, line: string) {
+  const row = fixture.parse(JSON.parse(line));
+  const { record, saved, rules, saveMs, saveIndex } = row;
+  equal(record.scenarioId, scenarioId);
+  equal(record.inputs[saveIndex]?.at, saveMs);
+  const full = cut(record, record.inputs.length, record.timeMs, false);
+  const first = cut(record, saveIndex, saveMs, true);
+  const browser = decodeAdventure(saved, pack);
+  ok(full && first?.state.paused && browser?.state.paused, scenarioId);
+  equal(browser.state.timeMs, saveMs);
+  equal(record.version, full.save.version);
+  equal(browser.state.game.version, record.version);
+  const inputs = resumeInputs(record.inputs, { saveIndex, saveMs, pressPrimary: row.pressPrimary ?? false });
+  const resumed = runClockBatch(first, inputs, record.timeMs, pack);
+  const loaded = replayClock(browser.state, [...inputs, { command: 'advance', at: record.timeMs }], pack);
+  if (!resumed.ok) throw new Error(scenarioId + ' ' + resumed.reason);
+  if (!loaded.ok) throw new Error(scenarioId + ' ' + loaded.reason);
+  for (const state of [full.state, resumed.session.state, loaded.state]) {
+    equal(state.rules, rules);
+    equal(state.timeMs, record.timeMs);
+    equal(state.game.status, 'victory');
+    deepStrictEqual(outcome(state), row.result, scenarioId);
+  }
+  return { scenarioId, version: record.version, rules, saveMs, endMs: record.timeMs,
+    inputs: record.inputs.length, events: loaded.state.publicEvents.length };
+}
+
+const [action] = z.tuple([z.enum(['capture', 'check', '--stdio']).optional()]).parse(process.argv.slice(2));
+const lines = action === 'check' ? readFileSync(0, 'utf8').trim().split(/\r?\n/) : undefined;
+const client = action === '--stdio' ? await openAuditClient() : undefined;
+try {
+  let index = 0;
+  for (const scenario of pack.scenarios.values()) {
+    if (!supportsMode(scenario, 'adventure')) continue;
+    const line = lines?.[index];
+    if (lines) ok(line, scenario.id);
+    const report = line ? check(scenario.id, line) : await survey(scenario.id, action === 'capture', client);
+    console.log(JSON.stringify(report));
+    index++;
+  }
+  if (lines) equal(lines.length, index);
+} finally {
+  await client?.close();
 }

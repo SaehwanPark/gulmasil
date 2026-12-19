@@ -66,11 +66,35 @@ function capture() {
 }
 
 /**
+ * 2.69.0 이전 전편은 공개 XP 막대가 없다. 기록 자체의 최종 XP 사건과 당시 레벨별 30점 증가분으로
+ * 새 필드의 기대값만 계산한다. 나머지 관찰과 사건은 저장된 원문을 모두 비교한다.
+ * @throws 구 관찰 형식과 맞지 않거나 필수 경험치 사건이 없으면 중단한다.
+ */
+function expectedResult(version: string, result: unknown) {
+  if (!/^2\.(5[89]|6[0-8])\./.test(version)) return result;
+  const { frame, events } = z.strictObject({
+    frame: z.looseObject({ observation: z.looseObject({
+      player: z.looseObject({ experience: z.undefined().optional() }), level: z.int().positive(),
+    }) }),
+    events: z.array(z.looseObject({ type: z.string() })),
+  }).parse(result);
+  const { observation } = frame;
+  const { totalXp: total } = z.object({ totalXp: z.int().positive() }).parse(
+    events.filter(/** 마지막 획득 사건에 기록된 누적 경험치를 읽는다. */ e => e.type === 'xp_gained').at(-1));
+  const required = observation.level * 30;
+  const next = required * (observation.level + 1) / 2;
+  const start = next - required;
+  const experience = { total, start, next, earned: total - start, required, remaining: next - total };
+  return { frame: { ...frame, observation: { ...observation, player: { ...observation.player, experience } } }, events };
+}
+
+/**
  * 구버전 전편의 전체 재생과 10층 저장 복원을 원본 승리 결과와 대조하고 다른 시나리오의 지도도 비교한다.
  * @throws Error - 검증·복원·재생이 실패하거나 결과가 기준과 다른 경우.
  */
 function check(raw: unknown) {
   const { record, saved, result, split, other } = fixture.parse(raw);
+  const expected = expectedResult(record.version, result);
   const replay = openClockSession(record, pack, false);
   const start = decodeAdventure(saved, pack)?.state;
   if (!replay || !start || start.game.currentFloor !== 10 || start.rules !== replay.state.rules) throw new Error('구버전 복원 실패');
@@ -78,11 +102,12 @@ function check(raw: unknown) {
   if (!end.ok) throw new Error(end.reason);
   for (const state of [replay.state, end.state]) {
     deepStrictEqual(state.game.status, 'victory');
-    deepStrictEqual(outcome(state), result);
+    deepStrictEqual(outcome(state), expected);
   }
   for (const entry of other) {
     const base = createNewRun(seed, pack, undefined, entry.id, 'warrior');
-    const game = entry.mode === 'classic' ? base : startAdventure(base, pack).game;
+    // 같은 배포의 전편 기록에서 원정 생성 당시의 규칙 번호를 읽는다.
+    const game: GameState = entry.mode === 'classic' ? base : startAdventure(base, pack, replay.state.rules).game;
     const restored = entry.mode === 'classic' ? deserializeSave(entry.saved) : decodeAdventure(entry.saved, pack);
     if (!restored || 'ok' in restored && !restored.ok) throw new Error('이전 지도 복원 실패 ' + entry.id);
     const old = 'ok' in restored ? restored.state : restored.state.game;
