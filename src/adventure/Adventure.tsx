@@ -29,7 +29,12 @@ import { Lab } from './Lab.tsx';
 import './adventure.css';
 
 /** 전장과 목표 진행도·부대 규칙에 따라 지금 해야 할 일을 한영 문구로 안내한다. */
-function objective(view: Hud['view'], formations: boolean) {
+function objective(view: Hud['view'], formations: boolean, scenario: string | undefined) {
+  if (view.rules >= 82 && scenario === 'crypt_relic' && view.relicRequired) {
+    if (view.currentFloor === 1) return tr('석관으로 화살을 피하고 북쪽 계단 찾기');
+    if (view.currentFloor === 2) return tr('양옆 돌계단 또는 중앙 턱 점프 · 북쪽으로 이동');
+    return view.relicCollected ? tr('성배를 들고 남쪽 입구 옆 계단으로 탈출') : tr('북쪽 단상에서 심연의 성배 회수');
+  }
   if (view.hall === 'heart') return view.gateSealed ? tr('심연의 수호자 처치')
     : view.relicCollected ? tr('마력원을 들고 남쪽 입구로 탈출') : tr('북쪽 마력원 회수');
   if (view.hall === 'fort') {
@@ -207,7 +212,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const player = view?.player;
   const primary = combatKeys[view?.bindings.indexOf('primary') ?? -1];
   const intro = scenario === 'deep_campaign' && view?.currentFloor === 1 && !lab && !hud?.fixture;
-  const goal = view && objective(view, view.rules >= 26 && (Boolean(practice) || scenario === 'hell_stroll'));
+  const goal = view && objective(view, view.rules >= 26 && (Boolean(practice) || scenario === 'hell_stroll'), scenario);
   const tip = view?.loot.some(
     /** 감정할 수 있는 장비가 보여야 지도 비교 힌트를 띄운다. */
     item => item.prize) ? key('KeyP') + ' ' + tr('→ 전장 지도에서 장비 비교') : hud && returnLane(hud);

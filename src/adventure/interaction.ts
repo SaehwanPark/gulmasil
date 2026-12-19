@@ -14,7 +14,7 @@ function objectiveAction(view: View) {
   if (view.court) return tr('종 울리기');
   if (view.street === 'bridge') return tr('도개교 내리기');
   if (view.hall === 'doors') return tr('중앙 봉인 해제');
-  if (view.street === 'market' || view.hall === 'heart') return tr('{0} 회수', view.relicName);
+  if (view.street === 'market' || view.hall === 'heart' || view.rules >= 82 && view.relicRequired) return tr('{0} 회수', view.relicName);
   return tr('유물 회수');
 }
 
@@ -61,6 +61,9 @@ export function interaction(view: View): Interaction {
     // 남문이 출발점인 두 전장에서는 회수 전까지 목표를 가리지 않는다. 조사 시 거부 판정은 엔진에 맡긴다.
     if (kind === 'use_exit' && (view.street === 'market' || view.hall === 'heart')) {
       return { kind: 'direct', label: view.relicCollected ? tr('남문으로 탈출') : '', intent: { kind } };
+    }
+    if (kind === 'use_exit' && view.rules >= 82 && view.relicRequired && !view.relicCollected) {
+      return { kind: 'direct', label: tr('먼저 {0} 회수', view.relicName), intent: { kind } };
     }
     return { kind: 'direct', label: tr('계단 이용'), intent: { kind } };
   }

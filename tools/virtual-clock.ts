@@ -1,5 +1,6 @@
 import { heroFor } from '../src/content/heroes.ts';
-import { supportsMode } from '../src/application/scenarioAccess.ts';
+import { clockRules, currentClockRules } from '../src/application/clockRules.ts';
+import { compatibleAdventurePack, supportsMode } from '../src/application/scenarioAccess.ts';
 import { readFileSync } from 'node:fs';
 import { clockTrace, replayClock, replayLimit } from '../src/application/clockReplay.ts';
 import { z } from 'zod';
@@ -16,6 +17,7 @@ import {
 
 const schema = z.object({
   scenario: z.string().min(1).optional(),
+  rules: z.coerce.number().pipe(clockRules).optional(),
   class: z.string().min(1).default('warrior'),
   trace: z.string().optional(),
   seed: z.string().trim().min(1).max(256).default('clock-demo'),
@@ -34,8 +36,8 @@ const raw: Record<string, string> = {};
 for (let index = 0; index < args.length; index += 2) {
   const key = args[index];
   const value = args[index + 1];
-  if (!key || !value || !['--scenario', '--class', '--trace', '--seed', '--advance', '--move', '--target', '--before', '--claim'].includes(key)) {
-    throw new Error('사용법: npm run experiment:clock -- [--seed SEED] [--scenario ID] [--class ID] [--trace JSON] [--advance MS] [--before MS] [--move DIR | --target ID] [--claim INDEX]');
+  if (!key || !value || !['--scenario', '--rules', '--class', '--trace', '--seed', '--advance', '--move', '--target', '--before', '--claim'].includes(key)) {
+    throw new Error('사용법: npm run experiment:clock -- [--seed SEED] [--scenario ID] [--rules N] [--class ID] [--trace JSON] [--advance MS] [--before MS] [--move DIR | --target ID] [--claim INDEX]');
   }
   raw[key.slice(2)] = value;
 }
@@ -47,8 +49,14 @@ if (!heroFor(content, options.scenario, options.class) || (options.scenario && !
 if (options.scenario && !supportsMode(content.scenarios.get(options.scenario), 'adventure')) {
   throw new Error('클래식 전용 시나리오입니다');
 }
+// 시나리오를 생략한 단층 실험은 기존 고정 입력을 유지한다. 명시한 원정은 새 규칙으로 시작한다.
+const scenario = options.scenario ?? 'crypt_relic';
+const rules = options.rules ?? (options.scenario ? currentClockRules : 81);
+if (!compatibleAdventurePack(content.version, content.version, scenario, rules)) {
+  throw new Error('해당 모험을 지원하지 않는 규칙입니다');
+}
 let state = startAdventure(createNewRun(options.seed, content, options.scenario ? undefined : 1,
-  options.scenario ?? 'crypt_relic', options.class), content);
+  scenario, options.class), content, rules);
 if (options.trace !== undefined) {
   if (options.move || options.target || options.claim !== undefined || raw.before !== undefined) {
     throw new Error('--trace와 개별 명령을 함께 사용할 수 없습니다');

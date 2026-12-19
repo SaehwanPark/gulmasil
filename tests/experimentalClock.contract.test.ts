@@ -1,3 +1,4 @@
+import { currentClockRules } from '../src/application/clockRules.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { z } from 'zod';
@@ -18,6 +19,9 @@ import { applyPlayerAction, createNewRun, getCurrentFloorState } from '../src/en
 
 const content = getNodeContentPack();
 
+// 납골당 실시간 전투는 규칙 82부터 일반 근접을 200ms 대신 500ms 준비한다.
+const meleeTimes = [{ rules: 81, impact: 800 }, { rules: currentClockRules, impact: 1100 }] as const;
+
 /**
  * 한 칸 앞 적과 100HP 플레이어를 열린 공간에 두어 이동·타격 시점을 재현한다.
  * @throws Error - 적 표본이나 지형 행이 부족할 때.
@@ -36,7 +40,8 @@ function arena() {
   return {
     ...state,
     player: { ...state.player, pos: { x: 5, y: 5 }, hp: 100, maxHp: 100, baseMaxHp: 100 },
-    floors: [{ ...floor, map: { ...floor.map, tiles }, enemies: [
+    // 새 감지 규칙에서 처음 보는 방향은 입구 기준이다. 이 시험의 적은 5,5의 플레이어를 정면에서 본다.
+    floors: [{ ...floor, map: { ...floor.map, tiles, startPos: { x: 5, y: 5 } }, enemies: [
       { ...template, id: 'a', kind: 'skeleton', pos: { x: 5, y: 6 }, attack: 5, fovRadius: 8, statuses: [], cooldowns: {} },
     ] }],
   };
@@ -479,7 +484,7 @@ describe('실험용 독립 가상 시계',
         expect(advance(split, 1200)).toEqual(slowResult);
       });
 
-    it('적 기절은 시간 틱으로 만료될 때까지 행동을 막는다', /** 기절 지속 중의 무피해와 해제 뒤 첫 공격을 구분한다. */ () => {
+    it.each(meleeTimes)('규칙 $rules · 적 기절은 시간 틱으로 만료될 때까지 행동을 막는다', /** 기절 지속 중의 무피해와 해제 뒤 첫 공격을 구분한다. */ ({ rules, impact: firstHit }) => {
       const base = arena();
       const floor = getCurrentFloorState(base);
       const enemy = floor.enemies[0];
@@ -487,11 +492,11 @@ describe('실험용 독립 가상 시계',
       const game = { ...base, floors: [{ ...floor, enemies: [{
         ...enemy, statuses: [{ statusId: 'stunned', remainingTurns: 2 }],
       }] }] };
-      const initial = createExperimentalClock(game);
+      const initial = createExperimentalClock(game, rules);
       const blocked = advance(initial, 800);
       expect(blocked.game.player.hp).toBe(100);
       expect(getCurrentFloorState(blocked.game).enemies[0]?.statuses[0]?.remainingTurns).toBe(1);
-      const resumed = advance(blocked, 1400);
+      const resumed = advance(blocked, firstHit + 600);
       expect(getCurrentFloorState(resumed.game).enemies[0]?.statuses).toEqual([]);
       expect(resumed.game.player.hp).toBeLessThan(100);
     });
@@ -967,13 +972,13 @@ describe('실험용 독립 가상 시계',
         )).toBe(false);
       });
 
-    it('입력이 없어도 준비 후 적이 공격하고 분할 진행은 같은 결과를 만든다',
+    it.each(meleeTimes)('규칙 $rules · 입력이 없어도 준비 후 적이 공격하고 분할 진행은 같은 결과를 만든다',
       /** 아무 입력 없이 적의 준비와 공격을 한 번에 진행한 상태와 나눠 진행한 상태를 비교한다. */
-      () => {
-        const initial = createExperimentalClock(arena());
-        const beforeImpact = advance(initial, 799);
+      ({ rules, impact: firstHit }) => {
+        const initial = createExperimentalClock(arena(), rules);
+        const beforeImpact = advance(initial, firstHit - 1);
         expect(beforeImpact.game.player.hp).toBe(100);
-        const impact = advance(beforeImpact, 800);
+        const impact = advance(beforeImpact, firstHit);
         expect(impact.game.player.hp).toBeLessThan(100);
         expect(impact.game.eventLog.some(
           /** 자발적으로 시작한 적의 공격을 사건에서 찾는다. */
@@ -1056,9 +1061,9 @@ describe('실험용 독립 가상 시계',
         expect(result.pendingAction).toBeUndefined();
       });
 
-    it('동시 적 효과는 ID 순이며 사망하면 뒤 효과와 대기 중 이동을 취소한다',
+    it.each(meleeTimes)('규칙 $rules · 동시 적 효과는 ID 순이며 사망하면 뒤 효과와 대기 중 이동을 취소한다',
       /** 여러 적의 공격을 같은 시각에 예약해 ID순 첫 사망 뒤 다음 공격과 플레이어 이동이 취소되는지 본다. */
-      () => {
+      ({ rules, impact: firstHit }) => {
         const base = arena();
         const floor = getCurrentFloorState(base);
         const enemy = floor.enemies[0];
@@ -1071,12 +1076,12 @@ describe('실험용 독립 가상 시계',
             { ...enemy, id: 'a', pos: { x: 5, y: 6 }, attack: 100 },
           ] }],
         };
-        const ready = advance(createExperimentalClock(game), 750);
+        const ready = advance(createExperimentalClock(game, rules), firstHit - 50);
         const move = submitExperimentalMove(ready, 'e', content);
         expect(move.ok).toBe(true);
         if (!move.ok) return;
-        const result = advance(move.state, 1000);
-        expect(result.timeMs).toBe(800);
+        const result = advance(move.state, firstHit + 200);
+        expect(result.timeMs).toBe(firstHit);
         expect(result.game.status).toBe('defeat');
         expect(result.pendingAction).toBeUndefined();
         expect(result.game.eventLog.filter(
