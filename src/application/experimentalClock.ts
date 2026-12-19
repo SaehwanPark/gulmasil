@@ -2160,6 +2160,8 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const distance = usesFalloff(state) ? incomingDistance(state, actor, content, windup) : undefined;
   const navigation = state.rules >= 6 ? {
     sight, distance,
+    ...(state.rules >= 77 && actor.kind === 'sc_lord_viper' && { telegraphLabel: '여왕의 충격파' }),
+    ...(state.rules >= 77 && actor.kind === 'poison_mushroom' && { telegraphLabel: '포자 폭발' }),
     /** 현재 시야와 실제 지형을 반영한 추격 한 걸음을 공통 적 행동에 제공한다. */
     route: (goal: GameState['player']['pos']) => pursuit(state, actor, goal, sight?.visible ?? true),
   } : undefined;

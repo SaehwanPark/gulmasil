@@ -72,7 +72,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.117.0';
+export const ENGINE_VERSION = '2.118.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -1336,6 +1336,8 @@ export function runSingleEnemyTurn(
   navigation?: {
     /** 모험의 원거리 공격만 제공한다. 근접·급강하에는 적용하지 않는다. */
     distance?: number | undefined;
+    /** 기록한 원정 규칙에 따른 예고명. 대기 상태와 공개 사건에 같은 이름을 남긴다. */
+    telegraphLabel?: string;
     route: (goal: Coord) => Coord | undefined;
     sight: { visible: boolean; target: Coord | undefined } | undefined;
   },
@@ -1520,14 +1522,14 @@ export function runSingleEnemyTurn(
     (enemy.cooldowns['telegraph'] ?? 0) === 0 &&
     dist <= Math.max(enemy.rangedRange ?? 0, 4)
   ) {
-    const label =
+    const label = navigation?.telegraphLabel ?? (
       enemy.kind === 'crypt_guardian'
         ? '파수꾼의 지면 강타'
         : enemy.kind === 'fungal_queen'
           ? '독성 포자 폭발'
           : enemyDef.role === 'charger'
             ? '돌진 강타'
-            : '심연의 화염 폭발';
+            : '심연의 화염 폭발');
     const baseRadius = enemy.flight === 'dive' && enemy.stature ? 1 : enemyDef.telegraphRadius ?? 0;
     const radius =
       isBossActor(enemy) &&

@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
-import { observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
+import { replayClock } from '../src/application/clockReplay.ts';
+import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { checkSite } from '../src/application/site.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov } from '../src/engine/fov.ts';
 import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 import { visit } from './fixtures/expedition.ts';
+import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
 
 const pack = getNodeContentPack();
 
@@ -53,3 +55,37 @@ it.each([
     const budget = (field: typeof old) => field.enemies.map(e => [e.id, e.eliteTrait, e.xpValue, e.eliteTrait && e.kind]);
     expect(budget(now)).toEqual(budget(old));
   });
+
+it('독사 외곽의 첫 구름은 공중에서도 중독시키고 양쪽 여울은 뛰지 않고도 지날 수 있다', () => {
+  const game = createNewRun('siege-0', pack, undefined, 'seven_citadels');
+  const marsh = visit(startAdventure(game, pack, 77), 'sc_viper_1');
+  const start = marsh.playerReadyAt;
+  for (const side of [-1, 0, 1]) {
+    const result = replayClock(marsh, [
+      { command: 'steer', at: start, yaw: side * Math.PI / 2 },
+      { command: 'steer', at: start + 1200, yaw: 0 },
+      { command: 'jump', at: start + 1200, down: side === 0 },
+      { command: 'advance', at: start + (side ? 2400 : 1200) + 300 },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const state = result.state;
+    const view = observeExperimentalClock(state, pack).observation;
+    expect(view.player.pos).toEqual({ x: 13 + 4 * side, y: 30 });
+    expect(Boolean(state.air)).toBe(side === 0);
+    expect(view.player.statuses.some(s => s.statusId === 'poisoned')).toBe(side === 0);
+  }
+});
+
+it.each([
+  ['sc_lord_viper', '여왕의 충격파'], ['poison_mushroom', '포자 폭발'], ['fire_elemental', '심연의 화염 폭발'],
+] as const)('%s의 범위 예고는 공개 사건과 일치하며 규칙 76의 기록은 원래 이름을 쓴다', (kind, name) => {
+  const base = createNewRun('warning', pack, undefined, 'seven_citadels');
+  const game = makeOpenArena(base, { x: 5, y: 6 }, [{ ...makeEnemy('caster', 5, 4), kind }]);
+  for (const rules of [76, 77] as const) {
+    const result = replayClock(createExperimentalClock(game, rules), [{ command: 'advance', at: 800 }], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const label = rules === 76 ? '심연의 화염 폭발' : name;
+    expect(result.state.game.eventLog).toContainEqual(expect.objectContaining({ type: 'telegraph_started', label }));
+    expect(observeExperimentalClock(result.state, pack).observation.visibleTelegraphs).toMatchObject([{ label }]);
+  }
+});
