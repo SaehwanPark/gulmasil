@@ -137,3 +137,25 @@ test('먼 문틀과 돌출이 시작되는 문틀에 같은 단의 줄눈이 있
   });
   for (const contrast of rows) expect(Math.min(...contrast)).toBeGreaterThan(2);
 });
+
+test('폭풍 고개의 높은 광장에 선 비룡은 식별 직전에도 날개를 접고 있다', async ({ page }) => {
+  await installRenderer(page);
+  const pack = getNodeContentPack();
+  const start = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack);
+  const frames = [10050, 10100].map(at => {
+    const result = replayClock(start, [...approach.filter(i => i.at <= at), { at, command: 'advance' }], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const view = observeExperimentalClock(result.state, pack).observation;
+    const { map, explored } = getCurrentFloorState(result.state.game);
+    if (at === 10050) {
+      expect(view.outlines?.[0]).toMatchObject({ form: 'wyvern', foot: 2 });
+      expect(view.ground?.[15]?.[31]).toBeNull();
+    } else expect(view.visibleEnemies[0]).toMatchObject({ form: 'wyvern', lift: 0 });
+    return { view, floor: { map, explored } };
+  });
+  const [far, near] = await page.evaluate(input => distanceProbe.bodyBounds(input), frames);
+  if (!far || !near) throw new Error('비룡 표본 부족');
+  expect(far.span).toBeGreaterThan(65);
+  expect(Math.abs(far.span - near.span)).toBeLessThan(6);
+  expect(Math.abs(far.foot - near.foot)).toBeLessThan(4);
+});

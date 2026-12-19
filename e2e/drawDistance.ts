@@ -181,32 +181,38 @@ export async function bodyBounds(samples: Sample[]) {
   const scene = createCrypt(canvas);
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) throw new Error('몸체 표본 없음');
+  ctx.canvas.width = 360;
+  ctx.canvas.height = 260;
   const mix = effectMix(defaults(false));
   try {
     await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     return samples.map(({ view, floor }) => {
       const { x, y } = view.position;
+      const { width, height } = ctx.canvas;
       const pixels = (input: View) => {
         scene.invalidate();
         scene.draw(x, y, 0, 0, input, () => distantScenery(floor.map, view.position, floor.explored),
           0, mix, new Map(), new Map(), 0);
-        ctx.drawImage(canvas, 440, 230, 80, 100, 0, 0, 80, 100);
-        return ctx.getImageData(0, 0, 80, 100).data;
+        ctx.drawImage(canvas, 300, 140, width, height, 0, 0, width, height);
+        return ctx.getImageData(0, 0, width, height).data;
       };
       const empty = pixels({ ...view, outlines: [], visibleEnemies: [] });
       const body = pixels(view);
-      let left = 80, right = -1, top = 100, foot = -1;
+      let left = width, right = -1, top = height, foot = -1, min = width, max = -1;
       for (let i = 0; i < body.length; i += 4) {
         if (body[i] === empty[i] && body[i + 1] === empty[i + 1] && body[i + 2] === empty[i + 2]) continue;
-        const y = Math.floor(i / 320);
+        const x = i / 4 % width;
+        const y = Math.floor(i / (width * 4));
+        min = Math.min(min, x);
+        max = Math.max(max, x);
         top = Math.min(top, y);
         foot = Math.max(foot, y);
-        if (y >= 40 && y <= 46) {
-          left = Math.min(left, i / 4 % 80);
-          right = Math.max(right, i / 4 % 80);
+        if (y >= height / 2 && y <= height / 2 + 6) {
+          left = Math.min(left, x);
+          right = Math.max(right, x);
         }
       }
-      return { left, right, top, foot };
+      return { left, right, top, foot, span: max - min + 1 };
     });
   } finally {
     scene.dispose();

@@ -243,21 +243,22 @@ interface IdentifiedPose {
   bounce: number;
   thrust: number;
   ranged: boolean;
+  detail: number;
 }
 
 /** 발바닥을 원점으로 삼는다. 식별 전에는 공통 겉모양만 쓰고 얼굴과 버클, 공격 자세는 남기지 않는다. */
 export function humanoid(box: Block, pose?: IdentifiedPose) {
-  const { enemy, swing = 0, bounce = 0, thrust = 0, ranged } = pose ?? {};
+  const { enemy, swing = 0, bounce = 0, thrust = 0, ranged, detail = 0 } = pose ?? {};
   const skin = !enemy || enemy.material === 'organic' ? 0x91a361 : 0xd3c9b4;
   const cloth = enemy?.isBoss ? 0x5a2564 : enemy?.eliteTrait ? 0x8954af : 0x754343;
   const helmet = enemy?.material === 'metal' ? 0x848898 : 0x50444b;
   box(0, 0.63, 0, 0.38, 0.49, 0.27, cloth, false, true);
   box(0, 0.48, 0, 0.4, 0.087, 0.3, 0x372732, false, true);
-  if (enemy) box(0, 0.48, 0.15, 0.083, 0.082, 0.03, 0xdda345, false, true);
+  if (enemy) box(0, 0.48, 0.15, 0.083 * detail, 0.082 * detail, 0.03, 0xdda345, false, true);
   box(0, 1.04, 0, 0.36, 0.34, 0.36, skin, false, true);
   box(0, 1.19, 0, 0.41, 0.13, 0.4, helmet, false, true);
   box(0, 1.27, 0, 0.29, 0.065, 0.31, helmet, false, true);
-  if (enemy) box(0, 0.95, 0.18, 0.19, 0.045, 0.02, 0x332334, false, true);
+  if (enemy) box(0, 0.95, 0.18, 0.19 * detail, 0.045 * detail, 0.02, 0x332334, false, true);
   for (const side of [-1, 1]) {
     const reach = side * swing * 0.15;
     const lift = Math.max(0, side * swing) * 0.12 - bounce * 0.045;
@@ -273,13 +274,13 @@ export function humanoid(box: Block, pose?: IdentifiedPose) {
     box(side * 0.25, 0.8, 0, 0.17, 0.16, 0.24, helmet, false, true);
     box(side * 0.085, 1.06, 0.182, 0.12, 0.088, 0.02, 0x291d29, false, true);
     if (!enemy) continue;
-    box(side * 0.08, 1.06, 0.2, 0.057, 0.038, 0.02, 0xff5432, true, true);
-    box(side * 0.065, 0.95, 0.195, 0.033, 0.05, 0.02, 0xffecbd, false, true);
+    box(side * 0.08, 1.06, 0.2, 0.057 * detail, 0.038 * detail, 0.02, 0xff5432, true, true);
+    box(side * 0.065 * detail, 0.95, 0.195, 0.033 * detail, 0.05 * detail, 0.02, 0xffecbd, false, true);
   }
 }
 
 /** 대각선 발을 한 쌍으로 움직인다. 동작 감소에서도 머리 높이와 벌어진 턱으로 단계를 읽는다. */
-export function hound(box: Block, enemy: View['visibleEnemies'][number] | undefined, reduced: boolean) {
+export function hound(box: Block, enemy: View['visibleEnemies'][number] | undefined, reduced: boolean, detail: number) {
   const t = enemy?.stepProgress ?? 1;
   const leap = enemy?.recovering && t < 1;
   const stride = reduced ? 0 : Math.sin(t * 2 * Math.PI);
@@ -300,8 +301,11 @@ export function hound(box: Block, enemy: View['visibleEnemies'][number] | undefi
   part(0, head - (enemy?.warning || leap ? .19 : .12), .49, .16, .055, .19, mane);
   for (const side of [-1, 1]) {
     part(side * .115, head + .155, .27, .085, enemy?.warning ? .07 : .17, .1, mane);
-    if (enemy) part(side * .102, head + .045, .465, .064, .04, .04, enemy?.warning ? 0xff401b : 0xffdc72, true);
-    if (enemy) part(side * .075, head - .11, .55, .035, .07, .04, 0xffefce);
+    if (enemy) {
+      const eye = enemy.warning ? 1 : detail;
+      part(side * .102, head + .045, .465, .064 * eye, .04 * eye, .04, enemy.warning ? 0xff401b : 0xffdc72, true);
+      part(side * .075, head - .11, .55, .035 * detail, .07 * detail, .04, 0xffefce);
+    }
     for (const end of [-1, 1]) {
       const phase = leap ? end : stride * side * end;
       const z = end * .23 + .1 * phase;

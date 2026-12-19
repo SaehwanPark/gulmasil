@@ -29,16 +29,19 @@ async function bundle(root: string) {
 }
 
 const [mode, out, names, ...roots] = process.argv.slice(2);
-if (!mode || !out || !names || !roots.length || !['capture', 'bench', 'matrix'].includes(mode ?? '')) {
-  throw new Error('capture|bench|matrix output scene,scene...|all worktree...');
+if (!mode || !out || !names || !roots.length || !['capture', 'bench', 'matrix', 'batch', 'shell'].includes(mode ?? '')) {
+  throw new Error('capture|bench|matrix|batch|shell output scene,scene...|all worktree...');
 }
 const all = scenes();
 const groups = Object.fromEntries(Object.entries(all).filter(([key]) => names === 'all' || names.split(',').includes(key)));
 if (!Object.keys(groups).length) throw new Error(names);
 const builds = await Promise.all(roots.map(bundle));
-const browser = await chromium.launch({ channel: 'chromium' });
+// shell은 Playwright 회귀와 같은 실행 파일, 해상도와 동작 감소를 쓴다. GPU 종류는 결과에 따로 남긴다.
+const shell = mode === 'shell';
+const timed = mode === 'bench' || shell;
+const browser = await chromium.launch(shell ? {} : { channel: 'chromium' });
 try {
-  for (let run = 0; run < (mode === 'bench' ? 3 : 1); run++) {
+  for (let run = 0; run < (timed || mode === 'batch' ? 3 : 1); run++) {
     for (const [index, content] of builds.entries()) {
       const dir = resolve(out, String(index));
       mkdirSync(dir, { recursive: true });
@@ -52,21 +55,27 @@ try {
       }, groups);
       console.log(run, index, browser.version(), gpu);
       const results = [];
-      for (const width of mode === 'matrix' ? [960, 1920] : [1920]) {
+      for (const width of mode === 'matrix' ? [960, 1920] : [shell ? 960 : 1920]) {
         await page.setViewportSize({ width, height: width * 9 / 16 });
         await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
         for (const fov of mode === 'matrix' ? [55, 72, 95] : [72]) {
-          for (const low of mode === 'matrix' ? [false, true] : [false]) {
+          for (const low of mode === 'matrix' ? [false, true] : [shell]) {
             for (const [name, frames] of Object.entries(groups)) {
               const params = { name, width, fov, low };
+              if (mode === 'batch') {
+                const n = 60;
+                const mean = await page.evaluate(p => probe.batch(p.name, p.n), { name, n });
+                results.push({ ...params, n, mean });
+                continue;
+              }
               if (mode !== 'capture') {
                 const times = await page.evaluate(p => probe.measure(p.name, p.fov, p.low, 60), params);
                 results.push({ ...params, times });
-                if (mode === 'bench') continue;
+                if (timed) continue;
               }
               for (const i of frames.keys()) {
                 const { image, ...stats } = await page.evaluate(p => probe.capture(p.name, p.i, p.fov, p.low, p.png),
-                  { ...params, i, png: mode === 'capture' || [0, 1, 3, 4, 7, 10, 11].includes(i) });
+                  { ...params, i, png: mode === 'capture' || [0, 1, 2, 3, 4, 7, 9, 10, 11, 14, 16, 21, 24, 31, 36, 45].includes(i) });
                 if (stats.width !== width) throw new Error('캔버스 크기 오류');
                 if (image) writeFileSync(resolve(dir, [name, width, fov, Number(low), i].join('-') + '.png'), Buffer.from(image, 'base64'));
                 results.push({ ...params, i, ...stats });

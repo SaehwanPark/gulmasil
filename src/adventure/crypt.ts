@@ -5,7 +5,7 @@ import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
 import { createSky, drawKeep } from './sky.ts';
 import { forms, size, wingOf } from '../engine/stature.ts';
-import { groundHeight } from '../engine/elevation.ts';
+import { groundHeight, heightAt } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
 import { lampGrid, type Lamp } from './lamp.ts';
@@ -181,7 +181,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     const lampTint = field === 'gallery' ? 0x759ddf : fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e;
     dirty = true;
     blocks.count = lights.count = 0;
-    panels.reset(quiet);
+    panels.reset(quiet, view.position.x, view.position.y);
     for (const draw of [drawKeep, drawCourt]) draw(view, worldBox);
     if (view.pulse) {
       const { x, y, height, kind } = view.pulse;
@@ -265,12 +265,13 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           if (!tile) return;
           const surface = known === 'unknown' ? visible.get(z * width + x)?.surface : ground?.[z]?.[x];
           const distance = Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y));
-          const detailed = distance <= 9;
           const seed = (x * 73 + z * 37 + x * z * 17) % 13;
           if (tile === 'wall') {
             drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, distance, flames, panels, field);
             return;
           }
+          // 눈·풀·바닥 자갈 같은 작은 장식만 줄인다. 턱과 위험 표식에는 적용하지 않는다.
+          const detail = 1 - THREE.MathUtils.smoothstep(distance, 7, 11);
           const variation = quiet ? seed % 3 : seed;
           const water = flooded && surface?.level === 0 && tile === 'floor';
           const trail = x === 10 || z === 2 || z === 19;
@@ -284,21 +285,21 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
               0, 0, 1, z, 0, 0, 0, 1);
             blocks.setMatrixAt(blocks.count, matrix);
             blocks.setColorAt(blocks.count++, color.setHex(tint));
-            if (snow && detailed && tile === 'floor' && surface.level >= 1 && seed < 4) {
-              worldBox(x - .15, surface.level + .012, z + .19, .62, .026, .25, 0xe6eff7);
-              worldBox(x + .06, surface.level + .014, z + .04, .32, .03, .19, 0xd9e3ef);
+            if (snow && detail && tile === 'floor' && surface.level >= 1 && seed < 4) {
+              worldBox(x - .15, surface.level + .012, z + .19, .62 * detail, .026, .25 * detail, 0xe6eff7);
+              worldBox(x + .06, surface.level + .014, z + .04, .32 * detail, .03, .19 * detail, 0xd9e3ef);
             }
-            if (forest && detailed && !trail && seed < 3 && tile === 'floor') {
+            if (forest && detail && !trail && seed < 3 && tile === 'floor') {
               const y = surface.level;
-              worldBox(x - .18, y + .03, z + .2, .24, .06, .15, 0x566536);
-              worldBox(x - .08, y + .11, z + .2, .04, .21, .06, 0x8a9741);
-              if (!seed) worldBox(x + .07, y + .08, z + .32, .09, .15, .04, 0x879456);
+              worldBox(x - .18, y + .03, z + .2, .24 * detail, .06, .15 * detail, 0x566536);
+              worldBox(x - .08, y + .11 * detail, z + .2, .04, .21 * detail, .06, 0x8a9741);
+              if (!seed) worldBox(x + .07, y + .08 * detail, z + .32, .09, .15 * detail, .04, 0x879456);
             }
             // 얕은 물은 보행 높이를 바꾸지 않는다. 보이는 수면에만 파문을 올려 함정과 턱의 색을 가리지 않는다.
-            if (water && detailed && seed < 5 && view.visible[z]?.[x]) {
+            if (water && detail && seed < 5 && view.visible[z]?.[x]) {
               const wave = mix.level <= .35 ? 0 : .09 * Math.sin(time * .0025 + x + z * 2);
-              worldBox(x + .11, .006, z + wave, .45 + seed * .05, .012, .042, 0x558f9e, true);
-              worldBox(x - .13, .006, z + .15 + wave, .26, .012, .03, 0x80bac5, true);
+              worldBox(x + .11, .006, z + wave, (.45 + seed * .05) * detail, .012, .042, 0x558f9e, true);
+              worldBox(x - .13, .006, z + .15 + wave, .26 * detail, .012, .03, 0x80bac5, true);
             }
             // 현재 보이는 높은 모서리에만 황동 턱을 두른다. 착지 가능 여부는 점유와 공중 입력에 달려 있다.
             if (view.rules >= 31 && view.jumpEnabled && view.visible[z]?.[x]) {
@@ -376,7 +377,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           }
           if (!surface) box(x, -0.065, z, 1, 0.13, 1, tint);
           if (!surface) box(x, 1.85, z, 1, 0.12, 1, 0x483e50);
-          if (detailed && !quiet && seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15, 0.016, 0.09, 0x534b4e);
+          if (detail && !quiet && seed % 4 === 0) box(x + 0.24, 0.008, z - 0.26, 0.15 * detail, 0.016, 0.09 * detail, 0x534b4e);
           if (tile === 'stairs_exit') {
             for (let k = 0; k < 5; k++) {
               const h = 0.06 * (k + 1);
@@ -391,7 +392,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
               box(x + glow, .024, z + side * .18, .54, .014, .21, 0xff6213, true);
               box(x + glow, .033, z + side * .21, .28, .01, .07, 0xffd453, true);
             }
-            if (detailed) box(x, .04, z, .31, .052, .18, 0x3b2834);
+            if (detail) box(x, .04, z, .31 * detail, .052, .18 * detail, 0x3b2834);
           } else if (tile !== 'floor') {
             for (const offset of [-0.32, 0, 0.32]) box(x, 0.012, z + offset, 0.8, 0.02, 0.054,
               surface?.crossing ? 0x38ddff : tile === 'poison_cloud' ? 0xa0d668 : 0xf46138, true);
@@ -500,16 +501,27 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       box(x, 0.34, y, 0.13, 0.35, 0.13, 0xffc24b, true);
       box(x, 0.55, y, 0.32, 0.14, 0.32, 0xffe99c, true);
     }
-    /** 지면 표식보다 낮은 접지 그림자다. 원경에서 발 높이와 지면이 다르면 공중에 그림자를 만들지 않는다. */
-    function shadow(x: number, y: number, scale: number, opacity: number) {
-      box(x, 0.003, y, 0.57 * scale * opacity, 0.004, 0.39 * scale, 0x382e3c);
-      box(x, 0.006, y, 0.43 * scale * opacity, 0.004, 0.49 * scale, 0x382e3c);
+    /** 지면 표식 아래에 접지 그림자를 놓는다. 비룡은 공중에 있을 때도 지상에 넓은 그림자가 남는다. */
+    function shadow(x: number, z: number, level: number, scale: number, opacity: number, wyvern: boolean) {
+      if (wyvern) {
+        worldBox(x, level + .009, z, 1.57, .009, 1.27, 0x342337);
+        return;
+      }
+      worldBox(x, level + .003, z, .57 * scale * opacity, .004, .39 * scale, 0x382e3c);
+      worldBox(x, level + .006, z, .43 * scale * opacity, .004, .49 * scale, 0x382e3c);
     }
     for (const outline of view.outlines ?? []) {
       const { x, y: z } = outline.pos;
-      const h = outline.foot - groundHeight(ground, outline.pos);
+      // 아직 밟지 않은 능선은 지도에 없더라도 이미 그리는 원경에 있을 수 있다.
+      // 지면이 보이지 않으면 비행 높이를 추측하지 않고 그림자도 생략한다.
+      const i = Math.round(x), j = Math.round(z);
+      const surface = ground?.[j]?.[i] ?? visible.get(j * width + i)?.surface;
+      const level = surface ? heightAt(surface, x - i, z - j) : ground ? undefined : 0;
+      const h = level === undefined ? 0 : Math.max(0, outline.foot - level);
       const s = outline.scale;
-      if (h === 0) shadow(x, z, s, 1);
+      if (level !== undefined && (outline.foot === level || outline.form === 'wyvern')) {
+        shadow(x, z, level, s, 1, outline.form === 'wyvern');
+      }
       if (outline.form === 'wyvern' || outline.form === 'longbow') {
         actor.position.set(x, outline.foot, z);
         actor.scale.setScalar(1);
@@ -525,7 +537,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       actor.rotation.set(0, Math.atan2(view.position.x - x, view.position.y - z), 0);
       actor.updateMatrix();
       if (outline.form === 'hound') {
-        hound(box, undefined, true);
+        hound(box, undefined, true, 0);
       } else if (outline.form === 'weaver' || outline.form === 'beetle') {
         creature(box, outline.form === 'weaver' ? 'spider' : 'beetle');
       } else if (outline.form && wingOf(outline)) {
@@ -542,6 +554,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     blade(box, view, time);
     let fading = 0;
     for (const mesh of fades) mesh.count = 0;
+    const focal = .5 / Math.tan(camera.fov * Math.PI / 360);
     for (const enemy of view.visibleEnemies) {
       const reaction = reactionPose(reactions.get(enemy.id), now);
       const preparation = view.campaignCombat && !enemy.form && !enemy.stature ? enemy.warning : undefined;
@@ -607,7 +620,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const offset = enemy.form || enemy.stature ? 0 : lean - (ranged ? 0.035 : 0.14) * thrust / Math.max(.1, Math.hypot(dx, dy));
       const x = pos.x + dx * offset, y = pos.y + dy * offset;
       const scale = enemyScale(enemy);
-      shadow(x, y, scale, opacity);
+      shadow(x, y, groundHeight(ground, { x, y }), scale, opacity, Boolean(enemy.wyvern));
       const { swing, bounce } = walkingPose(enemy.stepProgress ?? pos.t, mix.level <= 0.35);
       const squash = enemy.silhouette === 'ooze' || enemy.silhouette === 'cap' ? bounce * 0.17 : 0;
       actor.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5).multiplyScalar(scale);
@@ -643,7 +656,6 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         continue;
       }
       if (enemy.wyvern) {
-        box(x, .009, y, 1.57, .009, 1.27, 0x342337);
         wyvern(box, enemy.wyvern, enemy.lift ?? 0, now, mix.level <= .35);
         if (view.fire?.live && enemy.wyvern.phase === 'land' && enemy.wyvern.progress < .48) jet(box, view.fire, enemy);
         continue;
@@ -657,8 +669,13 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         actor.rotation.x = .19;
         actor.updateMatrix();
       }
+      // 화면 중앙에 선 보통 체형의 투영 높이 비율이다. 식별 후의 작은 장식에만 쓴다.
+      const projected = scale * focal / Math.max(.1, proximity);
+      const emphasis = .45 + .55 * THREE.MathUtils.smoothstep(1.3 * projected, .08, .23);
+      // 0.038칸인 눈이 한 픽셀에 못 미치면 원래 크기까지 보강해 점멸을 줄인다.
+      const detail = Math.min(1, Math.max(emphasis, 1.1 / (.038 * projected * canvas.height)));
       if (enemy.form === 'hound') {
-        hound(box, enemy, mix.level <= .35);
+        hound(box, enemy, mix.level <= .35, detail);
         continue;
       }
       if (enemy.stature === 'heart' || enemy.stature === 'shrine') {
@@ -674,7 +691,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       const raised = enemy.silhouette === 'shield' ? Boolean(enemy.warning) :
         enemy.form === 'weaver' && view.visibleTelegraphs.some(t => t.actorId === enemy.id);
       if (creature(box, enemy.silhouette, thrust, swing, raised)) continue;
-      humanoid(box, { enemy, swing, bounce, thrust, ranged });
+      humanoid(box, { enemy, swing, bounce, thrust, ranged, detail });
     }
     lamps.update(width, view.tiles.length, lampTint, flames, tileAt);
     for (const mesh of [blocks, lights, panels.flat, panels.raised, ...fades]) {
