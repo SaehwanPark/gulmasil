@@ -328,7 +328,7 @@ export interface Actor {
 }
 
 // 벽의 외형만 정한다. 충돌과 공개 범위는 기존 벽 타일 판정을 공유한다.
-export const coverKinds = ['pier', 'sarcophagus', 'grave', 'rock', 'cap', 'ore', 'stall', 'crown'] as const;
+export const coverKinds = ['pier', 'sarcophagus', 'grave', 'rock', 'cap', 'ore', 'stall', 'crown', 'pine'] as const;
 
 /** 모험 보행면. 중심 고도와 동·남 방향 기울기, 절대 천장 고도(null은 하늘). */
 export interface Surface {

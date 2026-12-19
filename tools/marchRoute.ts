@@ -81,6 +81,13 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
         submit({ kind: 'aim', attack: 'skill', skillId: 'firebolt', yaw: Math.atan2(foe.pos.x - v.position.x, v.position.y - foe.pos.y) });
       } else if (target) {
         submit({ kind: 'aim', attack: 'melee', yaw: Math.atan2(target.pos.x - v.position.x, v.position.y - target.pos.y) });
+      } else if (p.x === x && p.y > y && v.visibleEnemies.some(
+        e => e.form === 'winged' && Math.round(e.pos.x) === x && Math.round(e.pos.y) === p.y - 1)) {
+        // 공중의 가고일 아래는 걸을 수 없다. 착지를 기다리며 윤곽과 겹치지 않는 옆 칸으로 비킨다.
+        submit({ kind: 'move', dir: 'w' });
+      } else if (p.x === x - 1 && p.y > y && v.visibleEnemies.some(
+        e => e.form === 'winged' && Math.round(e.pos.x) === x && Math.round(e.pos.y) <= p.y)) {
+        submit({ kind: 'move', dir: 'n' });
       } else if (p.x !== x) submit({ kind: 'move', dir: p.x < x ? 'e' : 'w' });
       else if (p.y !== y) submit({ kind: 'move', dir: p.y < y ? 's' : 'n' });
       else break;
@@ -131,6 +138,11 @@ export function marchRoute(seed: string, classId: string, first: 'silver' | 'cry
   function branch(id: 'forest' | 'hills', side: string) {
     go(id === 'forest' ? 3 : 17, 2);
     enter(id);
+    // 수도원에서 안전 귀환을 쓸 전수 경로는 숲의 사수를 지나치지 않고 초소까지 간다.
+    if (id === 'forest' && policy === 'all' && view().campaignCombat) {
+      go(10, 12);
+      go(14, 12);
+    }
     cross(false, id === 'hills');
     enter(side);
     investigate();

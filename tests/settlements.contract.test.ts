@@ -25,6 +25,28 @@ function revisit(s: ExperimentalClockState, destination: string) {
   return result.state;
 }
 
+/** survey-3의 숲을 동쪽으로 가로질러 사수가 사격을 준비하는 동안 접근해 두 번 친다. */
+function clearForest(state: ExperimentalClockState) {
+  const start = state.playerReadyAt;
+  const walk = replayClock(state, Array.from({ length: 9 }, (_, i) => ({
+    at: start + i * 300, command: 'submit' as const,
+    intent: { kind: 'move' as const, dir: i < 7 ? 'n' as const : 'e' as const },
+  })), pack);
+  if (!walk.ok) throw new Error(walk.reason);
+  const at = start + 2700;
+  const ready = replayClock(walk.state, [{ command: 'advance', at }], pack);
+  if (!ready.ok) throw new Error(ready.reason);
+  const targetId = view(ready.state).meleeTargets[0];
+  if (!targetId) throw new Error('숲의 초소 접근 실패');
+  const intent = { kind: 'melee', targetId } as const;
+  const battle = replayClock(ready.state, [
+    { command: 'submit', at, intent }, { command: 'submit', at: at + 700, intent },
+    { command: 'advance', at: at + 1400 },
+  ], pack);
+  if (!battle.ok) throw new Error(battle.reason);
+  return battle.state;
+}
+
 it.each([
   ['road', 'village', 'trace', 0],
   ['forest', 'abbey', 'brew', 1],
@@ -34,7 +56,12 @@ it.each([
     expect(/** 방문 전 정착지로 바로 이동을 시도한다. */ () => revisit(start, town)).toThrow('no_stairs');
     const path = visit(start, road, pack);
     expect(/** 경유지에서 거점행 안전 이동을 시도한다. */ () => revisit(path, 'border')).toThrow('no_stairs');
-    const arrived = visit(path, town, pack);
+    if (road === 'forest') {
+      const bypass = visit(path, town, pack);
+      expect(view(bypass).campaign?.returns).toEqual([]);
+      expect(() => revisit(bypass, 'border')).toThrow('no_stairs');
+    }
+    const arrived = visit(road === 'forest' ? clearForest(path) : path, town, pack);
     const at = arrived.playerReadyAt;
     const result = replayClock(arrived, [
       { at, command: 'submit', intent: { kind: 'move', dir: 'w' } },

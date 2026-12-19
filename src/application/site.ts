@@ -1,4 +1,5 @@
 import type { ContentPack } from '../content/schema.ts';
+import { guard as createGuard } from './court.ts';
 import { transformEnemy } from './encounterForms.ts';
 import { computeFov } from '../engine/fov.ts';
 import { getCurrentFloorState } from '../engine/step.ts';
@@ -23,6 +24,8 @@ export interface Site {
   readonly forge?: Coord;
   readonly posts: readonly Coord[];
   readonly watch: Coord;
+  /** 원본에 적이 없는 정찰 구간에만 별도 궁수를 둔다. 경험치와 전리품을 추가하지 않는다. */
+  readonly lookout?: 'goblin_archer';
   readonly traps: readonly Coord[];
   /** existing은 같은 병종이 실제 원본에 있을 때만 해당 초소로 옮긴다. */
   readonly guard?: readonly { readonly kind: string; readonly pos: Coord; readonly existing?: true }[];
@@ -177,6 +180,7 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     place(pos);
     guard.set(actor.id, actor.kind === kind ? { ...actor, pos } : transformEnemy(actor, def, pos));
   }
+  const lookout = site.lookout && createGuard(pack, site.lookout, place(site.watch));
   const equipment = site.equipment && floor.groundItems.find(e => e.item.kind !== 'consumable');
   const shelf = equipment && place(site.equipment);
   const groundItems = floor.groundItems.map((item, i) => ({ ...item,
@@ -195,6 +199,7 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     const target = fixed ? post : { x: post.x + roll(-3, 3), y: post.y + roll(-2, 2) };
     return { ...enemy, pos: place(target, 'floor', fixed ? 3 : 7, 7) };
   });
+  if (lookout) enemies.push({ ...lookout, id: floor.nodeId + '-lookout' });
   let count = 0;
   for (const row of floor.map.tiles) {
     for (const tile of row) {
