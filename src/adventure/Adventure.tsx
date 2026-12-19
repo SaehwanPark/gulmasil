@@ -173,6 +173,7 @@ function MapPanel({ sightings, view, facing, trail, guide, aiming, settings, fix
   </div>;
 }
 
+const moveButtons = new Set<string>(['KeyA', 'KeyW', 'KeyS', 'KeyD']);
 const controls = ['ArrowLeft', 'KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowRight', 'KeyO', 'KeyR', 'KeyI', 'KeyK', 'KeyE', 'KeyF', 'KeyP'] as const;
 
 /** 시작 설정이나 검증된 저장으로 모험 화면을 연다. WebGL 2와 복원 실패는 해당 화면에서 알린다. */
@@ -368,7 +369,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </section> : <footer>
         {!hud.fixture && <SceneCue key={[view.currentFloor, view.currentNodeId, view.gateSealed, view.relicCollected].join('/')}
           scenario={scenario} view={view} reading={reading} timeMs={hud.timeMs}
-          quiet={!hud.choosing && !hud.tactical && !engagedByBow(view) && !view.visibleEnemies.length && !view.visibleTelegraphs.length && !view.pulse}/>}
+          quiet={!hud.choosing && !hud.tactical && !hud.phase && !hud.focus && !engagedByBow(view) && !view.visibleEnemies.length && !view.visibleTelegraphs.length && !view.pulse}/>}
         <Warning {...hud}/>
         {view.keep && view.portalHere && view.player.pos.y > view.keep.y &&
           <div>{tr('성소로 · 북쪽 능선은 노출, 서쪽 골짜기는 엄폐')}</div>}
@@ -400,10 +401,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
             () => driver.current?.command('KeyT')}>{key('KeyT')} {tr('사격')}</button>}
           {controls.map(
             /** 회전과 현장 조작에 사용할 화면 버튼을 순서대로 만든다. */
-            code => <button key={code} onClick={
+            code => <button key={code} title={code === 'ArrowLeft' || code === 'ArrowRight' ? undefined : labels[code]} onClick={
               /** 키 입력이 이어지도록 캔버스로 포커스를 옮긴 뒤 조작을 전달한다. */
               () => { canvas.current?.focus(); driver.current?.command(code); }}>
-            {code === 'ArrowLeft' ? '↶' : code === 'ArrowRight' ? '↷' : key(code) + ' ' + labels[code]}</button>)}
+            {code === 'ArrowLeft' ? '↶' : code === 'ArrowRight' ? '↷' : <>
+              {key(code)}{moveButtons.has(code) ? <span className="move-label">{' ' + labels[code]}</span> : ' ' + labels[code]}
+            </>}</button>)}
         </div>
       </footer>}
     </>}
