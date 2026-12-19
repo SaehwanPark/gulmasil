@@ -40,7 +40,7 @@ function survey(floor: FloorState, origin = floor.map.startPos) {
   const exit = map.stairsDownPos ?? map.exitPos ?? onward?.pos ?? back;
   if (!exit) throw new Error('출구 누락');
   const boss = floor.enemies.find(e => e.id === floor.gateBossId ||
-    e.isBoss && (floor.grantsSealId || onward?.requiredBossIds?.includes(e.kind)));
+    e.isBoss && (floor.grantsSealId !== undefined || onward?.requiredBossIds?.includes(e.kind)));
   const area = walking(map, origin).count;
   let from = origin, steps = 0, orthogonal = 0;
   const prize = !onward && back ? floor.encounters[0]?.pos : undefined;
