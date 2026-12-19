@@ -20,7 +20,9 @@ In the [Gold Mine](docs/audit/golden-mine.md), a gold diamond marks distant gear
 
 At the fork in episode 3, approach both gates to read their clues. [Drop from the mine tracks](docs/audit/media/mine-drop.mp4) onto an enemy or [take cover behind a sarcophagus](docs/audit/media/crypt-gallery.mp4) and check the side galleries. Wade across the [underground lake](docs/audit/media/lake-flank.mp4). The lake temple and the city’s secret vault are optional. After claiming a reward, go back through the gate you came in by. At the [King’s Citadel](docs/audit/media/royal-breach.mp4), drop from the ramparts or climb the central stairs. Defeat the Fallen King and press E at the exit.
 
-In episodes 1–3, episode 5 and Hell Stroll, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
+In episode 4, run down the dirt track through the [western forest](docs/audit/march-scout.md) to get past the archer’s aim. For a quieter approach, circle behind the pines on the west ridge. Defeat the archer to enable fast travel back through the woods from the abbey.
+
+In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
 
