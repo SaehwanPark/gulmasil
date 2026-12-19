@@ -1,6 +1,10 @@
 /** Browser copy. Numbered slots can move but never change identity across a translation. */
 export const english = {
   // Adventure
+  "높은 운반로에서 갱도로 내려서기": "Drop from the high haul road into the mine",
+  "석관 뒤에 숨어 회랑 매복 피하기": "Use sarcophagi to evade ambushes in the galleries",
+  "두 운반로 아래 감독관의 굴": "Overseer's den below the two haul roads",
+  "묘지기의 석관과 좌우 회랑": "Warden's sarcophagus and flanking galleries",
   "{0} 회수": "Recover {0}",
   "{0}단계": "Phase {0}",
   "시야 밖 사건": "Event out of sight",

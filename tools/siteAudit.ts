@@ -10,8 +10,8 @@ import { groundWaypoint } from '../src/application/ground.ts';
 import { buildSite, type SitePlan } from '../src/application/site.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { findPath } from '../src/engine/pathfinding.ts';
-import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
-import type { FloorState } from '../src/engine/types.ts';
+import { createNewRun, getCurrentFloorState, stepGame } from '../src/engine/step.ts';
+import type { FloorState, GameState } from '../src/engine/types.ts';
 
 const pack = getNodeContentPack();
 
@@ -31,12 +31,16 @@ function source(seed: string, linear: boolean) {
 /** 보스와 유물이 있으면 먼저 그 자리까지 간다. 전투·수집 시간과 적 점유는 포함하지 않는다. */
 function survey(floor: FloorState) {
   const { map } = floor;
-  const exit = map.stairsDownPos ?? map.exitPos ?? floor.portals?.find(p => p.targetNodeId === 'sc_bone_2')?.pos;
+  const onward = floor.portals?.find(p => map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_down');
+  // 곁길은 되돌아갈 문을 기준으로 한다. 보상이 있으면 먼저 회수하러 걸어간다.
+  const back = floor.portals?.[0]?.pos;
+  const exit = map.stairsDownPos ?? map.exitPos ?? onward?.pos ?? back;
   if (!exit) throw new Error('출구 누락');
   const boss = floor.enemies.find(e => e.id === floor.gateBossId);
   const area = walking(map, map.startPos).count;
   let from = map.startPos, steps = 0, orthogonal = 0;
-  for (const goal of [boss?.pos, floor.relicPos, exit]) {
+  const prize = !onward && back ? floor.encounters[0]?.pos : undefined;
+  for (const goal of [boss?.pos, floor.relicPos, prize, exit]) {
     if (!goal) continue;
     const path = findPath(from, goal, map.width, map.height, p => map.tiles[p.y]?.[p.x] !== 'wall',
       (a, b) => Boolean(groundWaypoint(map.tiles, map.ground, a, b)));
@@ -56,7 +60,7 @@ function distribution(values: number[]) {
 }
 
 const samples = z.coerce.number().int().min(1).max(10000).parse(process.argv[2] ?? '100');
-const scenario = z.enum(['deep_campaign', 'golden_abyss', 'crypt_relic', 'deep_gauntlet']).optional().parse(process.argv[3]);
+const scenario = z.enum(['deep_campaign', 'golden_abyss', 'crypt_relic', 'deep_gauntlet', 'forgotten_kingdom']).optional().parse(process.argv[3]);
 type Measures = ReturnType<typeof survey>;
 type RecordRow = { seed: string; before: Measures; after: Measures; detour: number };
 const groups = new Map<string, { variants: Set<string>; rows: RecordRow[]; retries: number }>();
@@ -75,10 +79,33 @@ function record(site: string, seed: string, base: FloorState, plan: SitePlan) {
   groups.set(site, group);
 }
 
+/** 지형 표본 전용이다. 보스·보행을 생략하고 원본 그래프에서 각 노드까지의 첫 경로만 생성한다. */
+function branch(game: GameState, seen: Set<string>) {
+  const floor = getCurrentFloorState(game);
+  const { nodeId, portals } = floor;
+  if (!nodeId || seen.has(nodeId)) return;
+  seen.add(nodeId);
+  const plan = planFor(game.scenarioId, floor, currentClockRules);
+  if (!plan) return;
+  record(game.scenarioId + '/' + nodeId, game.seed, floor, plan);
+  for (const portal of portals ?? []) {
+    if (seen.has(portal.targetNodeId)) continue;
+    const step = stepGame({ ...game, player: { ...game.player, pos: portal.pos },
+      floors: game.floors.map(f => f === floor ? { ...f, gateBossId: undefined } : f),
+    }, { type: 'travel_portal', portalId: portal.id, confirmOneWay: true }, pack);
+    if (!step.ok) throw new Error(nodeId + ' ' + step.message);
+    branch(step.state, seen);
+  }
+}
+
 for (let i = 0; i < samples; i++) {
   const seed = 'sites-' + i;
   if (scenario) {
     const game = createNewRun(seed, pack, undefined, scenario);
+    if (scenario === 'forgotten_kingdom') {
+      branch(game, new Set());
+      continue;
+    }
     for (const floor of game.floors) {
       const plan = planFor(scenario, floor, currentClockRules);
       if (plan) record(scenario + '/' + floor.depth, seed, floor, plan);

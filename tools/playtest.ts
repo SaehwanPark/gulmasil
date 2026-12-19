@@ -34,6 +34,8 @@ export interface PlaytestRunOptions {
   readonly majorRewardRepeatWeighting?: 'normal' | 'uniform' | undefined;
   readonly forgePolicy?: 'skip' | 'opportunistic' | undefined;
   readonly firstRouteNodeId?: string | undefined;
+  /** 고정 분기 실험에서 원하는 다음 지역. 관문을 아직 못 봤으면 다른 편도 출구를 확정하지 않는다. */
+  readonly destination?: string | undefined;
   /** 성채 공략 순서 비교용이다. 공개된 거점 관문에서만 미방문 입구를 고른다. */
   readonly citadelOrder?: readonly string[] | undefined;
 }
@@ -1271,9 +1273,7 @@ export function chooseActionForPolicy(
     }
   }
 
-  // 거점(Hub)에서는 인장 4개 이상이면 마왕의 성으로, 아니면 미방문 성채 포탈 선택
-  const firstRoute =
-    obs.visitedNodeIds.length === 1 ? options.firstRouteNodeId : undefined;
+  const firstRoute = options.destination ?? (obs.visitedNodeIds.length === 1 ? options.firstRouteNodeId : undefined);
   const firstPortal = firstRoute
     ? obs.visiblePortals.find(/** 실험에서 지정한 첫 경로와 연결된 관문을 찾는다. */ (portal) => portal.targetNodeId === firstRoute)
     : undefined;
