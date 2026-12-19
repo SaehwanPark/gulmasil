@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { ledgeHint } from '../src/adventure/guidance.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
 import { checkSite } from '../src/application/site.ts';
@@ -99,6 +100,7 @@ it('화염 성채에서 경사를 오르며 받은 첫 예고는 600ms 동안 �
   ], pack);
   if (!approach.ok) throw new Error(approach.reason);
   const view = observeExperimentalClock(approach.state, pack).observation;
+  expect(ledgeHint(view, 0, 'Space')).toBeUndefined();
   expect(view.visibleTelegraphs).toMatchObject([
     { targetPos: { x: 14, y: 29 }, radius: 1, earliestImpactAt: at + 1800 },
   ]);

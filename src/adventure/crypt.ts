@@ -1,5 +1,5 @@
 import { silk } from '../application/web.ts';
-import { brassRim } from './guidance.ts';
+import { brassRimHeight } from './guidance.ts';
 import type { SceneryCell } from '../application/scenery.ts';
 import { drawCourt } from './court.ts';
 import { drawVillage } from './village.ts';
@@ -301,8 +301,9 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
             // 현재 보이는 높은 모서리에만 황동 턱을 두른다. 착지 가능 여부는 점유와 공중 입력에 달려 있다.
             if (view.rules >= 31 && view.jumpEnabled && view.visible[z]?.[x]) {
               for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-                if (!brassRim(view, x, z, dx, dz)) continue;
-                worldBox(x + dx * .5, surface.level - .055, z + dz * .5,
+                const top = brassRimHeight(view, x, z, dx, dz);
+                if (top === undefined) continue;
+                worldBox(x + dx * .5, top - .055, z + dz * .5,
                   dx ? .04 : .94, .11, dz ? .04 : .94, 0xd9a953, true);
               }
             }
