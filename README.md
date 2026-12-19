@@ -30,6 +30,8 @@
 
 [강철 성채](docs/audit/citadel-steel.md)의 정문에는 [방패병 둘](docs/audit/media/iron-front.mp4)이 버팁니다. [바깥 성벽 계단](docs/audit/media/iron-rampart.mp4)을 타고 뒤로 돌거나 주조장의 틀 옆으로 비켜서 돌진을 피하세요.
 
+[폭풍 성채](docs/audit/citadel-storm.md)에서는 동쪽 능선과 서쪽 골짜기를 고르세요. 망령이 겨눈 곳에서 [옆으로 두 칸 움직인 뒤](docs/audit/media/spire-dive.mp4) 돌아서면 착지한 망령을 칠 수 있습니다.
+
 1~6화에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
 중정 동쪽 보관소에서 돌아올 때 [쌍등 아래로 걷거나 계단 쪽으로 건너가세요](docs/audit/media/court-return.mp4). 계단으로 곧장 가면 종탑에 빨리 닿지만 경비가 따라올 수 있습니다.

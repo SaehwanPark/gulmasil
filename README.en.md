@@ -30,6 +30,8 @@ In episode 5, use the gravestones in the [Bone Citadel](docs/audit/citadel-bone.
 
 Two [shieldbearers block the front](docs/audit/media/iron-front.mp4) in the [Iron Citadel](docs/audit/citadel-steel.md). [Climb the rampart](docs/audit/media/iron-rampart.mp4) to get behind them. In the foundry, sidestep the Iron Lord’s charge beside a mold.
 
+Take the eastern ridge or the western valley in the [Storm Citadel](docs/audit/citadel-storm.md). [Sidestep two tiles](docs/audit/media/spire-dive.mp4) when a wraith starts its dive, then turn and strike as it lands.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
