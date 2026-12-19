@@ -5,7 +5,7 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
-import { clearForest, visit } from '../tests/fixtures/expedition.ts';
+import { behindPillar, clearForest, visit } from '../tests/fixtures/expedition.ts';
 import { marchRoute } from '../tools/marchRoute.ts';
 import { surveyRoute } from '../tools/surveyRoute.ts';
 
@@ -38,6 +38,17 @@ test.beforeEach(/** 안개 원정 화면의 크기와 소리 조건을 통일한
     /** 페이지 시작 때 무음 옵션을 설정한다. */
     settings => localStorage.setItem('gulmasil:adventure:options:v1', JSON.stringify(settings)),
     { ...defaults(true), volume: 0 });
+});
+
+test('기둥에 가린 적은 자동 휴식의 정지 사유에 나타나지 않는다', async ({ page }) => {
+  const state = behindPillar();
+  const player = { ...state.game.player, hp: state.game.player.hp - 3 };
+  await resume(page, { ...state, game: { ...state.game, player } });
+  await page.keyboard.press('p');
+  await page.keyboard.press('r');
+  await page.clock.fastForward(300);
+  await expect(page.locator('aside')).toContainText('HP 30 / 32');
+  await expect(page.getByText(/위협 발견|자동 행동 불가/)).toHaveCount(0);
 });
 
 test('세 지도에서 미확인 입구를 숨기고 조준 취소 후 시점으로 돌아간다',

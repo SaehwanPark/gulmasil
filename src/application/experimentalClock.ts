@@ -455,6 +455,15 @@ function visibleEvents(state: ExperimentalClockState, game: GameState, events: r
   return publicExperimentalEvents(state.game, game, events, check ? identifiedBodies(state) : undefined);
 }
 
+/** 모험의 정비는 현재 몸체와 같은 시야를 따른다. 효과 시점에도 다시 계산한다. */
+function upkeepAction(state: ExperimentalClockState, action: GameAction, content: ContentPack) {
+  if (state.rules < 75) return applyPlayerAction(state.game, action, content);
+  const { map, enemies } = getCurrentFloorState(state.game);
+  const enemyInSight = enemies.some(enemy => enemy.hp > 0 &&
+    (enemy.form === 'wyvern' || state.game.visible[enemy.pos.y]?.[enemy.pos.x]) && visibleBody(state, enemy, map.ground));
+  return applyPlayerAction(state.game, action, content, 'normal', 'classic', { enemyInSight });
+}
+
 /** 현재 공개 관찰만 반환하며 미인지 적과 그 행동 시각을 노출하지 않는다. */
 export function observeExperimentalClock(state: ExperimentalClockState, content: ContentPack) {
   const observation = projectObservation(state.game, content, undefined, clockMovement(state.rules));
@@ -506,6 +515,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const outlines = distant.map(/** 원경은 내부 ID를 빼고 윤곽만 남긴다. */ entry => entry.outline);
   const bow = bowSignal(state, origin, seen.some(e => e.form === 'longbow') || outlines.some(e => e.form === 'longbow'));
   const underFire = Boolean(campaignCombat(state.game.scenarioId, state.rules) && bolts?.length) || engagedByBow({ bow, bolts });
+  const canSwap = state.rules >= 75 ? state.game.status === 'playing' && !seen.length : observation.canSwapSkills;
   const sight = outlines.length ? sightLane(floor.map, origin, outlines, state.air?.foot,
     state.rules >= 18 ? distant.flatMap(/** 실제로 보이는 몸체 표본을 사선 계산에 제공한다. */ entry => entry.samples) : []) : [];
   const style = meleeStyle(state.game.player.equippedWeapon, content);
@@ -659,7 +669,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       itemsHere: observation.itemsHere,
       relicHere: observation.relicHere,
       skillLock: state.pendingAction || state.queued ? '행동 또는 예약을 먼저 마치세요'
-        : searchDeadline(state) || underFire ? '원거리 교전 중' : !observation.canSwapSkills ? '적이 보이는 동안 학습·장착 불가' : undefined,
+        : searchDeadline(state) || underFire ? '원거리 교전 중' : !canSwap ? '적이 보이는 동안 학습·장착 불가' : undefined,
       learnedSkills: observation.learnedSkills.map(
         /** 장착 기술의 기본 재사용 시간을 콘텐츠에서 보완한다. */
         skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })),
@@ -669,7 +679,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           choices: tier.choices.map(
             /** 기술 정의가 없으면 비교할 기본 대기 시간을 0으로 둔다. */
             skill => ({ ...skill, cooldown: content.skills.get(skill.id)?.cooldown ?? 0 })) })),
-      canSwapSkills: observation.canSwapSkills && !underFire,
+      canSwapSkills: canSwap && !underFire && (state.rules < 75 || !searchDeadline(state)),
       wielded: weapon === 'bow' ? 'bow' as const : weapon === 'staff' ? 'spell' as const : style,
       meleeArc: arcs[style],
       meleeProfiles: state.rules < 3 ? null : {
@@ -1082,7 +1092,7 @@ export function submitClockIntent(
   }
   if (intent.kind === 'field') {
     if (intent.action.type === 'rest_turn' && rangedThreat(state)) return { ok: false, reason: 'cannot_rest_in_danger' };
-    const preview = applyPlayerAction(state.game, intent.action, content);
+    const preview = upkeepAction(state, intent.action, content);
     if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
     if (preview.kind !== 'turn') return { ok: false, reason: 'unsupported' };
     const duration = intent.action.type === 'use_item' ? 400 : 600;
@@ -1135,7 +1145,7 @@ function startQueuedIntent(state: ExperimentalClockState, content: ContentPack):
 function applyFreeAction(
   state: ExperimentalClockState, action: FreeAction | Extract<GameAction, { type: 'claim_boss_reward' }>, content: ContentPack,
 ): ReturnType<typeof submitClockIntent> {
-  const result = applyPlayerAction(state.game, action, content);
+  const result = upkeepAction(state, action, content);
   if (!('ok' in result)) return { ok: false, reason: 'unsupported' };
   if (!result.ok) return { ok: false, reason: result.reason };
   const reward = state.rules >= 10 && action.type === 'claim_boss_reward'
@@ -1164,7 +1174,8 @@ export function manageClock(
     const loadout = assign(state.loadout, state.game, action);
     return loadout ? { ok: true, state: { ...state, loadout } } : { ok: false, reason: 'unavailable' };
   }
-  if (state.rules >= 28 && action.type === 'learn_skill' && !projectObservation(state.game, content).canSwapSkills) {
+  if (state.rules >= 28 && action.type === 'learn_skill' && !(state.rules >= 75
+    ? observeExperimentalClock(state, content).observation.canSwapSkills : projectObservation(state.game, content).canSwapSkills)) {
     return { ok: false, reason: 'cannot_rest_in_danger' };
   }
   return applyFreeAction(state, action, content);
@@ -1597,7 +1608,7 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     dir = targetDir;
   }
   const result = pending.kind === 'field'
-    ? applyPlayerAction(state.game, pending.action, content)
+    ? upkeepAction(state, pending.action, content)
     : pending.kind === 'travel'
     ? applyPlayerAction(state.game, typeof pending.action === 'string' ? { type: pending.action } : pending.action, content)
     : pending.kind === 'ranged'
