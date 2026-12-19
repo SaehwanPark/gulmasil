@@ -40,6 +40,8 @@
 
 [황금 성채](docs/audit/citadel-gold.md)에서 왕관 기둥을 따라가면 경비가 지키는 금고가 나옵니다. [무기고를 조사](docs/audit/media/gold-raid.mp4)해도 돌진 예고는 남으니 보상을 받은 뒤 옆으로 피하세요. 수레길로 가면 금고를 건너뜁니다.
 
+네 인장으로 [마왕의 성](docs/audit/citadel-throne.md)이 열리면 외성 입구 양옆에서 마지막 정비를 할 수 있습니다. [옥좌 제단](docs/audit/media/wake-demon.mp4)은 추가 도전입니다. [마왕을 쓰러뜨리고 북쪽 계단에서 E](docs/audit/media/demon-escape.mp4)를 눌러 탈출하세요.
+
 1~6화에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
 중정 동쪽 보관소에서 돌아올 때 [쌍등 아래로 걷거나 계단 쪽으로 건너가세요](docs/audit/media/court-return.mp4). 계단으로 곧장 가면 종탑에 빨리 닿지만 경비가 따라올 수 있습니다.
