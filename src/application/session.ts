@@ -882,6 +882,22 @@ type Navigation = Pick<PlayerObservation, 'tiles' | 'ground' | 'mapWidth' | 'map
   readonly visibleEnemies: readonly Pick<Actor, 'pos'>[];
 };
 
+/** 위험 칸은 부력 장비와 공개된 횡단 지점이 모두 필요하다. 적이 있는 칸은 명시한 목적지로만 허용한다. */
+function canEnterKnownTile(obs: Navigation, pos: Coord, goal?: Coord): boolean {
+  const tile = obs.tiles[pos.y]?.[pos.x];
+  if (!tile || tile === 'unknown' || tile === 'wall') return false;
+  if (isKnownHazardTile(tile) &&
+    !(obs.player.equippedArmor?.buoyant && obs.ground?.[pos.y]?.[pos.x]?.crossing)) return false;
+  if (goal && sameCoord(pos, goal)) return true;
+  return !obs.visibleEnemies.some(enemy => sameCoord(enemy.pos, pos));
+}
+
+/** 평지의 격자 이동만 모서리 검사를 생략한다. 지면 정보가 있으면 이전 규칙도 단차를 검사한다. */
+function canCrossKnownEdge(obs: Navigation, movement: Movement, from: Coord, to: Coord): boolean {
+  if (movement === 'grid' && !obs.ground) return true;
+  return Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant));
+}
+
 /** 알려진(explored) 안전한 타일만을 이용해 목표 지점까지의 경로를 계산합니다. */
 export function findKnownPath(
   obs: Navigation,
@@ -893,20 +909,8 @@ export function findKnownPath(
     goal,
     obs.mapWidth,
     obs.mapHeight,
-    /** 모르는 칸·벽·위험을 피하고 부력 장비가 허용하는 횡단 구간은 통과한다. */
-    (c) => {
-      const tile = obs.tiles[c.y]?.[c.x];
-      if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile) &&
-        !(obs.player.equippedArmor?.buoyant && obs.ground?.[c.y]?.[c.x]?.crossing)) {
-        return false;
-      }
-      if (sameCoord(c, goal)) return true;
-      return !obs.visibleEnemies.some(/** 목표까지 가는 중간 경로는 가시 적을 통과하지 않는다. */ (e) => sameCoord(e.pos, c));
-    },
-    movement === 'body' || obs.ground
-      ? /** 관찰된 지형과 장화의 부유 효과로 두 칸 사이를 걸을 수 있는지 판정한다. */
-        (from, to) => Boolean(groundWaypoint(obs.tiles, obs.ground, from, to, 0, obs.player.equippedArmor?.buoyant))
-      : undefined,
+    pos => canEnterKnownTile(obs, pos, goal),
+    (from, to) => canCrossKnownEdge(obs, movement, from, to),
   );
 }
 
@@ -950,8 +954,9 @@ export function findNearestExplorationTarget(obs: Navigation, movement: Movement
   const visited = new Set<string>([`${obs.player.pos.x},${obs.player.pos.y}`]);
   const queue: Coord[] = [obs.player.pos];
 
-  while (queue.length > 0) {
-    const current = queue.shift()!;
+  while (true) {
+    const current = queue.shift();
+    if (!current) return null;
     let touchesUnknown = false;
 
     for (const dir of DIRECTIONS) {
@@ -980,21 +985,12 @@ export function findNearestExplorationTarget(obs: Navigation, movement: Movement
       }
       const key = `${nx},${ny}`;
       if (visited.has(key)) continue;
-      const tile = obs.tiles[ny]?.[nx];
-      if (!tile || tile === 'unknown' || tile === 'wall' || isKnownHazardTile(tile) &&
-        !(obs.player.equippedArmor?.buoyant && obs.ground?.[ny]?.[nx]?.crossing)) {
-        continue;
-      }
-      if (obs.visibleEnemies.some(/** 적이 보이는 칸을 우회하며 탐색 경계를 찾는다. */ (e) => e.pos.x === nx && e.pos.y === ny)) {
-        continue;
-      }
-      if ((movement === 'body' || obs.ground) && !groundWaypoint(obs.tiles, obs.ground, current, { x: nx, y: ny }, 0, obs.player.equippedArmor?.buoyant)) continue;
+      const next = { x: nx, y: ny };
+      if (!canEnterKnownTile(obs, next) || !canCrossKnownEdge(obs, movement, current, next)) continue;
       visited.add(key);
-      queue.push({ x: nx, y: ny });
+      queue.push(next);
     }
   }
-
-  return null;
 }
 
 /** 해당 턴의 도메인 이벤트에서 플레이어가 실제(>0) 피해를 입었는지 판별합니다. */

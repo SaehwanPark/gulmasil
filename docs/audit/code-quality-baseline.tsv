@@ -18,7 +18,6 @@ e2e/smoke.spec.ts	non-null-assertion	inventory keyboard navigation scrolls selec
 e2e/smoke.spec.ts	non-null-assertion	inventory keyboard navigation scrolls selected item into view when items overflow	metrics!
 e2e/smoke.spec.ts	non-null-assertion	renders turn 0 map and player without any input or duplicate canvas	box!
 e2e/smoke.spec.ts	non-null-assertion	renders turn 0 map and player without any input or duplicate canvas	box!
-src/application/session.ts	non-null-assertion	current	queue.shift()!
 src/application/session.ts	non-null-assertion	projectObservation	itemsHere[0]!
 src/application/session.ts	non-null-assertion	projectObservation	pendingSkillChoices[0]!
 src/application/session.ts	non-null-assertion	projectObservation	pendingSkillChoices[0]!

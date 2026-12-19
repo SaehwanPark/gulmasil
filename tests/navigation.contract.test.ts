@@ -7,6 +7,7 @@ import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createBaseItemInstance } from '../src/engine/loot.ts';
 import { createNewRun } from '../src/engine/step.ts';
 import type { Coord } from '../src/engine/types.ts';
+import { makeEnemy } from './fixtures/openArena.ts';
 
 const pack = getNodeContentPack();
 const base = projectObservation(createNewRun('travel-1', pack, undefined, 'deep_gauntlet'), pack);
@@ -26,9 +27,7 @@ function grid(tiles: PlayerObservation['tiles'], pos: Coord = start): PlayerObse
 
 it('가시 적은 명시한 도착점에만 허용하고 탐색 경계와 경유지에서 제외한다', () => {
   const obs = grid([['floor', 'floor', 'floor', 'unknown']]);
-  const enemy = projectObservation(createNewRun('crypt-1728', pack, undefined, 'deep_gauntlet'), pack).visibleEnemies[0];
-  if (!enemy) throw new Error('가시 적이 필요합니다.');
-  const occupied = { ...obs, visibleEnemies: [{ ...enemy, pos: east }] };
+  const occupied = { ...obs, visibleEnemies: [makeEnemy('guard', east.x, east.y)] };
   expect(findKnownPath(occupied, east)).toEqual([east]);
   expect(findKnownPath(occupied, goal)).toBeNull();
   expect(findNearestExplorationTarget(occupied)).toBeNull();
