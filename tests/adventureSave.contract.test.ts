@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { clockTrace, replayClock } from '../src/application/clockReplay.ts';
 import { advanceExperimentalClock, createExperimentalClock, setExperimentalPaused, startAdventure, turnView } from '../src/application/experimentalClock.ts';
+import { makeEnemy, makeOpenArena } from './fixtures/openArena.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
 
@@ -78,4 +79,65 @@ it('방문 경로는 복원하되 미탐험 좌표는 거부한다', /** 정상 
   const trail = [{ depth: run.currentFloor, ...run.player.pos }];
   expect(decodeAdventure(encodeAdventure({ ...initial, trail }, 0, 0), content)?.state.trail).toEqual(trail);
   expect(decodeAdventure(encodeAdventure({ ...initial, trail: [{ depth: 1, x: 999, y: 999 }] }, 0, 0), content)).toBeUndefined();
+});
+
+it.each([
+  { rules: 55, straight: true, skillId: 'shield_bash', at: 1000, x: 5, y: 4 },
+  { rules: 83, straight: true, skillId: 'shield_bash', at: 1000, x: 5, y: 4 },
+  { rules: 83, straight: false, skillId: 'shield_bash', at: 1000, x: 3, y: 4 },
+  { rules: 83, straight: false, skillId: 'suppressing_fire', at: 600, x: 2, y: 3 },
+] as const)('규칙 $rules · $skillId 직후 ($x, $y)에 밀린 적의 추격을 복원한다', ({ rules, straight, skillId, at, x, y }) => {
+  // 서쪽 모서리를 막으면 직진하고, 열면 대각선으로 접근한다. 밀린 뒤 출발 칸과의 거리는 0, 2, 3이다.
+  const base = skillId === 'shield_bash' ? run : createNewRun('travel-1', content, undefined, 'deep_gauntlet', 'ranger');
+  const player = { ...base.player, skills: [skillId] };
+  const arena = makeOpenArena({ ...base, player }, { x: 5, y: 6 },
+    [makeEnemy('walker', 5, 4, 99)], straight ? { x: 4, y: 5 } : undefined);
+  const clock = createExperimentalClock({ ...arena, floors: [...arena.floors, ...base.floors.slice(1)] }, rules);
+  const result = replayClock(clock, [
+    { command: 'submit', at, intent: { kind: 'skill', targetId: 'walker', skillId } },
+    { command: 'advance', at: at + 300 },
+  ], content);
+  if (!result.ok) throw new Error(result.reason);
+  const { state } = result;
+  expect(state.publicEvents).toContainEqual(expect.objectContaining({
+    type: 'knocked_back', targetId: 'walker', to: { x, y },
+  }));
+  const loaded = decodeAdventure(encodeAdventure(state), content);
+  if (!loaded) throw new Error('밀치기 직후 복원 실패');
+  expect(advanceExperimentalClock(setExperimentalPaused(loaded.state, false), 2300, content))
+    .toEqual(advanceExperimentalClock(state, 2300, content));
+
+  const history = state.game.eventLog;
+  for (const eventLog of [
+    history.filter(e => e.type !== 'knocked_back'),
+    [...history, { type: 'moved' as const, actorId: 'walker', from: { x: x + 1, y }, to: { x, y } }],
+  ]) {
+    expect(decodeAdventure(encodeAdventure({ ...state, game: { ...state.game, eventLog } }), content)).toBeUndefined();
+  }
+  const enemies = state.enemies.map(e => ({ ...e, from: { x: 8, y: 7 } }));
+  expect(decodeAdventure(encodeAdventure({ ...state, enemies }), content)).toBeUndefined();
+  if (skillId === 'suppressing_fire') {
+    const eventLog = state.game.eventLog.map(e => e.type === 'skill_used' ? { ...e, skillId: 'shield_bash' } : e);
+    expect(decodeAdventure(encodeAdventure({ ...state, game: { ...state.game, eventLog } }), content)).toBeUndefined();
+  }
+});
+
+it.each([
+  { scenario: 'deep_campaign', seed: 'hound-1', form: 'hound', at: 3085 },
+  { scenario: 'deep_campaign', seed: 'hound-1', form: 'hound', at: 4010 },
+  { scenario: 'forgotten_kingdom', seed: 'shell-0', form: 'beetle', at: 1500 },
+])('$form 돌진 중 $at ms에 예약한 밀치기 뒤 남은 동작과 기절을 복원한다', ({ scenario, seed, form, at }) => {
+  const clock = startAdventure(createNewRun(seed, content, undefined, scenario), content);
+  const target = clock.game.floors[0]?.enemies.find(enemy => enemy.form === form);
+  if (!target) throw new Error('돌진할 적 누락');
+  const hit = replayClock(clock, [
+    { command: 'submit', at, intent: { kind: 'skill', targetId: target.id, skillId: 'shield_bash' } },
+    { command: 'advance', at: at + 300 },
+  ], content);
+  if (!hit.ok) throw new Error(hit.reason);
+  expect(hit.state.publicEvents).toContainEqual(expect.objectContaining({ type: 'knocked_back', targetId: target.id }));
+  const loaded = decodeAdventure(encodeAdventure(hit.state), content);
+  if (!loaded) throw new Error('돌진 중 밀치기 복원 실패');
+  expect(advanceExperimentalClock(setExperimentalPaused(loaded.state, false), at + 1500, content))
+    .toEqual(advanceExperimentalClock(hit.state, at + 1500, content));
 });
