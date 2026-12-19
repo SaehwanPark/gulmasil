@@ -39,7 +39,9 @@ export function signalScene(name: string | null, content: ContentPack): GameStat
       /** 외곽과 고정된 네 기둥을 제외한 바닥을 비운다. */
       (_, x) => y === 0 || y === 11 || x === 0 || x === 12 ||
         ((x === 3 || x === 9) && y === 4) || ((x === 4 || x === 8) && y === 2) ? 'wall' : 'floor'));
-  const map = { width: 13, height: 12, tiles, startPos: pos };
+  // 실험실의 평면을 확정해 원정의 신규 지형 생성이 정예·보스 전시를 옮기지 않게 한다.
+  const ground = tiles.map(row => row.map(() => ({ level: 0, riseX: 0, riseY: 0, ceiling: null })));
+  const map = { width: 13, height: 12, tiles, ground, startPos: pos };
   const visible = computeFov(map, pos, game.player.fovRadius);
   const equippedWeapon = range && game.player.equippedWeapon
     ? { ...game.player.equippedWeapon, aoeRadiusBonus: 1 } : game.player.equippedWeapon;

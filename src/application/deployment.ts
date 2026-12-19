@@ -1,9 +1,13 @@
 import type { FloorState } from '../engine/types.ts';
 import { cemetery, firstBurial } from './burialSites.ts';
+import { cloister, vault, wake } from './cryptSites.ts';
 import type { SitePlan } from './site.ts';
 
 /** 원정 시작과 후속 지역 생성에서 같은 배포 경계를 사용한다. 저장된 보행면은 재생성하지 않는다. */
 export function planFor(scenario: string, floor: FloorState, rules: number): SitePlan | undefined {
   if (rules >= 60 && scenario === 'seven_citadels' && floor.nodeId === 'sc_bone_1') return cemetery;
-  if (rules >= 59 && scenario === 'deep_campaign' && floor.depth === 1) return firstBurial;
+  if (rules >= 59 && scenario === 'deep_campaign') {
+    if (floor.depth === 1) return firstBurial;
+    if (rules >= 61) return [cloister, vault, wake][floor.depth - 2];
+  }
 }
