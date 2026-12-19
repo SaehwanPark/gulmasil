@@ -12,8 +12,7 @@ import { silk } from './web.ts';
 import { forms, wingOf } from '../engine/stature.ts';
 import { noticeLimit, recoveryMs } from './awareness.ts';
 import { initialLoadout, loadoutSchema, restoreBelt, validLoadout } from './loadout.ts';
-import { clockRules } from './clockRules.ts';
-import { campaignCombat } from './clockRules.ts';
+import { campaignCombat, clockRules } from './clockRules.ts';
 import { usesWatch } from './sentry.ts';
 import { attackDelay, crossfireEnabled, boltSchema, pointSchema } from './volley.ts';
 import { activeCourse, fieldCompanies } from './stroll.ts';
@@ -25,13 +24,12 @@ import { verticalMovement } from './jump.ts';
 import { climbMs, reachableLip } from './mantle.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { cell, fits, motionMs } from './motion.ts';
-import { sameCoord } from '../engine/types.ts';
+import { chebyshevDistance, sameCoord, type Actor, type Coord, type DungeonMap, type GameState } from '../engine/types.ts';
 import { launch } from './pulse.ts';
 import { z } from 'zod';
 import type { ContentPack, ScenarioDefinition } from '../content/schema.ts';
 import { GameEventSchema } from '../engine/events.ts';
 import { readStoredGame, separateGraphItems, serializeSave } from '../engine/save.ts';
-import type { GameState } from '../engine/types.ts';
 import { direction, field, intent, portal, ranged, travel } from './clockReplay.ts';
 import type { ExperimentalClockState } from './experimentalClock.ts';
 
@@ -106,6 +104,42 @@ const envelope = z.strictObject({
   mode: z.literal('adventure'), schema: z.literal(1), rules: clockRules,
   game: z.string(), clock: snapshot, yaw: z.number().finite(), pitch: z.number().min(-1.25).max(1.25),
 });
+
+/** 기본 근접 밀침보다 긴 이동은 실제로 사용한 기술의 거리 이내여야 한다. */
+function skillPush(game: GameState, content: ContentPack, index: number, distance: number) {
+  for (let i = index - 1; i >= 0; i--) {
+    const event = game.eventLog[i];
+    if (event?.type === 'skill_used' && event.actorId === game.player.id) {
+      return content.skills.get(event.skillId)?.effects.some(e => e.type === 'knockback' && e.distance >= distance);
+    }
+  }
+  return false;
+}
+
+/**
+ * 밀침은 점유 칸만 바꾼다. 도약·돌진은 일반 이동 사건을 남기지 않으며 회복이 끝나면 방향도 사라진다.
+ * 같은 적의 마지막 밀침부터 거슬러 올라가 원래 한 걸음의 도착 칸을 찾는다. 이후 보행이 있으면 이전 밀침은 무효다.
+ */
+function pushedStep(game: GameState, map: DungeonMap, actor: Actor, from: Coord, content: ContentPack) {
+  let end = actor.pos;
+  for (let i = game.eventLog.length - 1; i >= 0; i--) {
+    const event = game.eventLog[i];
+    if (event?.type === 'moved' && event.actorId === actor.id) return false;
+    if (event?.type !== 'knocked_back' || event.targetId !== actor.id) continue;
+    if (!sameCoord(end, event.to)) return false;
+    const dx = end.x - event.from.x, dy = end.y - event.from.y;
+    const distance = chebyshevDistance(end, event.from);
+    if (distance === 0 || dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy)) return false;
+    if (distance > 1 && !skillPush(game, content, i, distance)) return false;
+    for (let step = 0; step <= distance; step++) {
+      const tile = map.tiles[end.y - Math.sign(dy) * step]?.[end.x - Math.sign(dx) * step];
+      if (!tile || tile === 'wall') return false;
+    }
+    end = event.from;
+    if (chebyshevDistance(from, end) === 1) return true;
+  }
+  return false;
+}
 
 /** 활성 층은 현재 시각, 동결 층은 떠난 시각을 기준으로 개체와 예약·목격의 일관성을 검사한다. */
 function validFloor(game: GameState, content: ContentPack, rules: number, depth: number, time: number, clock: z.infer<typeof frozen> | z.infer<typeof snapshot>) {
@@ -202,12 +236,9 @@ function validFloor(game: GameState, content: ContentPack, rules: number, depth:
       if (at > time || !tile || tile === 'wall') return false;
     }
     if (!entry.from) continue;
-    const actor = floor.enemies.find(
-      /** 보간 전 위치에서 실제 적까지 한 칸만 이동했는지 검사할 개체를 찾는다. */
-      e => e.id === entry.id);
     const tile = floor.map.tiles[entry.from.y]?.[entry.from.x];
-    if (!actor || !tile || tile === 'wall' ||
-      Math.max(Math.abs(entry.from.x - actor.pos.x), Math.abs(entry.from.y - actor.pos.y)) !== 1) return false;
+    if (!member || !tile || tile === 'wall' ||
+      chebyshevDistance(entry.from, member.pos) !== 1 && !pushedStep(game, floor.map, member, entry.from, content)) return false;
   }
   return (clock.respawnTickAt === undefined || clock.respawnTickAt >= time) &&
     clock.enemies.every(

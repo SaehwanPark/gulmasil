@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
 import { clockSave, openClockSession, runClockBatch } from '../src/application/clockSession.ts';
-import { observeExperimentalClock, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
+import { advanceExperimentalClock, observeExperimentalClock, setExperimentalPaused, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { supportsMode } from '../src/application/scenarioAccess.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
@@ -103,8 +103,66 @@ function check(scenarioId: string, line: string) {
     inputs: record.inputs.length, events: loaded.state.publicEvents.length };
 }
 
-const [action] = z.tuple([z.enum(['capture', 'check', '--stdio']).optional()]).parse(process.argv.slice(2));
-const lines = action === 'check' ? readFileSync(0, 'utf8').trim().split(/\r?\n/) : undefined;
+/** 정지 시 키를 놓은 상태와 복원 직후, 양쪽에서 다시 400ms가 지난 공개 결과를 비교한다. */
+function checkPause(state: ExperimentalClockState, label: string) {
+  const before = setExperimentalPaused(state, true);
+  const saved = decodeAdventure(encodeAdventure(state), pack);
+  ok(saved?.state.paused, label);
+  equal(saved.state.timeMs, state.timeMs, label);
+  equal(saved.state.rules, state.rules, label);
+  deepStrictEqual(outcome(saved.state), outcome(before), label);
+  const after = [before, saved.state].map(paused => {
+    const resumed = setExperimentalPaused(paused, false);
+    const step = advanceExperimentalClock(resumed, state.timeMs + 400, pack);
+    if (!step.ok) throw new Error(label + ' ' + step.reason);
+    return outcome(step.state);
+  });
+  deepStrictEqual(after[0], after[1], label);
+}
+
+/** 입력 사이의 고정 시점 또는 밀치기 적중을 분기해 검사한다. 원래 완주 경로에는 정지 입력을 넣지 않는다. */
+function interruptions(scenarioId: string, line: string, mode: 'intervals' | 'pushes') {
+  const { record, rules, result } = fixture.parse(JSON.parse(line));
+  equal(record.scenarioId, scenarioId);
+  const initial = openClockSession({ ...record, inputs: [], timeMs: 0 }, pack, false);
+  ok(initial, scenarioId);
+  equal(initial.state.rules, rules);
+  let state = initial.state, checks = 0, targets = 0;
+  for (const input of record.inputs) {
+    const pending = state.pendingAction;
+    if (mode === 'intervals' && state.game.status === 'playing') {
+      // 100ms 단위 명령의 정중앙을 피한다. 원래 실패했던 audit-0의 352711ms와 615311ms를 포함한다.
+      const at = state.timeMs + Math.floor((input.at - state.timeMs) * .53);
+      const point = replayClock(state, [{ command: 'advance', at }], pack);
+      if (!point.ok) throw new Error(scenarioId + ' ' + point.reason);
+      checkPause(point.state, [scenarioId, rules, at].join(' '));
+      checks++;
+    } else if (mode === 'pushes' && pending?.kind === 'ranged' && pending.impactAt <= input.at) {
+      const hit = replayClock(state, [{ command: 'advance', at: pending.impactAt }], pack);
+      if (!hit.ok) throw new Error(scenarioId + ' ' + hit.reason);
+      const events = hit.state.game.eventLog.slice(state.game.eventLog.length);
+      const count = events.filter(e => e.type === 'knocked_back').length;
+      if (count && hit.state.game.status === 'playing') {
+        checkPause(hit.state, [scenarioId, rules, pending.impactAt].join(' '));
+        checks++;
+        targets += count;
+      }
+    }
+    const next = replayClock(state, [input], pack);
+    if (!next.ok) throw new Error(scenarioId + ' ' + next.reason);
+    state = next.state;
+  }
+  const final = replayClock(state, [{ command: 'advance', at: record.timeMs }], pack);
+  if (!final.ok) throw new Error(scenarioId + ' ' + final.reason);
+  equal(final.state.game.status, 'victory');
+  deepStrictEqual(outcome(final.state), result, scenarioId);
+  return { scenarioId, version: record.version, rules, mode, checks,
+    ...(mode === 'pushes' && { targets }), endMs: final.state.timeMs };
+}
+
+const [action] = z.tuple([z.enum(['capture', 'check', 'pushes', 'intervals', '--stdio']).optional()]).parse(process.argv.slice(2));
+const lines = action === 'check' || action === 'pushes' || action === 'intervals'
+  ? readFileSync(0, 'utf8').trim().split(/\r?\n/) : undefined;
 const client = action === '--stdio' ? await openAuditClient() : undefined;
 try {
   let index = 0;
@@ -112,7 +170,8 @@ try {
     if (!supportsMode(scenario, 'adventure')) continue;
     const line = lines?.[index];
     if (lines) ok(line, scenario.id);
-    const report = line ? check(scenario.id, line) : await survey(scenario.id, action === 'capture', client);
+    const report = !line ? await survey(scenario.id, action === 'capture', client)
+      : action === 'pushes' || action === 'intervals' ? interruptions(scenario.id, line, action) : check(scenario.id, line);
     console.log(JSON.stringify(report));
     index++;
   }
