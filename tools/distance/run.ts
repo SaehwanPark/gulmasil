@@ -64,7 +64,8 @@ try {
             for (const [name, frames] of Object.entries(groups)) {
               const params = { name, width, fov, low };
               if (mode === 'batch') {
-                const n = 60;
+                // GPU 완료를 확인하는 타이머 한 번의 지연이 짧은 장면의 결과를 좌우하지 않도록 한다.
+                const n = 600;
                 const mean = await page.evaluate(p => probe.batch(p.name, p.n), { name, n });
                 results.push({ ...params, n, mean });
                 continue;

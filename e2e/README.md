@@ -38,8 +38,8 @@
 - [terrace.spec.ts](terrace.spec.ts) — 경사와 단상에서 이동·시점·기술 조준을 확인한다.
 - [weather.spec.ts](weather.spec.ts) — 숲을 재방문해 네 날씨의 빛과 회전·복원을 비교한다.
 - [sky.spec.ts](sky.spec.ts) — 원경과 성채 윤곽, 미탐험 지형의 시각 정보를 대조한다.
-- [distance.spec.ts](distance.spec.ts) — 전장과 고개에서 가려진 원경과 그리기 비용을 비교한다.
-- [drawDistance.ts](drawDistance.ts) — 같은 WebGL 문맥에 다른 장면을 넣어 그리기 시간을 측정하는 도우미다.
+- [distance.spec.ts](distance.spec.ts) — [거리 전환](../docs/audit/distance-final.md)의 조명·몸체·줄눈과 실제 차폐, 회전, 전장별 버퍼 한도를 검사한다.
+- [drawDistance.ts](drawDistance.ts) — 같은 관찰에서 WebGL 픽셀과 프레임 간격을 측정하고 화면 밖 생략 여부에 따른 결과를 대조한다.
 
 ## 교전과 전장
 
