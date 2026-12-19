@@ -58,7 +58,7 @@ import {
   settleEnemyConsequences,
   tickSingleEnemy,
 } from '../engine/step.ts';
-import { DIRECTIONS, offsetCoord, sameCoord, type Coord, type Direction, type GameAction, type GameState, type ItemInstance, type GameEvent, type RejectionReason } from '../engine/types.ts';
+import { DIRECTIONS, offsetCoord, sameCoord, type Actor, type Coord, type Direction, type GameAction, type GameState, type ItemInstance, type GameEvent, type RejectionReason } from '../engine/types.ts';
 
 const ENEMY_READY_MS = 600;
 const ENEMY_WINDUP_MS = 200;
@@ -510,6 +510,62 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const terrain = state.rules < 44 ? observation.ground : floor.map.ground;
   const seen = candidates.filter(enemy => visibleBody(state, enemy, terrain));
   const known = new Set(seen.map(/** 이미 식별한 적이 익명 윤곽으로도 보이지 않게 한다. */ e => e.id));
+
+  /**
+   * 식별된 적의 자세와 예고를 같은 일정으로 계산한다. 보복 상대도 식별된 경우에만 공개한다.
+   * 기본 방향에 체형·체격, 전용 동작, 보복 순으로 덮어쓴다. 회복 방향 0도 유효하다.
+   */
+  function observedPosture(enemy: Actor, center: Coord, schedule: EnemySchedule | undefined) {
+    const windup = schedule?.windup;
+    const rival = schedule?.feud && seen.find(e => e.id === schedule.feud?.target);
+    const cut = windup?.draw && drawWarning(state, enemy, windup.draw, origin, enemyCenter, known);
+    const warning = windup && enemy.form !== 'longbow' && !windup.mark && !windup.reprisal && !windup.barrage ? {
+      ...publicAim(windup), impactAt: schedule.at, danger: cut?.danger ?? enemyConnects(state, enemy, windup, true),
+    } : undefined;
+    const recoveryUntil = schedule?.recoveryYaw === undefined ? undefined : schedule.at;
+    const wing = wingOf(enemy);
+    const posture = {
+      ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
+      ...(schedule?.staggerAt !== undefined && state.timeMs - schedule.staggerAt < poiseMs && {
+        poise: state.timeMs - schedule.staggerAt < staggerMs ? 'staggered' as const : 'braced' as const,
+      }),
+      ...(enemy.form && { form: enemy.form, recovering: schedule?.recoveryYaw !== undefined,
+        facing: windup?.yaw ?? schedule?.recoveryYaw ?? (schedule?.from
+          ? Math.atan2(enemy.pos.x - schedule.from.x, schedule.from.y - enemy.pos.y)
+          : Math.atan2(origin.x - center.x, center.y - origin.y)) }),
+      ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
+        recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike || schedule.barrageRecovery) }),
+      ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
+      ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
+        : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
+      ...(enemy.form === 'longbow' && {
+        facing: schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
+        openingUntil: recoveryUntil,
+      }),
+      ...(enemy.form === 'mage' && {
+        facing: guardYaw(floor.map, enemy, schedule),
+        barrier: windup?.barrage ? { remaining: patterns.salvo.shots + 1 - windup.barrage.shot,
+          locked: windup.barrage.stage === 'lock' } : undefined,
+        recovering: Boolean(schedule?.barrageRecovery),
+        openingUntil: schedule?.barrageRecovery ? schedule.at : undefined,
+      }),
+      ...(enemy.form === 'duelist' && {
+        cut, openingUntil: recoveryUntil,
+        facing: windup?.yaw ?? schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
+      }),
+      ...(enemy.form === 'wyvern' && wyvernView(state, enemy, schedule, origin)),
+      ...(wing && { lift: liftOf(state, enemy),
+        flight: wing.attack === 'dive' ? 'dive' as const : 'hover' as const }),
+      ...(enemy.flight && { flight: enemy.flight, lift: liftOf(state, enemy) }),
+      ...(schedule?.feud && {
+        retaliation: { until: schedule.feud.until, committed: Boolean(windup && !windup.reprisal),
+          ...(rival && { target: { id: rival.id, name: rival.name } }) },
+        facing: windup?.yaw ?? schedule.facing,
+      }),
+    };
+    return { posture, warning };
+  }
+
   const guardian = seen.find(/** 관찰한 특수 체형 중 망령을 제외한 수호자를 찾는다. */ e => e.stature && e.stature !== 'specter');
   const distant = distantActors(state, origin, known);
   const outlines = distant.map(/** 원경은 내부 ID를 빼고 윤곽만 남긴다. */ entry => entry.outline);
@@ -724,55 +780,14 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           /** 플레이어의 상태 종류와 남은 틱만 표시한다. */
           ({ statusId, remainingTurns }) => ({ statusId, remainingTurns })),
       },
-      visibleEnemies: seen.map(/** 실제로 감지한 적에 한해 현재 자세·위치·경계와 공격 예고를 계산한다. */ enemy => {
+      visibleEnemies: seen.map(/** 식별된 적의 자세와 공개 전투 수치만 결합한다. */ enemy => {
         const center = enemyCenter(state, enemy);
         const { id, name, hp, maxHp, tier, eliteTrait, isBoss, kind } = enemy;
         const definition = content.enemies.get(kind);
         const schedule = state.enemies.find(/** 보이는 개체의 행동 준비와 이동을 같은 일정에서 읽는다. */ entry => entry.id === id);
-        const windup = schedule?.windup;
-        const rival = schedule?.feud && seen.find(e => e.id === schedule.feud?.target);
-        const cut = windup?.draw && drawWarning(state, enemy, windup.draw, origin, enemyCenter, known);
-        const warning = windup && enemy.form !== 'longbow' && !windup.mark && !windup.reprisal && !windup.barrage ? {
-          ...publicAim(windup), impactAt: schedule.at, danger: cut?.danger ?? enemyConnects(state, enemy, windup, true),
-        } : undefined;
+        const { posture, warning } = observedPosture(enemy, center, schedule);
         return {
-          ...(directional(state) && { facing: guardYaw(floor.map, enemy, schedule) }),
-          ...(schedule?.staggerAt !== undefined && state.timeMs - schedule.staggerAt < poiseMs && {
-            poise: state.timeMs - schedule.staggerAt < staggerMs ? 'staggered' as const : 'braced' as const,
-          }),
-          ...(enemy.form && { form: enemy.form, recovering: schedule?.recoveryYaw !== undefined,
-            facing: windup?.yaw ?? schedule?.recoveryYaw ?? (schedule?.from
-              ? Math.atan2(enemy.pos.x - schedule.from.x, schedule.from.y - enemy.pos.y)
-              : Math.atan2(origin.x - center.x, center.y - origin.y)) }),
-          ...(enemy.stature && { stature: enemy.stature, strike: windup?.strike, impactAt: windup?.strike ? schedule?.at : undefined,
-            recovering: schedule?.phase === 'ready' && Boolean(schedule.lastStrike || schedule.barrageRecovery) }),
-          ...(!schedule?.feud && state.rules >= 29 && clearPath(floor.map.tiles, origin, center) && { reaction: reaction(schedule, state.timeMs) }),
-          ...(enemy.company && { rank: enemy.company.rank, order: schedule?.shaken ? '지휘 상실'
-            : orderPhase(schedule, state.timeMs) ?? (schedule?.commander ? '명령 수행' : undefined) }),
-          ...(enemy.form === 'longbow' && {
-            facing: schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
-            openingUntil: schedule?.recoveryYaw === undefined ? undefined : schedule.at,
-          }),
-          ...(enemy.form === 'mage' && {
-            facing: guardYaw(floor.map, enemy, schedule),
-            barrier: windup?.barrage ? { remaining: patterns.salvo.shots + 1 - windup.barrage.shot,
-              locked: windup.barrage.stage === 'lock' } : undefined,
-            recovering: Boolean(schedule?.barrageRecovery),
-            openingUntil: schedule?.barrageRecovery ? schedule.at : undefined,
-          }),
-          ...(enemy.form === 'duelist' && {
-            cut, openingUntil: schedule?.recoveryYaw === undefined ? undefined : schedule.at,
-            facing: windup?.yaw ?? schedule?.recoveryYaw ?? guardYaw(floor.map, enemy, schedule),
-          }),
-          ...(enemy.form === 'wyvern' && wyvernView(state, enemy, schedule, origin)),
-          ...(wingOf(enemy) && { lift: liftOf(state, enemy),
-            flight: wingOf(enemy)?.attack === 'dive' ? 'dive' as const : 'hover' as const }),
-          ...(enemy.flight && { flight: enemy.flight, lift: liftOf(state, enemy) }),
-          ...(schedule?.feud && {
-            retaliation: { until: schedule.feud.until, committed: Boolean(windup && !windup.reprisal),
-              ...(rival && { target: { id: rival.id, name: rival.name } }) },
-            facing: windup?.yaw ?? schedule.facing,
-          }),
+          ...posture,
           id, name, pos: center, stepProgress: schedule?.from ? enemyProgress(state, schedule, enemy) : undefined,
           hp, maxHp, tier, eliteTrait, isBoss, warning,
           role: definition?.role, material: definition?.material ?? 'organic', silhouette: definition?.silhouette,
