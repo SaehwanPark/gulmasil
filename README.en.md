@@ -16,7 +16,7 @@ Dodge the hound in the Forgotten Crypt, then [slip past the sarcophagi](docs/aud
 
 On floor 5, [jump onto the ledge](docs/audit/media/spore-ledge.mp4) or [take the side tunnel](docs/audit/media/spore-tunnel.mp4). The spore clouds can poison you in midair. Dodge spells behind the red pillars in the Obsidian Shrine. If you jump off the last altar, [return by the central stairs](docs/audit/media/altar-return.mp4).
 
-In the [Gold Mine](docs/audit/golden-mine.md), a gold diamond marks distant gear. Look for stairs behind the ledge near the weaver. On floor 2, clear the wasp to trade and forge on either side of the entrance. In the [labyrinth and the Vault of Kings](docs/audit/royal-vaults.md), breach the gate or sneak above its guards. Take the stairs beyond the display to leave.
+In the [Gold Mine](docs/audit/golden-mine.md), a gold diamond marks distant gear. Look for stairs behind the ledge near the weaver. On floor 2, clear the wasp to trade and forge on either side of the entrance. In the [labyrinth and the Vault of Kings](docs/audit/royal-vaults.md), breach the gate or sneak above its guards. Take the stairs beyond the display to leave. Once the [Treasure King](docs/audit/media/crown-finale.mp4) falls, press E at the exit to escape.
 
 In episodes 1–3, episode 5 and Hell Stroll, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
