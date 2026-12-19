@@ -4,7 +4,7 @@ import { decideAuto } from '../src/application/clockAuto.ts';
 import { projectObservation, findKnownPath } from '../src/application/session.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
-import { startAdventure, observeExperimentalClock, advanceExperimentalClock, createExperimentalClock, submitClockIntent } from '../src/application/experimentalClock.ts';
+import { observeExperimentalClock, advanceExperimentalClock, createExperimentalClock, submitClockIntent } from '../src/application/experimentalClock.ts';
 
 const pack = getNodeContentPack();
 const base = createNewRun('travel-1', pack, undefined, 'deep_gauntlet');
@@ -83,7 +83,8 @@ it('abyss-0 11층에서 벽이 맞닿은 대각선은 클래식만 지나고 모
         f => f === floor ? { ...f, explored: known, enemies: [], groundItems: [] } : f) };
     const obs = projectObservation(scene, pack);
     expect(findKnownPath(obs, goal)).toEqual([goal]);
-    const clock = startAdventure(scene, pack);
+    // 검증하려는 두 벽은 원래 11층에 있다. 생성 단계를 건너뛰고 현행 이동·관찰 규칙만 적용한다.
+    const clock = createExperimentalClock(scene);
     const view = observeExperimentalClock(clock, pack).observation;
     expect(submitClockIntent(clock, { kind: 'move', dir: 'se' }, pack)).toMatchObject({ ok: false, reason: 'blocked_by_wall' });
     expect(view.legalActions).not.toContainEqual({ kind: 'move', action: { type: 'move', dir: 'se' } });
