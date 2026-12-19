@@ -1155,6 +1155,8 @@ export const english = {
   "파수꾼의 지면 강타": "Sentinel’s Ground Slam",
   "독성 포자 폭발": "Toxic Spore Burst",
   "돌진 강타": "Charging Strike",
+  "여왕의 충격파": "Queen’s Shockwave",
+  "포자 폭발": "Spore Burst",
   "심연의 화염 폭발": "Abyssal Fire Burst",
   "[소환] {0}": "[Summon] {0}",
   "{0} (배회)": "{0} (roaming)",
