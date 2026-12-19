@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
+import { decodeAdventure, encodeAdventure } from '../src/application/adventureSave.ts';
 import { replayClock } from '../src/application/clockReplay.ts';
-import { createExperimentalClock, observeExperimentalClock, startAdventure } from '../src/application/experimentalClock.ts';
+import { createExperimentalClock, observeExperimentalClock, setExperimentalPaused, startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov, createNewRun, getCurrentFloorState } from '../src/engine/index.ts';
 import { visit } from './fixtures/expedition.ts';
@@ -33,4 +34,43 @@ it.each(['mine', 'crypt'])('%s의 미발견 관문은 보이지 않고 뛰어내
   const action = { type: 'travel_portal', portalId: gate.id, confirmOneWay: true } as const;
   expect(replayClock(landing.state, [{ command: 'submit', at: 600, intent: { kind: 'portal', action } }], pack))
     .toMatchObject({ ok: false, reason: 'gate_sealed' });
+});
+
+it.each([
+  ['fk_lake', 'fk_sunken_temple', 'claim_temple'],
+  ['fk_city', 'fk_secret_vault', 'open_secret_vault'],
+] as const)('%s의 곁길 보상은 원래 문으로 돌아와 저장하고 재방문해도 한 번만 준다', (source, side, choiceId) => {
+  const start = startAdventure(createNewRun('audit-0', pack, undefined, 'forgotten_kingdom', 'warrior'), pack, 68);
+  const mine = visit(visit(start, 'fk_mine_1'), 'fk_mine_2');
+  // 첫 분기 보스와 관문 접근을 생략한다. 곁길의 위치·조우·보상·귀환 판정은 그대로 사용한다.
+  const passage = visit({ ...mine, game: { ...mine.game, floors: mine.game.floors.map(
+    f => f.nodeId === 'fk_mine_2' ? { ...f, gateBossId: undefined } : f) } }, source);
+  const gate = getCurrentFloorState(passage.game).portals?.find(p => p.targetNodeId === side);
+  if (!gate) throw new Error('곁길 누락');
+  const arrived = visit(passage, side);
+  const floor = getCurrentFloorState(arrived.game);
+  const encounter = floor.encounters[0];
+  if (!encounter) throw new Error('보상 누락');
+  expect(observeExperimentalClock(arrived, pack).observation.portalHere?.targetNodeId).toBe(source);
+  const game = { ...arrived.game, player: { ...arrived.game.player, pos: encounter.pos } };
+  const at = arrived.playerReadyAt;
+  const intent = { kind: 'field', action: { type: 'interact', choiceId } } as const;
+  const result = replayClock({ ...arrived, game }, [
+    { command: 'submit', at, intent },
+    { command: 'claim', at: at + 100, index: 0 },
+  ], pack);
+  if (!result.ok) throw new Error(result.reason);
+  const back = visit(result.state, source);
+  expect(back.game.player.pos).toEqual(gate.pos);
+  const restored = decodeAdventure(encodeAdventure(back), pack);
+  if (!restored) throw new Error('귀환 저장 실패');
+  const again = visit(setExperimentalPaused(restored.state, false), side);
+  const revisited = getCurrentFloorState(again.game);
+  expect(revisited.map).toEqual(floor.map);
+  expect(revisited.encounters).toMatchObject([{ id: encounter.id, resolved: true }]);
+  expect(again.publicEvents.filter(e => e.type === 'encounter_resolved')).toMatchObject([{ choiceId }]);
+  const retry = { ...again.game, player: { ...again.game.player, pos: encounter.pos } };
+  expect(replayClock({ ...again, game: retry }, [{ command: 'submit', at: again.playerReadyAt, intent }], pack))
+    .toMatchObject({ ok: false, reason: 'no_encounter_here' });
+  expect(again.game.player.inventory).toEqual(result.state.game.player.inventory);
 });
