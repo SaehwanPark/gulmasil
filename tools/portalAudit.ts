@@ -37,7 +37,7 @@ export function measurePortals(initial: State, expected: State, inputs: Inputs, 
   }
   function visit() {
     return { node: floor().nodeId, start: state.timeMs, steps: 0, repeated: 0, cover: 0, hits: 0, damage: 0,
-      terrain: 0, poison: 0, burn: 0, choices: new Array<string>() };
+      terrain: 0, poison: 0, burn: 0, rests: 0, healed: 0, potions: 0, choices: new Array<string>() };
   }
   let region = visit();
   function record(before: State) {
@@ -60,6 +60,11 @@ export function measurePortals(initial: State, expected: State, inputs: Inputs, 
         if (e.statusId === 'poisoned') region.poison += e.damage;
         if (e.statusId === 'burning') region.burn += e.damage;
       }
+      if (e.type === 'rested' && e.actorId === state.game.player.id) {
+        region.rests++;
+        region.healed += e.healed;
+      }
+      if (e.type === 'item_used') region.potions++;
       if (e.type === 'encounter_resolved') region.choices.push(e.choiceId);
     }
   }

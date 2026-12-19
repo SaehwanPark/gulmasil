@@ -36,6 +36,8 @@ Jumping [into a poison cloud](docs/audit/media/viper-air.mp4) in the [Viper Cita
 
 Walk up the slopes of the [Flame Citadel](docs/audit/citadel-flame.md). Move two tiles from the [elemental’s mark](docs/audit/media/flame-ascent.mp4) or three from the [Archduke’s](docs/audit/media/flame-lord.mp4) to dodge the blast.
 
+Round a sarcophagus in the [Wraith Citadel](docs/audit/citadel-wraith.md) to [rest](docs/audit/media/camp-chase.mp4). Rest stops when a pursuer comes into view. If a camp appears at the entrance, press E there to [collect potions](docs/audit/media/camp-resupply.mp4).
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).

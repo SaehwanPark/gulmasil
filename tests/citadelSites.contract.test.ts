@@ -114,3 +114,33 @@ it('화염 성채에서 경사를 오르며 받은 첫 예고는 600ms 동안 �
     expect(player.hp < view.player.hp).toBe(yaw === null);
   }
 });
+
+it('망령이 돌아오는 동안 야영지를 조사하거나 석관 안쪽에서 한 차례 쉴 수 있다', () => {
+  const game = createNewRun('siege-0', pack, undefined, 'seven_citadels');
+  const entry = visit(startAdventure(game, pack, 79), 'sc_wraith_1');
+  expect(observeExperimentalClock(entry, pack).observation.encounters).toEqual([{ x: 20, y: 29 }]);
+  const camp = replayClock(entry, [
+    { command: 'steer', at: 300, yaw: 0 }, { command: 'steer', at: 1500, yaw: null },
+    { command: 'steer', at: 2400, yaw: Math.PI / 2 }, { command: 'steer', at: 4200, yaw: null },
+  ], pack);
+  if (!camp.ok) throw new Error(camp.reason);
+  expect(camp.state.game.player.hp).toBe(30);
+  const supplies = replayClock(camp.state, [
+    { command: 'submit', at: 4200, intent: { kind: 'field', action: { type: 'interact', choiceId: 'rest_camp' } } },
+    { command: 'advance', at: 4500 },
+  ], pack);
+  if (!supplies.ok) throw new Error(supplies.reason);
+  expect(supplies.state.game.player.inventory.map(item => item.defId))
+    .toEqual(expect.arrayContaining(['greater_healing_potion', 'mana_potion']));
+  expect(observeExperimentalClock(supplies.state, pack).observation.encounterHere).toBeNull();
+
+  const intent = { kind: 'field', action: { type: 'rest_turn' } } as const;
+  const rest = replayClock(camp.state, [
+    { command: 'steer', at: 4200, yaw: 0 }, { command: 'steer', at: 5100, yaw: null },
+    { command: 'submit', at: 6000, intent }, { command: 'advance', at: 6600 },
+  ], pack);
+  if (!rest.ok) throw new Error(rest.reason);
+  expect(rest.state.game.player.hp).toBe(31);
+  expect(replayClock(rest.state, [{ command: 'submit', at: 6600, intent }], pack))
+    .toMatchObject({ ok: false, reason: 'cannot_rest_in_danger' });
+});
