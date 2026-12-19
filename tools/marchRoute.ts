@@ -9,8 +9,8 @@ type Input = z.infer<typeof clockInput>;
 
 /** 양옆 계단 위치를 익힌 플레이어. 공개 관찰로만 적과 관문을 고르고 입력을 보존한다. */
 export function marchRoute(seed: string, classId: string, first: 'silver' | 'crypt' | 'ruins', north: 'pass' | 'fort',
-  policy: 'skip' | 'read' | 'all' = 'skip') {
-  let state = startAdventure(createNewRun(seed, pack, undefined, 'mist_march', classId), pack);
+  policy: 'skip' | 'read' | 'all' = 'skip', rules?: Parameters<typeof startAdventure>[2]) {
+  let state = startAdventure(createNewRun(seed, pack, undefined, 'mist_march', classId), pack, rules);
   const inputs: Input[] = [];
   const steps = new Set<string>();
   let repeat = 0, empty = 0, longest = 0, report = '', decision = 0;

@@ -5,7 +5,7 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun } from '../src/engine/step.ts';
-import { visit } from '../tests/fixtures/expedition.ts';
+import { clearForest, visit } from '../tests/fixtures/expedition.ts';
 import { marchRoute } from '../tools/marchRoute.ts';
 import { surveyRoute } from '../tools/surveyRoute.ts';
 
@@ -98,7 +98,7 @@ for (const [id, road, choice] of [
     async ({ page }) => {
       const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack);
       const path = visit(start, road, pack);
-      const town = id === road ? path : visit(path, id, pack);
+      const town = id === road ? path : visit(road === 'forest' ? clearForest(path) : path, id, pack);
       const at = town.playerReadyAt;
       const walk = replayClock(town, [{ command: 'submit', at, intent: { kind: 'move', dir: 'w' } },
         { command: 'advance', at: at + 350 }], pack);
@@ -154,11 +154,11 @@ test('측량도 없이 찾은 수로와 열지 않은 수문',
     await expect(page.getByRole('button', { name: /수문 열기/ })).toBeEnabled();
   });
 
-for (let i = 0; i < 4; i++) {
-  test('산길에서 궁수의 첫 사격 예고 frost-' + i,
+for (const [i, rules] of [[0, 69], [0], [1], [2], [3]] as const) {
+  test((rules ? '규칙 69 ' : '') + '산길에서 궁수의 첫 사격 예고 frost-' + i,
     /** 네 시드의 산길에서 첫 원거리 경고를 캡처하고 직후의 피해를 확인한다. */
     async ({ page }) => {
-      const gate = marchRoute('frost-' + i, 'warrior', 'ruins', 'pass').checkpoints.at(-3);
+      const gate = marchRoute('frost-' + i, 'warrior', 'ruins', 'pass', 'skip', rules).checkpoints.at(-3);
       if (!gate) throw new Error('관문 누락');
       const pass = visit(gate, 'pass', pack);
       await resume(page, pass);
@@ -167,19 +167,25 @@ for (let i = 0; i < 4; i++) {
       await expect(page.locator('.warning')).toContainText('능선의 감시자');
       await test.info().attach('alarm-' + i, { body: await page.screenshot(), contentType: 'image/png' });
       await page.clock.fastForward(300);
+      if (!rules) {
+        // 예전 즉발 시점과 발사 직후에 아직 피해가 없다. 여섯 칸을 비행해야 명중한다.
+        await expect(page.locator('aside')).toContainText('HP 42 / 42');
+        for (let j = 0; j < 3; j++) await page.clock.fastForward(350);
+        await expect(page.locator('aside')).toContainText('HP 42 / 42');
+        await page.clock.fastForward(400);
+      }
       await expect(page.locator('aside')).toContainText('HP 41 / 42');
     });
 }
 
-test('frost-0에서 무대응 시 마지막 사격으로 사망하고 종료 기록이 남는다',
-  /** frost-0의 무대응 사망이 종료 기록으로 이어지는지 본다. */
-  async ({ page }) => {
-    const gate = marchRoute('frost-0', 'warrior', 'ruins', 'pass').checkpoints.at(-3);
+for (const [rules, before] of [[69, 74000], [undefined, 98000]] as const) {
+  test((rules ? '규칙 69 ' : '') + 'frost-0에서 무대응 시 마지막 사격으로 사망하고 종료 기록이 남는다', async ({ page }) => {
+    const gate = marchRoute('frost-0', 'warrior', 'ruins', 'pass', 'skip', rules).checkpoints.at(-3);
     if (!gate) throw new Error('관문 누락');
     const pass = visit(gate, 'pass', pack);
     // 사격 41회는 같은 시계로 전진하고 마지막 사격 직전 저장에서 브라우저를 재개한다.
     const injured = replayClock(pass, [{ command: 'advance', at: pass.timeMs + 60000 },
-      { command: 'advance', at: pass.timeMs + 74000 }], pack);
+      { command: 'advance', at: pass.timeMs + before }], pack);
     if (!injured.ok) throw new Error(injured.reason);
     await resume(page, injured.state);
     await expect(page.locator('aside')).toContainText('HP 1 / 42');
@@ -187,6 +193,7 @@ test('frost-0에서 무대응 시 마지막 사격으로 사망하고 종료 기
     await expect(page.getByText('탐험 종료')).toBeVisible();
     await expect(page.locator('section')).toContainText('기록 저장됨');
   });
+}
 
 test('서문 경고를 취소하고 다시 확정해 실내로 진입한다',
   /** 서문 경고를 취소했다가 다시 확정해 실내 진입 화면을 비교한다. */
