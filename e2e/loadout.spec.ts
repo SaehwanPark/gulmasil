@@ -248,3 +248,45 @@ test('이전 설정에서 K로 가방을 열면 기술창은 빈 키의 안내�
     await page.keyboard.press('k');
     await expect(page.getByText('탐험 시작')).toBeFocused();
   });
+
+test('영문 장비명과 전투 칸이 경고·조준선과 겹치지 않고 작은 창에서도 전진 키를 읽을 수 있다',
+  async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.goto('/?mode=adventure&scenario=deep_campaign&seed=audit-0&hero=ranger&lang=en');
+    await page.locator('.pause').waitFor();
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await page.keyboard.press('p');
+    for (let i = 0; i < 7; i++) await page.clock.fastForward(400);
+    await expect(page.locator('.warning')).toBeVisible();
+    await expect(page.locator('.loadout')).toContainText('Hunting Shortbow');
+    for (const [width, height] of [[320, 568], [568, 320], [700, 390], [800, 540]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.clock.fastForward(20);
+      await expect(page.getByRole('button', { name: 'W Forward', exact: true })).toBeInViewport({ ratio: 1 });
+      const [gear, bar, warning, goal] = await Promise.all(
+        ['aside', '.quickbar', '.warning', 'footer p'].map(selector => page.locator(selector).boundingBox()));
+      if (!gear || !bar || !warning || !goal) throw new Error('장비 또는 전투 안내 누락');
+      expect(gear.y + gear.height).toBeLessThanOrEqual(bar.y);
+      expect(warning.y).toBeGreaterThan(height / 2 + 10);
+      expect(warning.y + warning.height).toBeLessThanOrEqual(goal.y);
+      expect(goal.y + goal.height).toBeLessThanOrEqual(bar.y);
+    }
+  });
+
+test('낮은 창과 세로 창에서 첫 이야기와 목표 사이에 조준할 공간이 남는다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?mode=adventure&scenario=mist_march&hero=ranger&seed=survey-3&lang=en');
+  await page.locator('.pause').waitFor();
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.keyboard.press('p');
+  for (const [width, height] of [[568, 320], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.clock.fastForward(100);
+    const [header, scene, goal] = await Promise.all(
+      ['header', '.scene-cue', 'footer p:not(.scene-cue)'].map(selector => page.locator(selector).boundingBox()));
+    if (!header || !scene || !goal) throw new Error('영지 도입 안내 누락');
+    expect(header.y + header.height).toBeLessThanOrEqual(scene.y);
+    expect(scene.y + scene.height).toBeLessThan(height / 2 - 10);
+    expect(goal.y).toBeGreaterThan(height / 2 + 10);
+  }
+});
