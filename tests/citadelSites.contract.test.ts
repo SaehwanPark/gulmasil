@@ -188,3 +188,25 @@ it('무기고 선택 도중 복원하면 정예의 돌진을 피할 수 있고 �
     expect(back.game.eventLog.filter(e => e.type === 'encounter_resolved' && e.choiceId === 'search_armory')).toHaveLength(1);
   }
 });
+
+it('외성은 네 번째 인장부터 열리고 입구 양옆에서 교전 전에 정비할 수 있다', () => {
+  const hub = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels'), pack, 81);
+  // 인장 수만 바꿔 같은 관문에서 진입을 시도한다. 외성 안에서는 두 시설까지 직접 걷는다.
+  const seals = ['seal_bone', 'seal_steel', 'seal_storm', 'seal_viper'];
+  const enter = (count: number) => visit({ ...hub, game: { ...hub.game, collectedSeals: seals.slice(0, count) } },
+    'sc_demon_gate');
+  expect(() => enter(3)).toThrow('gate_sealed');
+  const entry = enter(4);
+  const walk = (yaw: number) => {
+    const result = replayClock(entry, [
+      { command: 'steer', at: 300, yaw }, { command: 'steer', at: 1200, yaw: null },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const view = observeExperimentalClock(result.state, pack).observation;
+    expect(view.visibleEnemies).toHaveLength(0);
+    expect(result.state.game.player.hp).toBe(entry.game.player.hp);
+    return view;
+  };
+  expect(walk(-Math.PI / 2).forgeHere?.remainingUses).toBe(1);
+  expect(walk(Math.PI / 2).shopHere?.stock.length).toBeGreaterThan(0);
+});

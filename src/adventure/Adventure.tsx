@@ -4,7 +4,7 @@ import { SceneCue, StoryPanel, useReading } from '../ui/Story.tsx';
 import { combatKeys } from './options.ts';
 import { episode } from '../application/episodes.ts';
 import { JourneyLinks, VisitLog, episodeTitle } from '../ui/Chronicle.tsx';
-import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
+import { inEnglish, sealProgress, tr, label as localText } from '../i18n/presentation.ts';
 import { expanded } from '../application/fieldShape.ts';
 import { ledgeHint } from './guidance.ts';
 import { Atlas, Destination, EnemyMarks, compass, EntryMark, entryBearing, FieldMap, returnLane } from './FieldMap.tsx';
@@ -271,7 +271,7 @@ export default function Adventure({ launch }: { launch: Launch }) {
       </div>
       <div className="location">
         <header className={view.visibleBoss ? "compact" : ""}>{view.currentNodeId || (view.street || view.court || view.hall) && view.zoneName ? localText(view.zoneName) : localText(view.zoneName ?? biome) + '　' + view.currentFloor + tr('층')}
-          {view.requiredSeals && tr(' · 인장 {0}/{1}', view.collectedSeals.length, view.requiredSeals)} · {localText(compass[hud.facing])}<br/>
+          {sealProgress(view.collectedSeals.length, view.requiredSeals)} · {localText(compass[hud.facing])}<br/>
           <small>{localText(view.campaign?.weather && view.campaign.weather + ' · ')}{(hud.timeMs / 1000).toFixed(1)} s
             {view.pulse && <><br/>{view.pulse.kind === 'wave' ? tr('지면 충격파 · 점프') : view.pulse.kind === 'flame' ? tr('높은 불기둥 · 옆으로') : tr('마력구 · 옆으로')}
               {view.pulse.arrives > hud.timeMs ? tr(' · 현재 줄까지 {0} s', ((view.pulse.arrives - hud.timeMs) / 1000).toFixed(1)) : ' ' + tr('· 통과 중')}</>}

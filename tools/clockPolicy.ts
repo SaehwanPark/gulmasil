@@ -31,6 +31,8 @@ export interface Trial {
   citadelOrder?: readonly string[];
   /** 지정한 구역에서 지도에 드러난 미해결 조우에 들른다. 그 밖의 이동과 전투 우선순위는 그대로 둔다. */
   encounterNode?: string;
+  /** 옥좌의 제단을 밟고 마왕이 살아 있을 때에만 강화 도전을 선택한다. */
+  awakenDemon?: boolean;
   /** 왕국의 분기 순서를 고정한다. 실제로 발견한 관문에서만 확인하고 이동한다. */
   kingdomRoute?: readonly string[];
   /** 선택 장비를 생략하고 동선상 자동 착용을 유지하거나 시작 장비로 되돌린다. */
@@ -52,6 +54,7 @@ interface Memory {
   readonly initialItems: readonly string[];
   readonly citadelOrder: Trial['citadelOrder'];
   readonly encounterNode: Trial['encounterNode'];
+  readonly awakenDemon: boolean;
   readonly kingdomRoute: Trial['kingdomRoute'];
   sideReward?: string;
   sweep?: { node: string; seen: Set<number> };
@@ -153,6 +156,10 @@ function sidestep(input: Input | undefined, obs: PlayerObservation, memory: Memo
 /** 같은 정책의 첫 행동만 취한다. 무료 명령 뒤에도 새 관찰로 다시 판단한다. */
 function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
   let action: GameAction | undefined;
+  if (memory.awakenDemon && obs.currentNodeId === 'sc_demon_throne' && obs.gateSealed &&
+    obs.encounterChoicesHere.some(/** 제단에서 공개된 선택만 신청한다. */ choice => choice.id === 'awaken_enhanced_demon')) {
+    return { type: 'interact', choiceId: 'awaken_enhanced_demon' } as const;
+  }
   if (obs.forgeHere) memory.visitedForges.add(forgeLocation(obs, obs.forgeHere.id));
   const side = memory.kingdomRoute && (obs.currentNodeId === 'fk_sunken_temple' || obs.currentNodeId === 'fk_secret_vault');
   if (side && obs.encounterHere) memory.sideReward = obs.currentNodeId;
@@ -436,7 +443,8 @@ export function simulateAdventure(trial: Trial, content: ContentPack, limit = 30
   const memory: Memory = {
     movement: clockMovement(trial.rules), skipOptionalGear: Boolean(trial.gearPolicy), plan: { mode: 'explore', steps: 0 },
     forgePolicy: trial.forgePolicy, visitedForges: new Set(),
-    encounterNode: trial.encounterNode, citadelOrder: trial.citadelOrder, kingdomRoute: trial.kingdomRoute, skipSideRewards: Boolean(trial.skipSideRewards),
+    encounterNode: trial.encounterNode, awakenDemon: Boolean(trial.awakenDemon), citadelOrder: trial.citadelOrder,
+    kingdomRoute: trial.kingdomRoute, skipSideRewards: Boolean(trial.skipSideRewards),
     initialItems: trial.gearPolicy === 'initial' ? [equippedWeapon, equippedArmor].flatMap(
       /** 비어 있던 슬롯에는 되돌릴 장비가 없다. */ item => item ? [item.id] : []) : [],
   };
