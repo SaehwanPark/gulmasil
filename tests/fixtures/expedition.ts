@@ -1,7 +1,7 @@
 import { replayClock } from '../../src/application/clockReplay.ts';
-import { observeExperimentalClock, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
+import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../../src/content/nodePack.ts';
-import { getCurrentFloorState } from '../../src/engine/step.ts';
+import { createNewRun, getCurrentFloorState } from '../../src/engine/step.ts';
 
 /** 생성 진단 전용. 관문까지의 보행을 생략하고 실제 이동 명령과 지역 시계를 실행한다. */
 export function visit(state: ExperimentalClockState, target: string, pack = getNodeContentPack()) {
@@ -48,4 +48,21 @@ export function clearForest(state: ExperimentalClockState) {
   ], pack);
   if (!battle.ok) throw new Error(battle.reason);
   return battle.state;
+}
+
+/** 관문 사이의 이동만 생략한다. 납골당 입구에서 15칸 걸어 망령 몸체만 기둥에 가린 위치를 재현한다. */
+export function behindPillar(rules?: ExperimentalClockState['rules']) {
+  const pack = getNodeContentPack();
+  const start = startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack, rules);
+  const crypt = ['forest', 'abbey', 'crypt'].reduce((s, id) => visit(s, id, pack), start);
+  const at = crypt.playerReadyAt;
+  const walk = replayClock(crypt, Array.from({ length: 15 }, (_, i) => ({
+    command: 'submit' as const, at: at + i * 300,
+    intent: { kind: 'move' as const, dir: i < 6 ? 'w' as const : i < 13 ? 'n' as const : 'e' as const },
+  })), pack);
+  if (!walk.ok) throw new Error(walk.reason);
+  const end = at + 4500;
+  const hidden = replayClock(walk.state, [{ command: 'look', at: end, yaw: Math.atan2(4, 3), pitch: 0 }], pack);
+  if (!hidden.ok) throw new Error(hidden.reason);
+  return hidden.state;
 }
