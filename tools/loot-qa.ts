@@ -16,7 +16,7 @@ import { createRng } from '../src/engine/rng.ts';
 import { ENGINE_VERSION } from '../src/engine/index.ts';
 import {
   simulateRun,
-  type PlaytestExperienceMetric,
+  sumExperienceMetrics,
   type PolicyName,
   type RunMetric,
 } from './playtest.ts';
@@ -49,10 +49,6 @@ interface Quantiles {
   readonly median: number;
   readonly q3: number;
 }
-
-type MutableExperience = {
-  -readonly [Key in keyof PlaytestExperienceMetric]: number;
-};
 
 const SCENARIOS = ['golden_abyss', 'forgotten_kingdom', 'seven_citadels'] as const;
 const CLASSES = ['warrior', 'ranger', 'pyromancer', 'rogue', 'paladin'] as const;
@@ -234,20 +230,7 @@ function summarizeRuns(runs: readonly QaRun[]) {
     route.push(run);
     routeGroups.set(key, route);
   }
-  const experience = playtestRuns.reduce<MutableExperience>(
-    /** 연속 무가치 보상은 최댓값을 유지하고 다른 계측값은 합산한다. */
-    (total, run) => {
-      for (const key of Object.keys(total) as (keyof PlaytestExperienceMetric)[]) {
-        if (key === 'longestWorthlessRewardStreak') {
-          total[key] = Math.max(total[key], run.experience[key]);
-        } else {
-          total[key] += run.experience[key];
-        }
-      }
-      return total;
-    },
-    emptyExperience(),
-  );
+  const experience = sumExperienceMetrics(playtestRuns);
   const outcomeCounts = {
     victory: playtestRuns.filter(/** 목표를 달성한 실행 수를 구한다. */ (run) => run.status === 'victory').length,
     defeat: playtestRuns.filter(/** 사망으로 끝난 실행만 패배로 집계한다. */ (run) => run.status === 'defeat').length,
@@ -455,56 +438,6 @@ function summarizeRuns(runs: readonly QaRun[]) {
         limited: runs.filter(/** 결말이 나지 않은 채 측정이 끝난 경로 표본을 구분한다. */ (run) => run.status === 'playing').length,
       }]),
     ),
-  };
-}
-
-/** 실험 묶음마다 독립된 누적기를 모든 계측 항목이 0인 상태로 만든다. */
-function emptyExperience(): MutableExperience {
-  return {
-    majorRewardOffers: 0,
-    majorRewardCandidates: 0,
-    worthwhileMajorRewardOffers: 0,
-    worthwhileMajorRewardCandidates: 0,
-    worthlessMajorRewardOffers: 0,
-    longestWorthlessRewardStreak: 0,
-    repeatedPerformanceSignatureCandidates: 0,
-    ownedPerformanceSignatureCandidates: 0,
-    uniqueRewardCandidates: 0,
-    repeatedUniqueRewardCandidates: 0,
-    ownedUniqueRewardCandidates: 0,
-    previouslyAcquiredUniqueRewardCandidates: 0,
-    equipmentPickedUp: 0,
-    equipmentRewarded: 0,
-    rewardItemsEquippedWithin10Turns: 0,
-    rewardItemsObservedWithin10Turns: 0,
-    rewardItemEquippedTurns: 0,
-    equipmentBought: 0,
-    equipmentEquipped: 0,
-    equippedItemTurns: 0,
-    uniqueEffectItemTurns: 0,
-    uniqueEffectAttackEvents: 0,
-    uniqueEffectTriggers: 0,
-    commonEquipmentAcquired: 0,
-    magicEquipmentAcquired: 0,
-    rareEquipmentAcquired: 0,
-    uniqueEquipmentAcquired: 0,
-    riskyEncounterOpportunities: 0,
-    riskyEncounterAccepted: 0,
-    riskyEncountersWithMajorReward: 0,
-    shopsVisited: 0,
-    shopEquipmentOffers: 0,
-    shopPurchases: 0,
-    inventoryCleanupActions: 0,
-    shardsEarned: 0,
-    shardsSpent: 0,
-    rewardShardConversions: 0,
-    salvagedItems: 0,
-    forgeCrafts: 0,
-    forgeLocationsSeen: 0,
-    forgeLocationsVisited: 0,
-    forgeCraftOpportunities: 0,
-    goldSpent: 0,
-    goldEarned: 0,
   };
 }
 
