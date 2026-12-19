@@ -31,9 +31,12 @@ npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 2
 npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
 npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
 npm run mcp        # Start stdio MCP server
+node --import tsx tools/scenarioAudit.ts --stdio  # Replay all 18 adventures through the engine, CLI and MCP
 node --import tsx tools/chronicleAudit.ts --stdio  # Replay 50 clears through MCP, check CLI and compare optional rewards
 npm run playtest   # Run paired-seed policy balance simulation
 ```
+
+See [all 18 adventures and six Classic scenarios](docs/audit/scenario-coverage.md) for controls and ground routes. New adventures use ruleset 83. To compare earlier runs, follow the [capture and restore procedure](docs/audit/remaster-compat.md). Use `scenarioAudit.ts capture` and `check` to compare the original inputs and final random state. M and Tab while aiming open maps in the browser. The CLI and MCP use public observations for navigation.
 
 From rules 57, every new adventure reports `jumpEnabled`. Send `{"at":0,"command":"jump","down":true}` to jump and `down:false` to release. Check the observation first on resumed runs.
 
