@@ -65,6 +65,8 @@ function distribution(values: number[]) {
 
 const samples = z.coerce.number().int().min(1).max(10000).parse(process.argv[2] ?? '100');
 const scenario = z.enum(['deep_campaign', 'golden_abyss', 'crypt_relic', 'deep_gauntlet', 'forgotten_kingdom', 'mist_march', 'seven_citadels']).optional().parse(process.argv[3]);
+const stage = z.coerce.number().int().min(1).max(7).parse(process.argv[4] ?? '1');
+if (stage !== 1 && scenario !== 'seven_citadels') throw new Error('출정 단계는 일곱 성채 전용이다');
 type Measures = ReturnType<typeof survey>;
 type RecordRow = { seed: string; before: Measures; after: Measures; detour: number };
 const groups = new Map<string, { variants: Set<string>; rows: RecordRow[]; retries: number }>();
@@ -108,9 +110,11 @@ function branch(game: GameState, seen: Set<string>) {
     if (seen.has(portal.targetNodeId) || floor.map.tiles[portal.pos.y]?.[portal.pos.x] === 'stairs_up') continue;
     const explored = floor.explored.map((row, y) => y === portal.pos.y
       ? row.map((known, x) => known || x === portal.pos.x) : row);
-    // 표본은 1차 출정 기준이다. 최종 관문을 생성할 때만 실제 성채의 인장 네 가지를 주입한다.
-    const seals = portal.targetNodeId === 'sc_demon_gate'
-      ? ['seal_bone', 'seal_steel', 'seal_storm', 'seal_viper'] : game.collectedSeals;
+    // 지형 진단에 한해 목적지를 제외한 다른 인장으로 출정 단계를 구성한다. 실제 정복과 관문 검증은 별도로 한다.
+    const seals = floor.isHub && game.scenarioId === 'seven_citadels'
+      ? ['bone', 'steel', 'storm', 'viper', 'flame', 'wraith', 'gold']
+        .filter(name => portal.targetNodeId !== 'sc_' + name + '_1')
+        .slice(0, portal.requiredSealCount ?? stage - 1).map(name => 'seal_' + name) : game.collectedSeals;
     const step = stepGame({ ...game, player: { ...game.player, pos: portal.pos },
       defeatedBossIds: [...game.defeatedBossIds, ...portal.requiredBossIds ?? []],
       collectedSeals: floor.grantsSealId ? [floor.grantsSealId] : seals,
@@ -142,6 +146,6 @@ if (!groups.size) throw new Error('배포된 비교 대상 없음');
 for (const [site, { variants, rows, retries }] of groups) {
   const measures = (side: 'before' | 'after') => Object.fromEntries(
     (['area', 'steps', 'orthogonal'] as const).map(k => [k, distribution(rows.map(r => r[side][k]))]));
-  console.log(JSON.stringify({ site, samples, shapes: variants.size, retries,
+  console.log(JSON.stringify({ site, ...(scenario === 'seven_citadels' && { stage }), samples, shapes: variants.size, retries,
     before: measures('before'), after: measures('after'), worst: rows.sort((a, b) => b.detour - a.detour)[0] }));
 }

@@ -33,3 +33,23 @@ it('외곽에서 성소로 건너가면 가운데 묘비가 해골왕의 시야�
   expect(getCurrentFloorState(back.game).map).toEqual(field.map);
   expect(back.game.player.pos).toEqual(field.map.startPos);
 });
+
+it.each([
+  { seed: 'sites-64', seals: [], hp: 20, attack: 4 },
+  { seed: 'sites-2', seals: ['seal_bone', 'seal_storm', 'seal_flame'], hp: 29, attack: 6 },
+])('$seed의 방패병 없는 외곽에서도 두 명만 교대하고 출정 단계와 경험치 예산을 유지한다',
+  ({ seed, seals, hp, attack }) => {
+    const game = createNewRun(seed, pack, undefined, 'seven_citadels');
+    // 단계 생성만 격리한다. 실제 인장과 거점 복귀는 공략 입력을 재생해 대조한다.
+    const enter = (rules: 73 | 74) => {
+      const hub = startAdventure(game, pack, rules);
+      return visit({ ...hub, game: { ...hub.game, collectedSeals: seals } }, 'sc_steel_1');
+    };
+    const old = getCurrentFloorState(enter(73).game);
+    const now = getCurrentFloorState(enter(74).game);
+    expect(old.enemies.some(e => e.kind === 'shield_bearer')).toBe(false);
+    expect(now.enemies.filter(e => e.kind === 'shield_bearer'))
+      .toMatchObject([{ hp, attack, pos: { y: 24 } }, { hp, attack, pos: { y: 24 } }]);
+    const budget = (field: typeof old) => field.enemies.map(e => [e.id, e.eliteTrait, e.xpValue, e.eliteTrait && e.kind]);
+    expect(budget(now)).toEqual(budget(old));
+  });

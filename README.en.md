@@ -28,6 +28,8 @@ In the [northern mountains](docs/audit/march-north.md), take the western path pa
 
 In episode 5, use the gravestones in the [Bone Citadel](docs/audit/citadel-bone.md) to fight necromancers out of the king’s sight. Step around the stairs to [shoot the Skeleton King](docs/audit/media/grave-king.mp4) when he summons reinforcements.
 
+Two [shieldbearers block the front](docs/audit/media/iron-front.mp4) in the [Iron Citadel](docs/audit/citadel-steel.md). [Climb the rampart](docs/audit/media/iron-rampart.mp4) to get behind them. In the foundry, sidestep the Iron Lord’s charge beside a mold.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
