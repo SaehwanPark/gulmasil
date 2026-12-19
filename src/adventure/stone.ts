@@ -98,7 +98,8 @@ function raisedFace(rows: Courses) {
 }
 
 /** 외곽 두 삼각형과 근접 부조는 같은 재질을 쓴다. 한 전장에는 단수가 한 종류뿐이다. */
-export function stoneFaces(stone: THREE.MeshLambertMaterial) {
+export function stoneFaces(stone: THREE.MeshLambertMaterial,
+  inView: (x: number, y: number, z: number, w: number, h: number, d: number) => boolean) {
   function surface(rows: Courses) {
     const map = coursesMap(rows);
     const material = new THREE.MeshLambertMaterial({ map });
@@ -110,9 +111,15 @@ export function stoneFaces(stone: THREE.MeshLambertMaterial) {
   const flat = new THREE.InstancedMesh(plane, regular.material, 4096);
   const raised = new THREE.InstancedMesh(regular.geometry, regular.material, 1024);
   const matrix = new THREE.Matrix4(), color = new THREE.Color();
+  // 입체 영역의 중심만 카메라보다 축마다 최대 0.25칸 늦게 따라간다. 칸이나 개체를 기억하지 않는다.
+  const slack = .25;
+  let centerX = 0, centerZ = 0;
   return {
     flat, raised,
-    reset(quiet: boolean) {
+    /** 실제 돌출은 항상 현재 거리를 쓴다. 여유 폭은 깊이가 0인 구간의 묶음 선택에만 영향을 준다. */
+    reset(quiet: boolean, x: number, z: number) {
+      centerX = THREE.MathUtils.clamp(centerX, x - slack, x + slack);
+      centerZ = THREE.MathUtils.clamp(centerZ, z - slack, z + slack);
       const style = quiet ? broad : regular;
       flat.material = raised.material = style.material;
       raised.geometry = style.geometry;
@@ -120,9 +127,13 @@ export function stoneFaces(stone: THREE.MeshLambertMaterial) {
     },
     /** 바깥 법선을 로컬 +Z로 둔다. 4~8칸에서 돌출량만 0.017칸에서 0으로 줄인다. */
     add(x: number, y: number, z: number, dx: number, dz: number, tint: number, distance: number) {
+      // 중심에서 0.503칸 떨어진 면과 최대 0.017칸의 돌출을 모두 포함한다.
+      if (!inView(x, y + height / 2, z, 1.05, height, 1.05)) return;
       const depth = .017 * (1 - THREE.MathUtils.smoothstep(distance, 4, 8));
-      const group = depth > 0 ? raised : flat;
-      const length = depth > 0 ? depth : 1;
+      const near = Math.max(Math.abs(x - centerX), Math.abs(z - centerZ)) < 8 + slack;
+      const group = near ? raised : flat;
+      // 8~8.5칸에서 평평해진 빗면의 법선 변환이 0으로 나누지 않게 한다.
+      const length = near ? Math.max(depth, 1e-7) : 1;
       matrix.set(dz, 0, dx * length, x + dx * .503,
         0, 1, 0, y + height / 2, -dx, 0, dz * length, z + dz * .503, 0, 0, 0, 1);
       group.setMatrixAt(group.count, matrix);

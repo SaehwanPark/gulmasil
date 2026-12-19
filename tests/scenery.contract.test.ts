@@ -1,3 +1,5 @@
+import { MeshLambertMaterial } from 'three';
+import { stoneFaces } from '../src/adventure/stone.ts';
 import { expect, it } from 'vitest';
 import { distantScenery } from '../src/application/scenery.ts';
 import { getCurrentFloorState } from '../src/engine/step.ts';
@@ -35,3 +37,22 @@ it('고개에서 관문 아래 바닥이 보이고 골짜기에서는 능선 뒤
       expect(explored[3]?.[10]).toBe(false);
     }
   });
+
+it('같은 벽면은 입체가 시작되는 경계를 왕복해도 한 번만 바뀌고 멀어지면 평면으로 돌아온다', () => {
+  const stone = new MeshLambertMaterial();
+  const panels = stoneFaces(stone, () => true);
+  try {
+    const groups = [8.6, 8.01, 7.99, 8.01, 7.99, 8.01, 8.6].map(distance => {
+      panels.reset(false, 2, 15 + distance);
+      panels.add(2, 0, 15, 0, 1, 0x746d74, distance);
+      expect(panels.raised.count + panels.flat.count).toBe(1);
+      return panels.raised.count;
+    });
+    expect(groups).toEqual([0, 0, 1, 1, 1, 1, 0]);
+    panels.reset(false, 2, 23);
+    expect(panels.raised.count + panels.flat.count).toBe(0);
+  } finally {
+    panels.dispose();
+    stone.dispose();
+  }
+});

@@ -30,7 +30,7 @@ function lamp(box: Box, x: number, y: number, z: number, dx: number, dz: number,
 }
 
 /** 장례실의 황동 띠와 석관 부조를 공개된 면에만 남긴다. 짙은 기단은 옆 단차의 아래까지 잇는다. */
-function monument(box: Box, x: number, z: number, y: number, pier: boolean, detailed: boolean, ceiling: number | null,
+function monument(box: Box, x: number, z: number, y: number, pier: boolean, ceiling: number | null,
   open: (x: number, z: number) => boolean) {
   const stone = pier ? 0x416673 : 0x605866;
   box(x, y - .55, z, 1, 4.9, 1, stone);
@@ -43,7 +43,6 @@ function monument(box: Box, x: number, z: number, y: number, pier: boolean, deta
     box(x, y + 3.38, z, 1.1, .2, 1.1, 0x98877b);
     box(x, y + 2.18, z, 1.02, .09, 1.02, 0x74e2da, true);
   } else box(x, y + 2.14, z, .94, .18, .94, 0x79727b);
-  if (!detailed) return;
   for (const [dx, dz] of faces) {
     if (!open(x + dx, z + dz)) continue;
     const carve = (u: number, h: number, width: number, height: number, depth: number, color: number, lit = false) =>
@@ -66,7 +65,7 @@ function monument(box: Box, x: number, z: number, y: number, pier: boolean, deta
 }
 
 /** 묘석은 안쪽의 황동 검과 짧은 비문으로 움직이는 해골 병사와 구별한다. */
-function headstone(box: Box, x: number, z: number, y: number, detailed: boolean, seed: number) {
+function headstone(box: Box, x: number, z: number, y: number, seed: number) {
   const stone = 0x65716e + (seed % 4) * 0x050504;
   const cap = 1.63 + .06 * (seed % 3);
   box(x, y - .88, z, 1, 2.16, 1, 0x363544);
@@ -75,7 +74,6 @@ function headstone(box: Box, x: number, z: number, y: number, detailed: boolean,
   box(x, y + cap, z, .96, .11, .96, 0x8b9089);
   box(x, y + cap + .13, z, .68, .16, .68, stone);
   box(x, y + cap + .25, z, .43, .11, .43, stone);
-  if (!detailed) return;
   for (const [dx, dz] of faces) {
     const carve = (side: number, level: number, w: number, h: number, color: number, inset = .49) =>
       box(x + dx * inset + dz * side, y + level, z + dz * inset + dx * side, dx ? .04 : w, h, dz ? .04 : w, color);
@@ -92,7 +90,7 @@ function headstone(box: Box, x: number, z: number, y: number, detailed: boolean,
 }
 
 /** 암반과 발광 버섯은 모두 고정된 한 칸 엄폐다. 적의 작은 녹색 갓과 구별해 청록색 층을 쌓는다. */
-function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: number, detailed: boolean, stone: number) {
+function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: number, stone: number) {
   const top = y + 2.1 + .14 * (seed % 4);
   box(x, y - 1.6, z, 1, 4.8, 1, stone);
   if (!cap) {
@@ -100,7 +98,7 @@ function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: 
     box(x, y + .9, z, 1, 1.28, 1, stone + 0x111016);
     box(x + edge, (top + y + 1.5) / 2, z, .86, top - y - 1.5, .96, stone);
     box(x + edge, top + .1, z - edge, .73, .2, .75, stone + 0x1d1d2a);
-    if (detailed) box(x, y + 1.18, z, 1.03, .11, 1.03, stone + 0x262134);
+    box(x, y + 1.18, z, 1.03, .11, 1.03, stone + 0x262134);
     return;
   }
   box(x, (top + y) / 2, z, .86, top - y, .86, 0x506589);
@@ -108,7 +106,6 @@ function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: 
   box(x, top, z, 1.41, .12, 1.41, 0x60e6dc, true);
   box(x, top + .17, z, 1.24, .23, 1.24, 0x4669ad);
   box(x, top + .36, z, .78, .16, .78, 0x8461b1);
-  if (!detailed) return;
   for (const [i, [dx, dz]] of faces.entries()) {
     const h = y + .82 + .22 * ((seed + i) % 4);
     box(x + dx * .45, h, z + dz * .45, .43, .13, .43, 0x5759ad);
@@ -118,7 +115,7 @@ function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: 
 }
 
 /** 황금 광산의 돌 틈이나 지하 상가의 진열대다. 지붕 아래에도 나무 벽이 있어 통과할 수 없다. */
-function depot(box: Box, x: number, z: number, y: number, stall: boolean, seed: number, detailed: boolean) {
+function depot(box: Box, x: number, z: number, y: number, stall: boolean, seed: number) {
   const mineral = 0x4e4547 + (seed % 4) * 0x060605;
   const h = stall ? 2.25 : 2.2 + .11 * (seed % 4);
   box(x, y + (h - 3) / 2, z, 1, h + 3, 1, stall ? 0x653d35 : mineral);
@@ -132,7 +129,6 @@ function depot(box: Box, x: number, z: number, y: number, stall: boolean, seed: 
     box(x, y + h + .08, z, .93, .16, .93, 0x72615b);
     box(x, y + .83, z, 1.02, .07, 1.02, 0xb57a36);
   }
-  if (!detailed) return;
   for (const [dx, dz] of faces) {
     const plaque = (at: number, up: number, wide: number, high: number, color: number, bright = false) =>
       box(x + dx * .51 + dz * at, y + up, z + dz * .51 + dx * at, dx ? .04 : wide, high, dz ? .04 : wide, color, bright);
@@ -152,7 +148,7 @@ function depot(box: Box, x: number, z: number, y: number, stall: boolean, seed: 
 }
 
 /** 보물왕의 문장이다. 꼭대기 세 갈래와 금띠는 먼 거리에서도 엄폐 높이를 알린다. */
-function crown(box: Box, x: number, z: number, y: number, detailed: boolean) {
+function crown(box: Box, x: number, z: number, y: number) {
   box(x, y - .25, z, 1, 5.2, 1, 0x442d42);
   box(x, y + .19, z, 1.09, .38, 1.09, 0x81502c);
   for (const h of [.36, 1.85, 2.26]) {
@@ -164,7 +160,6 @@ function crown(box: Box, x: number, z: number, y: number, detailed: boolean) {
     band(0, 2.53, .23, .57, 0xd68823);
     band(0, 2.83, .17, .11, 0xffcf65, true);
     for (const side of [-1, 1]) band(side * .38, 2.41, .18, .39, 0xc67d2c);
-    if (!detailed) continue;
     for (const side of [-1, 1]) band(side * .39, 1.09, .06, 1.34, 0x966539);
     band(0, 1.26, .12, .51, 0xff8f36, true);
     band(0, 1.29, .37, .18, 0xffbf58, true);
@@ -173,7 +168,7 @@ function crown(box: Box, x: number, z: number, y: number, detailed: boolean) {
 }
 
 /** 성소의 현무암 열주. 큰 붉은 결정과 받침의 실루엣은 먼 거리에서도 남긴다. */
-function basalt(box: Box, x: number, z: number, y: number, top: number, detailed: boolean) {
+function basalt(box: Box, x: number, z: number, y: number, top: number) {
   box(x, y - 1.74, z, 1.1, 4.52, 1.1, 0x3c3142);
   box(x, (y + top) / 2, z, 1, top - y, 1, 0x262132);
   for (const h of [y + .48, y + 2.2, top - .29]) {
@@ -182,7 +177,6 @@ function basalt(box: Box, x: number, z: number, y: number, top: number, detailed
   }
   for (const [dx, dz] of faces) {
     box(x + dx * .51, y + 1.38, z + dz * .51, .12, .61, .12, 0xff481d, true);
-    if (!detailed) continue;
     box(x + dx * .57, y + 1.38, z + dz * .57, .08, .26, .08, 0xffd57e, true);
     for (const side of [-1, 1]) {
       box(x + dx * .5 + dz * side * .32, y + 1.36, z + dz * .5 + dx * side * .32, .085, 1.43, .085, 0x79524b);
@@ -191,7 +185,7 @@ function basalt(box: Box, x: number, z: number, y: number, top: number, detailed
 }
 
 /** 한 칸짜리 줄기와 높은 가지다. 눈높이의 갈색 부분 전체가 사격을 막는다. */
-function pine(box: Box, x: number, z: number, y: number, seed: number, detailed: boolean) {
+function pine(box: Box, x: number, z: number, y: number, seed: number) {
   const crown = y + 3.3 + (seed % 4) * .35;
   const bark = 0x59392e + (seed % 3) * 0x060300;
   box(x, y - 1.5, z, 1, 4, 1, 0x41352f);
@@ -199,13 +193,10 @@ function pine(box: Box, x: number, z: number, y: number, seed: number, detailed:
   for (const [i, width] of [3.1, 2.4, 1.7, .92].entries()) {
     const h = crown + i * .72;
     box(x, h, z, width, .86, width, 0x1f4a3d + i * 0x070b05);
-    if (detailed) {
-      const shade = 0x386447 + i * 0x050a06;
-      box(x, h + .1, z, width * .6, .92, width + .72, shade);
-      box(x, h + .1, z, width + .72, .92, width * .6, shade);
-    }
+    const shade = 0x386447 + i * 0x050a06;
+    box(x, h + .1, z, width * .6, .92, width + .72, shade);
+    box(x, h + .1, z, width + .72, .92, width * .6, shade);
   }
-  if (!detailed) return;
   for (const [i, [dx, dz]] of faces.entries()) {
     const h = .5 + ((i + seed) % 3) * .4;
     box(x + dx * .5, y + h, z + dz * .5, dx ? .05 : .23, h * 2, dz ? .05 : .23, bark + 0x1e140d);
@@ -218,26 +209,26 @@ function pine(box: Box, x: number, z: number, y: number, seed: number, detailed:
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
   seed: number, distance: number, flames: Lamp[], panels: ReturnType<typeof stoneFaces>, field?: District) {
-  const detailed = distance <= 9;
   const y = surface?.level ?? 0;
   const height = surface ? (surface.ceiling ?? y + 3) - y : 1.8;
   const base = surface ? 4 : 0;
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
-  if (surface?.cover === 'pine') return pine(box, x, z, y, seed, detailed);
-  if (surface?.cover === 'crown') return crown(box, x, z, y, detailed);
+  // 수가 제한된 명소의 엄폐는 거리와 무관하게 같은 문양과 외곽선을 유지한다.
+  if (surface?.cover === 'pine') return pine(box, x, z, y, seed);
+  if (surface?.cover === 'crown') return crown(box, x, z, y);
   if (surface?.cover === 'ore' || surface?.cover === 'stall') {
-    return depot(box, x, z, y, surface.cover === 'stall', seed, detailed);
+    return depot(box, x, z, y, surface.cover === 'stall', seed);
   }
   if (biome === 'obsidian_sanctum' && surface?.cover === 'pier') {
-    return basalt(box, x, z, y, surface.ceiling ?? y + 3.5, detailed);
+    return basalt(box, x, z, y, surface.ceiling ?? y + 3.5);
   }
   if (surface?.cover === 'rock' || surface?.cover === 'cap') {
-    return outcrop(box, x, z, y, surface.cover === 'cap', seed, detailed, stone);
+    return outcrop(box, x, z, y, surface.cover === 'cap', seed, stone);
   }
-  if (surface?.cover === 'grave') return headstone(box, x, z, y, detailed, seed);
-  if (surface?.cover) return monument(box, x, z, y, surface.cover === 'pier', detailed, surface.ceiling, (a, b) => {
+  if (surface?.cover === 'grave') return headstone(box, x, z, y, seed);
+  if (surface?.cover) return monument(box, x, z, y, surface.cover === 'pier', surface.ceiling, (a, b) => {
     const tile = tileAt(a, b);
     return tile !== undefined && tile !== 'wall';
   });

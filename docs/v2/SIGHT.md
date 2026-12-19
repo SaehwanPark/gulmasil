@@ -12,6 +12,8 @@ v2.124.6부터 [익명 몸체](../audit/distance-enemy.md)는 공개된 발 높�
 
 v2.124.7의 [석벽](../audit/distance-stone.md)은 같은 돌의 단수와 줄눈, 전장별 큰 부조를 유지한다. 근처에서는 모서리 깊이와 세부 장식만 보강한다.
 
+v2.124.8에서는 [접근·후퇴·회전](../audit/distance-final.md) 중에도 석관·기둥·소나무의 형상을 유지한다. 식별된 적의 얼굴은 화면에 보이는 크기에 맞춘다. 비룡의 발과 이미 보이는 지면의 높이 차로 비행을 표현한다. 돌출이 사라진 벽면만 잠시 입체 묶음에 남길 수 있다. 가려진 몸체나 지형을 다음 화면에 남기지 않는다.
+
 ## 사라지는 원인
 
 v2.31.0의 [캐릭터 반경](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/engine/step.ts#L1097)은 7칸이다. [시야 계산](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/engine/fov.ts#L64-L95)은 칸 중심 사이 거리 7.5칸과 시선을 검사한다. 자유 이동 중 [타일 진입](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/motion.ts#L48-L64)에 맞춰 갱신하고 [적 공개](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/application/experimentalClock.ts#L275-L278)는 칸 공개 여부와 실제 고도를 함께 쓴다. 이미 아는 [일반 지형](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/crypt.ts#L156-L158)도 가로·세로 중 한 축이 9칸을 넘으면 생략한다. [카메라 원경](https://github.com/SaehwanPark/gulmasil/blob/dc0a948a9f7f43ffc98f1a2570b088664c67dbf2/src/adventure/sky.ts#L58-L73)은 실내 16칸, 야외 70칸이다. 세 제한이 서로 다르다.
@@ -81,7 +83,7 @@ v2.32.1에서는 실내 카메라 원경 64칸과 안개 밀도 0.035, 야외 70
 
 ### 고개에서의 거리 회귀
 
-규칙 14·15의 거리 8 → 7 → 8 → 9칸은 이전 재생의 비교군으로 보존한다. 새 규칙에서는 원거리 윤곽과 근거리 상세 관찰을 구분한다. 윤곽으로 공개하는 것은 몸체 위치·발 높이·크기뿐이다. 이름·고정 식별자·체력·다음 행동·전술 지도 표시는 근거리 규칙을 유지한다. 직선 궤적의 첫 충돌을 비교할 때에는 지도 기억에 없는 칸도 실제로 보이는 공간까지 확인한다.
+규칙 14·15의 거리 8 → 7 → 8 → 9칸은 이전 재생의 비교군으로 보존한다. 새 규칙에서는 원거리 윤곽과 근거리 상세 관찰을 구분한다. 일반 경비병의 윤곽에는 몸체 위치·발 높이·크기만 있다. [원경 관찰](../../src/application/experimentalClock.ts)에 전용 체형이 있으면 그 형태를 쓰고, 비룡과 장궁은 공개된 방향을 따른다. 이름·고정 식별자·체력·다음 행동·전술 지도 표시는 근거리 규칙을 유지한다. 직선 궤적의 첫 충돌을 비교할 때에는 지도 기억에 없는 칸도 실제로 보이는 공간까지 확인한다.
 
 ### 먼 피격과 수색의 검증 기준
 

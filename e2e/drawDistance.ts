@@ -119,18 +119,22 @@ export async function measure(closed: Sample, open: Sample, storm: Sample, battl
   }
 }
 
-/** 최대 면적의 벽과 천장을 동시에 그린 뒤 WebGL 버퍼 업로드와 그리기 오류를 확인한다. */
-export function fullField(view: View) {
+/** 같은 버퍼에 전장별로 모든 벽과 천장을 다시 넣고 매번 WebGL 오류를 확인한다. */
+export function fullFields(views: readonly View[]) {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
   canvas.height = 540;
-  const scene = createCrypt(canvas, true);
+  const scene = createCrypt(canvas, true, 'all');
   try {
     const context = canvas.getContext('webgl2');
     if (!context) throw new Error('WebGL 2 문맥 없음');
-    scene.draw(view.position.x, view.position.y, 0, 0, view, /** 이미 전부 공개한 전장에는 추가 원경을 보내지 않는다. */ () => [],
-      0, effectMix(defaults(true)), new Map(), new Map(), 0);
-    return context.getError() === context.NO_ERROR;
+    const mix = effectMix(defaults(true));
+    return views.map(view => {
+      scene.invalidate();
+      scene.draw(view.position.x, view.position.y, 0, 0, view, /** 모든 칸을 포함해 추가 원경이 없다. */ () => [],
+        0, mix, new Map(), new Map(), 0);
+      return context.getError() === context.NO_ERROR;
+    });
   } finally {
     scene.dispose();
   }
@@ -181,32 +185,38 @@ export async function bodyBounds(samples: Sample[]) {
   const scene = createCrypt(canvas);
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) throw new Error('몸체 표본 없음');
+  ctx.canvas.width = 360;
+  ctx.canvas.height = 260;
   const mix = effectMix(defaults(false));
   try {
     await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     return samples.map(({ view, floor }) => {
       const { x, y } = view.position;
+      const { width, height } = ctx.canvas;
       const pixels = (input: View) => {
         scene.invalidate();
         scene.draw(x, y, 0, 0, input, () => distantScenery(floor.map, view.position, floor.explored),
           0, mix, new Map(), new Map(), 0);
-        ctx.drawImage(canvas, 440, 230, 80, 100, 0, 0, 80, 100);
-        return ctx.getImageData(0, 0, 80, 100).data;
+        ctx.drawImage(canvas, 300, 140, width, height, 0, 0, width, height);
+        return ctx.getImageData(0, 0, width, height).data;
       };
       const empty = pixels({ ...view, outlines: [], visibleEnemies: [] });
       const body = pixels(view);
-      let left = 80, right = -1, top = 100, foot = -1;
+      let left = width, right = -1, top = height, foot = -1, min = width, max = -1;
       for (let i = 0; i < body.length; i += 4) {
         if (body[i] === empty[i] && body[i + 1] === empty[i + 1] && body[i + 2] === empty[i + 2]) continue;
-        const y = Math.floor(i / 320);
+        const x = i / 4 % width;
+        const y = Math.floor(i / (width * 4));
+        min = Math.min(min, x);
+        max = Math.max(max, x);
         top = Math.min(top, y);
         foot = Math.max(foot, y);
-        if (y >= 40 && y <= 46) {
-          left = Math.min(left, i / 4 % 80);
-          right = Math.max(right, i / 4 % 80);
+        if (y >= height / 2 && y <= height / 2 + 6) {
+          left = Math.min(left, x);
+          right = Math.max(right, x);
         }
       }
-      return { left, right, top, foot };
+      return { left, right, top, foot, span: max - min + 1 };
     });
   } finally {
     scene.dispose();
@@ -246,5 +256,38 @@ export async function joints({ view, floor }: Sample) {
     });
   } finally {
     scene.dispose();
+  }
+}
+
+/** 같은 시각에 카메라만 돌렸을 때 화면 밖 상자를 생략해도 가장자리·조명까지 같은지 확인한다. */
+export async function cameraSweep({ view, floor }: Sample) {
+  const renderers = (['camera', 'all'] as const).map(extent => {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'width:640px;height:360px;display:block';
+    document.body.append(canvas);
+    return { canvas, scene: createCrypt(canvas, true, extent) };
+  });
+  const mix = effectMix(defaults(false));
+  const { x, y } = view.position;
+  const scenery = distantScenery(floor.map, view.position, floor.explored);
+  try {
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    for (const fov of [55, 95]) {
+      for (const { scene } of renderers) scene.setFov(fov);
+      for (const [yaw, pitch] of [[0, 0], [1.2, .25], [Math.PI, -.78], [-1.4, 1.18], [0, 0]] as const) {
+        // invalidate를 생략해 정지 중 회전만으로 새로 드러나는 지형까지 검사한다.
+        const [clipped, all] = renderers.map(({ canvas, scene }) => {
+          scene.draw(x, y, yaw, pitch, view, () => scenery, 0, mix, new Map(), new Map(), 0);
+          return canvas.toDataURL();
+        });
+        if (!clipped || clipped !== all) return { fov, yaw, pitch };
+      }
+    }
+    return null;
+  } finally {
+    for (const { scene, canvas } of renderers) {
+      scene.dispose();
+      canvas.remove();
+    }
   }
 }

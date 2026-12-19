@@ -31,10 +31,11 @@
 
 ## 3D 장면과 피드백
 
-- [crypt.ts](crypt.ts) — Three.js 장면·시점·렌더러와 자원 해제를 관리한다.
+- [crypt.ts](crypt.ts) — Three.js 장면·시점·자원 해제를 관리하고 [보이는 범위](../../docs/v2/SIGHT.md)에 맞춰 지형과 몸체를 그린다.
 - [court.ts](court.ts) — 종탑 중정의 지형과 장치의 외형을 그린다.
 - [feel.ts](feel.ts) — 공개 공격 시각과 효과 설정을 손동작·반동·시전 빛으로 바꾼다.
 - [giant.ts](giant.ts) — 거대 수호자의 갑옷과 비행 적의 날개를 구성한다.
+- [lamp.ts](lamp.ts) — 공개된 등불 앞의 칸별 광원 표를 만들고 벽·바닥·몸체에 반사광을 더한다.
 - [masonry.ts](masonry.ts) — 창살·차양·부조·봉인 등 건축 장식의 형태를 만든다.
 - [models.ts](models.ts) — 손에 든 무기와 바닥에 놓인 물건의 모형을 만든다.
 - [ornaments.ts](ornaments.ts) — 보상 표식, 전장 장식과 적의 특징을 장면에 더한다.
@@ -43,7 +44,7 @@
 - [sky.ts](sky.ts) — 하늘과 원경의 성을 그리며 날씨에 맞춰 색과 빛을 바꾼다.
 - [sound.ts](sound.ts) — 소리의 방향·거리와 공간감을 반영해 모험 음향을 재생한다.
 - [stairs.ts](stairs.ts) — 계단 입구와 디딤판을 만들고 층 전환 시점을 보간한다.
-- [stone.ts](stone.ts) — 먼 벽에서도 무늬가 흔들리지 않게 석재 질감을 만든다.
+- [stone.ts](stone.ts) — 석재 질감과 돌출된 모서리를 만들고 평면과 입체의 줄눈을 맞춘다.
 - [village.ts](village.ts) — 성채 거점의 광장과 시설을 그린다.
 - [walk.ts](walk.ts) — 액터 이동·피격 이력을 짧은 보행과 반응 동작으로 보간한다.
 - [wall.ts](wall.ts) — 벽면과 등불을 배치하고 보이는 방향의 면을 구성한다.

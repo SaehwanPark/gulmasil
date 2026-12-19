@@ -22,6 +22,8 @@ If you started episodes 1–5 or a short adventure in version 2.97.0 or earlier,
 
 ![A shield and mace frame the view across the bell courtyard in Adventure](docs/screenshots/courtyard.jpg)
 
+[Watch the 28-second comparison](docs/audit/media/distance-final.mp4) to see how torchlight and a goblin’s silhouette hold up as you approach and back away. The clip has Korean captions and ends with gameplay in the courtyard and the Ash Market.
+
 ## Choose a route
 
 **Adventure** includes all six episodes. **Classic** includes episodes 1, 2, 3 and 5. Expand a route for clips and tips.

@@ -29,16 +29,20 @@ async function bundle(root: string) {
 }
 
 const [mode, out, names, ...roots] = process.argv.slice(2);
-if (!mode || !out || !names || !roots.length || !['capture', 'bench', 'matrix'].includes(mode ?? '')) {
-  throw new Error('capture|bench|matrix output scene,scene...|all worktree...');
+if (!mode || !out || !names || !roots.length || !['capture', 'bench', 'matrix', 'batch', 'shell'].includes(mode)) {
+  throw new Error('capture|bench|matrix|batch|shell output scene,scene...|all worktree...');
 }
 const all = scenes();
 const groups = Object.fromEntries(Object.entries(all).filter(([key]) => names === 'all' || names.split(',').includes(key)));
-if (!Object.keys(groups).length) throw new Error(names);
+if (names !== 'all' && names.split(',').some(name => !Object.hasOwn(groups, name))) throw new Error(names);
+const full = process.env.GULMASIL_DRAW_ALL === '1';
 const builds = await Promise.all(roots.map(bundle));
-const browser = await chromium.launch({ channel: 'chromium' });
+// shell은 Playwright 회귀와 같은 실행 파일, 해상도와 동작 감소를 쓴다. GPU 종류는 결과에 따로 남긴다.
+const shell = mode === 'shell';
+const browser = await chromium.launch(shell ? {} : { channel: 'chromium' });
 try {
-  for (let run = 0; run < (mode === 'bench' ? 3 : 1); run++) {
+  // 화면 읽기는 첫 회차에만, 해당 장면의 시간 표본을 모은 뒤에 수행한다.
+  for (let run = 0; run < (mode === 'capture' ? 1 : 3); run++) {
     for (const [index, content] of builds.entries()) {
       const dir = resolve(out, String(index));
       mkdirSync(dir, { recursive: true });
@@ -47,26 +51,33 @@ try {
       await page.setContent('<body style="margin:0"></body>');
       await page.addScriptTag({ content });
       const gpu = await page.evaluate(async input => {
-        globalThis.probe = await distance.setup(input);
+        globalThis.probe = await distance.setup(input.groups, input.all);
         return probe.gpu;
-      }, groups);
+      }, { groups, all: full });
       console.log(run, index, browser.version(), gpu);
       const results = [];
-      for (const width of mode === 'matrix' ? [960, 1920] : [1920]) {
+      for (const width of mode === 'matrix' ? [960, 1920] : [shell ? 960 : 1920]) {
         await page.setViewportSize({ width, height: width * 9 / 16 });
         await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
         for (const fov of mode === 'matrix' ? [55, 72, 95] : [72]) {
-          for (const low of mode === 'matrix' ? [false, true] : [false]) {
+          for (const low of mode === 'matrix' ? [false, true] : [shell]) {
             for (const [name, frames] of Object.entries(groups)) {
               const params = { name, width, fov, low };
+              if (mode === 'batch') {
+                // GPU 완료를 확인하는 타이머 한 번의 지연이 짧은 장면의 결과를 좌우하지 않도록 한다.
+                const n = 600;
+                const mean = await page.evaluate(p => probe.batch(p.name, p.n), { name, n });
+                results.push({ ...params, n, mean });
+                continue;
+              }
               if (mode !== 'capture') {
                 const times = await page.evaluate(p => probe.measure(p.name, p.fov, p.low, 60), params);
                 results.push({ ...params, times });
-                if (mode === 'bench') continue;
+                if (mode !== 'matrix' || run > 0) continue;
               }
               for (const i of frames.keys()) {
                 const { image, ...stats } = await page.evaluate(p => probe.capture(p.name, p.i, p.fov, p.low, p.png),
-                  { ...params, i, png: mode === 'capture' || [0, 1, 3, 4, 7, 10, 11].includes(i) });
+                  { ...params, i, png: mode === 'capture' || [0, 1, 2, 3, 4, 7, 9, 10, 11, 14, 16, 21, 24, 31, 36, 45].includes(i) });
                 if (stats.width !== width) throw new Error('캔버스 크기 오류');
                 if (image) writeFileSync(resolve(dir, [name, width, fov, Number(low), i].join('-') + '.png'), Buffer.from(image, 'base64'));
                 results.push({ ...params, i, ...stats });
@@ -75,7 +86,7 @@ try {
           }
         }
       }
-      writeFileSync(resolve(dir, mode + run + '.json'), JSON.stringify({ gpu, version: browser.version(), results }));
+      writeFileSync(resolve(dir, mode + run + '.json'), JSON.stringify({ gpu, version: browser.version(), full, results }));
       await page.close();
     }
   }

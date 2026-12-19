@@ -1,5 +1,6 @@
 import { approach, firstRise } from '../stroll/wyvern.ts';
 import { corridor, corridorTarget, pass } from '../../tests/fixtures/pass.ts';
+import { visit } from '../../tests/fixtures/expedition.ts';
 import { makeEnemy } from '../../tests/fixtures/openArena.ts';
 import { replayClock } from '../../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
@@ -46,6 +47,39 @@ function play(state: ExperimentalClockState, inputs: Parameters<typeof replayClo
   return result.state;
 }
 
+/** 폭풍 고개에서 북쪽을 보며 천천히 걷고, 그대로 남쪽으로 물러난 뒤 양옆을 살핀다. */
+function turnBack(start: ExperimentalClockState) {
+  let state = play(start, approach.filter(input => input.at <= 9650));
+  return Array.from({ length: 36 }, (_, i) => {
+    const at = 9650 + i * 100;
+    if (i === 0) state = play(state, [{ at, command: 'steer', yaw: 0, sneak: true }]);
+    if (i === 14) state = play(state, [{ at, command: 'steer', yaw: Math.PI }]);
+    if (i === 21) state = play(state, [{ at, command: 'steer', yaw: null }]);
+    state = play(state, [i <= 21 ? { at, command: 'advance' } :
+      { at, command: 'look', yaw: .8 * Math.sin((i - 21) * Math.PI / 7), pitch: 0 }]);
+    return frame(state);
+  });
+}
+
+/** 같은 복도 문틀을 석관으로 바꾸고 양옆에 기둥과 묘석을 둔다. */
+function carving(base: Frame, distance: number) {
+  const sample = hall(base, distance, true);
+  const ground = sample.view.tiles.map((row, z) => row.map((_, x) => ({
+    level: 0, riseX: 0, riseY: 0, ceiling: 3,
+    cover: z !== 15 ? undefined : x === 2 ? 'sarcophagus' as const :
+      x === 1 ? 'pier' as const : x === 4 ? 'grave' as const : undefined,
+  })));
+  return { ...sample, view: { ...sample.view, ground } };
+}
+
+/** 앞쪽 한 면만 열어 평면과 입체 사이의 교체 횟수를 구별한다. */
+function panel(base: Frame, distance: number) {
+  const sample = hall(base, distance, true);
+  const tiles = sample.view.tiles.map((row, z) => row.map((tile, x) =>
+    x === 2 && (z === 15 || z === 16) ? tile : 'unknown' as const));
+  return { ...sample, view: { ...sample.view, tiles } };
+}
+
 /** 왕복 표본의 중앙 두 프레임은 지정한 경계 양쪽 0.01칸이다. */
 const steps = [.25, .12, .05, .01, -.01, -.05, -.12, -.25, -.12, -.05, -.01, .01, .05, .12];
 
@@ -61,12 +95,16 @@ export function scenes(): Record<string, Frame[]> {
     if (!ground) throw new Error('전장 지면 누락');
     return { ...sample, isolated: true, view: { ...sample.view, tiles, ground } };
   });
+  // 관문으로 이동시킨 서쪽 숲 입구에서 소나무와 그 사이의 빈 공간을 살핀다.
+  const forest = visit(startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack), 'forest', pack);
   const market = practice('practice_04');
-  const storm = play(startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack), approach);
+  const start = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack);
+  const storm = play(start, approach);
+  const retreat = turnBack(start);
   const ridge = pass(10), floor = getCurrentFloorState(ridge.game);
-  const cover = [0, 1, 1.5].map(level => {
+  const ridgeViews = (empty: boolean) => [0, 1, 1.5].map(level => {
     const ground = floor.map.ground?.map((row, y) => row.map(s => y === 14 ? { ...s, level } : s));
-    return frame(createExperimentalClock({ ...ridge.game, floors: [{ ...floor, map: { ...floor.map, ground } },
+    return frame(createExperimentalClock({ ...ridge.game, floors: [{ ...floor, enemies: empty ? [] : floor.enemies, map: { ...floor.map, ground } },
       ...ridge.game.floors.slice(1)] }));
   });
   const forms = ['crypt_weaver', 'iron_beetle', 'sky_wasp', 'wild_hound', 'fort_archer'].flatMap(kind => {
@@ -89,8 +127,21 @@ export function scenes(): Record<string, Frame[]> {
     forms,
     blank: steps.map(d => target(base, 7.5 + d, 0)),
     ...Object.fromEntries([0, 1, 5, 10, 20].map(n => ['count' + n, [target(base, 7.51, n)]])),
-    door: [closed, open],
-    cover,
+    door: [closed, open, closed, open],
+    cover: ridgeViews(false),
+    ridge: ridgeViews(true),
+    carving: steps.map(d => carving(open, 9 + d)),
+    panel: [8.6, 8.01, 7.99, 8.01, 7.99, 8.01, 8.6].map(d => panel(open, d)),
+    travel: [...Array.from({ length: 37 }, (_, i) => 12 - i / 4), 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      .map(d => hall(open, d, false)),
+    face: [7.51, 7.49, 7, 6, 5, 4, 3].map(d => target(base, d)),
+    retreat,
+    // 비룡의 투영 폭을 재기 위한 대조군이다. 예고와 배경은 똑같이 그린다.
+    emptyPass: retreat.map(sample => ({ ...sample, view: { ...sample.view,
+      outlines: sample.view.outlines?.filter(o => o.form !== 'wyvern') ?? [],
+      visibleEnemies: sample.view.visibleEnemies.filter(e => !e.wyvern),
+    } })),
+    forest: sweep(frame(forest)),
     court: sweep(frame(practice('practice_02'))),
     gallery: sweep(frame(practice('practice_08'))),
     beast: [frame(practice('practice_03'))],
