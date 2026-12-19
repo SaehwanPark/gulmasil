@@ -283,9 +283,15 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
             }
             if (surface.ceiling !== null) {
               const roof = surface.ceiling;
-              worldBox(x, roof + .06, z, 1, .12, 1, 0x483e50);
+              worldBox(x, roof + .06, z, 1, .12, 1, fungal ? 0x312948 : 0x483e50);
+              if (fungal && seed <= 2 && roof - surface.level >= 3) {
+                const length = .34 + seed * .16;
+                worldBox(x, roof - .15, z, .63, .3, .63, 0x413365);
+                worldBox(x, roof - .3 - length / 2, z, .25, length, .25, 0x5e4780);
+                if (!seed) worldBox(x, roof - .3 - length, z, .13, .18, .13, 0x65d1d5, true);
+              }
               // 높은 지하실의 천장에 들보를 두르고 교차점에 호박색 등잔을 단다.
-              if (view.campaignCombat && roof - surface.level >= 3) {
+              if (!fungal && view.campaignCombat && roof - surface.level >= 3) {
                 if (z % 6 === 3) worldBox(x, roof - .13, z, 1, .26, .54, 0x615266);
                 if (x % 6 === 2) worldBox(x, roof - .08, z, .4, .16, 1, 0x796a72);
                 if (x % 6 === 2 && z % 6 === 3) {

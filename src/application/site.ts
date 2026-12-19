@@ -32,7 +32,7 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
   const point = (x: number, y: number) => ({ x: mirror ? width - 1 - x : x, y });
 
   /** 외곽 한 칸은 항상 막는다. 잘못된 명소 좌표는 시드 재시도 대상이 아니다. */
-  function paint(x1: number, y1: number, x2: number, y2: number, level: number | 'wall' = 0) {
+  function paint(x1: number, y1: number, x2: number, y2: number, level: number | 'wall' | 'poison_cloud' | 'fire_trap' = 0) {
     if (x1 < 1 || x2 >= width - 1 || y1 < 1 || y2 >= height - 1 || x1 > x2 || y1 > y2) {
       throw new RangeError('명소 범위 오류 ' + [x1, y1, x2, y2].join(','));
     }
@@ -41,8 +41,13 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
       if (!row || !surfaces) throw new RangeError('명소 행 누락');
       for (let i = x1; i <= x2; i++) {
         const { x } = point(i, y);
-        row[x] = level === 'wall' ? 'wall' : 'floor';
-        if (level !== 'wall') surfaces[x] = { ...base, level };
+        if (typeof level === 'number') {
+          row[x] = 'floor';
+          surfaces[x] = { ...base, level };
+        } else {
+          if (level !== 'wall' && row[x] !== 'floor') throw new RangeError('위험 지대는 빈 바닥에 놓는다');
+          row[x] = level;
+        }
       }
     }
   }
@@ -60,8 +65,17 @@ export function yard(width: number, height: number, mirror: boolean, ceiling: nu
     }
   }
 
+  /** 높은 끝 바로 다음 줄부터 지정한 남북 방향으로 0까지 0.25칸씩 낮춘다. */
+  function stairs(x1: number, x2: number, edge: number, level: number, direction: 1 | -1) {
+    if (!Number.isInteger(level * 4) || level <= 0) throw new RangeError('계단 높이 오류');
+    for (let i = 1; i <= level * 4; i++) {
+      const y = edge + direction * i;
+      paint(x1, y, x2, y, level - i / 4);
+    }
+  }
+
   const map = (x: number, y: number): DungeonMap => ({ tiles, ground, width, height, startPos: point(x, y) });
-  return { paint, point, map, cover };
+  return { paint, point, map, cover, stairs };
 }
 
 /** 실제 보행 판정으로 모든 착지점, 귀환·목표·보상이 같은 연결 성분인지 검사한다. */

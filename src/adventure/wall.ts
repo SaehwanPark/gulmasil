@@ -91,6 +91,32 @@ function headstone(box: Box, x: number, z: number, y: number, detailed: boolean,
   }
 }
 
+/** 암반과 발광 버섯은 모두 고정된 한 칸 엄폐다. 적의 작은 녹색 갓과 구별해 청록색 층을 쌓는다. */
+function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: number, detailed: boolean, stone: number) {
+  const top = y + 2.1 + .14 * (seed % 4);
+  box(x, y - 1.6, z, 1, 4.8, 1, stone);
+  if (!cap) {
+    const edge = seed % 2 ? .07 : -.07;
+    box(x, y + .9, z, 1, 1.28, 1, stone + 0x111016);
+    box(x + edge, (top + y + 1.5) / 2, z, .86, top - y - 1.5, .96, stone);
+    box(x + edge, top + .1, z - edge, .73, .2, .75, stone + 0x1d1d2a);
+    if (detailed) box(x, y + 1.18, z, 1.03, .11, 1.03, stone + 0x262134);
+    return;
+  }
+  box(x, (top + y) / 2, z, .86, top - y, .86, 0x506589);
+  box(x, top - .18, z, 1.11, .26, 1.11, 0x8cb6b6);
+  box(x, top, z, 1.41, .12, 1.41, 0x60e6dc, true);
+  box(x, top + .17, z, 1.24, .23, 1.24, 0x4669ad);
+  box(x, top + .36, z, .78, .16, .78, 0x8461b1);
+  if (!detailed) return;
+  for (const [i, [dx, dz]] of faces.entries()) {
+    const h = y + .82 + .22 * ((seed + i) % 4);
+    box(x + dx * .45, h, z + dz * .45, .43, .13, .43, 0x5759ad);
+    box(x + dx * .45, h - .07, z + dz * .45, .38, .06, .38, 0x79d9ec, true);
+    box(x + dx * .45, top + .3, z + dz * .45, .13, .06, .13, 0xba95fc, true);
+  }
+}
+
 /** 월드 좌표로 그린다. 공개된 각 면을 독립적으로 처리해 다른 면이 드러나도 등불이 옮겨가지 않는다. */
 export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | undefined,
   biome: BiomeKind, x: number, z: number, surface: Surface | null | undefined,
@@ -101,6 +127,9 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
+  if (surface?.cover === 'rock' || surface?.cover === 'cap') {
+    return outcrop(box, x, z, y, surface.cover === 'cap', seed, detailed, stone);
+  }
   if (surface?.cover === 'grave') return headstone(box, x, z, y, detailed, seed);
   if (surface?.cover) return monument(box, x, z, y, surface.cover === 'pier', detailed, surface.ceiling, (a, b) => {
     const tile = tileAt(a, b);
