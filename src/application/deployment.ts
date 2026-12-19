@@ -1,4 +1,5 @@
 import type { FloorState } from '../engine/types.ts';
+import { relicSites } from './relicSites.ts';
 import { demonGate, demonThrone } from './demonSites.ts';
 import { gildedGate, giantCourt } from './gildedSites.ts';
 import { spiritCamp, spiritHall } from './spiritSites.ts';
@@ -18,6 +19,7 @@ import type { SitePlan } from './site.ts';
 
 /** 원정 시작과 후속 지역 생성에서 같은 배포 경계를 사용한다. 저장된 보행면은 재생성하지 않는다. */
 export function planFor(scenario: string, floor: FloorState, rules: number): SitePlan | undefined {
+  if (rules >= 82 && scenario === 'crypt_relic') return relicSites[floor.depth - 1];
   if (rules >= 67 && scenario === 'forgotten_kingdom' && floor.nodeId) {
     return kingdomFork.get(floor.nodeId) ?? (rules >= 68 ? kingdomCrossing.get(floor.nodeId) : undefined)
       ?? (rules >= 69 ? kingdomCrown.get(floor.nodeId) : undefined);
