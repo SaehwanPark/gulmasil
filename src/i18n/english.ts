@@ -508,7 +508,6 @@ export const english = {
   "굴마실 · Gulmasil": "Gulmasil",
   "탐방 {0}지역": "Regions visited {0}",
   "지하 {0} / {1}층": "Floor {0} / {1}",
-  " · 인장 {0}/4": " · Seals {0}/4",
   "{0} 회수 완료 → 탈출": "{0} recovered → Escape",
   "{0} 회수 → 탈출": "Recover {0} → Escape",
   "기록 · TOP 10": "History · Top 10",

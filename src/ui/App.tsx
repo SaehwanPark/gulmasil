@@ -1,4 +1,4 @@
-import { inEnglish, tr, label as localText } from '../i18n/presentation.ts';
+import { inEnglish, sealProgress, tr, label as localText } from '../i18n/presentation.ts';
 import { supportsMode } from '../application/scenarioAccess.ts';
 import { trapDialogTab } from './dialogFocus.ts';
 import { message } from '../i18n/messages.ts';
@@ -1383,10 +1383,7 @@ function ClassicGame({ session, original }: { session: GameSession; original: st
             {observation.currentNodeId
               ? tr('탐방 {0}지역', observation.visitedNodeIds.length)
               : tr('지하 {0} / {1}층', observation.currentFloor, observation.totalFloors)}
-            {observation.scenarioId === 'seven_citadels' ||
-            observation.collectedSeals.length > 0
-              ? tr(' · 인장 {0}/4', observation.collectedSeals.length)
-              : ''}
+            {sealProgress(observation.collectedSeals.length, contentPack.scenarios.get(observation.scenarioId)?.requiredSealsForVictory)}
           </span>
           <span className="goal-badge">
             {observation.relicRequired

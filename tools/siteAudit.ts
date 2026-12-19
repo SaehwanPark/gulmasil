@@ -43,7 +43,8 @@ function survey(floor: FloorState, origin = floor.map.startPos) {
     e.isBoss && (floor.grantsSealId !== undefined || onward?.requiredBossIds?.includes(e.kind)));
   const area = walking(map, origin).count;
   let from = origin, steps = 0, orthogonal = 0;
-  const prize = !onward && back ? floor.encounters[0]?.pos : undefined;
+  // 별도 탈출구가 있는 옥좌의 강화 제단은 필수 회수 거리에 넣지 않는다.
+  const prize = !map.stairsDownPos && !map.exitPos && !onward && back ? floor.encounters[0]?.pos : undefined;
   for (const goal of [boss?.pos, floor.relicPos, prize, exit]) {
     if (!goal) continue;
     const path = findPath(from, goal, map.width, map.height, p => map.tiles[p.y]?.[p.x] !== 'wall',

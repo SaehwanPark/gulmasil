@@ -40,6 +40,8 @@ Round a sarcophagus in the [Wraith Citadel](docs/audit/citadel-wraith.md) to [re
 
 Follow the crown pillars in the [Gold Citadel](docs/audit/citadel-gold.md) to the guarded vault or take the cart path to bypass it. A charge can still hit after [searching the armory](docs/audit/media/gold-raid.mp4). Sidestep as you resume.
 
+Four seals open the [Demon King’s Castle](docs/audit/citadel-throne.md). Resupply on either side of the entrance. The [altar](docs/audit/media/wake-demon.mp4) is optional. [Defeat the Demon King and press E at the north stairs](docs/audit/media/demon-escape.mp4) to escape.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).

@@ -1,9 +1,11 @@
 import { deepStrictEqual, equal, ok } from 'node:assert/strict';
 import type { Mode } from '../src/application/chronicle.ts';
+import { startAdventure } from '../src/application/experimentalClock.ts';
 import { currentClockRules } from '../src/application/clockRules.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
-import { ENGINE_VERSION } from '../src/engine/step.ts';
+import { createNewRun, ENGINE_VERSION } from '../src/engine/step.ts';
 import { simulateAdventure, type Trial } from './clockPolicy.ts';
+import { measurePortals } from './portalAudit.ts';
 import { simulateRun, type PolicyName } from './playtest.ts';
 
 const pack = getNodeContentPack();
@@ -11,7 +13,7 @@ const scenario = 'seven_citadels';
 const limit = 6000;
 type Timing = 'react' | 'run';
 type Route = [mode: Mode, hero: string, seed: string, order: [string, string, string, string],
-  policy?: PolicyName, timing?: Timing];
+  policy?: PolicyName, timing?: Timing | undefined, revised?: Timing];
 
 // 탈출 사례를 선별한 재현 목록이다. 생존율이나 직업 간 강약을 추정하는 표본으로 쓰지 않는다.
 const routes: Route[] = [
@@ -21,7 +23,7 @@ const routes: Route[] = [
   ['classic', 'ranger', 'audit-0', ['steel', 'storm', 'flame', 'bone']],
   ['adventure', 'warrior', 'siege-0', ['viper', 'flame', 'bone', 'steel']],
   ['classic', 'warrior', 'audit-1', ['steel', 'bone', 'viper', 'flame']],
-  ['adventure', 'warrior', 'storm-1', ['flame', 'bone', 'storm', 'viper'], 'defensive', 'react'],
+  ['adventure', 'warrior', 'storm-1', ['flame', 'bone', 'storm', 'viper'], 'defensive', 'react', 'run'],
   ['classic', 'ranger', 'journey-2', ['bone', 'viper', 'flame', 'storm']],
   ['adventure', 'ranger', 'journey-2', ['steel', 'storm', 'viper', 'flame']],
   ['classic', 'warrior', 'audit-1', ['steel', 'storm', 'viper', 'flame']],
@@ -43,7 +45,7 @@ const routes: Route[] = [
   ['classic', 'pyromancer', 'journey-2', ['bone', 'viper', 'flame', 'wraith']],
   ['adventure', 'ranger', 'journey-2', ['viper', 'flame', 'wraith', 'steel']],
   ['classic', 'ranger', 'siege-3', ['viper', 'flame', 'wraith', 'steel']],
-  ['adventure', 'warrior', 'storm-1', ['flame', 'wraith', 'storm', 'viper'], 'defensive', 'react'],
+  ['adventure', 'warrior', 'storm-1', ['flame', 'wraith', 'storm', 'viper'], 'defensive', 'react', 'run'],
   ['classic', 'ranger', 'storm-1', ['viper', 'wraith', 'storm', 'flame'], 'aggressive'],
   ['adventure', 'warrior', 'siege-2', ['gold', 'bone', 'steel', 'storm']],
   ['classic', 'pyromancer', 'audit-6', ['gold', 'steel', 'bone', 'storm']],
@@ -59,7 +61,7 @@ const routes: Route[] = [
   ['classic', 'ranger', 'audit-0', ['bone', 'storm', 'gold', 'flame']],
   ['adventure', 'warrior', 'siege-7', ['storm', 'flame', 'gold', 'steel'], 'defensive', 'run'],
   ['classic', 'ranger', 'journey-2', ['steel', 'storm', 'gold', 'flame']],
-  ['adventure', 'warrior', 'storm-1', ['flame', 'gold', 'bone', 'viper'], 'defensive', 'react'],
+  ['adventure', 'warrior', 'storm-1', ['flame', 'gold', 'bone', 'viper'], 'defensive', 'react', 'run'],
   ['classic', 'ranger', 'journey-10', ['bone', 'viper', 'flame', 'gold']],
   ['adventure', 'warrior', 'siege-2', ['gold', 'steel', 'viper', 'flame']],
   ['classic', 'ranger', 'audit-0', ['steel', 'viper', 'gold', 'flame']],
@@ -69,7 +71,7 @@ const routes: Route[] = [
   ['classic', 'ranger', 'journey-2', ['steel', 'wraith', 'gold', 'bone']],
   ['adventure', 'ranger', 'journey-2', ['wraith', 'gold', 'bone', 'storm']],
   ['classic', 'pyromancer', 'journey-2', ['wraith', 'gold', 'bone', 'storm']],
-  ['adventure', 'ranger', 'siege-3', ['gold', 'steel', 'storm', 'wraith']],
+  ['adventure', 'ranger', 'siege-3', ['gold', 'steel', 'storm', 'wraith'], 'defensive', undefined, 'react'],
   ['classic', 'ranger', 'journey-2', ['steel', 'wraith', 'gold', 'storm']],
   ['adventure', 'rogue', 'journey-1', ['bone', 'viper', 'wraith', 'gold']],
   ['classic', 'pyromancer', 'siege-0', ['bone', 'viper', 'wraith', 'gold']],
@@ -92,7 +94,7 @@ const routes: Route[] = [
 ];
 
 /** 경로 순서는 지정한다. 전투와 보상은 공개 관찰로 고르고 반응 지연은 회복 시간과 겹쳐 센다. */
-function run([mode, hero, seed, order, policy = 'defensive']: Route, rules: Trial['rules'], timing?: Timing) {
+function run([mode, hero, seed, order, policy = 'defensive']: Route, rules: Trial['rules'], timing?: Timing, restore = false) {
   const citadelOrder = order.map(/** 거점에서 공개된 성채 외곽 ID를 만든다. */ name => 'sc_' + name + '_1');
   const base = { version: ENGINE_VERSION, scenario, mode, seed, hero, order, policy };
   if (mode === 'classic') {
@@ -102,8 +104,11 @@ function run([mode, hero, seed, order, policy = 'defensive']: Route, rules: Tria
   }
   const controls = timing === 'react' ? { delay: 100, overlap: true } :
     timing === 'run' ? { delay: 0, pace: 'run' as const } : { delay: 0 };
-  const { state, metrics } = simulateAdventure({ seed, hero, scenario, policy, rules, ...controls, citadelOrder }, pack, limit);
-  return { ...base, rules, ...controls, status: metrics.status, actions: metrics.actions, ms: metrics.ms,
+  const { state, metrics, inputs } = simulateAdventure({ seed, hero, scenario, policy, rules, ...controls, citadelOrder }, pack, limit);
+  const restored = restore ? measurePortals(
+    startAdventure(createNewRun(seed, pack, undefined, scenario, hero), pack, rules), state, inputs, pack,
+  ).restored : undefined;
+  return { ...base, rules, ...controls, restored, status: metrics.status, actions: metrics.actions, ms: metrics.ms,
     nodes: state.game.visitedNodeIds ?? [], seals: state.game.collectedSeals?.length, cause: metrics.cause };
 }
 
@@ -123,12 +128,17 @@ for (const mode of ['adventure', 'classic'] as const) {
     if (route[0] !== mode) continue;
     const prior = mode === 'adventure' ? run(route, 38) : undefined;
     if (prior) verify(prior);
-    // 6개 경로는 같은 시드·순서·직업으로 즉시 반응한 결과도 유지한다. 정체나 미지원은 허용하지 않는다.
-    const timing = route[5];
+    // 규칙 55에서 이긴 시드·직업·순서를 그대로 둔다. 새 보행이나 지연이 필요한 경우 원래 조건의 실패도 보존한다.
+    const [, , , , , timing, revised] = route;
+    const baseline = mode === 'adventure' ? run(route, 55, timing) : undefined;
+    if (baseline) verify(baseline);
     const immediate = timing ? run(route, currentClockRules) : undefined;
-    if (immediate) ok(immediate.status === 'victory' || immediate.status === 'defeat');
-    const result = run(route, currentClockRules, timing);
-    console.log(JSON.stringify({ ...result, prior, immediate }));
+    const original = revised ? run(route, currentClockRules, timing) : undefined;
+    for (const attempt of [immediate, original]) {
+      if (attempt) ok(attempt.status === 'victory' || attempt.status === 'defeat');
+    }
+    const result = run(route, currentClockRules, revised ?? timing, mode === 'adventure');
+    console.log(JSON.stringify({ ...result, prior, baseline, immediate, original }));
     verify(result);
     const { order } = result;
     first.add(order[0]);

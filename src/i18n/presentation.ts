@@ -109,3 +109,9 @@ export function tr(key: keyof typeof english, ...args: readonly unknown[]): stri
     key === '던전 탐색을 시작했습니다 (시드: {0}).' || key === '[{0}] 시드 "{1}"로 [{2}]을(를) 시작했습니다.' && index === 1
       ? value : label(value)));
 }
+
+/** 관문을 여는 최소 인장을 넘기면 선택 정복을 포함한 실제 개수를 표시한다. */
+export function sealProgress(count: number, required: number | undefined) {
+  if (!required) return '';
+  return count > required ? tr(' · 인장 {0}개', count) : tr(' · 인장 {0}/{1}', count, required);
+}
