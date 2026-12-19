@@ -119,8 +119,8 @@ export async function measure(closed: Sample, open: Sample, storm: Sample, battl
   }
 }
 
-/** 최대 면적의 벽과 천장을 동시에 그린 뒤 WebGL 버퍼 업로드와 그리기 오류를 확인한다. */
-export function fullField(view: View) {
+/** 같은 버퍼에 전장별로 모든 벽과 천장을 다시 넣고 매번 WebGL 오류를 확인한다. */
+export function fullFields(views: readonly View[]) {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
   canvas.height = 540;
@@ -128,9 +128,13 @@ export function fullField(view: View) {
   try {
     const context = canvas.getContext('webgl2');
     if (!context) throw new Error('WebGL 2 문맥 없음');
-    scene.draw(view.position.x, view.position.y, 0, 0, view, /** 이미 전부 공개한 전장에는 추가 원경을 보내지 않는다. */ () => [],
-      0, effectMix(defaults(true)), new Map(), new Map(), 0);
-    return context.getError() === context.NO_ERROR;
+    const mix = effectMix(defaults(true));
+    return views.map(view => {
+      scene.invalidate();
+      scene.draw(view.position.x, view.position.y, 0, 0, view, /** 모든 칸을 포함해 추가 원경이 없다. */ () => [],
+        0, mix, new Map(), new Map(), 0);
+      return context.getError() === context.NO_ERROR;
+    });
   } finally {
     scene.dispose();
   }
