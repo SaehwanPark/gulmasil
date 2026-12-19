@@ -89,3 +89,26 @@ it.each([
     expect(observeExperimentalClock(result.state, pack).observation.visibleTelegraphs).toMatchObject([{ label }]);
   }
 });
+
+it('화염 성채에서 경사를 오르며 받은 첫 예고는 600ms 동안 옆으로 두 칸 걸으면 피한다', () => {
+  const game = createNewRun('siege-0', pack, undefined, 'seven_citadels');
+  const slope = visit(startAdventure(game, pack, 78), 'sc_flame_1');
+  const at = slope.playerReadyAt;
+  const approach = replayClock(slope, [
+    { command: 'steer', at, yaw: 0 }, { command: 'advance', at: at + 1200 },
+  ], pack);
+  if (!approach.ok) throw new Error(approach.reason);
+  const view = observeExperimentalClock(approach.state, pack).observation;
+  expect(view.visibleTelegraphs).toMatchObject([
+    { targetPos: { x: 14, y: 29 }, radius: 1, earliestImpactAt: at + 1800 },
+  ]);
+  for (const yaw of [null, Math.PI / 2, -Math.PI / 2]) {
+    const result = replayClock(approach.state, [
+      { command: 'steer', at: at + 1200, yaw }, { command: 'advance', at: at + 1800 },
+    ], pack);
+    if (!result.ok) throw new Error(result.reason);
+    const player = result.state.game.player;
+    expect(Math.abs(player.pos.x - 14)).toBe(yaw === null ? 0 : 2);
+    expect(player.hp < view.player.hp).toBe(yaw === null);
+  }
+});
