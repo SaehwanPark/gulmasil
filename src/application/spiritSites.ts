@@ -1,6 +1,6 @@
 import { yard, type SitePlan } from './site.ts';
 
-/** 입구의 망령을 따돌리거나 처치한 뒤 긴 석관 뒤에서 보급품을 챙긴다. 높은 회랑은 첫 소환을 우회한다. */
+/** 입구에서 보이는 야영지를 지나 긴 석관 뒤에 숨는다. 높은 회랑은 첫 소환을 우회한다. */
 export const spiritCamp: SitePlan = roll => {
   const { point: p, paint, map, cover, stairs } = yard(29, 38, Boolean(roll(0, 1)), 4.5);
   paint(4, 19, 24, 33);
@@ -29,7 +29,7 @@ export const spiritCamp: SitePlan = roll => {
   const field = map(14, 33);
   return {
     map: field, back: [field.startPos], forward: [p(roll(10, 17), 3)], throne: p(14, 5),
-    watch: p(14, 25), encounter: p(8, 26), loot: p(3, 16), traps: [p(22, 11)],
+    watch: p(14, 25), encounter: p(8, 29), loot: p(3, 16), traps: [p(22, 11)],
     guard: [
       { kind: 'wraith', pos: p(14, 25) },
       { kind: 'necromancer', pos: p(14, 18), existing: true },
