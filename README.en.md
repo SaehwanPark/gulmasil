@@ -38,6 +38,8 @@ Walk up the slopes of the [Flame Citadel](docs/audit/citadel-flame.md). Move two
 
 Round a sarcophagus in the [Wraith Citadel](docs/audit/citadel-wraith.md) to [rest](docs/audit/media/camp-chase.mp4). Rest stops when a pursuer comes into view. If a camp appears at the entrance, press E there to [collect potions](docs/audit/media/camp-resupply.mp4).
 
+Follow the crown pillars in the [Gold Citadel](docs/audit/citadel-gold.md) to the guarded vault or take the cart path to bypass it. A charge can still hit after [searching the armory](docs/audit/media/gold-raid.mp4). Sidestep as you resume.
+
 In episodes 1–6, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).
