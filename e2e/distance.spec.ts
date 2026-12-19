@@ -82,3 +82,18 @@ test('원경의 문 전환과 폭풍 고개 후퇴·회전을 같은 렌더러�
     expect(report.changed).toBe(true);
     expect(report.restored).toBe(true);
   });
+
+test('문틀 양쪽의 등불은 각각 자기 쪽 벽과 바닥만 비춘다', async ({ page }) => {
+  await installRenderer(page);
+  const state = corridor();
+  const { map, explored } = getCurrentFloorState(state.game);
+  const results = await page.evaluate(sample => distanceProbe.reflectedLamp(sample), {
+    view: observeExperimentalClock(state, getNodeContentPack()).observation, floor: { map, explored },
+  });
+  console.log('벽·바닥 반사광', results);
+  for (const { front, both } of results) {
+    expect(both).toEqual(front);
+    expect(front[0]).toBeGreaterThan(20);
+    expect(front[1]).toBeGreaterThan(8);
+  }
+});

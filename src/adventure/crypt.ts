@@ -8,6 +8,7 @@ import { forms, size } from '../engine/stature.ts';
 import { groundHeight } from '../engine/elevation.ts';
 import { captureLanding, createStairwell, stairMouth, stairPose, type Flight } from './stairs.ts';
 import { floorModel, weaponShape } from './models.ts';
+import { lampGrid, type Lamp } from './lamp.ts';
 import { drawWall } from './wall.ts';
 import { masonry } from './masonry.ts';
 import { stoneMap } from './stone.ts';
@@ -42,15 +43,12 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const magic = new THREE.PointLight(0xffffff, 0, 3.25, 1.5);
   const ambient = new THREE.HemisphereLight(0xd7e1ff, 0x766394, 1.07);
   scene.add(magic, lantern, ambient);
-  const torches = Array.from({ length: 4 },
-    /** 가까운 횃불 위치에 재배치할 점광원을 미리 만든다. */
-    () => new THREE.PointLight(0xff923e, 4.4, 3.4, 1.4));
-  scene.add(...torches);
   const cube = new THREE.BoxGeometry();
   const rig = createRig(cube, scene);
   const map = stoneMap();
   const blade = bladeTrail();
   const stone = new THREE.MeshLambertMaterial({ map });
+  const lamps = lampGrid(stone);
   const glow = new THREE.MeshBasicMaterial();
   const stairs = createStairwell(cube, stone, glow);
   const blocks = new THREE.InstancedMesh(cube, stone, 20000);
@@ -63,6 +61,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   /** 동시에 사라지는 개체의 투명도를 따로 제어할 인스턴스와 재질을 장면에 추가한다. */
   function makeFade() {
     const material = stone.clone();
+    material.onBeforeCompile = stone.onBeforeCompile;
     material.transparent = true;
     const mesh = new THREE.InstancedMesh(cube, material, 128);
     scene.add(mesh);
@@ -178,7 +177,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     const palette = field && masonry[field];
     const quiet = field === 'court' || field === 'gallery';
     lantern.color.setHex(field === 'gallery' ? 0xa6ccff : fungal ? 0x92daff : volcanic ? 0xff8956 : 0xffcf94);
-    for (const torch of torches) torch.color.setHex(field === 'gallery' ? 0x759ddf : fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e);
+    const lampTint = field === 'gallery' ? 0x759ddf : fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e;
     dirty = true;
     blocks.count = lights.count = 0;
     for (const draw of [drawKeep, drawCourt]) draw(view, worldBox);
@@ -242,7 +241,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     }
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
-    const flames: THREE.Vector3[] = [];
+    const flames: Lamp[] = [];
     const p = view.player.pos;
     const width = view.tiles[0]?.length ?? 0;
     const visible = new Map<number, SceneryCell>();
@@ -698,15 +697,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         box(side * 0.065, 0.95, 0.195, 0.033, 0.05, 0.02, 0xffecbd, false, true);
       }
     }
-    const origin = new THREE.Vector3(p.x, 1, p.y);
-    flames.sort(
-      /** 플레이어와의 제곱거리 순으로 가까운 횃불을 우선한다. */
-      (a, b) => a.distanceToSquared(origin) - b.distanceToSquared(origin));
-    torches.forEach(/** 불꽃 수에 맞게 기존 광원을 이동하거나 숨긴다. */ (torch, index) => {
-      const flame = flames[index];
-      torch.visible = Boolean(flame);
-      if (flame) torch.position.copy(flame);
-    });
+    lamps.update(width, view.tiles.length, lampTint, flames, tileAt);
     for (const mesh of [blocks, lights, ...fades]) {
       // 활성 상자만 전송한다. 맵 최대 용량 전체를 매 프레임 전송할 필요가 없다.
       mesh.visible = mesh.count > 0;
@@ -805,6 +796,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       lights.dispose();
       cube.dispose();
       map.dispose();
+      lamps.dispose();
       stone.dispose();
       glow.dispose();
       renderer.dispose();
