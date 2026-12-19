@@ -15,6 +15,10 @@ export interface Site {
   readonly back: readonly Coord[];
   readonly throne: Coord;
   readonly loot: Coord;
+  /** 장비가 생성되면 첫 무기나 방어구만 따로 진열한다. 종류·옵션과 나머지 아이템 순서는 유지한다. */
+  readonly equipment?: Coord;
+  readonly shop?: Coord;
+  readonly forge?: Coord;
   readonly posts: readonly Coord[];
   readonly watch: Coord;
   readonly traps: readonly Coord[];
@@ -156,8 +160,8 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
   // 양방향 관문으로 들어온 자리에서는 E 한 번으로 바로 돌아갈 수 있다.
   if (!portals?.some(p => sameCoord(p.pos, startPos))) place(startPos, stairsUpPos ? 'stairs_up' : 'floor');
   const relicPos = floor.relicPos && place(site.throne, 'floor', 3);
-  const shop = floor.shop && { ...floor.shop, pos: place({ x: startPos.x - 2, y: startPos.y }, 'floor', 3) };
-  const forge = floor.forge && { ...floor.forge, pos: place({ x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
+  const shop = floor.shop && { ...floor.shop, pos: place(site.shop ?? { x: startPos.x - 2, y: startPos.y }, 'floor', 3) };
+  const forge = floor.forge && { ...floor.forge, pos: place(site.forge ?? { x: startPos.x + 2, y: startPos.y }, 'floor', 3) };
   // 첫 전투에서 익힐 병종만 고정한다. 같은 종류를 먼저 쓰고 부족한 자리만 일반 졸개로 교체한다.
   const guard = new Map<string, FloorState['enemies'][number]>();
   for (const { kind, pos, existing } of site.guard ?? []) {
@@ -170,8 +174,10 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     place(pos);
     guard.set(actor.id, actor.kind === kind ? { ...actor, pos } : transformEnemy(actor, def, pos));
   }
+  const equipment = site.equipment && floor.groundItems.find(e => e.item.kind !== 'consumable');
+  const shelf = equipment && place(site.equipment);
   const groundItems = floor.groundItems.map((item, i) => ({ ...item,
-    pos: place(i === 0 ? site.loot : site.posts[i % site.posts.length], 'floor', 4) }));
+    pos: shelf && item === equipment ? shelf : place(i === 0 ? site.loot : site.posts[i % site.posts.length], 'floor', 4) }));
   const encounters = floor.encounters.map(e => ({ ...e, pos: place(site.loot, 'floor', 5) }));
   const watch = site.guard ? undefined : floor.enemies.find(e => e.kind === 'goblin_archer') ??
     floor.enemies.find(e => !e.isBoss && e.rangedRange);

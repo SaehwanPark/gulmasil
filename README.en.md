@@ -16,6 +16,8 @@ Dodge the hound in the Forgotten Crypt, then [slip past the sarcophagi](docs/aud
 
 On floor 5, [jump onto the ledge](docs/audit/media/spore-ledge.mp4) or [take the side tunnel](docs/audit/media/spore-tunnel.mp4). The spore clouds can poison you in midair. Dodge spells behind the red pillars in the Obsidian Shrine. If you jump off the last altar, [return by the central stairs](docs/audit/media/altar-return.mp4).
 
+In the [Gold Mine](docs/audit/golden-mine.md), a gold diamond marks distant gear. Look for stairs behind the ledge near the weaver. On floor 2, clear the wasp to trade and forge on either side of the entrance.
+
 In episodes 1–3, episode 5 and Hell Stroll, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).

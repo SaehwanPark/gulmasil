@@ -117,6 +117,40 @@ function outcrop(box: Box, x: number, z: number, y: number, cap: boolean, seed: 
   }
 }
 
+/** 황금 광산의 돌 틈이나 지하 상가의 진열대다. 지붕 아래에도 나무 벽이 있어 통과할 수 없다. */
+function depot(box: Box, x: number, z: number, y: number, stall: boolean, seed: number, detailed: boolean) {
+  const mineral = 0x4e4547 + (seed % 4) * 0x060605;
+  const h = stall ? 2.25 : 2.2 + .11 * (seed % 4);
+  box(x, y + (h - 3) / 2, z, 1, h + 3, 1, stall ? 0x653d35 : mineral);
+  if (stall) {
+    const roof = (x + z) % 2 === 0 ? 0xb2482f : 0xd3a56b;
+    box(x, y + 2.16, z, 1.08, .29, 1.15, roof);
+    box(x, y + 2.39, z, 1.02, .22, .72, roof);
+    box(x, y + 1.95, z, 1.11, .09, 1.16, 0xc68b3f);
+    box(x, y + .89, z, 1.12, .16, 1.15, 0xb38654);
+  } else {
+    box(x, y + h + .08, z, .93, .16, .93, 0x72615b);
+    box(x, y + .83, z, 1.02, .07, 1.02, 0xb57a36);
+  }
+  if (!detailed) return;
+  for (const [dx, dz] of faces) {
+    const plaque = (at: number, up: number, wide: number, high: number, color: number, bright = false) =>
+      box(x + dx * .51 + dz * at, y + up, z + dz * .51 + dx * at, dx ? .04 : wide, high, dz ? .04 : wide, color, bright);
+    if (stall) {
+      for (const side of [-1, 1]) plaque(side * .4, 1.38, .09, 1.07, 0xbb8860);
+      plaque(0, 1.61, .53, .12, 0x342828);
+      plaque(0, 1.3, .16, .23, 0xffb84b, true);
+      plaque(0, .48, .8, .07, 0x39282a);
+    } else {
+      for (const i of [-1, 0, 1]) {
+        const step = ((seed + 4 + i) % 4) * .16;
+        plaque(i * .25, 1.21 + step, .24, .15, 0xe49830, true);
+        plaque(i * .25 + .05, 1.32 + step, .11, .09, 0xffd764, true);
+      }
+    }
+  }
+}
+
 /** 성소의 현무암 열주. 큰 붉은 결정과 받침의 실루엣은 먼 거리에서도 남긴다. */
 function basalt(box: Box, x: number, z: number, y: number, top: number, detailed: boolean) {
   box(x, y - 1.74, z, 1.1, 4.52, 1.1, 0x3c3142);
@@ -145,6 +179,9 @@ export function drawWall(box: Box, tileAt: (x: number, z: number) => TileKind | 
   const fungal = biome === 'fungal_cavern';
   const palette = field && masonry[field];
   const stone = palette?.wall ?? (fungal ? 0x36305a : biome === 'obsidian_sanctum' ? 0x392f37 : 0x746d74);
+  if (surface?.cover === 'ore' || surface?.cover === 'stall') {
+    return depot(box, x, z, y, surface.cover === 'stall', seed, detailed);
+  }
   if (biome === 'obsidian_sanctum' && surface?.cover === 'pier') {
     return basalt(box, x, z, y, surface.ceiling ?? y + 3.5, detailed);
   }
