@@ -4,6 +4,7 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, setExperimentalPaused, startAdventure } from '../src/application/experimentalClock.ts';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { computeFov, createNewRun, getCurrentFloorState } from '../src/engine/index.ts';
+import { simulateAdventure } from '../tools/clockPolicy.ts';
 import { visit } from './fixtures/expedition.ts';
 
 const pack = getNodeContentPack();
@@ -73,4 +74,11 @@ it.each([
   expect(replayClock({ ...again, game: retry }, [{ command: 'submit', at: again.playerReadyAt, intent }], pack))
     .toMatchObject({ ok: false, reason: 'no_encounter_here' });
   expect(again.game.player.inventory).toEqual(result.state.game.player.inventory);
+});
+
+it('잠행으로 호숫가 둑 모서리를 돌아 다음 지역까지 도달한다', () => {
+  const { metrics } = simulateAdventure({ scenario: 'forgotten_kingdom', hero: 'rogue', seed: 'duel-9',
+    policy: 'defensive', pace: 'sneak', rules: 83, delay: 0 }, pack, 540);
+  // 둑 두 칸 사이에서 방향을 반복하면 제한 안에 네 번째 지역을 벗어날 수 없다.
+  expect(metrics.floor).toBeGreaterThan(4);
 });

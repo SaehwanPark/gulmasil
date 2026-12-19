@@ -7,6 +7,7 @@ import { replayClock } from '../src/application/clockReplay.ts';
 import { observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../src/application/experimentalClock.ts';
 import { walking } from '../src/application/fieldPlan.ts';
 import { raidInputs } from '../tools/stroll/raid.ts';
+import { follow } from '../tools/stroll/return.ts';
 import { travel } from '../tools/stroll/travel.ts';
 
 const pack = getNodeContentPack();
@@ -162,3 +163,18 @@ it('장비를 남기고 돌아오면 지도 기억에 바닥만 남고 교체 �
       /** 근접 공격 비교 후보에도 같은 ID가 남는지 본다. */
       p => p.itemId === prize.item.id)).toBe(false);
   });
+
+it.each(['inputs', 'retreat'] as const)('감옥에서 경비를 뚫고 귀환한다 (%s)', path => {
+  const start = startAdventure(createNewRun('route-1', pack, undefined, 'practice_03', 'orc'), pack, 83);
+  const field = getCurrentFloorState(start.game);
+  const prize = field.groundItems.find(item => item.item.kind === 'armor' && item.item.rarity === 'rare');
+  if (!prize) throw new Error('방어구 보관소 누락');
+  const entry = field.map.startPos;
+  const plan = raidInputs(0, entry, prize.pos, 'prison');
+  const { prefix, stops } = plan.home(path);
+  const trace = follow(start, pack, stops, prefix);
+  const view = observeExperimentalClock(play(start, ...trace.inputs), pack).observation;
+  expect(trace.arrived).toBe(true);
+  expect(Math.hypot(view.position.x - entry.x, view.position.y - entry.y)).toBeLessThanOrEqual(.15);
+  expect(view.armor?.id === prize.item.id).toBe(path === 'inputs');
+});

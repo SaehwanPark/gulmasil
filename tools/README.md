@@ -5,7 +5,7 @@
 저장소 루트에서 실행한다. 게임 명령은 [애플리케이션 세션](../src/application/README.md)에 보낸다. 플레이어 관찰을 쓰는 정책, 경로를 제공한 진단, 실행 뒤 내부 상태 집계를 구분한다. [시나리오 감사](../docs/audit/scenario-coverage.md)와 [지옥 마실 실험 절차](../docs/hell-stroll/EXPERIMENTS.md)에 재현 조건이 있다.
 
 - [stroll](stroll/README.md) — 전장별 정책·경로·계측을 구현한다.
-- `node --import tsx tools/chronicleAudit.ts --stdio`는 [모험 30개·클래식 20개 완주](../docs/audit/chronicle.md)와 선택 보상 생략·장비 제한을 비교한다. 옵션을 빼면 외부 CLI와 MCP 대조만 생략한다.
+- `node --import tsx tools/chronicleAudit.ts --stdio`는 [모험 30개·클래식 20개 완주](../docs/audit/chronicle.md)와 선택 보상 생략·장비 제한을 비교한다. 옵션을 빼면 외부 CLI와 MCP 대조만 생략한다. [새 지형 비교](../docs/audit/remaster-routes.md)에서 `comparison: "step"`은 최초 실패 조건을 유지한 재생이다.
 - `node --import tsx tools/scenarioAudit.ts`는 모험 18종의 복원과 완주를 검사한다. `--stdio`로 CLI와 MCP를 대조하고 `capture`와 `check`로 [버전 간 저장과 입력](../docs/audit/remaster-compat.md)을 검증한다.
 - `node --import tsx tools/strollReplay.ts hell_stroll orc bonus route-1 clear`는 보상 경유 전편을 재생한다.
 
@@ -46,6 +46,6 @@
 - [strollPlayer.ts](strollPlayer.ts) — 검증한 전장·직업(이전 종족 포함)·정책·시드로 단일 제약 정책을 실행한다.
 - [strollReplay.ts](strollReplay.ts) — 입력을 CLI와 MCP로 재생해 공개 관찰·사건과 전편 전환별 복원을 확인한다.
 - [strollRoute.ts](strollRoute.ts) — 경로별 전편·연습 실행의 요약·입력 또는 사후 전투 분석을 출력한다.
-- [strollSorties.ts](strollSorties.ts) — 보관소 진입과 복귀로를 바꿔 경비 접촉과 이동 결과를 비교한다.
+- [strollSorties.ts](strollSorties.ts) — 보관소 진입과 복귀로를 바꿔 경비 접촉과 이동 결과를 비교한다. 시드 앞에 `--guarded`를 붙이면 귀환 도중의 정체에 대응한다. 전편에서는 `node --import tsx tools/strollReplay.ts hell_stroll fire_elemental rush court-1 guarded`로 재생한다.
 - [strollVault.ts](strollVault.ts) — 중정의 다락에 접근하는 여러 경로에서 장비 회수와 귀환을 확인한다.
 - [strollWatch.ts](strollWatch.ts) — 고정 입력을 다시 실행해 발견·추격·수색과 실제 이탈 시간을 구분한다.
