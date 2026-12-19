@@ -135,3 +135,40 @@ export function fullField(view: View) {
     scene.dispose();
   }
 }
+
+/** 불꽃에서 비켜난 벽과 바닥의 색 차이를 읽는다. 북면을 열어도 남면 조도는 바뀌지 않아야 한다. */
+export async function reflectedLamp({ view, floor }: Sample) {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'width:960px;height:540px;display:block';
+  document.body.replaceChildren(canvas);
+  const scene = createCrypt(canvas);
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) throw new Error('반사광 표본 없음');
+  try {
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const measure = (distance: number, back: boolean, fungal: boolean) => {
+      const position = { x: 2, y: 15 + distance };
+      const tiles = floor.map.tiles.map((row, y) => row.map((tile, x) =>
+        y < 15 && !(back && y === 14 && x === 2) || x === 0 || x === 6 ? 'unknown' as const : tile));
+      scene.invalidate();
+      scene.draw(2, position.y, 0, 0, { ...view, position, tiles, biome: fungal ? 'fungal_cavern' : 'crypt' },
+        () => [], 0, effectMix(defaults(true)), new Map(), new Map(), 0);
+      // 화면 중심 왼쪽으로 벽면 약 0.3칸, 문틀 앞 바닥 약 0.6칸을 표본으로 쓴다.
+      const focal = 270 / Math.tan(Math.PI / 5);
+      const sample = (x: number, y: number) => {
+        ctx.drawImage(canvas, Math.round(x) - 2, Math.round(y) - 1, 5, 3, 0, 0, 5, 3);
+        const data = ctx.getImageData(0, 0, 5, 3).data;
+        let total = 0;
+        for (let i = 0; i < data.length; i += 4) total += (data[i] ?? 0) - (data[i + 2] ?? 0);
+        return (fungal ? -total : total) / 15;
+      };
+      return [sample(480 - focal * .3 / (distance - .5), 270 - focal * .34 / (distance - .5)),
+        sample(480 - focal * .23 / (distance - 1.1), 270 + focal * .86 / (distance - 1.1))];
+    };
+    return [false, true].flatMap(fungal => [12, 9.01, 8.99].map(d => ({
+      front: measure(d, false, fungal), both: measure(d, true, fungal),
+    })));
+  } finally {
+    scene.dispose();
+  }
+}
