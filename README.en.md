@@ -14,6 +14,8 @@ In a new adventure, **Space** jumps and **P** pauses. Older saves from episodes 
 
 Dodge the hound in the Forgotten Crypt, then [slip past the sarcophagi](docs/audit/media/ossuary-direct.mp4) or [jump across the gallery for loot](docs/audit/media/ossuary-loot.mp4). Gold lines mark the high side of a ledge on the map. If you drop down, you can walk back up. Cross the broken causeway on floor 3, then draw the Guardian onto the wide central staircase on [floor 4](docs/audit/deep-remaster.md).
 
+On floor 5, [jump onto the ledge](docs/audit/media/spore-ledge.mp4) or [take the side tunnel](docs/audit/media/spore-tunnel.mp4). The spore clouds can poison you in midair.
+
 In episodes 1–3, episode 5 and Hell Stroll, watch for the raised bow. Put a pursuer between you and an archer to intercept an arrow. When the pursuer turns on the archer, drink a potion or attack another foe. [Watch the courtyard comparison](docs/audit/media/first-arrow.mp4).
 
 In Three-Way Prison, go east from the entrance and turn south to meet the White-steel duelist. When the hilt glints, [sidestep, turn and strike as the blade slides back into its sheath](docs/audit/media/sword-master.mp4).

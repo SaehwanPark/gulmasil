@@ -14,6 +14,8 @@
 
 납골당에서 야생견을 피한 뒤 석관 옆으로 [곧장 계단을 찾거나](docs/audit/media/ossuary-direct.mp4), [회랑에서 보물을 챙기세요](docs/audit/media/ossuary-loot.mp4). 지도에서 금색 선은 턱 위쪽입니다. 아래로 내려와도 걸어서 돌아갈 수 있습니다. 3층의 끊어진 둑을 가로지른 뒤에는 [4층 수호자](docs/audit/deep-remaster.md)를 넓은 중앙 계단으로 유인하세요.
 
+5층 포자 동굴에서는 [바위턱을 뛰어넘거나](docs/audit/media/spore-ledge.mp4) [옆 굴로 돌아가세요](docs/audit/media/spore-tunnel.mp4). 독구름 속으로 뛰면 공중에서도 중독됩니다.
+
 1~3화, 5화와 지옥 마실에서 활이 올라갈 때 추격자를 사수와 나 사이에 두면 화살을 대신 맞힐 수 있습니다. 보복 표식이 뜨면 물약을 마시거나 다른 적을 공격하세요. [중정 사선 비교 영상](docs/audit/media/first-arrow.mp4)
 
 중정 동쪽 보관소에서 돌아올 때 [쌍등 아래로 걷거나 계단 쪽으로 건너가세요](docs/audit/media/court-return.mp4). 계단으로 곧장 가면 종탑에 빨리 닿지만 경비가 따라올 수 있습니다.
