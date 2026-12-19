@@ -1,4 +1,5 @@
 import type { FloorState } from '../engine/types.ts';
+import { boneSanctum } from './citadelSites.ts';
 import { cemetery, firstBurial } from './burialSites.ts';
 import { cloister, vault, wake } from './cryptSites.ts';
 import { hollow, nursery, rift, spring } from './cavernSites.ts';
@@ -23,7 +24,10 @@ export function planFor(scenario: string, floor: FloorState, rules: number): Sit
     if (rules >= 66 && floor.depth >= 17) return treasury[floor.depth - 17];
     if (rules >= 65) return floor.depth <= 12 ? labyrinth[floor.depth - 9] : kingsVault[floor.depth - 13];
   }
-  if (rules >= 60 && scenario === 'seven_citadels' && floor.nodeId === 'sc_bone_1') return cemetery;
+  if (scenario === 'seven_citadels') {
+    if (rules >= 60 && floor.nodeId === 'sc_bone_1') return cemetery;
+    if (rules >= 73 && floor.nodeId === 'sc_bone_2') return boneSanctum;
+  }
   if (rules >= 59 && scenario === 'deep_campaign') {
     if (floor.depth === 1) return firstBurial;
     if (rules >= 63 && floor.depth >= 9) return [causeway, furnace, crossing, highAltar][floor.depth - 9];
