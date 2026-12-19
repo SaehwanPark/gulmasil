@@ -212,3 +212,39 @@ export async function bodyBounds(samples: Sample[]) {
     scene.dispose();
   }
 }
+
+/** 횃불 없는 문틀(4,15)에서 수평 줄눈과 바로 위 돌의 밝기 차를 네 단에 걸쳐 잰다. */
+export async function joints({ view, floor }: Sample) {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'width:1920px;height:1080px;display:block';
+  document.body.replaceChildren(canvas);
+  const scene = createCrypt(canvas);
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) throw new Error('석벽 표본 없음');
+  const tiles = floor.map.tiles.map((row, y) => row.map((tile, x) =>
+    y < 15 || x === 0 || x === 6 ? 'unknown' as const : tile));
+  try {
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return [12, 9.01, 8.99, 8.01, 7.99, 3].map(d => {
+      const position = { x: 4, y: 15 + d };
+      scene.invalidate();
+      scene.draw(4, position.y, 0, 0, { ...view, position, tiles }, () => [],
+        0, effectMix(defaults(true)), new Map(), new Map(), 0);
+      const scale = 540 / Math.tan(Math.PI / 5) / (d - .5);
+      const width = Math.floor(.8 * scale);
+      const line = (y: number) => {
+        ctx.drawImage(canvas, 960 - Math.floor(width / 2), y, width, 1, 0, 0, width, 1);
+        const { data } = ctx.getImageData(0, 0, width, 1);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += (data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0);
+        return sum / (width * 3);
+      };
+      return [1, 2, 3, 4].map(row => {
+        const y = Math.floor(540 + (.86 - row * .3) * scale);
+        return line(y - Math.round(scale * .1)) - Math.min(line(y - 1), line(y), line(y + 1));
+      });
+    });
+  } finally {
+    scene.dispose();
+  }
+}

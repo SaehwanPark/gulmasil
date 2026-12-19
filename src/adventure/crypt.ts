@@ -11,7 +11,7 @@ import { floorModel, weaponShape } from './models.ts';
 import { lampGrid, type Lamp } from './lamp.ts';
 import { drawWall } from './wall.ts';
 import { masonry } from './masonry.ts';
-import { stoneMap } from './stone.ts';
+import { stoneMap, stoneFaces } from './stone.ts';
 import { position, reactionPose, walkingPose, type Reactions, type Walks } from './walk.ts';
 import * as THREE from 'three';
 import type { Preview } from '../application/skillPreview.ts';
@@ -53,7 +53,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const stairs = createStairwell(cube, stone, glow);
   const blocks = new THREE.InstancedMesh(cube, stone, 20000);
   const lights = new THREE.InstancedMesh(cube, glow, 6000);
-  scene.add(blocks, lights);
+  const panels = stoneFaces(stone);
+  scene.add(blocks, lights, panels.flat, panels.raised);
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   const actor = new THREE.Object3D();
@@ -180,6 +181,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     const lampTint = field === 'gallery' ? 0x759ddf : fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e;
     dirty = true;
     blocks.count = lights.count = 0;
+    panels.reset(quiet);
     for (const draw of [drawKeep, drawCourt]) draw(view, worldBox);
     if (view.pulse) {
       const { x, y, height, kind } = view.pulse;
@@ -262,10 +264,11 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           const tile = tileAt(x, z);
           if (!tile) return;
           const surface = known === 'unknown' ? visible.get(z * width + x)?.surface : ground?.[z]?.[x];
-          const detailed = Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y)) <= 9;
+          const distance = Math.max(Math.abs(x - view.position.x), Math.abs(z - view.position.y));
+          const detailed = distance <= 9;
           const seed = (x * 73 + z * 37 + x * z * 17) % 13;
           if (tile === 'wall') {
-            drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, detailed, flames, field);
+            drawWall(worldBox, tileAt, view.biome, x, z, surface, seed, distance, flames, panels, field);
             return;
           }
           const variation = quiet ? seed % 3 : seed;
@@ -674,7 +677,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       humanoid(box, { enemy, swing, bounce, thrust, ranged });
     }
     lamps.update(width, view.tiles.length, lampTint, flames, tileAt);
-    for (const mesh of [blocks, lights, ...fades]) {
+    for (const mesh of [blocks, lights, panels.flat, panels.raised, ...fades]) {
       // 활성 상자만 전송한다. 맵 최대 용량 전체를 매 프레임 전송할 필요가 없다.
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;
@@ -768,6 +771,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
       stairs.dispose();
       rig.dispose();
       for (const mesh of fades) { mesh.dispose(); mesh.material.dispose(); }
+      panels.dispose();
       blocks.dispose();
       lights.dispose();
       cube.dispose();

@@ -53,6 +53,14 @@ const steps = [.25, .12, .05, .01, -.01, -.05, -.12, -.25, -.12, -.05, -.01, .01
 export function scenes(): Record<string, Frame[]> {
   const base = corridor(), open = frame(base), closed = frame(corridor(true));
   const practice = (id: string) => startAdventure(createNewRun('field-1', pack, undefined, id, 'orc'), pack);
+  // 정상 관찰과 분리한 최대 부하 검사다. 시야 밖의 벽과 바닥까지 한 번에 업로드한다.
+  const fields = Array.from({ length: 10 }, (_, i) => {
+    const state = practice('practice_' + String(i + 1).padStart(2, '0'));
+    const sample = frame(state);
+    const { tiles, ground } = sample.floor.map;
+    if (!ground) throw new Error('전장 지면 누락');
+    return { ...sample, isolated: true, view: { ...sample.view, tiles, ground } };
+  });
   const market = practice('practice_04');
   const storm = play(startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack), approach);
   const ridge = pass(10), floor = getCurrentFloorState(ridge.game);
@@ -69,6 +77,9 @@ export function scenes(): Record<string, Frame[]> {
   });
   const sweep = (base: Frame) => steps.map(offset => ({ ...base, yaw: base.yaw + offset * 2 }));
   return {
+    fields,
+    plain: [12, 9.01, 8.99, 3].map(d => ({ ...hall(open, d, true, false, 4), yaw: 0 })),
+    depth: steps.map(d => hall(open, 8 + d, false, false, 4.5)),
     torch: [12, 9.01, 8.99, 3].map(d => hall(open, d, true)),
     angle: [12, 9.01, 8.99, 3].map(d => hall(open, d, false, false, 4.5)),
     wall: steps.map(d => hall(open, 9 + d, true)),

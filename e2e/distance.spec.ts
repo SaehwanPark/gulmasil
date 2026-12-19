@@ -30,12 +30,16 @@ async function installRenderer(page: Page) {
   await page.addScriptTag({ content: chunk.code });
 }
 
-test('지옥 마실에서 지형을 전부 드러내도 중정과 감옥의 그리기 버퍼를 넘지 않는다',
-  /** 중정과 감옥 전체를 공개한 화면을 그려 WebGL 오류가 없는지 확인한다. */
+test('지옥 마실에서 전장별 벽면·장식을 전부 드러내도 그리기 버퍼를 넘지 않는다',
+  /** 부조가 많은 전장 전체를 공개한 화면을 그려 WebGL 오류가 없는지 확인한다. */
   async ({ page }) => {
     await installRenderer(page);
     const pack = getNodeContentPack();
-    for (const [id, seed] of [['practice_02', 'field-1'], ['practice_03', 'field-102']] as const) {
+    for (const [id, seed] of [
+      ['practice_02', 'field-1'], ['practice_03', 'field-102'], ['practice_03', 'field-5'],
+      ['practice_04', 'field-94'], ['practice_05', 'field-80'], ['practice_06', 'field-63'],
+      ['practice_07', 'field-1'], ['practice_08', 'field-104'],
+    ] as const) {
       const state = startAdventure(createNewRun(seed, pack, undefined, id, 'orc'), pack);
       const { map } = getCurrentFloorState(state.game);
       if (!map.ground) throw new Error(id + ' 전장 바닥 누락');
@@ -122,4 +126,14 @@ test('식별 경계를 왕복해도 조준선에 한 몸만 있고 어깨와 발
   for (const key of ['left', 'right', 'top', 'foot'] as const) {
     expect(Math.abs(far[key] - near[key]), key).toBeLessThanOrEqual(2);
   }
+});
+
+test('먼 문틀과 돌출이 시작되는 문틀에 같은 단의 줄눈이 있다', async ({ page }) => {
+  await installRenderer(page);
+  const state = corridor();
+  const { map, explored } = getCurrentFloorState(state.game);
+  const rows = await page.evaluate(sample => distanceProbe.joints(sample), {
+    view: observeExperimentalClock(state, getNodeContentPack()).observation, floor: { map, explored },
+  });
+  for (const contrast of rows) expect(Math.min(...contrast)).toBeGreaterThan(2);
 });

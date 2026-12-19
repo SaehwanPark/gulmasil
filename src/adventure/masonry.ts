@@ -18,57 +18,63 @@ export const masonry = {
 type Panel = (u: number, h: number, width: number, height: number, depth: number, color: number, lit?: boolean) => void;
 
 /** 벽 기둥 위치에 맞춰 차양을 양쪽으로 내민다. */
-function awning(panel: Panel, column: number) {
+function awning(panel: Panel, column: number, detail: number) {
   for (const side of [-1, 1]) {
     const cloth = (Math.floor(column / 2) + (side > 0 ? 1 : 0)) % 2 ? 0xe45532 : 0xffd995;
-    for (let i = 0; i < 3; i++) panel(side * .25, 2.38 - .18 * i, .5, .19, .11 + i * .12, cloth);
-    panel(side * .25, 1.82, .46, .22, .35, cloth);
+    // 원경은 한 장의 차양이다. 다가오면 윗단과 아랫단을 펼치며 높이는 그대로 둔다.
+    panel(side * .25, 2.2, .5, .55 - .36 * detail, .23, cloth);
+    if (detail > 0) {
+      panel(side * .25, 2.475 - .095 * detail, .5, .19 * detail, .23 - .12 * detail, cloth);
+      panel(side * .25, 1.925 + .095 * detail, .5, .19 * detail, .23 + .12 * detail, cloth);
+      panel(side * .25, 1.82, .46, .22 * detail, .35, cloth);
+    }
   }
-  if (column % 3 === 0) panel(0, .97, .16, 1.92, .082, 0x653d27);
+  if (detail && column % 3 === 0) panel(0, .97, .16 * detail, 1.92, .082, 0x653d27);
 }
 
 /** 벽면에 창틀과 철창을 겹쳐 깊이를 표시한다. */
-function windowBars(panel: Panel) {
+function windowBars(panel: Panel, detail: number) {
   panel(0, 1.06, .92, 1.55, .034, 0x27363e);
-  for (const i of [-1, 0, 1]) panel(i * .27, 1.06, .067, 1.58, .067, 0x789099);
+  if (!detail) return;
+  for (const i of [-1, 0, 1]) panel(i * .27, 1.06, .067 * detail, 1.58, .067, 0x789099);
   for (const h of [.37, 1.74]) {
-    panel(0, h, .97, .14, .088, 0x3a393c);
-    for (const side of [-1, 1]) panel(side * .34, h, .061, .061, .11, 0xd58956);
+    panel(0, h, .97, .14 * detail, .088, 0x3a393c);
+    for (const side of [-1, 1]) panel(side * .34, h, .061 * detail, .061 * detail, .11, 0xd58956);
   }
 }
 
 /** 동일한 시드에서는 광석이 벽의 같은 쪽에 드러나게 배치한다. */
-function mineral(panel: Panel, seed: number) {
+function mineral(panel: Panel, seed: number, detail: number) {
   const side = seed % 2 ? 1 : -1;
   for (let i = -1; i <= 1; i++) {
     const x = side * i * .22;
     const y = 1 + i * .13 + (seed % 3) * .083;
     const h = i === 0 ? .55 : i < 0 ? .25 : .31;
-    panel(x, y, .27, h + .12, .032, 0x352b35);
+    if (detail) panel(x, y, .19 + .08 * detail, h + .12 * detail, .032, 0x352b35);
     panel(x, y, .19, h, .071, 0x158e94);
     panel(x + .035, y + h * .08, .067, h * .71, .086, 0x5bd2c3, true);
-    panel(x, y + h / 2, .11, .082, .073, 0x9decd8, true);
+    if (detail) panel(x, y + h / 2, .11 * detail, .082 * detail, .073, 0x9decd8, true);
   }
 }
 
 /** 아치에 일곱 못과 열쇠구멍을 구분해 봉인 문양을 새긴다. */
-function seal(panel: Panel) {
+function seal(panel: Panel, detail: number) {
   // 아치에 일곱 황동 못을 놓고 열쇠구멍의 색은 중앙 봉인과 구별한다.
   panel(0, 2.13, .81, .91, .05, 0x342252);
   panel(0, 2.65, .53, .14, .05, 0x342252);
-  for (let i = -3; i <= 3; i++) {
+  if (detail > 0) for (let i = -3; i <= 3; i++) {
     const a = i * Math.PI / 6;
-    panel(Math.sin(a) * .31, 2.25 + Math.cos(a) * .31, .093, .093, .069, 0xfcba64, true);
+    panel(Math.sin(a) * .31, 2.25 + Math.cos(a) * .31, .093 * detail, .093 * detail, .069, 0xfcba64, true);
   }
   panel(0, 2.18, .24, .21, .078, 0xdeb2ff, true);
   panel(0, 1.94, .093, .29, .078, 0xdeb2ff, true);
 }
 
 /** 벽면 중심에서 여덟 방향으로 햇살을 배치한다. */
-function sun(panel: Panel) {
-  for (let i = 0; i < 8; i++) {
+function sun(panel: Panel, detail: number) {
+  if (detail > 0) for (let i = 0; i < 8; i++) {
     const a = 2 * Math.PI * i / 8;
-    panel(Math.sin(a) * .39, 2.21 + Math.cos(a) * .39, i % 4 ? .12 : .09, i % 2 ? .11 : .19, .064, 0xffce68, true);
+    panel(Math.sin(a) * .39, 2.21 + Math.cos(a) * .39, (i % 4 ? .12 : .09) * detail, (i % 2 ? .11 : .19) * detail, .064, 0xffce68, true);
   }
   panel(0, 2.21, .57, .4, .067, 0x88512c);
   panel(0, 2.21, .4, .57, .067, 0x88512c);
@@ -78,9 +84,9 @@ function sun(panel: Panel) {
 }
 
 /** 장식은 벽면에 붙인다. 색만 달라지는 횃불과 달리 형태로도 전장을 구별할 수 있다. */
-export function relief(panel: Panel, field: District, column: number, seed: number, lamp: boolean, end: boolean) {
+export function relief(panel: Panel, field: District, column: number, seed: number, lamp: boolean, end: boolean, detail: number) {
   const { accent, sill, band } = masonry[field];
-  if (field === 'market') return awning(panel, column);
+  if (field === 'market') return awning(panel, column, detail);
   if (field === 'gallery') {
     // 독립 기둥과 긴 벽의 네 칸 간격에만 수직선을 남긴다.
     if (!end && column % 4 !== 0) return;
@@ -97,12 +103,12 @@ export function relief(panel: Panel, field: District, column: number, seed: numb
     panel(0, 2.34, 1, .28, .13, 0x895937);
     if (column % 4 === 0 || end) {
       panel(.33, 1.14, .24, 2.28, .11, band);
-      for (const h of [.25, 2.1]) panel(.33, h, .28, .13, .125, 0x44353a);
-    } else if (!lamp && seed % 3) mineral(panel, seed);
+      if (detail) for (const h of [.25, 2.1]) panel(.33, h, .28, .13 * detail, .125, 0x44353a);
+    } else if (!lamp && seed % 3) mineral(panel, seed, detail);
     return;
   }
   if (field === 'prison') {
-    if (!lamp && column % 3) windowBars(panel);
+    if (!lamp && column % 3) windowBars(panel, detail);
     else panel(.34, 1.5, .14, 3, .06, sill);
     return;
   }
@@ -151,6 +157,6 @@ export function relief(panel: Panel, field: District, column: number, seed: numb
     panel(0, 1.84, .11, .11, .085, 0xffc565, true);
     return;
   }
-  if (field === 'doors') seal(panel);
-  else sun(panel);
+  if (field === 'doors') seal(panel, detail);
+  else sun(panel, detail);
 }
