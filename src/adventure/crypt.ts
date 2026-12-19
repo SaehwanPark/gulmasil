@@ -169,6 +169,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   function update(view: View, scenery: readonly SceneryCell[], walks: Walks, reactions: Reactions, now: number, mix: Mix, strike?: Strike, flinch = 0, time = 0) {
     ground = view.ground;
     const fungal = view.biome === 'fungal_cavern';
+    const flooded = view.rules >= 68 && (view.currentNodeId === 'fk_lake' || view.currentNodeId === 'fk_sunken_temple');
     const volcanic = view.biome === 'obsidian_sanctum';
     const field = fieldSigns ? view.court ? 'court' : view.street ?? view.hall : undefined;
     const palette = field && masonry[field];
@@ -266,13 +267,21 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
             return;
           }
           const variation = quiet ? seed % 3 : seed;
-          const tint = (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + variation * 0x030303;
+          const water = flooded && surface?.level === 0 && tile === 'floor';
+          const tint = water ? 0x18506a + (seed % 5) * 0x020404
+            : (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + variation * 0x030303;
           if (surface) {
             // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
             matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
               0, 0, 1, z, 0, 0, 0, 1);
             blocks.setMatrixAt(blocks.count, matrix);
             blocks.setColorAt(blocks.count++, color.setHex(tint));
+            // 얕은 물은 보행 높이를 바꾸지 않는다. 보이는 수면에만 파문을 올려 함정과 턱의 색을 가리지 않는다.
+            if (water && detailed && seed < 5 && view.visible[z]?.[x]) {
+              const wave = mix.level <= .35 ? 0 : .09 * Math.sin(time * .0025 + x + z * 2);
+              worldBox(x + .11, .006, z + wave, .45 + seed * .05, .012, .042, 0x558f9e, true);
+              worldBox(x - .13, .006, z + .15 + wave, .26, .012, .03, 0x80bac5, true);
+            }
             // 현재 보이는 높은 모서리에만 황동 턱을 두른다. 착지 가능 여부는 점유와 공중 입력에 달려 있다.
             if (view.rules >= 31 && view.jumpEnabled && view.visible[z]?.[x]) {
               for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {

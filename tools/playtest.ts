@@ -52,6 +52,8 @@ interface Approach {
 }
 
 interface PolicyOptions extends PlaytestRunOptions {
+  /** 경로 대조에서 전투 뒤에 찾아갈 공개된 조우다. */
+  readonly landmark?: Coord | undefined;
   readonly pursuit?: { last?: Approach };
   readonly movement?: Movement;
   readonly visitedForges?: ReadonlySet<string>;
@@ -1271,6 +1273,12 @@ export function chooseActionForPolicy(
         return 'acted';
       }
     }
+  }
+
+  if (options.landmark) {
+    const next = route(options.landmark)?.[0];
+    const dir = next && directionBetween(obs.player.pos, next);
+    if (dir && session.act({ type: 'move', dir }).ok) return 'acted';
   }
 
   const firstRoute = options.destination ?? (obs.visitedNodeIds.length === 1 ? options.firstRouteNodeId : undefined);

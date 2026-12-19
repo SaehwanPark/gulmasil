@@ -50,6 +50,7 @@ interface Memory {
   readonly initialItems: readonly string[];
   readonly citadelOrder: Trial['citadelOrder'];
   readonly kingdomRoute: Trial['kingdomRoute'];
+  sideReward?: string;
   plan: AutoPlan;
   steering?: { id: string; pos: Coord; attempts: number; frontier?: Coord };
   boss?: { id: string; pos: Coord; floor: number };
@@ -149,6 +150,12 @@ function sidestep(input: Input | undefined, obs: PlayerObservation, memory: Memo
 function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
   let action: GameAction | undefined;
   if (obs.forgeHere) memory.visitedForges.add(forgeLocation(obs, obs.forgeHere.id));
+  const side = memory.kingdomRoute && (obs.currentNodeId === 'fk_sunken_temple' || obs.currentNodeId === 'fk_secret_vault');
+  if (side && obs.encounterHere) memory.sideReward = obs.currentNodeId;
+  // 3화의 곁길에는 조우가 하나씩 있다. 발견한 조우가 해결되면 탐색 대신 공개된 귀환 관문을 찾는다.
+  const prize = side ? obs.visibleEncounters[0] : undefined;
+  const returning = side && memory.sideReward === obs.currentNodeId && !prize
+    ? obs.visiblePortals.find(p => p.bidirectional) : undefined;
   const previous = memory.plan;
   memory.plan = { mode: 'explore', steps: 0 };
   chooseActionForPolicy(obs, policy, {
@@ -172,8 +179,8 @@ function choose(obs: PlayerObservation, policy: PolicyName, memory: Memory) {
   }, { movement: memory.movement, skipOptionalGear: memory.skipOptionalGear,
     forgePolicy: memory.forgePolicy, visitedForges: memory.visitedForges,
     skipSideRewards: memory.skipSideRewards, citadelOrder: memory.citadelOrder,
-    destination: obs.scenarioId === 'forgotten_kingdom' && !obs.gateSealed &&
-      obs.currentNodeId !== 'fk_sunken_temple' && obs.currentNodeId !== 'fk_secret_vault'
+    landmark: prize?.pos,
+    destination: side ? returning?.targetNodeId : !obs.gateSealed
       ? memory.kingdomRoute?.find(id => !obs.visitedNodeIds.includes(id)) : undefined });
   return action;
 }

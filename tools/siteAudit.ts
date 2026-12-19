@@ -31,7 +31,8 @@ function source(seed: string, linear: boolean) {
 /** 보스와 유물이 있으면 먼저 그 자리까지 간다. 전투·수집 시간과 적 점유는 포함하지 않는다. */
 function survey(floor: FloorState) {
   const { map } = floor;
-  const onward = floor.portals?.find(p => map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_down');
+  const doors = floor.portals?.filter(p => map.tiles[p.pos.y]?.[p.pos.x] === 'stairs_down');
+  const onward = doors?.find(p => !p.bidirectional) ?? doors?.[0];
   // 곁길은 되돌아갈 문을 기준으로 한다. 보상이 있으면 먼저 회수하러 걸어간다.
   const back = floor.portals?.[0]?.pos;
   const exit = map.stairsDownPos ?? map.exitPos ?? onward?.pos ?? back;
