@@ -72,7 +72,7 @@ import {
   sameCoord,
 } from './types.ts';
 
-export const ENGINE_VERSION = '2.114.0';
+export const ENGINE_VERSION = '2.115.0';
 export const SAVE_SCHEMA_VERSION = 7;
 export const MAX_INVENTORY_SIZE = 12;
 export const MAX_EQUIPPED_SKILLS = 4;
@@ -748,6 +748,13 @@ function biomeForDepth(depth: number): BiomeKind {
   return 'obsidian_sanctum';
 }
 
+/** 생성 직후의 적에게 첫 출정 단계의 체력과 공격력 보정을 한 번만 적용한다. 장비와 재방문에는 무관하다. */
+export function scaleCitadelEnemy(enemy: Actor, stage: number): Actor {
+  if (stage <= 1) return enemy;
+  const hp = Math.round(enemy.maxHp * (1 + (stage - 1) * 0.15));
+  return { ...enemy, maxHp: hp, hp, attack: enemy.attack + Math.floor((stage - 1) * 0.8) };
+}
+
 /** 비선형 그래프 노드의 층 상태를 시드+노드ID+성채단계 기반으로 결정론적 생성합니다. */
 function buildGraphNodeFloor(params: {
   readonly seed: string;
@@ -792,21 +799,8 @@ function buildGraphNodeFloor(params: {
     },
   );
 
-  // 성채 진입 단계(citadelStage)에 따른 결정론적 적 능력 보정 (플레이어 장비 무관)
-  const scaledEnemies =
-    stage <= 1
-      ? generated.enemies
-      : generated.enemies.map(/** 성채 단계가 높아질수록 생성된 적의 전투 수치를 조정한다. */ (e) => {
-          const hpMult = 1 + (stage - 1) * 0.15;
-          const atkBonus = Math.floor((stage - 1) * 0.8);
-          const nextMaxHp = Math.round(e.maxHp * hpMult);
-          return {
-            ...e,
-            maxHp: nextMaxHp,
-            hp: nextMaxHp,
-            attack: e.attack + atkBonus,
-          };
-        });
+  const scaledEnemies = stage <= 1 ? generated.enemies : generated.enemies.map(
+    /** 기본 병종의 능력치에만 출정 단계를 적용한다. */ enemy => scaleCitadelEnemy(enemy, stage));
 
   // 그래프 간선 기반 포탈 배치 (출발 간선 + 양방향 진입 간선의 귀환 포탈)
   const graph = scenario.graph!;

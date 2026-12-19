@@ -2,7 +2,7 @@ import type { ContentPack } from '../content/schema.ts';
 import { guard as createGuard } from './court.ts';
 import { transformEnemy } from './encounterForms.ts';
 import { computeFov } from '../engine/fov.ts';
-import { getCurrentFloorState } from '../engine/step.ts';
+import { getCurrentFloorState, scaleCitadelEnemy } from '../engine/step.ts';
 import { createRng, nextInt } from '../engine/rng.ts';
 import { sameCoord, type Coord, type DungeonMap, type FloorState, type GameState, type Surface, type TileKind } from '../engine/types.ts';
 import { generateField, LayoutError, walking } from './fieldPlan.ts';
@@ -198,7 +198,10 @@ function populate(floor: FloorState, site: Site, roll: Roll, pack: ContentPack):
     if (existing && !actor) continue;
     if (!def || !actor) throw new Error('지정 병종 또는 일반 적 부족 ' + kind);
     place(pos);
-    guard.set(actor.id, actor.kind === kind ? { ...actor, pos } : transformEnemy(actor, def, pos));
+    // 교체한 병종은 정의의 기본 능력치로 돌아간다. 기존 병종의 보정은 중복하지 않는다.
+    const assigned = actor.kind === kind ? { ...actor, pos }
+      : scaleCitadelEnemy(transformEnemy(actor, def, pos), floor.citadelStage ?? 1);
+    guard.set(actor.id, assigned);
   }
   const lookout = site.lookout && createGuard(pack, site.lookout, place(site.watch));
   const encounter = site.encounter && floor.encounters.length ? place(site.encounter) : undefined;
