@@ -159,3 +159,13 @@ test('폭풍 고개의 높은 광장에 선 비룡은 식별 직전에도 날개
   expect(Math.abs(far.span - near.span)).toBeLessThan(6);
   expect(Math.abs(far.foot - near.foot)).toBeLessThan(4);
 });
+
+test('시점만 돌려도 화면 밖 생략 전과 같은 지형·조명이 드러난다', async ({ page }) => {
+  await installRenderer(page);
+  const pack = getNodeContentPack();
+  const state = startAdventure(createNewRun('field-1', pack, undefined, 'practice_04', 'orc'), pack);
+  const view = observeExperimentalClock(state, pack).observation;
+  const { map, explored } = getCurrentFloorState(state.game);
+  const mismatch = await page.evaluate(input => distanceProbe.cameraSweep(input), { view, floor: { map, explored } });
+  expect(mismatch).toBeNull();
+});

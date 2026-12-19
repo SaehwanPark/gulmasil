@@ -1,5 +1,6 @@
 import { approach, firstRise } from '../stroll/wyvern.ts';
 import { corridor, corridorTarget, pass } from '../../tests/fixtures/pass.ts';
+import { visit } from '../../tests/fixtures/expedition.ts';
 import { makeEnemy } from '../../tests/fixtures/openArena.ts';
 import { replayClock } from '../../src/application/clockReplay.ts';
 import { createExperimentalClock, observeExperimentalClock, startAdventure, type ExperimentalClockState } from '../../src/application/experimentalClock.ts';
@@ -94,6 +95,8 @@ export function scenes(): Record<string, Frame[]> {
     if (!ground) throw new Error('전장 지면 누락');
     return { ...sample, isolated: true, view: { ...sample.view, tiles, ground } };
   });
+  // 관문으로 이동시킨 서쪽 숲 입구에서 소나무와 그 사이의 빈 공간을 살핀다.
+  const forest = visit(startAdventure(createNewRun('survey-3', pack, undefined, 'mist_march'), pack), 'forest', pack);
   const market = practice('practice_04');
   const start = startAdventure(createNewRun('storm-1', pack, undefined, 'seven_citadels', 'ranger'), pack);
   const storm = play(start, approach);
@@ -138,6 +141,7 @@ export function scenes(): Record<string, Frame[]> {
       outlines: sample.view.outlines?.filter(o => o.form !== 'wyvern') ?? [],
       visibleEnemies: sample.view.visibleEnemies.filter(e => !e.wyvern),
     } })),
+    forest: sweep(frame(forest)),
     court: sweep(frame(practice('practice_02'))),
     gallery: sweep(frame(practice('practice_08'))),
     beast: [frame(practice('practice_03'))],

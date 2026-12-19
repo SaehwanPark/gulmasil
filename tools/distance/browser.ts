@@ -31,11 +31,11 @@ async function drain(gl: WebGL2RenderingContext) {
 }
 
 /** 별도 진단 페이지 한 개가 WebGL 문맥과 장면을 소유한다. */
-export async function setup(groups: Record<string, Frame[]>) {
+export async function setup(groups: Record<string, Frame[]>, all: boolean) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'width:100vw;height:100vh;display:block';
   document.body.replaceChildren(canvas);
-  const scene = createCrypt(canvas, true);
+  const scene = createCrypt(canvas, true, all ? 'all' : 'camera');
   const gl = canvas.getContext('webgl2');
   if (!gl) throw new Error('WebGL 2');
   const info = gl.getExtension('WEBGL_debug_renderer_info');

@@ -124,7 +124,7 @@ export function fullField(view: View) {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
   canvas.height = 540;
-  const scene = createCrypt(canvas, true);
+  const scene = createCrypt(canvas, true, 'all');
   try {
     const context = canvas.getContext('webgl2');
     if (!context) throw new Error('WebGL 2 문맥 없음');
@@ -252,5 +252,38 @@ export async function joints({ view, floor }: Sample) {
     });
   } finally {
     scene.dispose();
+  }
+}
+
+/** 같은 시각에 카메라만 돌렸을 때 화면 밖 상자를 생략해도 가장자리·조명까지 같은지 확인한다. */
+export async function cameraSweep({ view, floor }: Sample) {
+  const renderers = (['camera', 'all'] as const).map(extent => {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'width:640px;height:360px;display:block';
+    document.body.append(canvas);
+    return { canvas, scene: createCrypt(canvas, true, extent) };
+  });
+  const mix = effectMix(defaults(false));
+  const { x, y } = view.position;
+  const scenery = distantScenery(floor.map, view.position, floor.explored);
+  try {
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    for (const fov of [55, 95]) {
+      for (const { scene } of renderers) scene.setFov(fov);
+      for (const [yaw, pitch] of [[0, 0], [1.2, .25], [Math.PI, -.78], [-1.4, 1.18], [0, 0]] as const) {
+        // invalidate를 생략해 정지 중 회전만으로 새로 드러나는 지형까지 검사한다.
+        const [clipped, all] = renderers.map(({ canvas, scene }) => {
+          scene.draw(x, y, yaw, pitch, view, () => scenery, 0, mix, new Map(), new Map(), 0);
+          return canvas.toDataURL();
+        });
+        if (!clipped || clipped !== all) return { fov, yaw, pitch };
+      }
+    }
+    return null;
+  } finally {
+    for (const { scene, canvas } of renderers) {
+      scene.dispose();
+      canvas.remove();
+    }
   }
 }

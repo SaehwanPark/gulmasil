@@ -98,7 +98,8 @@ function raisedFace(rows: Courses) {
 }
 
 /** 외곽 두 삼각형과 근접 부조는 같은 재질을 쓴다. 한 전장에는 단수가 한 종류뿐이다. */
-export function stoneFaces(stone: THREE.MeshLambertMaterial) {
+export function stoneFaces(stone: THREE.MeshLambertMaterial,
+  inView: (x: number, y: number, z: number, w: number, h: number, d: number) => boolean) {
   function surface(rows: Courses) {
     const map = coursesMap(rows);
     const material = new THREE.MeshLambertMaterial({ map });
@@ -126,6 +127,8 @@ export function stoneFaces(stone: THREE.MeshLambertMaterial) {
     },
     /** 바깥 법선을 로컬 +Z로 둔다. 4~8칸에서 돌출량만 0.017칸에서 0으로 줄인다. */
     add(x: number, y: number, z: number, dx: number, dz: number, tint: number, distance: number) {
+      // 중심에서 0.503칸 떨어진 면과 최대 0.017칸의 돌출을 모두 포함한다.
+      if (!inView(x, y + height / 2, z, 1.05, height, 1.05)) return;
       const depth = .017 * (1 - THREE.MathUtils.smoothstep(distance, 4, 8));
       const near = Math.max(Math.abs(x - centerX), Math.abs(z - centerZ)) < 8 + slack;
       const group = near ? raised : flat;

@@ -40,7 +40,7 @@ it('고개에서 관문 아래 바닥이 보이고 골짜기에서는 능선 뒤
 
 it('같은 벽면은 입체가 시작되는 경계를 왕복해도 한 번만 바뀌고 멀어지면 평면으로 돌아온다', () => {
   const stone = new MeshLambertMaterial();
-  const panels = stoneFaces(stone);
+  const panels = stoneFaces(stone, () => true);
   try {
     const groups = [8.6, 8.01, 7.99, 8.01, 7.99, 8.01, 8.6].map(distance => {
       panels.reset(false, 2, 15 + distance);

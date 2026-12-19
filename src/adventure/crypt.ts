@@ -29,8 +29,11 @@ import type { observeExperimentalClock } from '../application/experimentalClock.
 
 export type View = ReturnType<typeof observeExperimentalClock>['observation'];
 
-/** WebGL 2 장면에서 엔진 x/y를 월드 x/z에 대응시킨다. 북쪽은 -z다. 화면을 닫을 때 dispose로 자원을 해제한다. */
-export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
+/**
+ * WebGL 2 장면에서 엔진 x/y를 월드 x/z에 대응시킨다. 북쪽은 -z다.
+ * 진단 범위 all은 화면 밖의 상자도 모두 전송한다. 화면을 닫을 때 dispose로 자원을 해제한다.
+ */
+export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, extent: 'camera' | 'all' = 'camera') {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
@@ -53,7 +56,18 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   const stairs = createStairwell(cube, stone, glow);
   const blocks = new THREE.InstancedMesh(cube, stone, 20000);
   const lights = new THREE.InstancedMesh(cube, glow, 6000);
-  const panels = stoneFaces(stone);
+  const frustum = new THREE.Frustum();
+  const bounds = new THREE.Box3();
+  const projection = new THREE.Matrix4();
+  /** 월드 좌표의 상자가 통째로 화면 밖일 때만 생략한다. 조명과 공개 여부는 이 검사에 의존하지 않는다. */
+  function inView(x: number, y: number, z: number, w: number, h: number, d: number) {
+    if (extent === 'all') return true;
+    bounds.min.set(x - w / 2, y - h / 2, z - d / 2);
+    bounds.max.set(x + w / 2, y + h / 2, z + d / 2);
+    // 32비트 인스턴스 좌표로 반올림될 때 가장자리에 걸리는 면을 보존한다.
+    return frustum.intersectsBox(bounds.expandByScalar(.001));
+  }
+  const panels = stoneFaces(stone, inView);
   scene.add(blocks, lights, panels.flat, panels.raised);
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
@@ -75,6 +89,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
   let ground: View['ground'];
   /** 일반·발광·투명 묶음에 변환과 색을 한 칸 추가한다. 개체 부품에는 현재 자세 행렬을 적용한다. */
   function worldBox(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, lit = false, local = false) {
+    // 개체 부품은 아직 자세 행렬을 적용하기 전이므로 월드 상자로 검사하지 않는다.
+    if (!local && !inView(x, y, z, w, h, d)) return;
     const group = local && fade ? fade : lit ? lights : blocks;
     matrix.makeScale(w, h, d).setPosition(x, y, z);
     if (local) matrix.premultiply(actor.matrix);
@@ -179,7 +195,6 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
     const quiet = field === 'court' || field === 'gallery';
     lantern.color.setHex(field === 'gallery' ? 0xa6ccff : fungal ? 0x92daff : volcanic ? 0xff8956 : 0xffcf94);
     const lampTint = field === 'gallery' ? 0x759ddf : fungal ? 0x796bff : volcanic ? 0xff4318 : 0xff923e;
-    dirty = true;
     blocks.count = lights.count = 0;
     panels.reset(quiet, view.position.x, view.position.y);
     for (const draw of [drawKeep, drawCourt]) draw(view, worldBox);
@@ -280,11 +295,14 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
             : water ? 0x18506a + (seed % 5) * 0x020404
             : (palette?.floor ?? (fungal ? 0x363950 : volcanic ? 0x41393e : 0x706967)) + variation * 0x030303;
           if (surface) {
-            // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
-            matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
-              0, 0, 1, z, 0, 0, 0, 1);
-            blocks.setMatrixAt(blocks.count, matrix);
-            blocks.setColorAt(blocks.count++, color.setHex(tint));
+            // 기울어진 윗면과 아랫면의 네 모서리까지 포함한다.
+            if (inView(x, surface.level - 2, z, 1, 4 + Math.abs(surface.riseX) + Math.abs(surface.riseY), 1)) {
+              // 정육면체의 윗면을 보행 평면에 맞추고 아래는 절벽의 옆면으로 채운다.
+              matrix.set(1, 0, 0, x, surface.riseX, 4, surface.riseY, surface.level - 2,
+                0, 0, 1, z, 0, 0, 0, 1);
+              blocks.setMatrixAt(blocks.count, matrix);
+              blocks.setColorAt(blocks.count++, color.setHex(tint));
+            }
             if (snow && detail && tile === 'floor' && surface.level >= 1 && seed < 4) {
               worldBox(x - .15, surface.level + .012, z + .19, .62 * detail, .026, .25 * detail, 0xe6eff7);
               worldBox(x + .06, surface.level + .014, z + .04, .32 * detail, .03, .19 * detail, 0xd9e3ef);
@@ -741,7 +759,10 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
         landing = undefined;
       }
       travelling = Boolean(travel);
-      if (!redrawCamera && !dirty && now === lastDraw && mix === lastMix && camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
+      const eye = (view.foot ?? groundHeight(view.ground, { x, y: z })) + eyeHeight + bob;
+      const moved = redrawCamera || camera.position.x !== x || camera.position.y !== eye || camera.position.z !== z ||
+        camera.rotation.y !== -yaw || camera.rotation.x !== pitch;
+      if (!moved && !dirty && now === lastDraw && mix === lastMix) return;
       lastDraw = now;
       lastMix = mix;
       const motion = strike && time < strike.ready ? pose(strike, time, mix) : undefined;
@@ -755,22 +776,23 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false) {
           const walk = enemy.form || enemy.stature ? undefined : walks.get(enemy.id);
           return walk && now < walk.start + walk.duration;
         });
-      const dynamic = reactions.size > 0 || Boolean(motion) || moving || animated || walking;
-      if (dynamic || dirty) {
-        update(view, scenery(), walks, reactions, now, mix, strike, motion?.flinch, time);
-        rig.particles(strike, motion);
-      }
-      moving = Boolean(motion) || walking || reactions.size > 0;
-      const eye = (view.foot ?? groundHeight(view.ground, { x, y: z })) + eyeHeight + bob;
-      if (!redrawCamera && !dirty && !dynamic && !(view.campaign?.weather === '비' && !mix.off.includes('sparks')) && camera.position.y === eye && camera.position.x === x && camera.position.z === z &&
-        camera.rotation.y === -yaw && camera.rotation.x === pitch) return;
-      dirty = false;
+      const rebuild = moved || dirty || reactions.size > 0 || Boolean(motion) || moving || animated || walking;
+      if (!rebuild && !(view.campaign?.weather === '비' && !mix.off.includes('sparks'))) return;
       camera.position.set(x, eye + (motion?.shake ?? 0), z);
       camera.rotation.set(travel?.pitch ?? pitch, -yaw, 0, 'YXZ');
       lantern.position.copy(camera.position);
       const weather = view.campaign?.weather;
       ambient.intensity = weather === '밤' ? .58 : weather === '비' ? .82 : weather === '낮' ? 1.35 : 1.07;
       sky.update(camera, view, time, !mix.off.includes('sparks'), fieldSigns && view.hall === 'heart');
+      if (rebuild) {
+        // 실내·야외 전환에서 원경 거리가 바뀐다. 새 시점과 투영을 확정한 뒤 같은 프레임에 배치한다.
+        camera.updateMatrixWorld();
+        frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        update(view, scenery(), walks, reactions, now, mix, strike, motion?.flinch, time);
+        rig.particles(strike, motion);
+      }
+      dirty = false;
+      moving = Boolean(motion) || walking || reactions.size > 0;
       renderer.render(scene, camera);
       if (flight && travel) {
         stairs.draw(renderer, camera, flight.down, travel);

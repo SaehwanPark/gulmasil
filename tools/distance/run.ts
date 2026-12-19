@@ -29,12 +29,13 @@ async function bundle(root: string) {
 }
 
 const [mode, out, names, ...roots] = process.argv.slice(2);
-if (!mode || !out || !names || !roots.length || !['capture', 'bench', 'matrix', 'batch', 'shell'].includes(mode ?? '')) {
+if (!mode || !out || !names || !roots.length || !['capture', 'bench', 'matrix', 'batch', 'shell'].includes(mode)) {
   throw new Error('capture|bench|matrix|batch|shell output scene,scene...|all worktree...');
 }
 const all = scenes();
 const groups = Object.fromEntries(Object.entries(all).filter(([key]) => names === 'all' || names.split(',').includes(key)));
-if (!Object.keys(groups).length) throw new Error(names);
+if (names !== 'all' && names.split(',').some(name => !Object.hasOwn(groups, name))) throw new Error(names);
+const full = process.env.GULMASIL_DRAW_ALL === '1';
 const builds = await Promise.all(roots.map(bundle));
 // shell은 Playwright 회귀와 같은 실행 파일, 해상도와 동작 감소를 쓴다. GPU 종류는 결과에 따로 남긴다.
 const shell = mode === 'shell';
@@ -50,9 +51,9 @@ try {
       await page.setContent('<body style="margin:0"></body>');
       await page.addScriptTag({ content });
       const gpu = await page.evaluate(async input => {
-        globalThis.probe = await distance.setup(input);
+        globalThis.probe = await distance.setup(input.groups, input.all);
         return probe.gpu;
-      }, groups);
+      }, { groups, all: full });
       console.log(run, index, browser.version(), gpu);
       const results = [];
       for (const width of mode === 'matrix' ? [960, 1920] : [shell ? 960 : 1920]) {
@@ -84,7 +85,7 @@ try {
           }
         }
       }
-      writeFileSync(resolve(dir, mode + run + '.json'), JSON.stringify({ gpu, version: browser.version(), results }));
+      writeFileSync(resolve(dir, mode + run + '.json'), JSON.stringify({ gpu, version: browser.version(), full, results }));
       await page.close();
     }
   }
