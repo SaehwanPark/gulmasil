@@ -894,7 +894,6 @@ export function steer(state: ExperimentalClockState, yaw: number | null, sneak =
   return {
     ...state,
     sneakHeld: sneak ? true : undefined,
-    ...(yaw !== null && state.rules >= 88 && { lastMovedAt: state.timeMs }),
     steering: yaw === null ? undefined : { yaw, at: state.steering?.at ?? state.timeMs + motionMs },
   };
 }
@@ -2453,7 +2452,8 @@ function applyMotion(state: ExperimentalClockState, content: ContentPack): Exper
     const nextFoot = Math.min(height, top);
     air = nextFoot > level + 1e-9 ? { ...air, foot: nextFoot, speed: height >= top ? 0 : speed, at } : undefined;
   } else if (ledge && !crossing && foot - level > .25) air = { foot, speed: 0, at, graceUntil: state.timeMs + 100 };
-  const next = { ...state, position, steering, ...(ledge && { air }) };
+  const moved = position !== from;
+  const next = { ...state, position, steering, ...(ledge && { air }), ...(moved && state.rules >= 88 && { lastMovedAt: state.timeMs }) };
   const to = cell(position);
   if (sameCoord(to, state.game.player.pos) && (!state.air || air)) return next;
   const game = crossCell(state.game, to, Boolean(air));

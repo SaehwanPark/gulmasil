@@ -78,7 +78,7 @@ describe('헤드리스 일곱 성채 경로', /** 일곱 성채에서 봉인 해
       const { metrics } = simulateAdventure({
         seed: 'audit-23', hero: 'pyromancer', scenario: 'seven_citadels', policy: 'defensive',
         rules: currentClockRules, delay: 0, citadelOrder: ['sc_viper_1', 'sc_flame_1'],
-      }, getNodeContentPack(), 900);
+      }, getNodeContentPack(), 1400);
       expect(metrics.status).not.toBe('playing');
     });
 

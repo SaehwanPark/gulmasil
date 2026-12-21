@@ -9,9 +9,9 @@ import { createNewRun, getCurrentFloorState } from '../src/engine/step.ts';
 
 const pack = getNodeContentPack();
 type State = ExperimentalClockState;
-/** 고정 시드의 수호자 연습 전장을 지정한 영웅으로 시작한다. */
+/** 고정 시드의 수호자 연습 전장을 지정한 영웅으로 시작한다. 규칙 87 이하의 단계 경계 픽스처를 유지한다. */
 function start(stage: string, hero = 'orc') {
-  return startAdventure(createNewRun('battle-1', pack, undefined, 'practice_' + stage, hero), pack);
+  return startAdventure(createNewRun('battle-1', pack, undefined, 'practice_' + stage, hero), pack, 87);
 }
 /**
  * 수호자 전투의 일련의 입력을 실행한다.
@@ -328,7 +328,7 @@ it('이전 저장의 척후는 유지하고 새 보병은 세 번째 탄에 돌�
   const old = lure(beforeWave(pack, 49));
   expect(old.enemies.some(e => e.feud)).toBe(false);
   expect(view(old).visibleBoss?.hp).toBe(224);
-  const duel = lure(beforeWave(pack));
+  const duel = lure(beforeWave(pack, 87));
   const keeper = view(duel).visibleBoss;
   const boss = duel.enemies.find(e => e.id === keeper?.id);
   const until = boss?.feud?.until;
