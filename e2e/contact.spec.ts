@@ -77,6 +77,7 @@ test('무음 회랑에서 수평 사격 후 위로 조준하고 지면으로 돌
     await expect(page.locator('.elites')).toContainText('착지 회복');
     await page.mouse.down();
     await page.mouse.up();
-    await expect(page.locator('.boss')).toContainText('120/136');
+    // 규칙 88: 사냥꾼 이동 직후(600ms 이내) 정밀 사격 보너스(+15%, 8 -> 9 피해)
+    await expect(page.locator('.boss')).toContainText('119/136');
     await expect(page.locator('body')).toContainText('HP 24 / 24');
   });

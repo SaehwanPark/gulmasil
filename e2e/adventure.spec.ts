@@ -118,7 +118,8 @@ for (const hero of ['ranger', 'pyromancer']) {
       await page.clock.fastForward(20);
       await expect(page.locator('.aim')).toHaveText('회복 중');
       await expect(page.locator('footer p')).toContainText('피해');
-      if (hero === 'pyromancer') await expect(page.locator('aside')).toContainText('MP 15');
+      // 규칙 88: 화염 술사 주문 적중 시 MP +1 환급 (19 - 4 + 1 = 16)
+      if (hero === 'pyromancer') await expect(page.locator('aside')).toContainText('MP 16');
     });
 }
 
