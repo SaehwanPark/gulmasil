@@ -14,7 +14,7 @@ export function weaponShape(item: Item) {
     case 'fk_royal_greatsword': case 'forge_titans_edge': return 'greatsword';
     case 'heavy_crossbow': case 'obsidian_crossbow': return 'crossbow';
     case 'sc_wraith_lantern': case 'soul_lantern': return 'lantern';
-    default: return item.weaponType === 'melee' || item.weaponType === 'katana' ? 'sword' : item.weaponType;
+    default: return item.weaponType === 'melee' ? 'sword' : item.weaponType;
   }
 }
 
@@ -39,6 +39,25 @@ export function weaponModel(part: Part, item: Item, loaded = true) {
     part(0, .13, -.3, .53, .046, .06, steel);
     if (loaded) part(0, .17, -.15, .02, .02, .55, gold);
     for (const side of [-1, 1]) part(.24 * side, .13, -.25, .04, .04, .12, gold);
+  } else if (shape === 'katana') {
+    const wrap = item.defId === 'unique_crimson_edge' ? 0x6b1d28 : item.defId === 'forge_moonlight_katana' ? 0x2f3b66 : 0x2a2433;
+    const edge = item.defId === 'unique_crimson_edge' ? 0xffb3a7 : item.defId === 'obsidian_katana' ? 0xd2c0ff : 0xf2f7ff;
+    // 긴 자루와 둥근 코등이(쓰바)
+    part(0, -.02, 0, .036, .09, .038, wrap);
+    part(0, .06, 0, .038, .09, .04, wrap);
+    part(0, .125, 0, .11, .022, .11, gold);
+    part(0, .125, .048, .06, .022, .035, gold);
+    // 완만하게 굽은 외날 칼날(등 + 날)
+    const segments = 6;
+    for (let i = 0; i < segments; i++) {
+      const curve = i * i * 0.0045;
+      const y = .16 + i * .078;
+      part(curve, y, 0, .042 - i * .002, .085, .02, steel);
+      part(curve - .021, y, .003, .016, .086, .015, edge);
+    }
+    // 뾰족한 칼끝(킷사키)
+    const tipCurve = segments * segments * 0.0045;
+    part(tipCurve - .004, .16 + segments * .078, 0, .026, .065, .017, edge);
   } else if (shape === 'sword' || shape === 'greatsword' || shape === 'dagger') {
     const length = shape === 'dagger' ? .21 : shape === 'greatsword' ? .49 : .4;
     const width = shape === 'greatsword' ? .135 : .079;
@@ -69,6 +88,18 @@ export function weaponModel(part: Part, item: Item, loaded = true) {
       }
     }
   }
+}
+
+/** 카타나 전용 왼손 칼집(사야). 납도 자세와 바닥 장식에 공통으로 쓴다. */
+export function katanaScabbardModel(part: Part, item: Item) {
+  const gold = 0xe9b458;
+  const lacquer = item.defId === 'unique_crimson_edge' ? 0x521922 : item.defId === 'forge_moonlight_katana' ? 0x222c4a : 0x211e2a;
+  part(0, .04, 0, .054, .055, .046, gold);
+  for (let i = 0; i < 6; i++) {
+    const curve = i * i * 0.0045;
+    part(curve, .09 + i * .078, 0, .052, .086, .04, lacquer);
+  }
+  part(36 * 0.0045, .57, 0, .048, .05, .038, gold);
 }
 
 /** 받침 높이를 제외한 바닥 모델. 서로 다른 종류는 윤곽부터 구분한다. */
