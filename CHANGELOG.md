@@ -18,6 +18,11 @@
 
 - [연대기 검증](docs/audit/chronicle.md)에서 모험 30개와 클래식 20개 완주를 재생하고, 선택 보상 생략·중간 저장 복원·CLI와 MCP의 결과를 대조합니다.
 
+## [2.127.1] - 2026-12-21
+
+- 1인칭 카타나 3D 모델(`weaponShape: 'katana'`)과 왼손 칼집(납도 자세, 방패 숨김), 발도/쳐내기/좌우 교차 베기 자세, 초승달 슬래시 궤적 및 비행 검기 표현을 추가했습니다.
+- `InstancedMesh` 파트 상한을 80에서 128로 확장하고, `sound.ts`에 `flurry` 합성음을 추가했으며 `guard_resolved` 사건과 `deflect`/`justGuard` 합성음을 동기화했습니다.
+
 ## [2.127.0] - 2026-12-21
 
 - 3D 모험(규칙 86)에 검사 시작 기술 3종(`iaido_dash`, `sky_slash`, `katana_deflect`)을 연결했습니다.

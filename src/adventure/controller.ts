@@ -356,6 +356,11 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       const mage = view.visibleEnemies.find(e => e.id === block.targetId);
       if (mage) sound.orb(mix, bearing(view.position, mage.pos, yaw), 'block');
     }
+    const guardEvent = recent.find(e => e.type === 'guard_resolved');
+    if (guardEvent?.type === 'guard_resolved') {
+      if (guardEvent.style === 'deflect') sound.deflect(mix, guardEvent.result === 'perfect');
+      else sound.justGuard(mix, guardEvent.result === 'perfect');
+    }
     const previousMarks = sightings;
     updateSightings(recent.flatMap(
       /** 사망한 개체의 ID를 추려 목격 기억에서 지운다. */

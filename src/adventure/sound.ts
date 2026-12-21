@@ -185,6 +185,13 @@ export function createSound() {
         voice(880, 420, .1, gain, 0, 'noise');
       }
     },
+    /** 고속 연속베기의 타격별 가벼운 상승음. */
+    flurry(mix: Mix, step = 0) {
+      const gain = level(mix) * .08;
+      const hz = 520 + step * 110;
+      voice(hz * 2.8, hz, .11, gain * 1.8, 0, 'noise');
+      voice(hz, hz * .65, .09, gain * .9, 0, 'triangle');
+    },
     /** 보복으로 시선이 바뀌는 위치에서 짧은 두 음을 교차시킨다. */
     retaliation(mix: Mix, pan: number) {
       voice(215, 440, .18, level(mix) * .09, pan, 'sine');
