@@ -863,7 +863,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           (definition?.delivery === 'spell' || definition?.delivery === 'ranged' ||
             state.rules >= 86 && definition?.delivery === 'melee' && sk.aoe?.shape === 'line_pierce') &&
           (!sk.aoe || sk.aoe.shape === 'line_pierce');
-        return { ...sk, straight, requiresLos: definition?.requiresLos ?? true };
+        return { ...sk, straight, requiresLos: definition?.requiresLos ?? true,
+          ...(state.rules >= 86 && definition?.delivery && { delivery: definition.delivery }) };
       }),
       rangedChoices: canAim ? rangedChoices(observation).filter(
         /** 높이 차폐까지 통과한 적만 원거리 명령 후보로 둔다. */
