@@ -137,6 +137,163 @@ skills:
         damageType: physical
         powerMultiplier: 0.95
 
+  # 검사 성장 기술 (레벨 2 / 4 / 7 / 10)
+  - id: heavy_draw
+    name: 강베기
+    description: 방어력을 완전히 무시하는 고위력 발도 일격으로 1.55배 물리 피해를 줍니다.
+    target: adjacent_enemy
+    delivery: melee
+    range: 2
+    requiresLos: true
+    cost:
+      stamina: 4
+      mana: 0
+    cooldown: 3
+    effects:
+      - type: damage
+        damageType: physical
+        powerMultiplier: 1.55
+        armorPierce: 1.0
+
+  - id: rapid_flurry
+    name: 고속 연속베기
+    description: 빠르게 3연타(0.65 / 0.65 / 1.10배)를 가합니다. 막타는 적 방어력의 40%를 무시합니다.
+    target: adjacent_enemy
+    delivery: melee
+    range: 1
+    requiresLos: true
+    cost:
+      stamina: 4
+      mana: 0
+    cooldown: 3
+    effects:
+      - type: multi_hit
+        multipliers: [0.65, 0.65, 1.1]
+        armorPierce: 0
+        finisherArmorPierce: 0.4
+
+  - id: crescent_wave
+    name: 쌍월 검기
+    description: 사거리 6칸으로 넓어진 관통 검기를 날려 최대 4명에게 1.10배 물리 피해를 줍니다.
+    target: ranged_enemy
+    delivery: melee
+    aoe:
+      shape: line_pierce
+      maxTargets: 4
+      allowEmptyTile: true
+    range: 6
+    requiresLos: true
+    cost:
+      stamina: 4
+      mana: 3
+    cooldown: 3
+    effects:
+      - type: damage
+        damageType: physical
+        powerMultiplier: 1.1
+
+  - id: mirror_stance
+    name: 명경지수
+    description: 쳐내기 퍼펙트 윈도우(+40ms)와 반격 보너스(+50%)를 강화하는 고요한 방어 자세를 취합니다.
+    target: self
+    range: 0
+    requiresLos: false
+    cost:
+      stamina: 2
+      mana: 2
+    cooldown: 3
+    effects:
+      - type: guard
+        style: deflect
+        bonusPerfectMs: 40
+        riposteMultiplier: 1.5
+
+  - id: storm_flurry
+    name: 섬광 난무
+    description: 짧게 전진하며 4연타(0.60 / 0.65 / 0.70 / 1.25배)를 퍼붓습니다. 막타는 방어력 50%를 무시합니다.
+    target: adjacent_enemy
+    delivery: melee
+    range: 2
+    requiresLos: true
+    cost:
+      stamina: 5
+      mana: 2
+    cooldown: 4
+    effects:
+      - type: dash
+        maxDistance: 1.2
+        windupMs: 160
+        staggerMs: 480
+      - type: multi_hit
+        multipliers: [0.6, 0.65, 0.7, 1.25]
+        armorPierce: 0.1
+        finisherArmorPierce: 0.5
+
+  - id: sky_pierce
+    name: 파공 일섬
+    description: 최대 2.5칸 돌진하며 사거리 5칸 관통 검기를 뿜어 최대 4명에게 1.20배 물리 피해를 줍니다.
+    target: ranged_enemy
+    delivery: melee
+    aoe:
+      shape: line_pierce
+      maxTargets: 4
+      allowEmptyTile: true
+    range: 5
+    requiresLos: true
+    cost:
+      stamina: 5
+      mana: 3
+    cooldown: 4
+    effects:
+      - type: dash
+        maxDistance: 2.5
+        windupMs: 200
+        staggerMs: 720
+      - type: damage
+        damageType: physical
+        powerMultiplier: 1.2
+
+  - id: final_iaido
+    name: 절명 발도
+    description: 최대 4.5칸 돌진해 방어 50%를 무시하는 1.85배 일격을 가합니다. 처치 시 재사용 대기가 초기화됩니다.
+    target: ranged_enemy
+    delivery: melee
+    range: 5
+    requiresLos: true
+    cost:
+      stamina: 6
+      mana: 3
+    cooldown: 5
+    effects:
+      - type: dash
+        maxDistance: 4.5
+        windupMs: 240
+        staggerMs: 900
+      - type: damage
+        damageType: physical
+        powerMultiplier: 1.85
+        armorPierce: 0.5
+        resetCooldownOnKill: true
+
+  - id: blade_tempest
+    name: 검풍
+    description: 자신 주변 반경 2칸을 휘감는 검풍으로 범위 내 적들에게 1.35배 물리 피해를 줍니다.
+    target: self
+    delivery: melee
+    aoe:
+      shape: around_self
+      radius: 2
+    range: 2
+    requiresLos: false
+    cost:
+      stamina: 5
+      mana: 3
+    cooldown: 4
+    effects:
+      - type: damage
+        damageType: physical
+        powerMultiplier: 1.35
+
   - id: cleave_strike
     name: 가르기 강타
     description: 전방 3칸을 크게 베어 범위 내 모든 적에게 물리 피해를 입힙니다.

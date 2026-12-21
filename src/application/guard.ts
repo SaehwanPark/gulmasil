@@ -69,10 +69,24 @@ export function deflectPerfectMs(player: Actor): number {
   return Math.min(guardTiming.deflect.maxPerfectMs, guardTiming.deflect.basePerfectMs + bonus);
 }
 
+/** 스킬 데이터에서 방어 자세 보너스(명경지수 등)를 읽는다. */
+export function guardEffectOf(skill: Pick<SkillDefinition, 'effects'> | undefined) {
+  if (!skill) return undefined;
+  const effect = skill.effects.find(/** 데이터로 선언한 guard 효과만 읽는다. */ entry => entry.type === 'guard');
+  return effect?.type === 'guard' ? effect : undefined;
+}
+
 /** 방어 자세를 시작할 시각 정보를 만든다. */
-export function createGuardState(state: ExperimentalClockState, skillId: string, style: GuardStyle): GuardState {
+export function createGuardState(
+  state: ExperimentalClockState,
+  skillId: string,
+  style: GuardStyle,
+  bonusPerfectMs = 0,
+): GuardState {
   const duration = style === 'deflect' ? guardTiming.deflect.durationMs : guardTiming.shield.durationMs;
-  const perfect = style === 'deflect' ? deflectPerfectMs(state.game.player) : guardTiming.shield.perfectMs;
+  const perfect = style === 'deflect'
+    ? deflectPerfectMs(state.game.player) + bonusPerfectMs
+    : guardTiming.shield.perfectMs + bonusPerfectMs;
   return {
     startedAt: state.timeMs,
     perfectUntil: state.timeMs + perfect,

@@ -20,12 +20,14 @@ import {
   adjustEnemyTurnWithGuard,
   applyRiposteBonus,
   createGuardState,
+  guardEffectOf,
   guardStyleForSkill,
   guardTiming,
   type GuardAttackKind,
   type GuardState,
 } from './guard.ts';
 import { dashSpecOf, resolvePlayerDash } from './playerDash.ts';
+import { applyExtraMeleeHit, applySkillDamageModifiers, executeMultiHitSkill, multiHitSpecOf } from './flurry.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
 import { formationGoal, officer, orderPhase, rally, releaseOrders } from './orders.ts';
@@ -1117,7 +1119,7 @@ export function submitClockIntent(
       turn: state.game.turn + 1,
       eventLog: [...state.game.eventLog, ...preview.events],
     };
-    const guard = createGuardState(state, guardSkill.id, guardStyle);
+    const guard = createGuardState(state, guardSkill.id, guardStyle, guardEffectOf(guardSkill)?.bonusPerfectMs ?? 0);
     const recoveryMs = guardStyle === 'deflect' ? guardTiming.deflect.recoveryMs : guardTiming.shield.recoveryMs;
     const revealed = visibleEvents(state, game, preview.events);
     const next = syncPlayerTimers(state, {
@@ -1637,7 +1639,9 @@ function recordStep(before: ExperimentalClockState, after: ExperimentalClockStat
   const noise = outcome === 'interrupted' ? undefined : attackSound(kind, skill);
   const contact = kind === 'melee' && outcome === 'hit' && usesPressure(before)
     ? pressAttack(before, after, meleeStyle(before.game.player.equippedWeapon, content), enemyCenter) : after;
-  const riposted = applyRiposteBonus(before, contact);
+  const extraHit = kind === 'melee' && outcome === 'hit' ? applyExtraMeleeHit(before, contact, content) : contact;
+  const modified = skill ? applySkillDamageModifiers(before, extraHit, skill, content) : extraHit;
+  const riposted = applyRiposteBonus(before, modified);
   const resolved = noise ? makeSound(riposted, playerCenter(before), noise, enemyCenter) : riposted;
   return recordCombat(before, resolved, {
     start, kind, outcome, ...(intent && 'skillId' in intent && { skillId: intent.skillId }),
@@ -1650,17 +1654,42 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   if (!pending) return state;
   const cleared: ExperimentalClockState = { ...state, pendingAction: undefined };
   if (state.rules >= 57 && state.air && pending.kind === 'field') return cleared;
+  if (state.rules >= 87 && pending.kind === 'ranged' &&
+    (pending.intent.kind === 'skill' || (pending.intent.kind === 'aim' && pending.intent.attack === 'skill'))) {
+    const multiSkill = content.skills.get(pending.intent.skillId);
+    if (multiSkill && multiHitSpecOf(multiSkill)) {
+      const targetId = pending.intent.kind === 'skill'
+        ? pending.intent.targetId
+        : contacts(getCurrentFloorState(cleared.game).map.tiles, playerCenter(cleared), pending.intent.yaw,
+            { reach: multiSkill.range, halfAngle: Math.PI / 4 },
+            getCurrentFloorState(cleared.game).enemies.filter(/** 살아 있는 근접 적만 후보로 삼는다. */ e => e.hp > 0),
+            getCurrentFloorState(cleared.game).map.ground, cleared.air?.foot)[0]?.id;
+      const resultMulti = targetId
+        ? executeMultiHitSkill(cleared, multiSkill, targetId, content)
+        : { state: cleared, outcome: 'miss' as const };
+      const settled = settleEnemyConsequences(resultMulti.state.game, createEnemyTurnState(resultMulti.state.game));
+      const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...resultMulti.state.game.eventLog, ...settled.events] };
+      const revealed = visibleEvents(state, game, settled.events);
+      const next = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
+        ...resultMulti.state, game, publicEvents: [...resultMulti.state.publicEvents, ...revealed],
+      })));
+      return recordCombat(state, next, {
+        start: pending.start, kind: 'skill', skillId: multiSkill.id, outcome: resultMulti.outcome,
+      });
+    }
+  }
   if (state.rules >= 86 && pending.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'skill') {
     const dashSkill = content.skills.get(pending.intent.skillId);
     if (dashSkill && dashSpecOf(dashSkill)) {
       const dashed = resolvePlayerDash(cleared, dashSkill, pending.intent.yaw, content, enemyCenter);
-      const settled = settleEnemyConsequences(dashed.state.game, createEnemyTurnState(dashed.state.game));
-      const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...dashed.state.game.eventLog, ...settled.events] };
+      const modified = applySkillDamageModifiers(cleared, dashed.state, dashSkill, content);
+      const settled = settleEnemyConsequences(modified.game, createEnemyTurnState(modified.game));
+      const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...modified.game.eventLog, ...settled.events] };
       const revealed = visibleEvents(state, game, settled.events);
       const next = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
-        ...dashed.state,
+        ...modified,
         game,
-        publicEvents: [...dashed.state.publicEvents, ...revealed],
+        publicEvents: [...modified.publicEvents, ...revealed],
       })));
       return recordCombat(state, next, {
         start: pending.start, kind: 'skill', skillId: dashSkill.id, outcome: dashed.outcome,

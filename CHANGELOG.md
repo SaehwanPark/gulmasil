@@ -18,6 +18,11 @@
 
 - [연대기 검증](docs/audit/chronicle.md)에서 모험 30개와 클래식 20개 완주를 재생하고, 선택 보상 생략·중간 저장 복원·CLI와 MCP의 결과를 대조합니다.
 
+## [2.128.0] - 2026-12-21
+
+- 3D 모험(규칙 87)에 검사 레벨 2/4/7/10 성장 선택지 8종(`heavy_draw`, `rapid_flurry`, `crescent_wave`, `mirror_stance`, `storm_flurry`, `sky_pierce`, `final_iaido`, `blade_tempest`)을 등록했습니다.
+- `src/application/flurry.ts`를 추가해 다단 연속베기(`multi_hit`·막타 방어 무시·대상 사망 시 안전 중단), 방어 무시(`armorPierce`), 처치 시 쿨다운 초기화(`resetCooldownOnKill`), 무기 `extraMeleeHit` 모험 연동을 구현했습니다.
+
 ## [2.127.1] - 2026-12-21
 
 - 1인칭 카타나 3D 모델(`weaponShape: 'katana'`)과 왼손 칼집(납도 자세, 방패 숨김), 발도/쳐내기/좌우 교차 베기 자세, 초승달 슬래시 궤적 및 비행 검기 표현을 추가했습니다.
