@@ -32,8 +32,8 @@ export type Strike = Attack & {
   readonly origin: Enemy['pos'];
 }
 
-const stopMs = { sword: 55, dagger: 30, heavy: 90, bow: 26, spell: 80 };
-export const colors = { sword: 0xffce73, dagger: 0xadefff, heavy: 0xffaa52, bow: 0xffe89c, spell: 0xff682a };
+const stopMs = { sword: 55, dagger: 30, katana: 42, heavy: 90, bow: 26, spell: 80 };
+export const colors = { sword: 0xffce73, dagger: 0xadefff, katana: 0xdbeeff, heavy: 0xffaa52, bow: 0xffe89c, spell: 0xff682a };
 export const frequencies = { bone: 760, metal: 1280, organic: 220, stone: 410, slime: 145, ethereal: 940 };
 
 /** 공개된 시전과 피해 사건만 연출한다. 사망한 적은 직전 공개 위치를 사용한다. */

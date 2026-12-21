@@ -51,8 +51,8 @@ export type ItemKind = 'consumable' | 'weapon' | 'armor';
 /** 장비 희귀도 */
 export type ItemRarity = 'common' | 'magic' | 'rare' | 'unique';
 
-/** 무기 전달 유형 (근접, 경량 단검, 활/원거리, 지팡이/주문) */
-export type WeaponType = 'melee' | 'dagger' | 'bow' | 'staff';
+/** 무기 전달 유형 (근접, 경량 단검, 카타나, 활/원거리, 지팡이/주문) */
+export type WeaponType = 'melee' | 'dagger' | 'katana' | 'bow' | 'staff';
 
 /** 방어구 무게 분류 */
 export type ArmorWeight = 'light' | 'medium' | 'heavy' | 'robe';

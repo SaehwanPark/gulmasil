@@ -586,11 +586,12 @@ function generateFloorAttempt(
     }
   }
 
-  // 아이템 스폰
+  // 아이템 스폰 — 클래식 및 구 규칙 난수열 보존을 위해 카타나는 검사 런(또는 명시적 허용)에만 포함한다.
+  const allowKatana = profile?.classId === 'swordsman';
   const equipmentStage = profile?.equipmentStage ?? depth;
   const eligibleItems = [...content.items.values()].filter(
     /** 이번 장비 단계에서 해금된 비고유 아이템만 바닥에 놓는다. */
-    (item) => !item.isUnique && item.minDepth <= equipmentStage,
+    (item) => !item.isUnique && item.minDepth <= equipmentStage && (allowKatana || item.weaponType !== 'katana'),
   );
   const groundItems: GroundItem[] = [];
   const maxItems = 3;
@@ -872,7 +873,10 @@ function generateFloorAttempt(
         /** 지팡이 재고에 사용할 무기만 모은다. */
         (i) => i.kind === 'weapon' && i.weaponType === 'staff');
       const armorPool = nonUniqueGear.filter(/** 방어구를 별도 상품군으로 분리한다. */ (i) => i.kind === 'armor');
-      const shopPools = [meleePool, bowPool, staffPool, armorPool].filter(
+      const katanaPool = allowKatana
+        ? nonUniqueGear.filter(/** 검사 런에서만 카타나 재고를 별도 상품군으로 추가한다. */ (i) => i.kind === 'weapon' && i.weaponType === 'katana')
+        : [];
+      const shopPools = [meleePool, bowPool, staffPool, armorPool, katanaPool].filter(
         /** 비어 있는 상품군은 난수를 쓰지 않고 건너뛴다. */
         (pool) => pool.length > 0,
       );

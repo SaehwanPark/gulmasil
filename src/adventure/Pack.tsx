@@ -36,7 +36,7 @@ export function Encounter({ view, reserve, onChoice }: {
 }
 
 type Profile = NonNullable<View['meleeProfiles']>['current'];
-const styles = { dagger: tr('단검'), sword: tr('표준'), heavy: tr('중량') };
+const styles = { dagger: tr('단검'), katana: tr('카타나'), sword: tr('표준'), heavy: tr('중량') };
 
 /** 근접 공격의 반각을 전체 각도로 바꾸고 칸 단위 거리와 밀리초 단위 준비·반복 시간을 표시한다. */
 function meleeSummary(profile: Profile) {

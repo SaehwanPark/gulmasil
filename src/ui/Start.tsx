@@ -29,7 +29,7 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
   const suggested = query.get('hero');
   const [tests, setTests] = useState(testMode);
   const [storageError, setStorageError] = useState(false);
-  const [choice, setHero] = useState(suggested && content.classes.has(suggested) ? suggested : null);
+  const [choice, setHero] = useState(suggested && (content.classes.has(suggested) || content.courtHeroes?.has(suggested)) ? suggested : null);
   const hero = choice ?? books[mode]?.lastClass ?? 'warrior';
   const recommended = itinerary(content, mode).find(/** 아직 완주하지 않은 첫 화부터 제안한다. */
     id => !books[mode]?.victories.some(/** 다른 직업의 완주도 인정한다. */ ([won]) => won === id)) ?? episodes[0];
@@ -45,9 +45,12 @@ export function Start({ initial, content, invalid }: { initial: Language; conten
   const stroll = practice || scenario === 'hell_stroll';
   const field = usesFieldKit(content, scenario);
   const variants = [...content.courtHeroes?.values() ?? []].filter(
-    /** 새 원정은 공통 직업만, 검증 장면은 이전 종족만 추가한다. */
-    cls => content.classes.has(cls.id) === field);
-  const heroes = field ? variants : [...content.classes.values(), ...(hasStrollHeroes(scenario) ? variants : [])];
+    /** 새 원정은 공통 직업과 모험 전용 직업만, 검증 장면은 이전 종족만 추가한다. */
+    cls => field ? content.classes.has(cls.id) || cls.id === 'swordsman' : !content.classes.has(cls.id) && cls.id !== 'swordsman');
+  const adventureOnly = [...content.courtHeroes?.values() ?? []].filter(
+    /** 모험 전용 직업은 클래식 선택지에서 제외하고 모든 모험 시나리오에 표시한다. */
+    cls => adventure && !field && cls.id === 'swordsman');
+  const heroes = field ? variants : [...content.classes.values(), ...adventureOnly, ...(hasStrollHeroes(scenario) ? variants : [])];
   const chosen = heroes.find(
     /** 시나리오 변경 후에도 허용되는 직업이면 이전 선택을 유지한다. */
     cls => cls.id === hero) ?? heroes[0];

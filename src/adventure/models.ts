@@ -14,7 +14,7 @@ export function weaponShape(item: Item) {
     case 'fk_royal_greatsword': case 'forge_titans_edge': return 'greatsword';
     case 'heavy_crossbow': case 'obsidian_crossbow': return 'crossbow';
     case 'sc_wraith_lantern': case 'soul_lantern': return 'lantern';
-    default: return item.weaponType === 'melee' ? 'sword' : item.weaponType;
+    default: return item.weaponType === 'melee' || item.weaponType === 'katana' ? 'sword' : item.weaponType;
   }
 }
 

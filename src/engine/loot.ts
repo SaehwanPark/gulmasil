@@ -427,7 +427,7 @@ export function rollEquipmentInstance(
   let attackBonus = def.attackBonus ?? 0;
   let meleePowerBonus =
     def.meleePowerBonus ??
-    (def.weaponType === 'melee' || def.weaponType === 'dagger'
+    (def.weaponType === 'melee' || def.weaponType === 'dagger' || def.weaponType === 'katana'
       ? attackBonus
       : 0);
   let rangedPowerBonus =
@@ -602,7 +602,9 @@ export function compareEquipment(
           ? '주문 지팡이'
           : candidate.weaponType === 'dagger'
             ? '경량 단검(STR/DEX)'
-            : '근접 무기';
+            : candidate.weaponType === 'katana'
+              ? '카타나(STR/DEX 이중)'
+              : '근접 무기';
     specialNotes.push(`무기 유형: ${label}`);
   }
   if (candidate.armorWeight === 'heavy' && equipped?.armorWeight !== 'heavy') {
@@ -702,11 +704,12 @@ export function isClassPreferredItem(def: Pick<ContentItemDefinition, 'kind' | '
     if (classId === 'ranger') return def.weaponType === 'bow';
     if (classId === 'pyromancer') return def.weaponType === 'staff';
     if (classId === 'rogue') return def.weaponType === 'dagger' || def.weaponType === 'bow';
+    if (classId === 'swordsman') return def.weaponType === 'katana';
     return def.weaponType === 'melee' || def.weaponType === 'dagger';
   }
   if (def.kind === 'armor') {
     if (classId === 'pyromancer') return def.armorWeight === 'robe' || def.armorWeight === 'light';
-    if (classId === 'ranger' || classId === 'rogue') return def.armorWeight !== 'heavy';
+    if (classId === 'ranger' || classId === 'rogue' || classId === 'swordsman') return def.armorWeight !== 'heavy';
     return true;
   }
   return false;

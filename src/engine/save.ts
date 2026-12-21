@@ -19,7 +19,7 @@ const ItemInstanceSchema = z.object({
   defId: z.string(),
   name: z.string(),
   kind: z.enum(['consumable', 'weapon', 'armor']),
-  weaponType: z.enum(['melee', 'dagger', 'bow', 'staff']).optional(),
+  weaponType: z.enum(['melee', 'dagger', 'katana', 'bow', 'staff']).optional(),
   buoyant: z.literal(true).optional(),
   armorWeight: z.enum(['light', 'medium', 'heavy', 'robe']).optional(),
   range: z.number().int().min(1).optional(),

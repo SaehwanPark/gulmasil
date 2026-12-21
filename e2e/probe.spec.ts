@@ -321,13 +321,13 @@ test('전장 연습에서 사망해도 전편 저장으로 돌아온다',
     expect(await full()).toBe(saved);
   });
 
-test('정식 목록의 지옥 마실 한 항목에서 다섯 직업으로 전편 또는 연습에 입장한다',
+test('정식 목록의 지옥 마실 한 항목에서 여섯 직업으로 전편 또는 연습에 입장한다',
   /** 정식 목록 한 항목에서 지옥 마실의 직업과 전편·연습 경로를 선택해야 한다. */
   async ({ page }) => {
     test.skip(process.env.VITE_GULMASIL_PROBE === '1', '정식 팩 전용');
     await page.goto('/');
     await page.getByLabel('시나리오').selectOption('hell_stroll');
-    await expect(page.locator('input[name=hero]')).toHaveCount(5);
+    await expect(page.locator('input[name=hero]')).toHaveCount(6);
     await expect(page.getByLabel('전편 또는 전장 연습').locator('option')).toHaveCount(11);
     await page.getByText('성기사', { exact: true }).click();
     await page.getByLabel('시드').fill('release-1');

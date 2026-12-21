@@ -79,15 +79,17 @@ function selectForgeDefinitions(
   classId: string,
   content: ContentPack,
 ): readonly ContentItemDefinition[] {
+  const allowKatana = classId === 'swordsman';
   const pool = [...content.items.values()].filter(
     /** 단계와 등급에 맞게 제작할 수 있는 무기와 방어구로 풀을 제한한다. */
     (def) =>
       (def.kind === 'weapon' || def.kind === 'armor') &&
+      (allowKatana || def.weaponType !== 'katana') &&
       def.minDepth <= stage &&
       (tier === 'unique' ? Boolean(def.isUnique && def.forgeOnly) : !def.isUnique) &&
       canRollTier(def, tier, stage, content),
   );
-  const classDef = content.classes.get(classId);
+  const classDef = content.classes.get(classId) ?? content.courtHeroes?.get(classId);
   const preferredWeaponType = classDef?.startingItemIds
     .map(/** 초기 지급 순서대로 직업의 장비 정의를 찾는다. */ (itemId) => content.items.get(itemId))
     .find(/** 첫 시작 무기의 유형을 직업 선호로 사용한다. */ (item) => item?.kind === 'weapon')?.weaponType;

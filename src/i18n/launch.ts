@@ -7,6 +7,7 @@ export const heroes: ReadonlyMap<string, Entry> = new Map([
   ['pyromancer', { name: 'Pyromancer', description: 'Spend your abundant mana on fire spells to stop enemies before they reach you.' }],
   ['rogue', { name: 'Poisoner', description: 'Stay mobile and wear enemies down with poison darts and status effects.' }],
   ['paladin', { name: 'Paladin', description: 'A versatile warrior whose holy strikes deal damage and restore health.' }],
+  ['swordsman', { name: 'Swordsman', description: 'A wandering white-steel bladesman wielding a katana with dashes, sky slashes and deflects.' }],
   ['goblin_archer', { name: 'Goblin Archer', description: 'Shoot on the move and use Piercing Shot when pursuers line up.' }],
   ['orc', { name: 'Orc Warrior', description: 'Swing your mace in a wide arc and push enemies back with your shield. Throw it at distant targets.' }],
   ['fire_elemental', { name: 'Fire Elemental', description: 'Launch embers for free and cast Flame Burst where enemies will gather.' }],
@@ -18,6 +19,7 @@ export const fieldCopy: ReadonlyMap<string, Entry> = new Map([
   ['pyromancer', { name: 'Pyromancer', description: 'Fire free embers and burst flames where enemies gather.' }],
   ['rogue', { name: 'Poisoner', description: 'Poison a crowd with a flask, retreat with darts or ambush a poisoned foe.' }],
   ['paladin', { name: 'Paladin', description: 'Land holy strikes to heal and throw your shield at distant enemies.' }],
+  ['swordsman', { name: 'Swordsman', description: 'Fight with a katana using iaido dashes, sky slashes and blade deflects.' }],
 ]);
 
 export const fields: ReadonlyMap<string, readonly [string, string]> = new Map([

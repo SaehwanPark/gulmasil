@@ -11,6 +11,7 @@ export type Direct =
 
 export const arcs = {
   dagger: { reach: 0.9, halfAngle: Math.PI / 8 },
+  katana: { reach: 1.35, halfAngle: Math.PI * 32 / 180 },
   sword: { reach: 1.2, halfAngle: Math.PI * 40 / 180 },
   heavy: { reach: 1.45, halfAngle: Math.PI / 3 },
 };

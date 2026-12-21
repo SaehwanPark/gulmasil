@@ -18,7 +18,7 @@ export function parseLaunch(query: URLSearchParams, content: ContentPack, tests 
   const scenarioId = query.get('scenario') ?? episodes[0];
   if (isTestScenario(scenarioId) && !tests) return undefined;
   const scenario = content.scenarios.get(scenarioId);
-  if (!supportsMode(scenario, mode) || !heroFor(content, scenarioId, classId)) return undefined;
+  if (!supportsMode(scenario, mode) || !heroFor(content, scenarioId, classId, mode)) return undefined;
   const seed = query.get('seed')?.trim() ?? 'abyss-0';
   if (!seed || seed.length > 256) return undefined;
   return { mode, seed, scenarioId, classId };
