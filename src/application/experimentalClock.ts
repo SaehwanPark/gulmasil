@@ -28,6 +28,7 @@ import {
 } from './guard.ts';
 import { dashSpecOf, resolvePlayerDash } from './playerDash.ts';
 import { applyExtraMeleeHit, applySkillDamageModifiers, executeMultiHitSkill, multiHitSpecOf } from './flurry.ts';
+import { applyAdventureClassStats, applyClassActionSynergy } from './rebalance.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
 import { formationGoal, officer, orderPhase, rally, releaseOrders } from './orders.ts';
@@ -206,6 +207,7 @@ export interface ExperimentalClockState {
   readonly lastMeleeOutcome: AttackOutcome | undefined;
   readonly guard?: GuardState | undefined;
   readonly riposteUntil?: number | undefined;
+  readonly lastMovedAt?: number | undefined;
   readonly enemies: readonly EnemySchedule[];
   readonly enemyTimers: readonly EnemyTimer[];
 }
@@ -241,12 +243,13 @@ function entryGaze(game: GameState, first: boolean, rules: ClockRules) {
 
 /** 논리 시각 0에서 현재 상태와 기술·적 일정을 초기화한다. 규칙 버전은 이후 저장·재생에도 유지한다. */
 export function createExperimentalClock(game: GameState, rules: ClockRules = currentClockRules): ExperimentalClockState {
+  const adjustedGame = applyAdventureClassStats(game, rules);
   const initial: ExperimentalClockState = {
-    loadout: initialLoadout(game),
+    loadout: initialLoadout(adjustedGame),
     game: {
-      ...game,
+      ...adjustedGame,
       ...(rules >= 10 && { unlimitedInventory: true }),
-      replayDepthItems: rules < 38 && game.visitedNodeIds ? true : undefined,
+      replayDepthItems: rules < 38 && adjustedGame.visitedNodeIds ? true : undefined,
     },
     rules,
     ...(rules >= 15 && { gaze: entryGaze(game, true, rules) }),
@@ -888,7 +891,12 @@ export function steer(state: ExperimentalClockState, yaw: number | null, sneak =
   const fixed = state.rules >= 6 && state.pendingAction?.kind === 'travel';
   if (state.rules < 3 || sneak && state.rules < 29 || state.paused || state.game.status !== 'playing' || state.game.pendingBossReward ||
     state.pendingAction?.kind === 'move' || fixed && (state.rules < 29 || yaw !== null) || yaw !== null && !Number.isFinite(yaw)) return state;
-  return { ...state, sneakHeld: sneak ? true : undefined, steering: yaw === null ? undefined : { yaw, at: state.steering?.at ?? state.timeMs + motionMs } };
+  return {
+    ...state,
+    sneakHeld: sneak ? true : undefined,
+    ...(yaw !== null && state.rules >= 88 && { lastMovedAt: state.timeMs }),
+    steering: yaw === null ? undefined : { yaw, at: state.steering?.at ?? state.timeMs + motionMs },
+  };
 }
 
 /** 시각을 진행하지 않고 정지 시 유지 입력을 지운다. 교환 중에는 재개를 막고 매달림 재개 시 최초 100ms의 여유를 둔다. */
@@ -1642,7 +1650,8 @@ function recordStep(before: ExperimentalClockState, after: ExperimentalClockStat
   const extraHit = kind === 'melee' && outcome === 'hit' ? applyExtraMeleeHit(before, contact, content) : contact;
   const modified = skill ? applySkillDamageModifiers(before, extraHit, skill, content) : extraHit;
   const riposted = applyRiposteBonus(before, modified);
-  const resolved = noise ? makeSound(riposted, playerCenter(before), noise, enemyCenter) : riposted;
+  const synergized = applyClassActionSynergy(before, riposted, skill, kind, pushPath(before, enemyCenter));
+  const resolved = noise ? makeSound(synergized, playerCenter(before), noise, enemyCenter) : synergized;
   return recordCombat(before, resolved, {
     start, kind, outcome, ...(intent && 'skillId' in intent && { skillId: intent.skillId }),
   });
