@@ -11,6 +11,7 @@ v2.0.0의 지원 범위는 [출시 판정](../audit/v2-release.md)과 [화면·�
 - [EXPERIENCE.md](EXPERIENCE.md): 조작, 타겟팅, 전투 감각, 등급 표현, UI 및 아트.
 - [MVP_PLAN.md](MVP_PLAN.md): 실행 DAG, 콘텐츠 범위, 평가 및 출시 게이트.
 - [concept-art/README.md](concept-art/README.md): 3종 시각 청사진과 적용 경계 ([Imgur 앨범](https://imgur.com/a/gn6zbNi)).
+- [SWORDSMAN_KATANA.md](SWORDSMAN_KATANA.md): 3D 모험 신규 클래스 '검사'·전용 무기 '카타나'·공용 쳐내기/방패 저스트 디펜스·기존 직업 리밸런싱 설계 기준선 (미구현).
 
 MVP 구현 이력과 의존 관계: [총괄 #139](https://github.com/SaehwanPark/gulmasil/issues/139). 클래식 엔진 분리와 회귀 근거는 [#140](https://github.com/SaehwanPark/gulmasil/issues/140) 및 [감사 기록](../audit/v2-classic-boundary.md)을 참조한다. 독립 시계 [#141](https://github.com/SaehwanPark/gulmasil/issues/141)에 [브라우저 탐험 실험](EXPERIENCE.md#crypt)을 연결했다.
 
