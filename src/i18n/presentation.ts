@@ -26,7 +26,7 @@ const terms = new Map<string, string>([
   ...Object.entries(english),
   ...contentCopy.map(/** 콘텐츠 경로를 제외하고 한국어 표시명과 영문 대응을 사전에 넣는다. */ ([, ko, en]) => [ko, en] as const),
   ['방패 전사', 'Shield Warrior'], ['사냥꾼', 'Ranger'], ['화염 술사', 'Pyromancer'],
-  ['독살자', 'Poisoner'], ['성기사', 'Paladin'],
+  ['독살자', 'Poisoner'], ['성기사', 'Paladin'], ['검사', 'Swordsman'],
   ['심연의 납골당: 고대 유물 회수', 'Abyssal Crypt · The Ancient Relic'],
   ['심연의 시련: 속공 돌파', 'Abyssal Gauntlet'], ['심층 캠페인: 삼구역 심연 돌파', 'Deep Campaign'],
   ['황금의 심연: 전설의 보고', 'Golden Abyss · Legendary Treasury'],

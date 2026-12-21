@@ -72,13 +72,14 @@ export const stepMs = { player: MOVE_IMPACT_MS + MOVE_RECOVERY_MS, enemy: ENEMY_
 const meleeTimes = {
   sword: { windup: 200, total: 600 },
   dagger: { windup: 130, total: 400 },
+  katana: { windup: 165, total: 520 },
   heavy: { windup: 360, total: 900 },
 };
 
-/** 무기 정의의 근접 동작을 우선하고 누락 시 단검과 일반 검으로 구분한다. */
+/** 무기 정의의 근접 동작을 우선하고 누락 시 단검·카타나와 일반 검으로 구분한다. */
 function meleeStyle(weapon: ItemInstance | null, content: ContentPack) {
   return (weapon && content.items.get(weapon.defId)?.meleeStyle) ??
-    (weapon?.weaponType === 'dagger' ? 'dagger' : 'sword');
+    (weapon?.weaponType === 'dagger' ? 'dagger' : weapon?.weaponType === 'katana' ? 'katana' : 'sword');
 }
 
 /** 기본 근접 공격 시작 기준 시간(ms)과 부채꼴 반각(rad). 장착 전후에 같은 판정표를 쓴다. */

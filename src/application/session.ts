@@ -1036,6 +1036,9 @@ export class GameSession {
     if (!supportsMode(this.content.scenarios.get(scenarioId), 'classic')) {
       throw new Error('지원하지 않는 클래식 시나리오입니다.');
     }
+    if (!this.content.classes.has(classId)) {
+      throw new Error('클래식 모드에서 지원하지 않는 직업입니다.');
+    }
     this.state = createNewRun(
       seed,
       content,
@@ -1061,6 +1064,9 @@ export class GameSession {
   ): PlayerObservation {
     if (!supportsMode(this.content.scenarios.get(scenarioId), 'classic')) {
       throw new Error('지원하지 않는 클래식 시나리오입니다.');
+    }
+    if (!this.content.classes.has(classId)) {
+      throw new Error('클래식 모드에서 지원하지 않는 직업입니다.');
     }
     this.state = createNewRun(
       seed,
@@ -1366,6 +1372,9 @@ export class GameSession {
     }
     if (!supportsMode(this.content.scenarios.get(loaded.state.scenarioId), 'classic')) {
       return { ok: false, message: '지원하지 않는 클래식 시나리오입니다.' };
+    }
+    if (!this.content.classes.has(loaded.state.classId)) {
+      return { ok: false, message: '클래식 모드에서 지원하지 않는 직업입니다.' };
     }
     this.state = loaded.state;
     return { ok: true, observation: this.observe() };

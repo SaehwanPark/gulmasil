@@ -223,6 +223,7 @@ export const english = {
   "섬광": "Flash",
   "검": "Sword",
   "단검": "Dagger",
+  "카타나": "Katana",
   "둔기": "Blunt",
   "활": "Bow",
   "강도": "Intensity",

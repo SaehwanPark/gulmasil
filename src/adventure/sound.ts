@@ -206,7 +206,7 @@ export function createSound() {
     /** 대상 재질이 없으면 동작음만 내고, 명중 시에는 처치·중단 여부에 따라 재질음의 끝을 바꾼다. */
     play(family: Family, mix: Mix, target?: Material, pan = 0, result?: 'kill' | 'interrupt') {
       const gain = 0.06 * level(mix);
-      const hz = { sword: 350, dagger: 540, heavy: 170, bow: 690, spell: 440 }[family];
+      const hz = { sword: 350, dagger: 540, katana: 460, heavy: 170, bow: 690, spell: 440 }[family];
       if (!target) {
         voice(hz * 4, hz, 0.21, gain * 2, pan, 'noise');
         return voice(hz, family === 'spell' ? hz * 2 : hz / 3, 0.16, gain * 0.65, pan, 'triangle');

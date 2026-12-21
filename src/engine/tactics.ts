@@ -75,16 +75,19 @@ function weaponSpellBonus(weapon: ItemInstance | null): number {
   return weapon.spellPowerBonus ?? 0;
 }
 
-/** 단검은 힘·민첩 중 큰 값을 쓰며 능력치가 없는 개체는 기존 공격 공식을 유지한다. */
+/** 단검은 힘·민첩 중 큰 값, 카타나는 이중 보정을 쓰며 능력치가 없는 개체는 기존 공식을 유지한다. */
 export function effectiveMeleePower(actor: Actor): number {
   if (!actor.stats) {
     return actor.attack + (actor.equippedWeapon?.attackBonus ?? 0);
   }
   const stats = effectiveStats(actor);
+  const weaponType = actor.equippedWeapon?.weaponType;
   const statContrib =
-    actor.equippedWeapon?.weaponType === 'dagger'
-      ? Math.floor(Math.max(stats.str, stats.dex) / 2)
-      : Math.floor(stats.str / 2);
+    weaponType === 'katana'
+      ? Math.floor(Math.max(stats.str, stats.dex) / 2) + Math.floor(Math.min(stats.str, stats.dex) / 4)
+      : weaponType === 'dagger'
+        ? Math.floor(Math.max(stats.str, stats.dex) / 2)
+        : Math.floor(stats.str / 2);
   return (
     actor.attack +
     statContrib +

@@ -125,7 +125,7 @@ export const AffixDefinitionSchema = z.object({
   name: z.string().min(1),
   slot: z.enum(['prefix', 'suffix']),
   appliesTo: z.array(z.enum(['weapon', 'armor'])).min(1),
-  weaponTypes: z.array(z.enum(['melee', 'dagger', 'bow', 'staff'])).optional(),
+  weaponTypes: z.array(z.enum(['melee', 'dagger', 'katana', 'bow', 'staff'])).optional(),
   minDepth: z.number().int().min(1).default(1),
   weight: z.number().int().min(1).default(10),
   exclusiveGroup: z.string().min(1).optional(),
@@ -153,11 +153,11 @@ export const AffixDefinitionSchema = z.object({
 });
 
 export const ItemDefinitionSchema = z.object({
-  meleeStyle: z.enum(['sword', 'dagger', 'heavy']).optional(),
+  meleeStyle: z.enum(['sword', 'dagger', 'katana', 'heavy']).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
   kind: z.enum(['consumable', 'weapon', 'armor']),
-  weaponType: z.enum(['melee', 'dagger', 'bow', 'staff']).optional(),
+  weaponType: z.enum(['melee', 'dagger', 'katana', 'bow', 'staff']).optional(),
   buoyant: z.literal(true).optional(),
   armorWeight: z.enum(['light', 'medium', 'heavy', 'robe']).optional(),
   range: z.number().int().min(1).optional(),

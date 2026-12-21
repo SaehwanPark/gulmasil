@@ -83,6 +83,7 @@ export function openClockSession(raw: unknown, content: ContentPack, restore: bo
   if (JSON.stringify(save).length > replayLimit.saveChars) return undefined;
   const game = createNewRun(save.seed, content, undefined, save.scenarioId, save.classId);
   const rules = replayRules[save.version];
+  if (save.classId === 'swordsman' && rules < 84) return undefined;
   const initial = startAdventure(game, content, rules, save.version !== '2.37.0' && save.version !== '2.36.0');
   const replay = replayClock(initial, save.inputs, content);
   if (!replay.ok || replay.state.timeMs !== save.timeMs) return undefined;

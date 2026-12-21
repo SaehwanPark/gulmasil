@@ -262,10 +262,12 @@ function handleEnemyDefeated(
       }
     }
   } else if (dead.eliteTrait && !dead.isSummoned && !dead.isRespawned) {
+    const allowKatana = state.classId === 'swordsman';
     const gearDefs = [...content.items.values()].filter(
       /** 단계에 맞는 일반 무기·방어구로 드롭 후보를 한정한다. */
       (i) =>
         (i.kind === 'weapon' || i.kind === 'armor') &&
+        (allowKatana || i.weaponType !== 'katana') &&
         !i.isUnique &&
         i.minDepth <= equipmentStage,
     );
@@ -1070,7 +1072,7 @@ export function createNewRun(
             encounterBudget: zone.encounterBudget,
             encounterCounts,
           }
-        : placeShop || placeForge
+        : placeShop || placeForge || classDef?.id === 'swordsman'
           ? {
               placeShop,
               placeForge,

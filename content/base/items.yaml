@@ -145,6 +145,43 @@ items:
     attackBonus: 9
     minDepth: 8
     description: 근접 위력 +9.
+  - id: practice_katana
+    name: 수련용 카타나
+    kind: weapon
+    weaponType: katana
+    meleeStyle: katana
+    meleePowerBonus: 3
+    dexBonus: 1
+    minDepth: 1
+    description: 근접 위력 +3, 민첩 +1 (카타나).
+  - id: white_iron_katana
+    name: 백철 태도
+    kind: weapon
+    weaponType: katana
+    meleeStyle: katana
+    meleePowerBonus: 5
+    minDepth: 2
+    description: 근접 위력 +5 (카타나).
+  - id: tempest_katana
+    name: 질풍의 타치
+    kind: weapon
+    weaponType: katana
+    meleeStyle: katana
+    meleePowerBonus: 6
+    dexBonus: 1
+    maxStaminaBonus: 2
+    minDepth: 4
+    description: 근접 위력 +6, 민첩 +1, 최대 STA +2 (카타나).
+  - id: obsidian_katana
+    name: 흑요석 카타나
+    kind: weapon
+    weaponType: katana
+    meleeStyle: katana
+    meleePowerBonus: 9
+    strBonus: 1
+    dexBonus: 1
+    minDepth: 7
+    description: 근접 위력 +9, 힘 +1, 민첩 +1 (카타나).
 
   # 방어구
   - id: apprentice_robe
@@ -610,6 +647,42 @@ items:
     onKillGainMana: 2
     minDepth: 1
     description: 주문 위력 +5, 최대 MP +6, 처치 시 MP +2.
+  - id: unique_draw_blade
+    name: 백철의 발도검
+    kind: weapon
+    weaponType: katana
+    meleeStyle: katana
+    isUnique: true
+    meleePowerBonus: 7
+    dexBonus: 2
+    extraMeleeHit: 1
+    minDepth: 99
+    description: 근접 위력 +7, 민첩 +2, 근접 부가 타격 +1회 (카타나).
+  - id: unique_crimson_edge
+    name: 진홍 잔월도
+    kind: weapon
+    weaponType: katana
+    meleeStyle: katana
+    isUnique: true
+    meleePowerBonus: 7
+    onHitStatusId: burning
+    onHitStatusDuration: 3
+    onHitStatusChance: 0.45
+    onKillHealHp: 2
+    minDepth: 99
+    description: 근접 위력 +7, 적중 시 45% 화상(3턴), 처치 시 HP +2 (카타나).
+  - id: forge_moonlight_katana
+    name: 월광 명도
+    kind: weapon
+    weaponType: katana
+    meleeStyle: katana
+    isUnique: true
+    forgeOnly: true
+    meleePowerBonus: 6
+    strBonus: 2
+    dexBonus: 2
+    minDepth: 1
+    description: 근접 위력 +6, 힘 +2, 민첩 +2 (카타나).
 
   - { id: floating_boots, name: 부유의 장화, kind: armor, armorWeight: light, minDepth: 99, buoyant: true, description: 푸른 턱의 가시를 피하고 단차를 넘는다. }
 
@@ -697,6 +770,25 @@ affixes:
     weight: 10
     strBonus: 2
     meleePowerBonus: 1
+  - id: swift_prefix
+    name: 질풍의
+    slot: prefix
+    appliesTo: [weapon]
+    weaponTypes: [katana]
+    minDepth: 2
+    weight: 10
+    dexBonus: 2
+    maxStaminaBonus: 2
+  - id: ronin_prefix
+    name: 낭인의
+    slot: prefix
+    appliesTo: [weapon]
+    weaponTypes: [katana]
+    minDepth: 3
+    weight: 10
+    strBonus: 1
+    dexBonus: 1
+    meleePowerBonus: 2
   - id: sturdy
     name: 견고한
     slot: prefix

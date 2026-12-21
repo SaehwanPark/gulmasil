@@ -11,7 +11,7 @@ type State = ExperimentalClockState;
 type Step = State['enemies'][number];
 type Style = keyof typeof arcs;
 type Center = (state: State, actor: Actor) => Coord;
-const commitment = { dagger: 150, sword: 100, heavy: 60 };
+const commitment = { dagger: 150, katana: 110, sword: 100, heavy: 60 };
 export const staggerMs = 720;
 export const poiseMs = 3200;
 
