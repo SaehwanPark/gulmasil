@@ -36,7 +36,8 @@ it.each([
     expect(advance(result.state, 299).game).toEqual(state.game);
     const hit = advance(result.state, 300);
     expect(hit.playerReadyAt).toBe(ready);
-    expect(hit.game.player.mana).toBe(view.player.mana - mana);
+    // 규칙 88: 화염 술사 주문 적중 시 MP +1 환급
+    expect(hit.game.player.mana).toBe(view.player.mana - mana + (intent.kind === 'skill' ? 1 : 0));
     expect(hit.publicEvents).toContainEqual(expect.objectContaining({ type: 'attacked', targetId, attackerId: 'player' }));
     expect(submitClockIntent(advance(hit, ready - 1), intent, pack)).toEqual({ ok: false, reason: 'busy' });
     if (intent.kind === 'skill') {
@@ -87,5 +88,6 @@ it('이동 회복 마지막 150ms부터 직접 기술을 조준하고 회복 후
     if (!queued.ok) throw new Error(queued.reason);
     expect(observeExperimentalClock(queued.state, pack).observation.rangedChoices).toEqual([]);
     expect(advance(queued.state, 599).game.player.mana).toBe(19);
-    expect(advance(queued.state, 600).game.player.mana).toBe(15);
+    // 규칙 88: 화염 술사 주문 적중 시 MP +1 환급 (19 - 4 + 1 = 16)
+    expect(advance(queued.state, 600).game.player.mana).toBe(16);
   });

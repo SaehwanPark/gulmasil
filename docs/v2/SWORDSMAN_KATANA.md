@@ -1,6 +1,6 @@
 # 3D 모험 확장 설계 — 검사 · 카타나 · 쳐내기/저스트 디펜스 · 직업 리밸런싱
 
-2026-12-21 · **상태: 설계 기준선 (미구현)**. [모험 확장 안내](README.md) · [후속 개선 방향](POST_MVP_DIRECTION.md) · [품질 기준](QUALITY_BENCHMARKS.md) · [수직 이동과 전투](VERTICAL_COMBAT.md) · [엔진 계약](ENGINE.md).
+2026-12-21 · **상태: 구현 완료 (v2.125.0~v2.129.0, 규칙 84~88)** · [6직업 밸런스 검증](../audit/six-class-balance.md). [모험 확장 안내](README.md) · [후속 개선 방향](POST_MVP_DIRECTION.md) · [품질 기준](QUALITY_BENCHMARKS.md) · [수직 이동과 전투](VERTICAL_COMBAT.md) · [엔진 계약](ENGINE.md).
 
 이 문서는 3D 모험 모드에 신규 클래스 **`swordsman`(검사)**, 전용 무기군 **`weaponType: 'katana'`(카타나)**, 검사·전사 공용 **막기/쳐내기 및 방패 저스트 디펜스**, 기존 5개 직업의 액션 리밸런싱을 도입하기 위한 구현 기준선입니다. 현재 코드와 충돌하는 전제를 미리 드러내고, 작은 수직 슬라이스 PR로 나누어 검증할 수 있게 정리합니다.
 

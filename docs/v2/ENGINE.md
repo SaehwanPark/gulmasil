@@ -1,10 +1,14 @@
 # v2 엔진 및 실행 계약
 
-새 원정의 기본값은 [규칙 87](../../src/application/clockRules.ts)이다. [적용표](../audit/scenario-coverage.md)에서 모험 18종의 조작과 지상 경로, 클래식 6종의 지원 범위를 확인한다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [저장과 공개](../hell-stroll/VALIDATION.md#저장과-공개)의 설계 중 실제 적용한 범위는 아래 버전별 계약을 따른다.
+새 원정의 기본값은 [규칙 88](../../src/application/clockRules.ts)이다. [적용표](../audit/scenario-coverage.md)에서 모험 18종의 조작과 지상 경로, 클래식 6종의 지원 범위를 확인한다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [저장과 공개](../hell-stroll/VALIDATION.md#저장과-공개)의 설계 중 실제 적용한 범위는 아래 버전별 계약을 따른다.
 
 - [입력 기록의 버전](../../src/application/clockSession.ts)과 저장에 묶인 규칙으로 최초 지형·이후 지역·공개 관찰을 재현한다. 지난 입력에 새 판정을 소급하지 않는다. [원본 재생과 검증](../audit/remaster-compat.md)에서 기존 모험의 Space 정지와 순위 구분을 함께 확인했다.
 - 큰 지도 M과 조준 지도 Tab은 브라우저 조작이다. CLI와 MCP는 같은 공개 관찰을 쓰며 `jumpEnabled`로 도약 여부를 확인한다. UI의 키 배정, 임시 깃발과 목격 표시는 엔진 명령이나 승리 조건에 포함하지 않는다.
 - v2.31.1의 장기 입력 기록과 v2.32.0의 [검증 팩](../hell-stroll/VALIDATION.md#최소-장면의-격리-기준), v2.32.1의 [원경 표시](SIGHT.md#지형-검증과-지도-기억)는 규칙 14를 유지한다.
+
+## v2.129.0 기존 5개 직업 액션 리밸런싱
+
+규칙 88부터 모험 전용 `src/application/rebalance.ts`로 독살자(`STR 5/DEX 9/INT 4`, 잠행 기습 +25%), 사냥꾼(이동 직후 600ms 정밀 사격 +15%), 화염 술사(주문 적중 MP +1/처치 +2 환급, `arcane_barrier` 열파 밀침), 성기사(`holy_smite`/`radiant_strike` 적중 MP +1 환급)를 적용한다. `lastMovedAt`은 저장에 포함되며 클래식과 규칙 87 이하 리플레이는 기존 수치를 유지한다. [6직업 동일 시드 검증](../audit/six-class-balance.md)을 참조한다.
 
 ## v2.128.0 검사 성장 기술과 모험 다단 타격
 

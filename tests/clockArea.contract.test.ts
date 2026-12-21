@@ -65,7 +65,8 @@ it('빈 지점은 장비 반경을 반영한다. 준비 중 영역을 벗어난 
       e => e.id === 'near' ? { ...e, pos: { x: 1, y: 2 } } : e);
     const result = advanceExperimentalClock({ ...prepared.state, game: { ...state.game, floors: [{ ...floor, enemies }] } }, 600, pack);
     if (!result.ok) throw new Error(result.reason);
-    expect(result.state.game.player.mana).toBe(view.player.mana - 8);
+    // 규칙 88: 화염 술사 주문 적중 시 MP +1 환급
+    expect(result.state.game.player.mana).toBe(view.player.mana - 8 + 1);
     expect(getCurrentFloorState(result.state.game).enemies.find(
       /** 범위를 벗어난 적의 남은 체력을 확인한다. */
       e => e.id === 'near')?.hp).toBe(60);

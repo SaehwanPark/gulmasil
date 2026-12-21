@@ -18,6 +18,15 @@
 
 - [연대기 검증](docs/audit/chronicle.md)에서 모험 30개와 클래식 20개 완주를 재생하고, 선택 보상 생략·중간 저장 복원·CLI와 MCP의 결과를 대조합니다.
 
+## [2.129.0] - 2026-12-21
+
+- 3D 모험(규칙 88)에 기존 5개 직업 액션 리밸런싱(`src/application/rebalance.ts`)을 적용했습니다.
+  - 독살자(`rogue`): `STR 5 / DEX 9 / INT 4` 분리 + 잠행 기습 +25%.
+  - 화염 술사(`pyromancer`): 주문 적중 MP +1 / 처치 MP +2 환급 + `arcane_barrier` 반경 1.4칸 열파 밀침·경직.
+  - 사냥꾼(`ranger`): 이동 직후(600ms 이내) 정밀 사격 +15%.
+  - 성기사(`paladin`): `holy_smite`/`radiant_strike` 적중 시 MP +1 환급.
+- 동일 시드 6직업 헤드리스 비교 결과를 [six-class-balance.md](docs/audit/six-class-balance.md)에 기록했습니다.
+
 ## [2.128.0] - 2026-12-21
 
 - 3D 모험(규칙 87)에 검사 레벨 2/4/7/10 성장 선택지 8종(`heavy_draw`, `rapid_flurry`, `crescent_wave`, `mirror_stance`, `storm_flurry`, `sky_pierce`, `final_iaido`, `blade_tempest`)을 등록했습니다.

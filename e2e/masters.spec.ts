@@ -80,7 +80,8 @@ test('청옥 장벽 차단과 마지막 조준을 무음으로 확인하고 장�
   await expect(page.locator('.elites')).toContainText(/24\/24 · 탈진.*반격 기회/);
   await page.keyboard.down('q');
   await page.clock.fastForward(100);
-  await expect(page.locator('footer p')).toContainText('청옥 마법사 · 9 피해');
+  // 규칙 88: 사냥꾼 이동 직후(600ms 이내) 정밀 사격 보너스(+15%, 9 -> 10 피해)
+  await expect(page.locator('footer p')).toContainText('청옥 마법사 · 10 피해');
   for (let i = 0; i < 6; i++) await page.clock.fastForward(300);
   await page.keyboard.up('q');
   await expect(page.locator('footer p')).toContainText('처치');

@@ -99,6 +99,7 @@ const snapshot = z.strictObject({
   combat: timelineSchema.optional(),
   guard: guardSchema.optional(),
   riposteUntil: at.optional(),
+  lastMovedAt: at.optional(),
   frozen: z.array(frozen), publicEvents: z.array(GameEventSchema), paused: z.literal(true),
   queued: z.strictObject({ intent, floor: at, origin: z.strictObject({ x: at, y: at }) }).optional(),
   pendingAction: pending.optional(), lastMeleeOutcome: outcome.optional(), lastRangedOutcome: outcome.optional(),

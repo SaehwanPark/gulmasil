@@ -109,7 +109,7 @@ it.each([
   ['practice_10', 1250, .66, '빗나감', undefined],
   ['practice_01', 2100, .35, '고블린 궁수 · 9 피해 · 처치 완료', 25],
   ['practice_01', 500, 0, '척후 졸개 · 9 피해 · 처치 완료', undefined],
-  ['practice_01', 2100, .35, '회랑 보병 · 9 피해', undefined],
+  ['practice_01', 2100, .35, '회랑 보병 · 10 피해', undefined],
 ] as const)('즉발 사격의 공개 결과 %s %i ms는 한 번만 표시한다',
   /** 즉발 사격의 한 공개 결과가 다음 화면에 중복으로 표시되지 않아야 한다. */
   (scenario, at, yaw, text, rules) => {

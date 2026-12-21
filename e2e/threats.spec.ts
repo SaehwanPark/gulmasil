@@ -38,7 +38,8 @@ test('동작 감소 상태의 업화 폭발과 포자 예고 중첩, 실제 페�
     await page.clock.fastForward(300);
     await page.clock.fastForward(300);
     await expect(page.locator('.boss')).toContainText('재생 억제');
-    await expect(page.locator('aside')).toContainText('MP 11');
+    // 규칙 88: 화염 술사 주문 적중 시 MP +1 환급 (19 - 8 + 1 = 12)
+    await expect(page.locator('aside')).toContainText('MP 12');
   });
 
 test('작은 창과 화면 변경 후에도 보스·자원과 전술 지도·경고가 겹치지 않는다',
