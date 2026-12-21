@@ -41,6 +41,12 @@ export const SkillEffectSchema = z.discriminatedUnion('type', [
     type: z.literal('guard'),
     style: z.enum(['deflect', 'shield']),
   }),
+  z.object({
+    type: z.literal('dash'),
+    maxDistance: z.number().positive().max(6),
+    windupMs: z.number().int().min(0).max(1000).default(220),
+    staggerMs: z.number().int().min(0).max(2000).default(720),
+  }),
 ]);
 
 export const SkillAoeSchema = z.discriminatedUnion('shape', [

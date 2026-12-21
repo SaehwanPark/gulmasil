@@ -69,7 +69,7 @@ export function courtHeroes(pack: ContentPack) {
     defense: 1,
     stats: { str: 8, dex: 8, int: 3 },
     statGrowth: { str: 1, dex: 2, int: 0 },
-    skillIds: ['cleave_strike', 'katana_deflect'],
+    skillIds: ['iaido_dash', 'sky_slash', 'katana_deflect'],
     startingItemIds: ['healing_potion', 'practice_katana', 'leather_armor'],
   };
   for (const skill of swordsmanDef.skillIds) if (!pack.skills.has(skill)) throw new Error('swordsman 기술 누락 ' + skill);

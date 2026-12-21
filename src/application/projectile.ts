@@ -56,7 +56,10 @@ export function projectilePath(view: View, intent: Direct) {
   }
   const terrain = ground ?? view.ground;
   const hit = terrain && surfaceHit(terrain, origin, end, height, height + slope * length);
-  const reach = length * Math.min(hit?.fraction ?? 1, obstruction(tiles ?? view.tiles, origin, end, visible ?? view.visible) ?? 1);
+  const baseReach = length * Math.min(hit?.fraction ?? 1, obstruction(tiles ?? view.tiles, origin, end, visible ?? view.visible) ?? 1);
+  // 규칙 86부터 근접 기반 직선 관통 검기(대공 검기 등)는 명시된 사거리를 넘지 않는다.
+  const reach = view.rules >= 86 && skill?.aoe?.shape === 'line_pierce' && skill.delivery === 'melee'
+    ? Math.min(baseReach, skill.range) : baseReach;
   const bodies = [...view.visibleEnemies, ...(view.outlines ?? []).map(
     /** 먼 윤곽의 입력 순서를 개별 몸체와 함께 보존한다. */
     (body, index) => ({ ...body, index }))];
