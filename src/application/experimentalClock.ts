@@ -1117,15 +1117,16 @@ export function submitClockIntent(
     const guard = createGuardState(state, guardSkill.id, guardStyle);
     const recoveryMs = guardStyle === 'deflect' ? guardTiming.deflect.recoveryMs : guardTiming.shield.recoveryMs;
     const revealed = visibleEvents(state, game, preview.events);
+    const next = syncPlayerTimers(state, {
+      ...state,
+      game,
+      guard,
+      playerReadyAt: state.timeMs + recoveryMs,
+      publicEvents: [...state.publicEvents, ...revealed],
+    });
     return {
       ok: true,
-      state: syncPlayerTimers(state, {
-        ...state,
-        game,
-        guard,
-        playerReadyAt: state.timeMs + recoveryMs,
-        publicEvents: [...state.publicEvents, ...revealed],
-      }),
+      state: recordCombat(state, next, { start: state.timeMs, kind: 'skill', skillId: guardSkill.id, outcome: 'resolved' }),
     };
   }
   if (state.queued || state.pendingAction || state.timeMs < state.playerReadyAt) return { ok: false, reason: 'busy' };
