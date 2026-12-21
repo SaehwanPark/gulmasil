@@ -25,6 +25,7 @@ import {
   type GuardAttackKind,
   type GuardState,
 } from './guard.ts';
+import { dashSpecOf, resolvePlayerDash } from './playerDash.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
 import { formationGoal, officer, orderPhase, rally, releaseOrders } from './orders.ts';
@@ -859,7 +860,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       skills: observation.skills.map(/** 기술 정의와 규칙에 맞춰 직선 공격과 시선 필요 여부를 제공한다. */ sk => {
         const definition = content.skills.get(sk.id);
         const straight = state.rules >= 9 && sk.target === 'ranged_enemy' &&
-          (definition?.delivery === 'spell' || definition?.delivery === 'ranged') &&
+          (definition?.delivery === 'spell' || definition?.delivery === 'ranged' ||
+            state.rules >= 86 && definition?.delivery === 'melee' && sk.aoe?.shape === 'line_pierce') &&
           (!sk.aoe || sk.aoe.shape === 'line_pierce');
         return { ...sk, straight, requiresLos: definition?.requiresLos ?? true };
       }),
@@ -1135,8 +1137,11 @@ export function submitClockIntent(
       (intent.pitch !== undefined && (!Number.isFinite(intent.pitch) || Math.abs(intent.pitch) > 1.25)) ||
       isActorStunned(state.game.player, content) ||
       !directShape(state, intent, content)) return { ok: false, reason: 'unavailable' };
+    const dashSkill = state.rules >= 86 && intent.attack === 'skill' ? content.skills.get(intent.skillId) : undefined;
+    const dashSpec = dashSpecOf(dashSkill);
     const timing = intent.attack === 'melee' ? meleeTimes[meleeStyle(state.game.player.equippedWeapon, content)]
-      : { windup: 300, total: intent.attack === 'shoot' ? 800 : 700 };
+      : dashSpec ? { windup: dashSpec.windupMs, total: dashSpec.windupMs + 320 }
+        : { windup: 300, total: intent.attack === 'shoot' ? 800 : 700 };
     return { ok: true, state: {
       ...state, playerReadyAt: state.timeMs + timing.total,
       ...(intent.attack === 'melee' ? { lastMeleeOutcome: undefined } : { lastRangedOutcome: undefined }),
@@ -1644,6 +1649,23 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   if (!pending) return state;
   const cleared: ExperimentalClockState = { ...state, pendingAction: undefined };
   if (state.rules >= 57 && state.air && pending.kind === 'field') return cleared;
+  if (state.rules >= 86 && pending.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'skill') {
+    const dashSkill = content.skills.get(pending.intent.skillId);
+    if (dashSkill && dashSpecOf(dashSkill)) {
+      const dashed = resolvePlayerDash(cleared, dashSkill, pending.intent.yaw, content, enemyCenter);
+      const settled = settleEnemyConsequences(dashed.state.game, createEnemyTurnState(dashed.state.game));
+      const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...dashed.state.game.eventLog, ...settled.events] };
+      const revealed = visibleEvents(state, game, settled.events);
+      const next = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
+        ...dashed.state,
+        game,
+        publicEvents: [...dashed.state.publicEvents, ...revealed],
+      })));
+      return recordCombat(state, next, {
+        start: pending.start, kind: 'skill', skillId: dashSkill.id, outcome: dashed.outcome,
+      });
+    }
+  }
   const directMelee = pending.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'melee';
   let dir: Direction | undefined;
   if (pending.kind === 'move') {

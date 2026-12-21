@@ -97,6 +97,46 @@ skills:
       - type: guard
         style: deflect
 
+  - id: iaido_dash
+    name: 발도 돌진
+    description: 방향을 고정한 뒤 빠르게 최대 3.5칸 전진해 첫 적에게 1.25배 물리 피해와 짧은 경직을 줍니다.
+    target: ranged_enemy
+    delivery: melee
+    range: 4
+    requiresLos: true
+    cost:
+      stamina: 4
+      mana: 0
+    cooldown: 3
+    effects:
+      - type: dash
+        maxDistance: 3.5
+        windupMs: 220
+        staggerMs: 720
+      - type: damage
+        damageType: physical
+        powerMultiplier: 1.25
+
+  - id: sky_slash
+    name: 대공 검기
+    description: 조준 방향으로 사거리 5칸의 관통 검기를 날려 공중·지상 적 최대 3명에게 0.95배 물리 피해를 줍니다.
+    target: ranged_enemy
+    delivery: melee
+    aoe:
+      shape: line_pierce
+      maxTargets: 3
+      allowEmptyTile: true
+    range: 5
+    requiresLos: true
+    cost:
+      stamina: 3
+      mana: 2
+    cooldown: 2
+    effects:
+      - type: damage
+        damageType: physical
+        powerMultiplier: 0.95
+
   - id: cleave_strike
     name: 가르기 강타
     description: 전방 3칸을 크게 베어 범위 내 모든 적에게 물리 피해를 입힙니다.
