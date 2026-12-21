@@ -161,6 +161,30 @@ export function createSound() {
         voice(1060, 420, .21, gain * 1.45, pan, 'noise');
       }
     },
+    /** 쳐내기 금속 공명음. 퍼펙트는 고음 울림, 일반 막기는 둔한 마찰음을 낸다. */
+    deflect(mix: Mix, perfect = true) {
+      const gain = level(mix) * (perfect ? .14 : .08);
+      if (perfect) {
+        voice(1860, 1420, .38, gain, 0, 'sine');
+        voice(2790, 2240, .24, gain * .7, 0, 'triangle');
+        voice(4200, 1800, .09, gain * 1.5, 0, 'noise');
+      } else {
+        voice(920, 610, .16, gain, 0, 'triangle');
+        voice(2200, 900, .08, gain * 1.2, 0, 'noise');
+      }
+    },
+    /** 방패 저스트 디펜스의 묵직한 철 공명음. */
+    justGuard(mix: Mix, perfect = true) {
+      const gain = level(mix) * (perfect ? .15 : .09);
+      if (perfect) {
+        voice(220, 110, .42, gain * 1.5, 0, 'sine');
+        voice(680, 490, .28, gain, 0, 'triangle');
+        voice(1900, 620, .11, gain * 1.3, 0, 'noise');
+      } else {
+        voice(180, 95, .2, gain, 0, 'sine');
+        voice(880, 420, .1, gain, 0, 'noise');
+      }
+    },
     /** 보복으로 시선이 바뀌는 위치에서 짧은 두 음을 교차시킨다. */
     retaliation(mix: Mix, pan: number) {
       voice(215, 440, .18, level(mix) * .09, pan, 'sine');

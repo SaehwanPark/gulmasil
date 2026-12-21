@@ -1,10 +1,14 @@
 # v2 엔진 및 실행 계약
 
-새 원정의 기본값은 [규칙 84](../../src/application/clockRules.ts)이다. [적용표](../audit/scenario-coverage.md)에서 모험 18종의 조작과 지상 경로, 클래식 6종의 지원 범위를 확인한다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [저장과 공개](../hell-stroll/VALIDATION.md#저장과-공개)의 설계 중 실제 적용한 범위는 아래 버전별 계약을 따른다.
+새 원정의 기본값은 [규칙 85](../../src/application/clockRules.ts)이다. [적용표](../audit/scenario-coverage.md)에서 모험 18종의 조작과 지상 경로, 클래식 6종의 지원 범위를 확인한다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [저장과 공개](../hell-stroll/VALIDATION.md#저장과-공개)의 설계 중 실제 적용한 범위는 아래 버전별 계약을 따른다.
 
 - [입력 기록의 버전](../../src/application/clockSession.ts)과 저장에 묶인 규칙으로 최초 지형·이후 지역·공개 관찰을 재현한다. 지난 입력에 새 판정을 소급하지 않는다. [원본 재생과 검증](../audit/remaster-compat.md)에서 기존 모험의 Space 정지와 순위 구분을 함께 확인했다.
 - 큰 지도 M과 조준 지도 Tab은 브라우저 조작이다. CLI와 MCP는 같은 공개 관찰을 쓰며 `jumpEnabled`로 도약 여부를 확인한다. UI의 키 배정, 임시 깃발과 목격 표시는 엔진 명령이나 승리 조건에 포함하지 않는다.
 - v2.31.1의 장기 입력 기록과 v2.32.0의 [검증 팩](../hell-stroll/VALIDATION.md#최소-장면의-격리-기준), v2.32.1의 [원경 표시](SIGHT.md#지형-검증과-지도-기억)는 규칙 14를 유지한다.
+
+## v2.126.0 공용 막기·쳐내기 및 방패 저스트 디펜스
+
+규칙 85부터 데이터 효과 `{ type: 'guard', style: 'deflect' | 'shield' }`로 검사 `katana_deflect`와 전사 `iron_guard`가 모험 방어 자세를 사용한다. 후딜(`recovery`) 구간에서는 즉시 가드 캔슬이 가능하며 선딜(`pendingAction`) 취소는 거부한다. 공개 관찰은 활성 중 `guard`와 `riposteUntil`을 제공하고 `guard_resolved` 사건에서 차폐된 공격자는 익명으로 가린다. 클래식과 규칙 84 이하 재생은 기존 동작을 유지한다.
 
 ## v2.125.0 검사·카타나 기반
 

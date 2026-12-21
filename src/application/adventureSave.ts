@@ -1,4 +1,5 @@
 import { drawSchema, validDraw } from './draw.ts';
+import { guardSchema } from './guard.ts';
 import { longbow, masterAt, masters } from '../content/masters.ts';
 import { barrageSchema, nextPattern, pattern, patterns } from './barrage.ts';
 import { feudSchema, retaliationMs, revengeDuration } from './retaliation.ts';
@@ -96,6 +97,8 @@ const snapshot = z.strictObject({
   position: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() }).optional(),
   ...schedule, timeMs: at, playerReadyAt: at, resourceTickAt: at, statusTicks: ticks, cooldownTicks: ticks,
   combat: timelineSchema.optional(),
+  guard: guardSchema.optional(),
+  riposteUntil: at.optional(),
   frozen: z.array(frozen), publicEvents: z.array(GameEventSchema), paused: z.literal(true),
   queued: z.strictObject({ intent, floor: at, origin: z.strictObject({ x: at, y: at }) }).optional(),
   pendingAction: pending.optional(), lastMeleeOutcome: outcome.optional(), lastRangedOutcome: outcome.optional(),

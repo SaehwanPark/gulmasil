@@ -3,6 +3,7 @@ const cues = {
   shield_bash: ['bash', 0x78dcff, 119],
   shield_throw: ['throw', 0x57deff, 645],
   iron_guard: ['guard', 0x65beff, 245],
+  katana_deflect: ['guard', 0xdbeeff, 988],
   sanctuary_aegis: ['guard', 0xffdf75, 523],
   arcane_barrier: ['barrier', 0x9687ff, 659],
   hunter_focus: ['focus', 0x78ffb6, 495],

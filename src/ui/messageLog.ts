@@ -58,6 +58,15 @@ export function formatPlayerEvent(
       };
     case 'waited':
       return { tone: 'normal', text: tr('한 턴 대기하며 주변을 살핍니다.') };
+    case 'guard_resolved':
+      return {
+        tone: event.result === 'perfect' ? 'reward' : 'system',
+        text: event.result === 'perfect'
+          ? event.style === 'deflect'
+            ? tr('{0}의 공격을 쳐냈습니다! (STA +{1})', event.attackerName, event.staminaRefund)
+            : tr('{0}의 공격을 저스트 디펜스로 막아냈습니다! (STA +{1})', event.attackerName, event.staminaRefund)
+          : tr('{0}의 공격을 막아 피해 {1} 경감 (피해 {2}).', event.attackerName, event.prevented, event.damage),
+      };
     case 'rested':
       return {
         tone: 'reward',

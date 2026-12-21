@@ -34,6 +34,16 @@ export const GameEventSchema = z.discriminatedUnion('type', [
     source: z.enum(['player', 'enemy', 'status']),
   }),
   z.object({
+    type: z.literal('guard_resolved'),
+    style: z.enum(['deflect', 'shield']),
+    result: z.enum(['block', 'perfect']),
+    attackerId: z.string(),
+    attackerName: z.string(),
+    prevented: z.number(),
+    damage: z.number(),
+    staminaRefund: z.number(),
+  }),
+  z.object({
     type: z.literal('skill_used'),
     actorId: z.string(),
     skillId: z.string(),

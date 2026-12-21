@@ -37,6 +37,10 @@ export const SkillEffectSchema = z.discriminatedUnion('type', [
     type: z.literal('heal'),
     amount: z.number().int().min(1),
   }),
+  z.object({
+    type: z.literal('guard'),
+    style: z.enum(['deflect', 'shield']),
+  }),
 ]);
 
 export const SkillAoeSchema = z.discriminatedUnion('shape', [
