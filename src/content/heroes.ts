@@ -71,6 +71,12 @@ export function courtHeroes(pack: ContentPack) {
     statGrowth: { str: 1, dex: 2, int: 0 },
     skillIds: ['iaido_dash', 'sky_slash', 'katana_deflect'],
     startingItemIds: ['healing_potion', 'practice_katana', 'leather_armor'],
+    skillProgression: [
+      { level: 2, choices: ['heavy_draw', 'rapid_flurry'] },
+      { level: 4, choices: ['crescent_wave', 'mirror_stance'] },
+      { level: 7, choices: ['storm_flurry', 'sky_pierce'] },
+      { level: 10, choices: ['final_iaido', 'blade_tempest'] },
+    ],
   };
   for (const skill of swordsmanDef.skillIds) if (!pack.skills.has(skill)) throw new Error('swordsman 기술 누락 ' + skill);
   for (const item of swordsmanDef.startingItemIds) if (!pack.items.has(item)) throw new Error('swordsman 장비 누락 ' + item);

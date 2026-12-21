@@ -20,6 +20,8 @@ export const SkillEffectSchema = z.discriminatedUnion('type', [
     damageType: z.enum(['physical', 'fire', 'poison']),
     powerMultiplier: z.number().positive().optional(),
     flatDamage: z.number().int().min(0).optional(),
+    armorPierce: z.number().min(0).max(1).optional(),
+    resetCooldownOnKill: z.literal(true).optional(),
     bonusVsStatusId: z.string().min(1).optional(),
     bonusVsStatusMultiplier: z.number().positive().optional(),
   }),
@@ -40,6 +42,14 @@ export const SkillEffectSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('guard'),
     style: z.enum(['deflect', 'shield']),
+    bonusPerfectMs: z.number().int().min(0).max(120).optional(),
+    riposteMultiplier: z.number().min(1).max(2).optional(),
+  }),
+  z.object({
+    type: z.literal('multi_hit'),
+    multipliers: z.array(z.number().positive()).min(2).max(5),
+    armorPierce: z.number().min(0).max(1).default(0),
+    finisherArmorPierce: z.number().min(0).max(1).default(0.35),
   }),
   z.object({
     type: z.literal('dash'),

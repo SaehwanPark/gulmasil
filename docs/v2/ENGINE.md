@@ -1,10 +1,14 @@
 # v2 엔진 및 실행 계약
 
-새 원정의 기본값은 [규칙 86](../../src/application/clockRules.ts)이다. [적용표](../audit/scenario-coverage.md)에서 모험 18종의 조작과 지상 경로, 클래식 6종의 지원 범위를 확인한다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [저장과 공개](../hell-stroll/VALIDATION.md#저장과-공개)의 설계 중 실제 적용한 범위는 아래 버전별 계약을 따른다.
+새 원정의 기본값은 [규칙 87](../../src/application/clockRules.ts)이다. [적용표](../audit/scenario-coverage.md)에서 모험 18종의 조작과 지상 경로, 클래식 6종의 지원 범위를 확인한다. [시야와 거리](SIGHT.md), [수직 이동과 전투](VERTICAL_COMBAT.md), [저장과 공개](../hell-stroll/VALIDATION.md#저장과-공개)의 설계 중 실제 적용한 범위는 아래 버전별 계약을 따른다.
 
 - [입력 기록의 버전](../../src/application/clockSession.ts)과 저장에 묶인 규칙으로 최초 지형·이후 지역·공개 관찰을 재현한다. 지난 입력에 새 판정을 소급하지 않는다. [원본 재생과 검증](../audit/remaster-compat.md)에서 기존 모험의 Space 정지와 순위 구분을 함께 확인했다.
 - 큰 지도 M과 조준 지도 Tab은 브라우저 조작이다. CLI와 MCP는 같은 공개 관찰을 쓰며 `jumpEnabled`로 도약 여부를 확인한다. UI의 키 배정, 임시 깃발과 목격 표시는 엔진 명령이나 승리 조건에 포함하지 않는다.
 - v2.31.1의 장기 입력 기록과 v2.32.0의 [검증 팩](../hell-stroll/VALIDATION.md#최소-장면의-격리-기준), v2.32.1의 [원경 표시](SIGHT.md#지형-검증과-지도-기억)는 규칙 14를 유지한다.
+
+## v2.128.0 검사 성장 기술과 모험 다단 타격
+
+규칙 87부터 검사 레벨 2/4/7/10 성장 선택지 8종과 데이터 효과 `multi_hit`, `armorPierce`, `resetCooldownOnKill`, `guard.bonusPerfectMs`를 지원한다. 모험 모드 `src/application/flurry.ts`에서 다단 연속베기의 개별 타격과 대상 사망 시 안전 중단, 고방어 대상 막타 방어 무시, 무기 `extraMeleeHit` 부가 타격을 처리한다.
 
 ## v2.127.0 검사 시작 기술(발도 돌진·대공 검기)
 
