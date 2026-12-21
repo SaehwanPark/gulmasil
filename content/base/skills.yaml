@@ -65,7 +65,7 @@ skills:
 
   - id: iron_guard
     name: 철벽 방어
-    description: 자세를 가다듬어 방어력을 높이고 약간의 체력을 회복합니다.
+    description: 방패를 세워 750ms 동안 방어하고(초반 240ms 저스트 디펜스), 방어력을 높이며 체력을 회복합니다.
     target: self
     range: 0
     requiresLos: false
@@ -74,12 +74,28 @@ skills:
       mana: 0
     cooldown: 4
     effects:
+      - type: guard
+        style: shield
       - type: apply_status
         statusId: shielded
         duration: 3
         probability: 1.0
       - type: heal
         amount: 2
+
+  - id: katana_deflect
+    name: 칼날 쳐내기
+    description: 칼날을 세워 650ms 동안 방어하고 초반 280ms(민첩 보정 최대 340ms) 안에 맞으면 피해를 무효화하며 공격자를 경직시키고 반격을 강화합니다.
+    target: self
+    range: 0
+    requiresLos: false
+    cost:
+      stamina: 2
+      mana: 0
+    cooldown: 2
+    effects:
+      - type: guard
+        style: deflect
 
   - id: cleave_strike
     name: 가르기 강타

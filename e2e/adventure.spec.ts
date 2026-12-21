@@ -235,10 +235,8 @@ test('철벽 방어가 확정되면 강화 이름과 잔여 틱을 표시한다'
     await page.keyboard.press('p');
     await page.keyboard.press('x');
     const stats = page.locator('aside dl');
-    await expect(stats).toContainText(/수습생 검.*근접 공격8.*가죽 갑옷.*방어5/);
     const effects = page.getByRole('list', { name: '상태 효과' });
-    await expect(effects).toHaveCount(0);
-    await page.clock.fastForward(400);
+    // 규칙 85부터 철벽 방어(방패 저스트 디펜스)는 즉시 발동한다.
     await expect(stats).toContainText('방어8');
     await expect(effects).toContainText(/강화 철벽 · [1-9]틱/);
     for (let i = 0; i < 10; i++) await page.clock.fastForward(400);

@@ -16,6 +16,7 @@ import type { ExperimentalClockState } from './experimentalClock.ts';
 import { publicExperimentalEvents } from './experimentalObservation.ts';
 import { bodyRadius, cell, motionMs } from './motion.ts';
 import { rangedImpact } from './pulse.ts';
+import { interceptVolleyWithGuard, type GuardAttackKind } from './guard.ts';
 
 export const volley = { speed: .006, radius: boltRadius, range: boltSteps, blast: 1.1, magic: 5 } as const;
 export const pointSchema = z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative() });
@@ -74,14 +75,20 @@ export function visibleBolts(state: ExperimentalClockState, origin: Coord) {
 
 /** 피해를 확정한 뒤 관찰 필터를 통과한 사건만 모험 기록에 더한다. */
 export function applyVolleyHit(state: ExperimentalClockState, owner: string, name: string, power: number,
-  pack: ContentPack, ranged = true, distance?: number): ExperimentalClockState {
+  pack: ContentPack, ranged = true, distance?: number, guardKind?: GuardAttackKind,
+  canPush?: (target: Actor, from: Coord, to: Coord) => boolean): ExperimentalClockState {
+  const kind: GuardAttackKind = guardKind ?? (ranged ? 'arrow' : 'melee');
+  const guarded = state.rules >= 85
+    ? interceptVolleyWithGuard(state, owner, name, power, pack, kind, ranged, usesFalloff(state) ? distance : undefined, canPush)
+    : undefined;
+  if (guarded) return guarded;
   const { game, events } = rangedImpact(state.game, owner, name, power, pack, ranged, usesFalloff(state) ? distance : undefined);
   return { ...state, game, publicEvents: [...state.publicEvents, ...publicExperimentalEvents(state.game, game, events)] };
 }
 
 type Center = (state: ExperimentalClockState, actor: Actor) => Coord;
 type Hit = (state: ExperimentalClockState, target: Actor, source: { id: string; name: string },
-  power: number, pack: ContentPack, distance: number) => ExperimentalClockState;
+  power: number, pack: ContentPack, distance: number, guardKind?: GuardAttackKind) => ExperimentalClockState;
 
 /** 정확히 같은 접점이면 플레이어, 그다음 ID 오름차순. 앞선 발이 죽인 적은 다음 발의 후보에서 빠진다. */
 function firstBody(state: ExperimentalClockState, bolt: Bolt, player: Coord, foot: number, step: number, center: Center) {
@@ -128,9 +135,10 @@ export function advanceBolts(state: ExperimentalClockState, player: Coord, pack:
     if (body) {
       // 고정 보폭이므로 사수 이동·사망·저장 복원과 무관하게 원점부터의 수평 거리가 남는다.
       const distance = (volley.range - remaining + 1) * step;
+      const guardKind: GuardAttackKind = bolt.longbow || bolt.pattern ? 'heavy_ranged' : 'arrow';
       result = !crossfire
-        ? applyVolleyHit(result, bolt.owner, bolt.name, bolt.power, pack, true, distance)
-        : hit(result, body, { id: bolt.owner, name: bolt.name }, bolt.power, pack, distance);
+        ? applyVolleyHit(result, bolt.owner, bolt.name, bolt.power, pack, true, distance, guardKind)
+        : hit(result, body, { id: bolt.owner, name: bolt.name }, bolt.power, pack, distance, guardKind);
       if (result.game.status !== 'playing') break;
     } else if (remaining > 1) {
       bolts.push({ ...bolt, at: bolt.at + motionMs, remaining: remaining - 1, pos: next, height: z });

@@ -33,6 +33,7 @@ export type Strike = Attack & {
 }
 
 const stopMs = { sword: 55, dagger: 30, katana: 42, heavy: 90, bow: 26, spell: 80 };
+export const guardStopMs = { deflect: 95, shield: 110 } as const;
 export const colors = { sword: 0xffce73, dagger: 0xadefff, katana: 0xdbeeff, heavy: 0xffaa52, bow: 0xffe89c, spell: 0xff682a };
 export const frequencies = { bone: 760, metal: 1280, organic: 220, stone: 410, slime: 145, ethereal: 940 };
 
@@ -53,11 +54,20 @@ export function strikeAt(before: Frame, after: Frame, active?: Strike, walks?: W
       aim: { kind: 'aim', attack: 'shoot', yaw, pitch },
       path: { origin, height, distance, dx: Math.sin(yaw), dy: -Math.cos(yaw), slope: Math.tan(pitch), impacts: [], targets: [], coreId: undefined } };
   }
-  if (attack) return { ...attack,
-    path: 'aim' in attack && attack.aim ? projectilePath(view, attack.aim) : undefined,
-    cue: after.pendingSkill ? skillCue(after.pendingSkill) : undefined,
-    casting: after.pendingSkill !== undefined,
-    ready: after.playerReadyAt, hits: [], origin: view.position };
+  if (attack) {
+    const cue = after.pendingSkill ? skillCue(after.pendingSkill) : undefined;
+    const guardBurst = active && active.start === attack.start && active.impactAt === attack.impactAt && view.guard && cue
+      ? { center: view.position, tint: cue[1] }
+      : undefined;
+    return { ...attack,
+      path: 'aim' in attack && attack.aim ? projectilePath(view, attack.aim) : undefined,
+      cue,
+      casting: after.pendingSkill !== undefined,
+      ...(guardBurst && { burst: guardBurst }),
+      ready: view.guard && !guardBurst ? view.guard.endsAt : after.playerReadyAt,
+      hits: [],
+      origin: view.position };
+  }
   if (!active || after.timeMs >= active.ready || before.observation.currentFloor !== view.currentFloor) return undefined;
   if (!before.attack) return active;
   if (after.timeMs < active.impactAt) return undefined;

@@ -14,6 +14,17 @@ import { attackSound, makeSound, perceive, pursuing, reaction, searchMs, sneakin
 import { assign, basicSpell, beltView, initialLoadout, syncLoadout, type Assignment, type Loadout } from './loadout.ts';
 import { poiseMs, pressAttack, pushPath, staggerMs } from './pressure.ts';
 import { campaignCombat, currentClockRules, usesFalloff, usesPressure, type ClockRules, type CombatTrial } from './clockRules.ts';
+import {
+  activeGuard,
+  activeRiposteUntil,
+  adjustEnemyTurnWithGuard,
+  applyRiposteBonus,
+  createGuardState,
+  guardStyleForSkill,
+  guardTiming,
+  type GuardAttackKind,
+  type GuardState,
+} from './guard.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
 import { circle, flyThrough, landingSite, liftOf } from './soar.ts';
 import { formationGoal, officer, orderPhase, rally, releaseOrders } from './orders.ts';
@@ -190,6 +201,8 @@ export interface ExperimentalClockState {
   readonly pendingAction: PendingAction | undefined;
   readonly lastRangedOutcome: AttackOutcome | undefined;
   readonly lastMeleeOutcome: AttackOutcome | undefined;
+  readonly guard?: GuardState | undefined;
+  readonly riposteUntil?: number | undefined;
   readonly enemies: readonly EnemySchedule[];
   readonly enemyTimers: readonly EnemyTimer[];
 }
@@ -588,6 +601,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
   const pending = state.pendingAction;
   const weapon = state.game.player.equippedWeapon?.weaponType;
   const directMelee = pending?.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'melee';
+  const liveGuard = activeGuard(state);
   const attack = pending?.kind === 'melee'
     ? { family: style, targetId: pending.targetId, impactAt: pending.impactAt, start: pending.impactAt - meleeTimes[style].windup }
     : pending?.kind === 'ranged'
@@ -596,7 +610,10 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
           targetId: 'targetId' in pending.intent ? pending.intent.targetId : undefined,
           aim: pending.intent.kind === 'aim' ? pending.intent : undefined,
           impactAt: pending.impactAt, start: pending.start }
-      : undefined;
+      : liveGuard
+        ? { family: liveGuard.style === 'deflect' ? 'katana' as const : 'sword' as const,
+            targetId: undefined, aim: undefined, impactAt: liveGuard.startedAt, start: liveGuard.startedAt }
+        : undefined;
   return {
     timeMs: state.timeMs,
     paused: state.paused,
@@ -611,7 +628,7 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
     ...(state.primaryHeld && { primaryHeld: true }),
     ...(state.combat && { combat: state.combat }),
     eventCount: state.publicEvents.length,
-    pendingSkill: pending?.kind === 'ranged' && 'skillId' in pending.intent ? pending.intent.skillId : undefined,
+    pendingSkill: pending?.kind === 'ranged' && 'skillId' in pending.intent ? pending.intent.skillId : liveGuard?.skillId,
     pendingCast: pending?.kind === 'ranged' && (pending.intent.kind === 'cast' || pending.intent.kind === 'self')
       ? pending.intent : undefined,
     pendingRanged: !directMelee && pending?.kind === 'ranged' ? pending.intent.kind === 'aim' ? pending.intent.attack : pending.intent.kind : undefined,
@@ -739,6 +756,8 @@ export function observeExperimentalClock(state: ExperimentalClockState, content:
       canSwapSkills: canSwap && !underFire && (state.rules < 75 || !searchDeadline(state)),
       wielded: weapon === 'bow' ? 'bow' as const : weapon === 'staff' ? 'spell' as const : style,
       meleeArc: arcs[style],
+      ...(activeGuard(state) && { guard: activeGuard(state) }),
+      ...(activeRiposteUntil(state) !== undefined && { riposteUntil: activeRiposteUntil(state) }),
       meleeProfiles: state.rules < 3 ? null : {
         current: meleeProfile(style),
         candidates: previewItems.flatMap(
@@ -1079,6 +1098,37 @@ export function submitClockIntent(
   }
   if (intent.kind === 'melee') return submitExperimentalMelee(state, intent.targetId, content);
   if (state.paused || state.game.pendingBossReward || state.game.status !== 'playing') return { ok: false, reason: 'unavailable' };
+  // 검사/전사 방어 자세는 후딜(recovery) 중 즉시 캔슬을 허용하되 선딜(windup) 취소는 막는다.
+  const guardSkill = state.rules >= 85 && intent.kind === 'self' ? content.skills.get(intent.skillId) : undefined;
+  const guardStyle = guardStyleForSkill(guardSkill);
+  if (guardStyle && guardSkill && intent.kind === 'self') {
+    if (state.queued || state.pendingAction) return { ok: false, reason: 'busy' };
+    if (isActorStunned(state.game.player, content)) return { ok: false, reason: 'unavailable' };
+    const preview = castEffects(state, intent, content);
+    if (!preview) return { ok: false, reason: 'no_target' };
+    if ('ok' in preview) return { ok: false, reason: preview.ok ? 'unsupported' : preview.reason };
+    if (preview.kind !== 'turn') return { ok: false, reason: 'unsupported' };
+    const game: GameState = {
+      ...state.game,
+      player: preview.player,
+      turn: state.game.turn + 1,
+      eventLog: [...state.game.eventLog, ...preview.events],
+    };
+    const guard = createGuardState(state, guardSkill.id, guardStyle);
+    const recoveryMs = guardStyle === 'deflect' ? guardTiming.deflect.recoveryMs : guardTiming.shield.recoveryMs;
+    const revealed = visibleEvents(state, game, preview.events);
+    const next = syncPlayerTimers(state, {
+      ...state,
+      game,
+      guard,
+      playerReadyAt: state.timeMs + recoveryMs,
+      publicEvents: [...state.publicEvents, ...revealed],
+    });
+    return {
+      ok: true,
+      state: recordCombat(state, next, { start: state.timeMs, kind: 'skill', skillId: guardSkill.id, outcome: 'resolved' }),
+    };
+  }
   if (state.queued || state.pendingAction || state.timeMs < state.playerReadyAt) return { ok: false, reason: 'busy' };
   if (intent.kind === 'aim') {
     if (state.rules < 3 || !Number.isFinite(intent.yaw) ||
@@ -1469,11 +1519,11 @@ type FrozenFloor = Pick<ExperimentalClockState, 'enemies' | 'enemyTimers' | 'res
 
 /** 오인 피격도 단계·개방·시계에 즉시 반영한다. 처치 직전 식별된 몸체만 사건에 남긴다. */
 function hitBody(state: ExperimentalClockState, target: GameState['player'], source: { id: string; name: string },
-  power: number, content: ContentPack, distance?: number) {
+  power: number, content: ContentPack, distance?: number, guardKind?: GuardAttackKind) {
   const known = identifiedBodies(state);
   if (target.id === state.game.player.id) {
     const visible = known.has(source.id);
-    return applyVolleyHit(state, visible ? source.id : 'unknown', visible ? source.name : '알 수 없는 적', power, content, true, distance);
+    return applyVolleyHit(state, visible ? source.id : 'unknown', visible ? source.name : '알 수 없는 적', power, content, true, distance, guardKind);
   }
   if (target.id === barrierId(state)) {
     const event = barrierBlock(target, 'enemy');
@@ -1511,7 +1561,7 @@ function enterFloor(state: ExperimentalClockState, game: GameState): Experimenta
   /** 상태·기술의 남은 대기가 휴면 중 줄어들지 않게 한다. */
   const shiftTick = (tick: PlayerTimer) => ({ ...tick, at: tick.at + elapsed });
   return {
-    ...state, game, frozen, webs: undefined, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined,
+    ...state, game, frozen, webs: undefined, bolts: undefined, distantHitAt: undefined, queued: undefined, steering: undefined, sneakHeld: undefined, position: undefined, guard: undefined, riposteUntil: undefined,
     ...(state.rules >= 15 && (floor.map.ground || opening) && { gaze: entryGaze(game, opening, state.rules) }),
     flames: source.flames && { ...source.flames, at: source.flames.at + elapsed },
     respawnTickAt: shift(source.respawnTickAt),
@@ -1581,7 +1631,8 @@ function recordStep(before: ExperimentalClockState, after: ExperimentalClockStat
   const noise = outcome === 'interrupted' ? undefined : attackSound(kind, skill);
   const contact = kind === 'melee' && outcome === 'hit' && usesPressure(before)
     ? pressAttack(before, after, meleeStyle(before.game.player.equippedWeapon, content), enemyCenter) : after;
-  const resolved = noise ? makeSound(contact, playerCenter(before), noise, enemyCenter) : contact;
+  const riposted = applyRiposteBonus(before, contact);
+  const resolved = noise ? makeSound(riposted, playerCenter(before), noise, enemyCenter) : riposted;
   return recordCombat(before, resolved, {
     start, kind, outcome, ...(intent && 'skillId' in intent && { skillId: intent.skillId }),
   });
@@ -2142,7 +2193,8 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   const reach = mark ? Math.hypot(mark.x - actor.pos.x, mark.y - actor.pos.y) : undefined;
   if (giant(actor)) {
     return windup?.strike && !isActorStunned(actor, content) && enemyConnects(state, actor, windup)
-      ? applyVolleyHit(state, id, actor.name, strikes[windup.strike].power, content, windup.strike !== 'sweep', reach) : state;
+      ? applyVolleyHit(state, id, actor.name, strikes[windup.strike].power, content, windup.strike !== 'sweep', reach,
+        windup.strike === 'fissure' ? 'unblockable' : 'melee') : state;
   }
   if (windup?.ranged && (actor.form === 'longbow' ||
     campaignCombat(state.game.scenarioId, state.rules) && shootsArrow(actor, content))) {
@@ -2150,7 +2202,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
   }
   if (windup && actor.company && !isActorStunned(actor, content)) {
     if (windup.mark) return enemyConnects(state, actor, windup)
-      ? applyVolleyHit(state, id, actor.name, volley.magic, content, true, reach) : state;
+      ? applyVolleyHit(state, id, actor.name, volley.magic, content, true, reach, 'unblockable') : state;
     if (windup.ranged) return launchBolt(state, actor, windup.yaw, windup.slope ?? 0);
   }
   const direct = windup === undefined ? undefined : windup === null ? 'approach'
@@ -2220,7 +2272,7 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
     /** 이 적이 직접 공격했을 때만 별도 반격 시간을 적용한다. */
     e => e.type === 'attacked' && e.attackerId === id))
     ? actor.form ? forms[actor.form].recovery : actor.company ? 880 : content.scenarios.get(game.scenarioId)?.adventureAttackRecoveryMs : undefined;
-  return syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
+  const rawTurn = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
     ...state,
     game,
     enemies: walked || leap ? state.enemies.map(
@@ -2238,6 +2290,9 @@ function applyEnemy(state: ExperimentalClockState, id: string, content: ContentP
       ? { outcome: 'interrupted', timeMs: state.timeMs }
       : state.lastMeleeOutcome,
   })));
+  return state.rules >= 85
+    ? adjustEnemyTurnWithGuard(state, rawTurn, id, content, pushPath(state, enemyCenter))
+    : rawTurn;
 }
 
 /** 재출현은 행동 처리가 끝난 뒤 현재 가시성으로 판정한다. */

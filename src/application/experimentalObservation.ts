@@ -31,6 +31,14 @@ export function publicExperimentalEvents(
       }
       continue;
     }
+    if (event.type === 'guard_resolved') {
+      if (!known.has(event.attackerId)) {
+        publicEvents.push({ ...event, attackerId: 'unknown', attackerName: '알 수 없는 적' });
+      } else {
+        publicEvents.push(event);
+      }
+      continue;
+    }
     if ('targetId' in event && !known.has(event.targetId)) continue;
     if ('actorId' in event && !known.has(event.actorId)) continue;
     if (event.type === 'actor_died') {
