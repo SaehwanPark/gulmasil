@@ -817,6 +817,7 @@ export const english = {
   "· 밀침": "· Pushed",
   "· 화상": "· Burn",
   "외 {0}명": "and {0} more",
+  "({0}연타)": "({0} hits)",
   "피해": "damage",
   "벽에 막힘": "Blocked by wall",
   "빗나감 · 사거리 밖": "Miss · Out of reach",

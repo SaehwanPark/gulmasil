@@ -223,4 +223,58 @@ describe('검사 확장 5/6: 성장 기술·다단 연속베기·방어 무시·
     expect(obs.learnedSkills.some(s => s.id === 'rapid_flurry')).toBe(true);
     expect(obs.skills.some(s => s.id === 'rapid_flurry')).toBe(true);
   });
+
+  it('규칙 89에서 섬광 난무(storm_flurry)는 전진 돌진과 4연타, 경직을 함께 적용한다', () => {
+    const start = arena(0, 80, ['storm_flurry']);
+    const template = getCurrentFloorState(start.game).enemies[0];
+    if (!template) throw new Error('시험 적 누락');
+    const farEnemy: Actor = { ...template, id: 'far', pos: { x: 5, y: 3 } };
+    const ranged = {
+      ...start,
+      game: {
+        ...start.game,
+        floors: start.game.floors.map((f, idx) => idx === 0 ? { ...f, enemies: [farEnemy] } : f),
+      },
+    };
+    const sub = submitClockIntent(ranged, { kind: 'aim', attack: 'skill', skillId: 'storm_flurry', yaw: 0 }, content);
+    expect(sub.ok).toBe(true);
+    if (!sub.ok || !sub.state.pendingAction) return;
+    const adv = advanceExperimentalClock(sub.state, sub.state.pendingAction.impactAt, content);
+    expect(adv.ok).toBe(true);
+    if (!adv.ok) return;
+    // 1.2칸 전진(5 -> 3.8) 후 사거리 2칸 안의 적에게 4연타
+    expect(adv.state.position?.y).toBeLessThan(5);
+    expect(adv.state.publicEvents.filter(e => e.type === 'attacked' && e.targetId === 'far')).toHaveLength(4);
+    expect(adv.state.publicEvents.some(e => e.type === 'melee_response' && e.targetId === 'far' && e.interrupted)).toBe(true);
+  });
+
+  it('규칙 89에서 파공 일섬(sky_pierce)은 최대 2.5칸 돌진 후 일렬 관통 검기로 다수 적을 타격한다', () => {
+    const base = arena(0, 50, ['sky_pierce']);
+    const template = getCurrentFloorState(base.game).enemies[0];
+    if (!template) throw new Error('시험 적 누락');
+    const floorTiles = getCurrentFloorState(base.game).map.tiles.map((row, y) =>
+      row.map((t, x) => (x >= 1 && x <= 9 && y >= 1 && y <= 9 ? 'floor' : t)));
+    const visible = base.game.visible.map((row, y) => row.map((_, x) => x >= 1 && x <= 9 && y >= 1 && y <= 9));
+    const enemies: Actor[] = [
+      { ...template, id: 'p1', pos: { x: 5, y: 4 } },
+      { ...template, id: 'p2', pos: { x: 5, y: 3 } },
+      { ...template, id: 'p3', pos: { x: 5, y: 2 } },
+    ];
+    const corridor = createExperimentalClock({
+      ...base.game,
+      player: { ...base.game.player, pos: { x: 5, y: 8 } },
+      visible,
+      floors: base.game.floors.map((f, idx) => idx === 0 ? { ...f, enemies, explored: visible, map: { ...f.map, tiles: floorTiles } } : f),
+    }, currentClockRules);
+    const sub = submitClockIntent(corridor, { kind: 'aim', attack: 'skill', skillId: 'sky_pierce', yaw: 0, pitch: 0 }, content);
+    expect(sub.ok).toBe(true);
+    if (!sub.ok || !sub.state.pendingAction) return;
+    const adv = advanceExperimentalClock(sub.state, sub.state.pendingAction.impactAt, content);
+    expect(adv.ok).toBe(true);
+    if (!adv.ok) return;
+    expect(adv.state.position?.y).toBeLessThan(8);
+    const hitIds = adv.state.publicEvents.flatMap(e => e.type === 'attacked' ? [e.targetId] : []);
+    expect(hitIds).toEqual(['p1', 'p2', 'p3']);
+    expect(adv.state.publicEvents.some(e => e.type === 'melee_response' && e.targetId === 'p1')).toBe(true);
+  });
 });

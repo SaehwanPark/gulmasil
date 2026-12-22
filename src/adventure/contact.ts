@@ -62,20 +62,25 @@ export function contact(before: Frame, after: Frame): Feedback | undefined {
     e => e.type === 'actor_died' && e.byActorId === view.player.id);
   const hit = hits.find(/** 여러 명중 중 체력이 0이 된 대상을 대표로 우선 표시한다. */ e => e.targetHpAfter === 0) ?? hits[0];
   if (hit) {
+    // 같은 대상에게 여러 번 들어간 다단 타격은 총합 피해와 타수를 함께 보여 준다.
+    const sameTargetHits = hits.filter(/** 대표 대상과 동일한 ID의 타격만 합산한다. */ e => e.targetId === hit.targetId);
+    const totalDamage = sameTargetHits.reduce(/** 같은 대상에게 가한 피해를 모두 더한다. */ (sum, e) => sum + e.damage, 0);
+    const multiLabel = sameTargetHits.length > 1 ? ' ' + tr('({0}연타)', sameTargetHits.length) : '';
+    const uniqueTargets = new Set(hits.map(/** 서로 다른 피격 대상의 수를 센다. */ e => e.targetId)).size;
     const label = kill ? ' ' + tr('· 처치 완료') : events.some(
       /** 처치가 아니면 밀치기 결과를 우선 안내한다. */
       e => e.type === 'knocked_back') ? ' ' + tr('· 밀침')
       : events.some(
         /** 다른 대표 결과가 없을 때 공개된 화상을 알려 준다. */
         e => e.type === 'status_applied' && e.statusId === 'burning') ? ' ' + tr('· 화상') : '';
-    const others = hits.length > 1 ? ' ' + tr('외 {0}명', hits.length - 1) : '';
+    const others = uniqueTargets > 1 ? ' ' + tr('외 {0}명', uniqueTargets - 1) : '';
     const response = events.find(e => e.type === 'melee_response' && e.targetId === hit.targetId);
     const pause = response?.type !== 'melee_response' ? '' : response.interrupted ? ' ' + tr('· 준비 중단')
       : response.pushed ? '' : ' ' + tr('· 버팀');
     const reduced = hit.attenuated ? ' ' + tr('· 거리 감쇠') : '';
     const melee = row.attack.kind === 'melee'
       ? response?.type === 'melee_response' && response.interrupted ? 'interrupt' : 'hit' : undefined;
-    return { melee, text: hit.targetName + ' · ' + hit.damage + ' ' + tr('피해') + reduced + pause + label + others +
+    return { melee, text: hit.targetName + ' · ' + totalDamage + ' ' + tr('피해') + multiLabel + reduced + pause + label + others +
       (barrier ? ' · ' + tr('장벽 차단') : ''), killed: Boolean(kill) };
   }
   if (barrier?.type === 'barrier_blocked') return { text: barrier.targetName + ' · ' + tr('장벽 차단'), killed: false };

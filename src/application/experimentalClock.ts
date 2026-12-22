@@ -26,7 +26,7 @@ import {
   type GuardAttackKind,
   type GuardState,
 } from './guard.ts';
-import { dashSpecOf, resolvePlayerDash } from './playerDash.ts';
+import { dashSpecOf, movePlayerDash, resolvePlayerDash, staggerDashTargets } from './playerDash.ts';
 import { applyExtraMeleeHit, applySkillDamageModifiers, executeMultiHitSkill, multiHitSpecOf } from './flurry.ts';
 import { applyAdventureClassStats, applyClassActionSynergy } from './rebalance.ts';
 import { fracture, giant, guardianAim, guardianContact, strikes, type Strike } from './guardian.ts';
@@ -1666,20 +1666,66 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
     (pending.intent.kind === 'skill' || (pending.intent.kind === 'aim' && pending.intent.attack === 'skill'))) {
     const multiSkill = content.skills.get(pending.intent.skillId);
     if (multiSkill && multiHitSpecOf(multiSkill)) {
+      const aimYaw = pending.intent.kind === 'aim' ? pending.intent.yaw : undefined;
+      const dashSpec = state.rules >= 89 && aimYaw !== undefined ? dashSpecOf(multiSkill) : undefined;
+      const moved = dashSpec && aimYaw !== undefined && !isActorStunned(cleared.game.player, content)
+        && cleared.game.player.stamina >= multiSkill.cost.stamina
+        && cleared.game.player.mana >= multiSkill.cost.mana
+        && !(cleared.game.player.cooldowns[multiSkill.id] ?? 0)
+        ? movePlayerDash(cleared, dashSpec, aimYaw, enemyCenter)
+        : undefined;
+      const baseState = moved ? moved.state : cleared;
+      const movedPrefix = moved?.movedEvent ? [moved.movedEvent] : [];
       const targetId = pending.intent.kind === 'skill'
         ? pending.intent.targetId
-        : contacts(getCurrentFloorState(cleared.game).map.tiles, playerCenter(cleared), pending.intent.yaw,
+        : moved?.struck?.id ?? contacts(getCurrentFloorState(baseState.game).map.tiles, playerCenter(baseState), pending.intent.yaw,
             { reach: multiSkill.range, halfAngle: Math.PI / 4 },
-            getCurrentFloorState(cleared.game).enemies.filter(/** 살아 있는 근접 적만 후보로 삼는다. */ e => e.hp > 0),
-            getCurrentFloorState(cleared.game).map.ground, cleared.air?.foot)[0]?.id;
+            getCurrentFloorState(baseState.game).enemies.filter(/** 살아 있는 근접 적만 후보로 삼는다. */ e => e.hp > 0),
+            getCurrentFloorState(baseState.game).map.ground, baseState.air?.foot)[0]?.id;
       const resultMulti = targetId
-        ? executeMultiHitSkill(cleared, multiSkill, targetId, content)
-        : { state: cleared, outcome: 'miss' as const };
-      const settled = settleEnemyConsequences(resultMulti.state.game, createEnemyTurnState(resultMulti.state.game));
-      const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...resultMulti.state.game.eventLog, ...settled.events] };
+        ? executeMultiHitSkill(baseState, multiSkill, targetId, content)
+        : (() => {
+            if (!dashSpec) return { state: baseState, outcome: 'miss' as const };
+            const player = baseState.game.player;
+            if (isActorStunned(player, content)) return { state: baseState, outcome: 'interrupted' as const };
+            if (player.stamina < multiSkill.cost.stamina || player.mana < multiSkill.cost.mana || (player.cooldowns[multiSkill.id] ?? 0) > 0) {
+              return { state: baseState, outcome: 'miss' as const };
+            }
+            const usedEvent: GameEvent = {
+              type: 'skill_used', actorId: player.id, skillId: multiSkill.id, skillName: multiSkill.name, targetPos: player.pos,
+            };
+            const cooldowns = { ...player.cooldowns, ...(multiSkill.cooldown > 0 ? { [multiSkill.id]: multiSkill.cooldown } : {}) };
+            const nextPlayer: Actor = {
+              ...player,
+              stamina: Math.max(0, player.stamina - multiSkill.cost.stamina),
+              mana: Math.max(0, player.mana - multiSkill.cost.mana),
+              cooldowns,
+            };
+            return {
+              state: {
+                ...baseState,
+                game: { ...baseState.game, player: nextPlayer, turn: baseState.game.turn + 1, eventLog: [...baseState.game.eventLog, usedEvent] },
+                lastRangedOutcome: { outcome: 'miss' as const, timeMs: baseState.timeMs },
+                publicEvents: [...baseState.publicEvents, usedEvent],
+              },
+              outcome: 'miss' as const,
+            };
+          })();
+      const withMoveEvents = movedPrefix.length
+        ? {
+            ...resultMulti.state,
+            game: { ...resultMulti.state.game, eventLog: [...resultMulti.state.game.eventLog, ...movedPrefix] },
+            publicEvents: [...resultMulti.state.publicEvents, ...movedPrefix],
+          }
+        : resultMulti.state;
+      const staggered = dashSpec && targetId && resultMulti.outcome === 'hit'
+        ? staggerDashTargets(withMoveEvents, [targetId], dashSpec.staggerMs)
+        : withMoveEvents;
+      const settled = settleEnemyConsequences(staggered.game, createEnemyTurnState(staggered.game));
+      const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...staggered.game.eventLog, ...settled.events] };
       const revealed = visibleEvents(state, game, settled.events);
       const next = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
-        ...resultMulti.state, game, publicEvents: [...resultMulti.state.publicEvents, ...revealed],
+        ...staggered, game, publicEvents: [...staggered.publicEvents, ...revealed],
       })));
       return recordCombat(state, next, {
         start: pending.start, kind: 'skill', skillId: multiSkill.id, outcome: resultMulti.outcome,
@@ -1688,7 +1734,76 @@ function applyPlayerImpact(state: ExperimentalClockState, content: ContentPack):
   }
   if (state.rules >= 86 && pending.kind === 'ranged' && pending.intent.kind === 'aim' && pending.intent.attack === 'skill') {
     const dashSkill = content.skills.get(pending.intent.skillId);
-    if (dashSkill && dashSpecOf(dashSkill)) {
+    const dashSpec = dashSpecOf(dashSkill);
+    if (dashSkill && dashSpec && state.rules >= 89 && dashSkill.aoe?.shape === 'line_pierce') {
+      const player = cleared.game.player;
+      let outcome: 'hit' | 'miss' | 'interrupted' = 'miss';
+      let afterSkill: ExperimentalClockState = cleared;
+      if (isActorStunned(player, content)) {
+        outcome = 'interrupted';
+      } else if (player.stamina >= dashSkill.cost.stamina && player.mana >= dashSkill.cost.mana && !(player.cooldowns[dashSkill.id] ?? 0)) {
+        const moved = movePlayerDash(cleared, dashSpec, pending.intent.yaw, enemyCenter);
+        const pierced = directImpact(moved.state, pending.intent, content);
+        const moveEvents = moved.movedEvent ? [moved.movedEvent] : [];
+        if (pierced && !('ok' in pierced) && pierced.kind === 'turn') {
+          outcome = 'hit';
+          const hitIds = [...new Set(pierced.events.flatMap(
+            /** 관통 검기에 명중한 생존 대상 ID를 중복 없이 모은다. */
+            e => e.type === 'attacked' && e.attackerId === player.id && e.targetHpAfter > 0 ? [e.targetId] : []))];
+          const allEvents = [...moveEvents, ...pierced.events];
+          const game: GameState = {
+            ...moved.state.game,
+            player: pierced.player,
+            turn: moved.state.game.turn + 1,
+            floors: moved.state.game.floors.map(
+              /** 현재 층의 적 상태를 관통 결과로 갱신한다. */
+              (f, idx) => idx === moved.state.game.currentFloor - 1 ? pierced.floor : f),
+            eventLog: [...moved.state.game.eventLog, ...allEvents],
+          };
+          const piercedState: ExperimentalClockState = {
+            ...moved.state,
+            game,
+            lastRangedOutcome: { outcome, timeMs: state.timeMs },
+            publicEvents: [...moved.state.publicEvents, ...visibleEvents(state, game, allEvents)],
+          };
+          afterSkill = staggerDashTargets(applySkillDamageModifiers(cleared, piercedState, dashSkill, content), hitIds, dashSpec.staggerMs);
+        } else {
+          const usedEvent: GameEvent = {
+            type: 'skill_used', actorId: player.id, skillId: dashSkill.id, skillName: dashSkill.name, targetPos: moved.endCell,
+          };
+          const allEvents = [usedEvent, ...moveEvents];
+          const cooldowns = { ...player.cooldowns, ...(dashSkill.cooldown > 0 ? { [dashSkill.id]: dashSkill.cooldown } : {}) };
+          const nextPlayer: Actor = {
+            ...moved.state.game.player,
+            stamina: Math.max(0, player.stamina - dashSkill.cost.stamina),
+            mana: Math.max(0, player.mana - dashSkill.cost.mana),
+            cooldowns,
+          };
+          const game: GameState = {
+            ...moved.state.game,
+            player: nextPlayer,
+            turn: moved.state.game.turn + 1,
+            eventLog: [...moved.state.game.eventLog, ...allEvents],
+          };
+          afterSkill = {
+            ...moved.state,
+            game,
+            lastRangedOutcome: { outcome: 'miss', timeMs: state.timeMs },
+            publicEvents: [...moved.state.publicEvents, ...allEvents],
+          };
+        }
+      }
+      const settled = settleEnemyConsequences(afterSkill.game, createEnemyTurnState(afterSkill.game));
+      const game = { ...openSanctum(fracture(settled.state, content, state.rules)), eventLog: [...afterSkill.game.eventLog, ...settled.events] };
+      const revealed = visibleEvents(state, game, settled.events);
+      const next = syncEnemySchedules(state, syncEnemyTimers(state, syncPlayerTimers(state, {
+        ...afterSkill, game, publicEvents: [...afterSkill.publicEvents, ...revealed],
+      })));
+      return recordCombat(state, next, {
+        start: pending.start, kind: 'skill', skillId: dashSkill.id, outcome,
+      });
+    }
+    if (dashSkill && dashSpec) {
       const dashed = resolvePlayerDash(cleared, dashSkill, pending.intent.yaw, content, enemyCenter);
       const modified = applySkillDamageModifiers(cleared, dashed.state, dashSkill, content);
       const settled = settleEnemyConsequences(modified.game, createEnemyTurnState(modified.game));

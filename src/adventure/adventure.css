@@ -106,6 +106,25 @@
 .crypt .pack button { padding: 5px 9px; }
 .crypt .pack button:disabled { opacity: .55; cursor: default; }
 .crypt strong.hit { color: #fff3b8; text-shadow: 0 0 12px #ffca56; transform: translate(-50%, -50%) rotate(45deg) scale(1.45); }
+.crypt .damage-popups { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.crypt .damage-popups span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: .08em .38em;
+  border-radius: 4px;
+  background: #140c14cc;
+  color: #ffe89e;
+  font: 800 1.05rem/1.15 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px #000;
+  border: 1px solid #f2b75588;
+}
+.crypt .damage-popups span[data-killed="true"] {
+  color: #fff6df;
+  background: #6b1922e0;
+  border-color: #ff9c78;
+  font-size: 1.2rem;
+}
 .crypt .options { text-align: left; }
 .options .option-grid { display: grid; gap: 10px 20px; grid-template-columns: repeat(auto-fit,minmax(205px,1fr)); }
 .options label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

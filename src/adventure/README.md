@@ -41,6 +41,7 @@
 - [ornaments.ts](ornaments.ts) — 보상 표식, 전장 장식과 적의 특징을 장면에 더한다.
 - [rig.ts](rig.ts) — 벽과 겹쳐도 보이는 1인칭 손과 장비의 자세를 갱신한다.
 - [skillLight.ts](skillLight.ts) — 기술 ID별 시각 효과 단서를 제공한다.
+- [skillVfx.ts](skillVfx.ts) — 돌진·관통 검기·부채꼴·회전·폭발·다중 사격·단일 기술의 월드 공간 연출을 그린다.
 - [sky.ts](sky.ts) — 하늘과 원경의 성을 그리며 날씨에 맞춰 색과 빛을 바꾼다.
 - [sound.ts](sound.ts) — 소리의 방향·거리와 공간감을 반영해 모험 음향을 재생한다.
 - [stairs.ts](stairs.ts) — 계단 입구와 디딤판을 만들고 층 전환 시점을 보간한다.

@@ -12,7 +12,7 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
   const material = new THREE.MeshLambertMaterial();
   const equipment = new THREE.InstancedMesh(cube, material, 128);
   equipment.frustumCulled = false;
-  const slashGeo = new THREE.RingGeometry(0.24, 0.37, 18, 1, -Math.PI * 0.42, Math.PI * 0.84);
+  const slashGeo = new THREE.RingGeometry(0.31, 0.37, 22, 1, -Math.PI * 0.42, Math.PI * 0.84);
   const slashMat = new THREE.MeshBasicMaterial({
     color: 0xdbeeff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
   });
@@ -73,12 +73,14 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     const tint = motion?.cue?.[1] ?? 0xffdf96;
     const reach = motion?.reach ?? 0;
     const spin = motion?.spin ?? 0;
-    const archery = action === 'arrow' || action === 'pierce' || action === 'volley';
-    const shield = action === 'bash' || action === 'throw' || action === 'guard';
     const isKatana = weapon?.weaponType === 'katana';
     const katanaGuard = isKatana && action === 'guard';
     const katanaDraw = isKatana && action === 'stab';
     const katanaWave = isKatana && action === 'pierce';
+    const archery = action === 'arrow' || action === 'volley' || (action === 'pierce' && !isKatana && family === 'bow');
+    const shield = action === 'bash' || action === 'throw' || action === 'guard';
+    const meleeSkillArc = action === 'sweep' || action === 'spin' || action === 'chop' ||
+      action === 'stab' || action === 'pierce' || action === 'bash' || action === 'lance';
     const swingRaw = shield ? 0 : motion?.swing ?? 0;
     // 카타나 기본 베기는 좌/우 사선 교차로 반복감을 줄인다.
     if (isKatana && motion && !motion.cue && motion.swing !== 0 && motion.seconds === 0 && lastSwingKey !== 1) {
@@ -129,16 +131,23 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
       pivot.position.set(0.06, -0.24, -0.52);
       pivot.rotation.set(-0.18, -0.25, 0.92);
     } else if (katanaDraw) {
-      pivot.position.set(side * (1 - 0.8 * reach), -0.32 + 0.12 * reach, -0.52 - 0.32 * reach);
-      pivot.rotation.set(-0.78 - 0.32 * reach, -0.1, -0.55 + 1.15 * reach);
+      // 준비(납도 응축) -> 발도 순간 수평으로 화면을 가르며 뻗는 2단계 동작.
+      const slashed = (motion?.seconds ?? 0) > 0;
+      if (slashed) {
+        pivot.position.set(-side * 0.52, -0.18, -0.56 - 0.28 * reach);
+        pivot.rotation.set(-0.35, 0.52, 1.32);
+      } else {
+        pivot.position.set(-side * 0.72 + reach * 0.45, -0.46 + 0.1 * reach, -0.54 - 0.14 * reach);
+        pivot.rotation.set(-0.62 - 0.25 * reach, -0.25, -0.78 + 0.9 * reach);
+      }
     }
     if (motion?.follow) {
       pivot.position.y += motion.follow * .09;
       pivot.rotation.z -= motion.follow * .58;
     }
     if (action === 'sweep' || action === 'spin') {
-      pivot.rotation.z += reach * (action === 'spin' ? 2.1 : 1.1);
-      pivot.position.x -= .15 * reach;
+      pivot.rotation.z += reach * (action === 'spin' ? 2.4 : 1.25);
+      pivot.position.x -= .18 * reach;
     } else if (action === 'stab' && !katanaDraw) {
       pivot.rotation.x -= .7 * reach;
       pivot.position.z -= .34 * reach;
@@ -160,18 +169,28 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
         : { kind: 'weapon', weaponType: 'bow', defId: 'hunting_bow' } as const;
       weaponModel(part, bow, reach === 0);
     } else if (weapon && action !== 'flask' && action !== 'dart') weaponModel(part, weapon);
-    // 초승달 슬래시 궤적 및 비행 검기(대공 검기) 표현
-    const arcAlpha = isKatana && motion && (Math.abs(swingRaw) > 0.15 || katanaDraw || katanaWave || katanaGuard)
-      ? Math.min(0.62, Math.max(Math.abs(swingRaw), reach) * (katanaGuard ? 0.35 : 0.65))
+    // 초승달 슬래시 궤적: 카타나뿐 아니라 모든 근접 기술에 무기/속성 색으로 표시한다.
+    const showArc = Boolean(motion) && (
+      (isKatana && (Math.abs(swingRaw) > 0.15 || katanaDraw || katanaWave || katanaGuard)) ||
+      (meleeSkillArc && !ranged && (reach > 0.12 || Math.abs(swingRaw) > 0.2))
+    );
+    const arcAlpha = showArc && motion
+      ? Math.min(0.48, Math.max(Math.abs(swingRaw), reach) * (katanaGuard ? 0.28 : action === 'stab' ? 0.5 : 0.44))
       : 0;
     if (arcAlpha > 0.05) {
       slashArc.visible = true;
       slashMat.color.setHex(katanaWave ? 0x9de6ff : katanaGuard ? 0xdbeeff : tint);
       slashMat.opacity = katanaGuard ? arcAlpha * 0.6 : arcAlpha;
-      const travelZ = katanaWave ? -0.68 - reach * 1.45 : -0.66;
-      slashArc.position.set(0, katanaGuard ? 0.02 : -0.04, travelZ);
-      slashArc.rotation.set(katanaWave ? -0.15 : 0.1, 0, katanaGuard ? Math.PI * 0.5 : slashSide > 0 ? -0.45 : Math.PI + 0.45);
-      const s = katanaWave ? 1.15 + reach * 0.35 : katanaGuard ? 0.92 : 1.0 + Math.abs(swingRaw) * 0.28;
+      const horizontalDraw = katanaDraw && (motion?.seconds ?? 0) > 0;
+      const travelZ = katanaWave ? -0.78 - reach * 1.35 : horizontalDraw ? -0.72 : -0.68;
+      slashArc.position.set(0, katanaGuard ? 0.02 : horizontalDraw ? -0.02 : -0.04, travelZ);
+      const rollZ = katanaGuard ? Math.PI * 0.5
+        : horizontalDraw ? 0
+        : action === 'spin' ? spin * Math.PI * 2.5
+        : action === 'chop' ? Math.PI * 0.35
+        : slashSide > 0 ? -0.45 : Math.PI + 0.45;
+      slashArc.rotation.set(katanaWave ? -0.15 : horizontalDraw ? Math.PI * 0.35 : 0.1, 0, rollZ);
+      const s = katanaWave ? 1.1 + reach * 0.3 : katanaGuard ? 0.88 : horizontalDraw ? 1.25 : 0.98 + Math.abs(swingRaw) * 0.22;
       slashArc.scale.set(s, s, 1);
     }
     if (motion?.cue && !motion.flying && reach > 0 && motion.seconds === 0) projectile(motion, side);
@@ -183,16 +202,18 @@ export function createRig(cube: THREE.BoxGeometry, scene: THREE.Scene) {
     sparks.count = 0;
     if (!strike || !motion) return;
     const t = motion.seconds;
+    const source = strike.dash?.from ?? strike.origin;
     for (let i = 0; i < motion.count; i++) {
       const enemy = strike.hits[i % strike.hits.length];
       if (!enemy) break;
-      const dx = enemy.pos.x - strike.origin.x, dz = enemy.pos.y - strike.origin.y;
+      const dx = enemy.pos.x - source.x, dz = enemy.pos.y - source.y;
       const speed = Math.max(0.001, Math.hypot(dx, dz));
       const angle = i * 2.4;
       const spread = Math.cos(angle) * (t + 0.035) * (1.1 + (i * 7 % 11) * 0.37);
       const back = 0.28 + t * (0.5 + (i % 4) / 4);
-      const size = (0.032 + (i % 5) * 0.012) * (1 - t / 0.27) * (strike.melee ? .45 : 1);
-      matrix.makeRotationY(Math.atan2(dx, dz)).multiply(spin.makeRotationZ(angle)).scale(scale.set(size * 2.6, size, size));
+      const base = strike.casting ? 0.42 : 0.65;
+      const size = Math.max(0.008, (0.018 + (i % 5) * 0.006) * (1 - t / 0.27) * (strike.melee ? 0.65 : base));
+      matrix.makeRotationY(Math.atan2(dx, dz)).multiply(spin.makeRotationZ(angle)).scale(scale.set(size * 2.2, size * 0.72, size * 0.72));
       matrix.setPosition(enemy.pos.x + (dz * spread - dx * back) / speed,
         0.8 + (t + 0.035) * (1 + (1 + (i % 4)) * Math.sin(angle)) - 5 * t * t, enemy.pos.y - (dx * spread + dz * back) / speed);
       sparks.setMatrixAt(i, matrix);

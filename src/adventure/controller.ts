@@ -28,7 +28,8 @@ import {
   holdPrimary, manageClock, type Management, type FieldAction, queueClockIntent, setExperimentalPaused, steer, submitClockIntent, type ClockIntent,
 } from '../application/experimentalClock.ts';
 import { createSound, bearing } from './sound.ts';
-import { labMix, strikeAt, type Strike, type Mix } from './feel.ts';
+import { dashSpecOf, previewDashEndpoint } from '../application/playerDash.ts';
+import { labMix, strikeAt, type DashPreviewFn, type Strike, type Mix } from './feel.ts';
 import { signalScene } from './signalScene.ts';
 import { aimFloor } from './aim.ts';
 import { previewSkill, type Preview } from '../application/skillPreview.ts';
@@ -38,7 +39,7 @@ import { pickTarget } from './target.ts';
 import { getBrowserContentPack } from '../content/browserPack.ts';
 import { distantScenery } from '../application/scenery.ts';
 import { createNewRun, getCurrentFloorState } from '../engine/step.ts';
-import { createCrypt, type View } from './crypt.ts';
+import { createCrypt, type ProjectedPopup, type View } from './crypt.ts';
 
 const headings = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
 const step = Math.PI / 4;
@@ -78,7 +79,14 @@ export interface Hud {
 }
 
 /** 벽시계의 정수 ms만 엔진에 전달한다. RAF는 확정된 좌표 사이의 그림만 보간한다. */
-export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, launch: Launch, restored?: ReturnType<typeof decodeAdventure>, original: string | null = null) {
+export function connect(
+  canvas: HTMLCanvasElement,
+  publish: (hud: Hud) => void,
+  launch: Launch,
+  restored?: ReturnType<typeof decodeAdventure>,
+  original: string | null = null,
+  onPopups?: (popups: readonly ProjectedPopup[]) => void,
+) {
   const pack = getBrowserContentPack();
   const query = new URLSearchParams(location.search);
   const lab = !restored && query.get('lab') === '1';
@@ -86,6 +94,10 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
   const sound = createSound();
   let flight: Flight | undefined;
   let strike: Strike | undefined;
+  let popupStrike: Strike | undefined;
+  let hadPopups = false;
+  let flurryPlayed = 0;
+  let flurryForStart = -1;
   const seed = lab ? 'crypt-370' : launch.seed;
   const fixture = lab || restored ? undefined : signalScene(query.get('signals'), pack);
   const run = restored?.state.game ?? fixture ?? createNewRun(seed, pack, undefined, launch.scenarioId, hero,
@@ -255,9 +267,22 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       pin = undefined;
       destination = undefined;
       sightings = [];
+      popupStrike = undefined;
+      if (hadPopups) { hadPopups = false; onPopups?.([]); }
     }
     if (guidanceChanged(old, view)) guide = directions();
-    strike = strikeAt(before, snapshot, strike, walks);
+    const dashPreview: DashPreviewFn = (skillId, aimYaw) => {
+      const spec = dashSpecOf(pack.skills.get(skillId));
+      if (!spec) return undefined;
+      return {
+        previewTo: previewDashEndpoint(view, spec.maxDistance, aimYaw),
+        maxDistance: spec.maxDistance,
+      };
+    };
+    strike = strikeAt(before, snapshot, strike, walks, dashPreview);
+    if (strike?.hitEvents?.length && (!before.attack && snapshot.shot?.at !== before.shot?.at || before.attack && !snapshot.attack)) {
+      popupStrike = strike;
+    }
     walks = settings.reduced || state.rules >= 3 ? new Map() : trackWalks(old, view, walks, state.timeMs);
     if (view.grip && !old.grip) sound.step(view.biome, mix);
     if (view.court && view.relicCollected && !before.observation.relicCollected) {
@@ -335,7 +360,16 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
       else sound.play(strike.family, mix);
     }
     if (strike?.cue && strike.burst && before.attack && !snapshot.attack) {
-      sound.skill(strike.cue, mix, true, bearing(strike.origin, strike.burst.center, yaw));
+      if (strike.dash) sound.dash(mix, strike.skillId === 'final_iaido');
+      else if (!strike.hitEvents?.[0] || strike.hitEvents[0].count <= 1) {
+        sound.skill(strike.cue, mix, true, bearing(strike.origin, strike.burst.center, yaw));
+      }
+    }
+    const flurryHit = strike?.hitEvents?.[0];
+    if (strike && before.attack && !snapshot.attack && flurryHit && flurryHit.count > 1) {
+      flurryForStart = strike.start;
+      flurryPlayed = 1;
+      sound.flurry(mix, 0);
     }
     const resultNote = contact(before, snapshot);
     if (view.campaignCombat && resultNote?.projectile === 'wall') sound.play('bow', mix, 'stone');
@@ -1033,6 +1067,24 @@ export function connect(canvas: HTMLCanvasElement, publish: (hud: Hud) => void, 
     scene.draw(p.x, p.y, yaw, pitch, view,
       /** 장면이 요구할 때만 탐색 기억 밖에 보이는 먼 지형을 구한다. */
       () => distantScenery(floor.map, view.position, floor.explored), state.timeMs, mix, walks, reactions, now, strike, bob - kick, flight);
+    if (strike && flurryForStart === strike.start && flurryPlayed > 0) {
+      const targetHits = Math.min(4, strike.hitEvents?.[0]?.count ?? 0);
+      const due = Math.min(targetHits, Math.floor((now - strike.impactAt) / 52) + 1);
+      while (flurryPlayed < due) {
+        sound.flurry(mix, flurryPlayed);
+        flurryPlayed += 1;
+      }
+    }
+    if (onPopups) {
+      const popups = scene.projectHits(popupStrike, now);
+      if (popups.length > 0) {
+        hadPopups = true;
+        onPopups(popups);
+      } else if (hadPopups) {
+        hadPopups = false;
+        onPopups([]);
+      }
+    }
     frame = requestAnimationFrame(draw);
   }
   refresh();
