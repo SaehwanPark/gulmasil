@@ -192,6 +192,13 @@ export function createSound() {
       voice(hz * 2.8, hz, .11, gain * 1.8, 0, 'noise');
       voice(hz, hz * .65, .09, gain * .9, 0, 'triangle');
     },
+    /** 돌진 질주 순간 공기를 가르는 마찰음과 짧은 착지 저음. */
+    dash(mix: Mix, finisher = false) {
+      const gain = level(mix) * (finisher ? .14 : .11);
+      voice(finisher ? 4200 : 3400, 320, finisher ? .26 : .2, gain * 2.2, 0, 'noise');
+      voice(finisher ? 180 : 220, 62, .18, gain * 1.35, 0, 'sine');
+      voice(finisher ? 1240 : 980, 460, .14, gain * .7, 0, 'triangle');
+    },
     /** 보복으로 시선이 바뀌는 위치에서 짧은 두 음을 교차시킨다. */
     retaliation(mix: Mix, pan: number) {
       voice(215, 440, .18, level(mix) * .09, pan, 'sine');

@@ -20,6 +20,7 @@ import { adventureSlot } from '../platform/adventureStorage.ts';
 import type { Launch } from '../application/launch.ts';
 import { useEffect, useRef, useState } from 'react';
 import { connect, type Hud } from './controller.ts';
+import type { ProjectedPopup } from './crypt.ts';
 import { Casting } from './Casting.tsx';
 import { Boss, ThreatHud, Warning } from './ThreatHud.tsx';
 import { markedEnemies } from './sightings.ts';
@@ -200,11 +201,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const driver = useRef<ReturnType<typeof connect> | null>(null);
   const [hud, setHud] = useState<Hud>();
+  const [popups, setPopups] = useState<readonly ProjectedPopup[]>([]);
   const [error, setError] = useState(false);
   useEffect(/** WebGL 2를 확인한 캔버스에만 모험 세션을 연결한다. */ () => {
     if (!canvas.current) return;
     if (!canvas.current.getContext('webgl2')) { setError(true); return; }
-    const session = connect(canvas.current, setHud, launch, saved, original);
+    const session = connect(canvas.current, setHud, launch, saved, original, setPopups);
     driver.current = session;
     return /** 화면을 떠나거나 세션이 바뀌면 이전 입력과 렌더링을 해제한다. */ () => { session.dispose(); driver.current = null; };
   }, [launch, saved, original]);
@@ -297,6 +299,12 @@ export default function Adventure({ launch }: { launch: Launch }) {
         {hud.progress !== undefined && <progress aria-label={tr('공격 진행')} value={hud.progress} max={1}/>}
       </div>}
       <strong aria-hidden="true" className={hud.flash ? "hit" : ""}>＋</strong>
+      {popups.length > 0 && !hud.paused && <div aria-hidden="true" className="damage-popups">
+        {popups.map(/** 확정 피격 위치에 투영된 피해 수치를 표시한다. */ pop =>
+          <span key={pop.id} data-killed={pop.killed} style={{ left: `${pop.x}%`, top: `${pop.y}%`, opacity: pop.opacity }}>
+            −{pop.damage}{pop.count > 1 ? ` ×${pop.count}` : ''}{pop.killed ? ' !' : ''}
+          </span>)}
+      </div>}
       {lab && driver.current ? <Lab hud={hud} driver={driver.current}/> : (view.lootChoice || view.pendingBossReward || hud.packOpen) && driver.current
         ? <Pack key={view.lootChoice?.id ?? String(hud.packOpen)} hud={hud} driver={driver.current}/> : view.status !== 'playing' ? <section><h2>{practice && tr('연습 ·') + ' '}{view.status === 'victory' ? tr('탈출 성공') : tr('탐험 종료')}</h2><p>{localText(hud.note)}</p><JourneyLinks reading={reading} mode="adventure" scenario={scenario} view={view}/><a href={retry}>{practice ? tr('다시 연습') : tr('다시 탐험')}</a>　<a href={inEnglish ? '?lang=en' : '?lang=ko'}>{tr('시작 화면')}</a></section>
       : hud.aiming && driver.current ? <Casting hud={hud} driver={driver.current}/>

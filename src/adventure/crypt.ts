@@ -24,10 +24,21 @@ import { enemyScale, eyeHeight } from '../application/projectile.ts';
 import { dangerTiles } from './threats.ts';
 import { hound, humanoid, ornaments, creature, prizeLight } from './ornaments.ts';
 import { createRig } from './rig.ts';
-import { castLight, pose, type Strike, type Mix } from './feel.ts';
+import { castLight, dashCameraPose, pose, type Strike, type Mix } from './feel.ts';
+import { drawSkillVfx } from './skillVfx.ts';
 import type { observeExperimentalClock } from '../application/experimentalClock.ts';
 
 export type View = ReturnType<typeof observeExperimentalClock>['observation'];
+
+export interface ProjectedPopup {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly damage: number;
+  readonly count: number;
+  readonly killed: boolean;
+  readonly opacity: number;
+}
 
 /**
  * WebGL 2 장면에서 엔진 x/y를 월드 x/z에 대응시킨다. 북쪽은 -z다.
@@ -104,6 +115,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
   }
   /** 즉발은 100ms 동안 발사 흔적만, 그 외에는 준비 시간에 공개 궤적을 그린다. 시점을 돌려도 월드 방향은 유지한다. */
   function drawShot(strike: Strike, time: number, mix: Mix) {
+    // 직선 관통 기술은 drawSkillVfx의 초승달 검기/장거리 빔으로 표현한다.
+    if (strike.aoe?.shape === 'line_pierce') return;
     const path = strike.path;
     const end = strike.start === strike.impactAt ? strike.start + 100 : strike.impactAt;
     if (!path || time >= end) return;
@@ -116,16 +129,16 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
     const tint = strike.cue?.[1] ?? 0xffdf96;
     if (bolt && mix.level > .35) {
       magic.position.set(path.origin.x + path.dx * head, path.height + path.slope * head, path.origin.y + path.dy * head);
-      magic.intensity = Math.min(1.5, mix.level) * 2.2;
+      magic.intensity = Math.min(1.5, mix.level) * 2.4;
     }
     for (let i = 0; i < 12; i++) {
-      const d = head - i * .036;
+      const d = head - i * .042;
       if (d < .24) break;
-      const size = Math.min(1, d) * (i === 0 ? (bolt ? .14 : .062) : (bolt ? .08 : .028) * (1 - i / 16));
+      const size = Math.min(1, d) * (i === 0 ? (bolt ? .17 : .085) : (bolt ? .095 : .036) * (1 - i / 16));
       if (i > 0 && mix.level > .35 && !mix.off.includes('sparks')) {
         const angle = i * 2.4 + progress * 4;
-        const offset = Math.min(1, d) * (bolt ? .09 : .04) * Math.sin(angle);
-        const spark = size * .48;
+        const offset = Math.min(1, d) * (bolt ? .095 : .045) * Math.sin(angle);
+        const spark = size * .5;
         box(path.origin.x + path.dx * d - path.dy * offset, shotHeight(d) + .07 * Math.cos(angle),
           path.origin.y + path.dy * d + path.dx * offset, spark, spark, spark, tint, true);
       }
@@ -141,7 +154,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
     const { center, t, tint, radius, charge } = cue;
     const action = strike.cue?.[0];
     magic.color.setHex(tint);
-    if (strike.path && charge) return;
+    // 전용 월드 VFX(drawSkillVfx)가 있는 기술은 광원만 유지하고 중복 입자 구름을 생략해 가독성을 높인다.
+    if (strike.path && charge || strike.aoe || strike.dash || strike.skillId) return;
     // 모델 속에 빛이 묻히지 않도록 시전자 쪽 면을 비춘다.
     const dx = strike.origin.x - center.x, dz = strike.origin.y - center.y;
     const offset = 0.78 / Math.max(1, Math.hypot(dx, dz));
@@ -258,6 +272,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
     }
     illuminate(strike, time, mix);
     if (strike) drawShot(strike, time, mix);
+    drawSkillVfx(box, strike, time, mix, /** 월드 좌표를 발판 기준 높이로 환산한다. */ (vx, vz) => groundHeight(ground, { x: vx, y: vz }));
     const flames: Lamp[] = [];
     const p = view.player.pos;
     const width = view.tiles[0]?.length ?? 0;
@@ -725,6 +740,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
       mesh.computeBoundingSphere();
     }
   }
+  let baseFov = 72;
   let dirty = true;
   const resize = new ResizeObserver(/** 캔버스의 유효 크기가 바뀌면 렌더 크기와 카메라 종횡비를 맞춘다. */ () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -738,12 +754,48 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
   let landing: ReturnType<typeof captureLanding> | undefined;
   let travelling = false, moving = false, lastDraw = -1;
   let lastMix: Mix | undefined;
+  const scratchProj = new THREE.Vector3();
   return {
     /** 세로 시야각을 도 단위로 바꾸고 투영 행렬과 다음 화면을 갱신한다. */
     setFov(degrees: number) {
+      baseFov = degrees;
       camera.fov = degrees;
       camera.updateProjectionMatrix();
       dirty = true;
+    },
+    /** 확정된 피격 좌표를 현재 카메라 화면 비율(%)로 투영한다. 화면 밖이면 제외한다. */
+    projectHits(strike: Strike | undefined, now: number): ProjectedPopup[] {
+      if (!strike || !strike.hitEvents?.length || now < strike.impactAt) return [];
+      const elapsed = now - strike.impactAt;
+      const duration = 680;
+      if (elapsed >= duration) return [];
+      const t = elapsed / duration;
+      const lift = 1.62 + t * 0.45;
+      const opacity = t < 0.65 ? 1 : Math.max(0, 1 - (t - 0.65) / 0.35);
+      const out: ProjectedPopup[] = [];
+      for (const hit of strike.hitEvents) {
+        const y = groundHeight(ground, hit.pos) + lift;
+        scratchProj.set(hit.pos.x, y, hit.pos.y).project(camera);
+        if (scratchProj.z < -1 || scratchProj.z > 1) continue;
+        const sx = (scratchProj.x * 0.5 + 0.5) * 100;
+        const sy = (-scratchProj.y * 0.5 + 0.5) * 100;
+        if (sx < 4 || sx > 96 || sy < 6 || sy > 90) continue;
+        out.push({ id: `${strike.start}-${hit.targetId}`, x: sx, y: sy, damage: hit.damage, count: hit.count, killed: hit.killed, opacity });
+      }
+      // 일렬 관통 등으로 겹친 피해 팝업을 위로 띄워 모두 읽히게 한다.
+      out.sort(/** 아래쪽 팝업부터 정렬해 겹치는 위쪽을 차례로 밀어 올린다. */ (a, b) => b.y - a.y);
+      for (let i = 0; i < out.length; i += 1) {
+        const current = out[i];
+        if (!current) continue;
+        for (let j = i + 1; j < out.length; j += 1) {
+          const other = out[j];
+          if (!other) continue;
+          if (Math.abs(current.x - other.x) < 7 && Math.abs(current.y - other.y) < 5.5) {
+            out[j] = { ...other, y: Math.max(8, current.y - 5.8) };
+          }
+        }
+      }
+      return out;
     },
     /** 지금 그리지 않고 다음 프레임에 장면을 다시 구성하도록 표시한다. */
     invalidate() { dirty = true; },
@@ -759,13 +811,22 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
         landing = undefined;
       }
       travelling = Boolean(travel);
-      const eye = (view.foot ?? groundHeight(view.ground, { x, y: z })) + eyeHeight + bob;
-      const moved = redrawCamera || camera.position.x !== x || camera.position.y !== eye || camera.position.z !== z ||
-        camera.rotation.y !== -yaw || camera.rotation.x !== pitch;
+      const frameTime = strike ? Math.min(strike.ready, Math.max(strike.start, now)) : time;
+      const dashCam = dashCameraPose(strike, frameTime, mix);
+      const camX = dashCam ? dashCam.x : x;
+      const camZ = dashCam ? dashCam.y : z;
+      const desiredFov = baseFov + (dashCam?.fovDelta ?? 0);
+      if (camera.fov !== desiredFov) {
+        camera.fov = desiredFov;
+        camera.updateProjectionMatrix();
+      }
+      const eye = (view.foot ?? groundHeight(view.ground, { x: camX, y: camZ })) + eyeHeight + bob + (dashCam?.eyeOffset ?? 0);
+      const moved = redrawCamera || Boolean(dashCam) || camera.position.x !== camX || camera.position.y !== eye || camera.position.z !== camZ ||
+        camera.rotation.y !== -yaw || camera.rotation.x !== pitch || camera.rotation.z !== (dashCam?.roll ?? 0);
       if (!moved && !dirty && now === lastDraw && mix === lastMix) return;
       lastDraw = now;
       lastMix = mix;
-      const motion = strike && time < strike.ready ? pose(strike, time, mix) : undefined;
+      const motion = strike && frameTime < strike.ready ? pose(strike, frameTime, mix) : undefined;
       const animated = mix.level > 0.35 && view.visibleEnemies.some(
         /** 정예·재생 연출이 움직일 때 정지한 장면의 재사용을 막는다. */
         e => e.eliteTrait || e.regeneration === 'active' || view.campaignCombat && e.warning?.duration);
@@ -778,8 +839,8 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
         });
       const rebuild = moved || dirty || reactions.size > 0 || Boolean(motion) || moving || animated || walking;
       if (!rebuild && !(view.campaign?.weather === '비' && !mix.off.includes('sparks'))) return;
-      camera.position.set(x, eye + (motion?.shake ?? 0), z);
-      camera.rotation.set(travel?.pitch ?? pitch, -yaw, 0, 'YXZ');
+      camera.position.set(camX, eye + (motion?.shake ?? 0), camZ);
+      camera.rotation.set(travel?.pitch ?? pitch, -yaw, dashCam?.roll ?? 0, 'YXZ');
       lantern.position.copy(camera.position);
       const weather = view.campaign?.weather;
       ambient.intensity = weather === '밤' ? .58 : weather === '비' ? .82 : weather === '낮' ? 1.35 : 1.07;
@@ -788,7 +849,7 @@ export function createCrypt(canvas: HTMLCanvasElement, fieldSigns = false, exten
         // 실내·야외 전환에서 원경 거리가 바뀐다. 새 시점과 투영을 확정한 뒤 같은 프레임에 배치한다.
         camera.updateMatrixWorld();
         frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-        update(view, scenery(), walks, reactions, now, mix, strike, motion?.flinch, time);
+        update(view, scenery(), walks, reactions, now, mix, strike, motion?.flinch, frameTime);
         rig.particles(strike, motion);
       }
       dirty = false;
