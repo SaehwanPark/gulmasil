@@ -11,21 +11,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run typecheck
-      - run: npm run quality
-      - run: npm test
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run typecheck
+      - run: pnpm run quality
+      - run: pnpm test
         # 전편 회귀 세 파일의 실행이 겹쳐도 각 사례의 5초 제한과 파일 격리를 유지한다.
         env:
           VITEST_MAX_WORKERS: 2
-      - run: npm run build
+      - run: pnpm run build
       # 소프트웨어 WebGL에서 두 전투의 동시 렌더링을 피하고 각 검사의 시간 제한을 지킨다.
-      - run: npm run test:e2e -- --workers=1
+      - run: pnpm run test:e2e -- --workers=1
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

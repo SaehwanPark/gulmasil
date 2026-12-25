@@ -2,7 +2,7 @@
 
 [프로젝트](../README.md)
 
-저장소 루트에서 `npm test`로 Vitest를 실행한다. 예를 들어 `npx vitest run tests/legacyMovement.contract.test.ts`는 이전 모험의 이동 계약만 확인한다. 순수 규칙은 [엔진](../src/engine/README.md), 모드 간 동작은 [실제 세션](../src/application/README.md)으로 확인한다. 키보드와 화면 배치는 [브라우저 검사](../e2e/README.md)에서 다룬다.
+저장소 루트에서 `pnpm test`로 Vitest를 실행한다. 예를 들어 `pnpm exec vitest run tests/legacyMovement.contract.test.ts`는 이전 모험의 이동 계약만 확인한다. 순수 규칙은 [엔진](../src/engine/README.md), 모드 간 동작은 [실제 세션](../src/application/README.md)으로 확인한다. 키보드와 화면 배치는 [브라우저 검사](../e2e/README.md)에서 다룬다.
 
 - [fixtures](fixtures/README.md) — 반복해서 쓰는 초기 장면과 공개 입력 기록을 모은다.
 

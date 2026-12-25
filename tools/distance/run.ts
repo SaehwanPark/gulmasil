@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { build } from 'vite';
 import { scenes } from './scenes.ts';
 import type { setup } from './browser.ts';

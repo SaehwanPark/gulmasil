@@ -11,18 +11,18 @@
 
 ## 명령과 정책
 
-- [cli.ts](cli.ts) — npm run cli로 받은 클래식 행동을 파싱하고 세션의 결과를 출력한다.
-- [virtual-clock.ts](virtual-clock.ts) — npm run experiment:clock에서 모험 입력과 시각·저장을 읽고 공개 관찰을 출력한다.
-- [mcp-server.ts](mcp-server.ts) — npm run mcp로 두 모드의 세션·명령·저장·사건 조회를 stdio에 제공한다.
+- [cli.ts](cli.ts) — pnpm run cli로 받은 클래식 행동을 파싱하고 세션의 결과를 출력한다.
+- [virtual-clock.ts](virtual-clock.ts) — pnpm run experiment:clock에서 모험 입력과 시각·저장을 읽고 공개 관찰을 출력한다.
+- [mcp-server.ts](mcp-server.ts) — pnpm run mcp로 두 모드의 세션·명령·저장·사건 조회를 stdio에 제공한다.
 - [player-ascii-map.ts](player-ascii-map.ts) — 플레이어에게 알려진 지도만 문자 격자로 표현한다.
-- [playtest.ts](playtest.ts) — npm run playtest에서 클래식 정책의 행동을 고르고 진행·보상 결과를 집계한다.
-- [clock-audit.ts](clock-audit.ts) — npm run audit:clock에서 모험 정책·시드·지연·규칙별 입력과 결과를 기록한다.
+- [playtest.ts](playtest.ts) — pnpm run playtest에서 클래식 정책의 행동을 고르고 진행·보상 결과를 집계한다.
+- [clock-audit.ts](clock-audit.ts) — pnpm run audit:clock에서 모험 정책·시드·지연·규칙별 입력과 결과를 기록한다.
 - [clockPolicy.ts](clockPolicy.ts) — 공개 관찰에서 고른 행동을 조준·이동·관리 명령으로 바꿔 모험을 실행한다.
 
 ## 계약과 캠페인 비교
 
 - [distance/run.ts](distance/run.ts) — 같은 관찰과 시점을 여러 버전의 렌더러에 보내 [거리별 화면·프레임 간격·그리기 비용](../docs/audit/distance-final.md)을 비교한다.
-- [check-agents.ts](check-agents.ts) — 저장소 스킬 등록과 지침의 로컬 참조·npm 실행 예시를 검사한다.
+- [check-agents.ts](check-agents.ts) — 저장소 스킬 등록과 지침의 로컬 참조·pnpm 실행 예시를 검사한다.
 - [check-tsdoc.ts](check-tsdoc.ts) — 추적 TypeScript 함수와 선언의 TSDoc 연결을 경로별로 검사한다. [사용법과 기준](../docs/audit/function-docs.md)
 - [check-quality.ts](check-quality.ts) — TypeScript 프로그램에서 품질 규범 위반 후보를 찾아 기준표와 대조한다.
 - [classic-enemy-trace.ts](classic-enemy-trace.ts) — 클래식 정책의 결정별 상태·관찰을 기록해 버전 간 차이를 추적한다.

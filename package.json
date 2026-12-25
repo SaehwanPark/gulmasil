@@ -4,6 +4,7 @@
   "private": true,
   "description": "굴마실 (Gulmasil) — 브라우저 턴제 클래식과 1인칭 실시간 모험 로그라이크 RPG",
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

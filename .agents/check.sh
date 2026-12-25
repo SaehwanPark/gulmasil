@@ -19,7 +19,7 @@ case "${1-}" in
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
     for run in first second; do
-      npm run --silent "$script" -- "$@" > "$work/$run"
+      pnpm --silent run "$script" -- "$@" > "$work/$run"
     done
     cmp "$work/first" "$work/second"
     cat "$work/first"
@@ -27,13 +27,13 @@ case "${1-}" in
     ;;
   verify)
     [ "$#" -eq 1 ] || exit 2
-    npm run typecheck
-    npm run quality
-    npm test
+    pnpm run typecheck
+    pnpm run quality
+    pnpm test
     shift
     ;;
   browser) shift ;;
   *) echo 'Usage: .agents/check.sh docs | verify | browser [filters...] | replay classic|adventure [arguments...]' >&2; exit 2 ;;
 esac
-npm run build
-GULMASIL_FRESH_SERVER=1 exec npm run test:e2e -- "$@"
+pnpm run build
+GULMASIL_FRESH_SERVER=1 exec pnpm run test:e2e -- "$@"

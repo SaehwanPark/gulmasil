@@ -4,36 +4,36 @@
 
 ## Build and Play
 
-Run from the repository root. CI uses Node.js 22 and npm ci.
+Run from the repository root. CI uses Node.js 22 and pnpm install --frozen-lockfile.
 
 ```bash
-npm install
-npm run dev        # Start browser dev server (Vite)
-npm run typecheck  # Run strict TypeScript check
-npm run quality    # Check type escapes and unsafe flows
-npm test           # Run Vitest contract tests
-npx playwright install chromium
-npm run build      # Build static bundle (dist/)
-npm run test:e2e   # Run Playwright browser smoke tests
+pnpm install
+pnpm run dev        # Start browser dev server (Vite)
+pnpm run typecheck  # Run strict TypeScript check
+pnpm run quality    # Check type escapes and unsafe flows
+pnpm test           # Run Vitest contract tests
+pnpm exec playwright install chromium
+pnpm run build      # Build static bundle (dist/)
+pnpm run test:e2e   # Run Playwright browser smoke tests
 ```
 
 ### Replay runs with the CLI and MCP
 
 ```bash
-npm run cli -- --seed abyss-0 --commands "e,e,wait"
-npm run experiment:clock -- --scenario practice_02 --class pyromancer --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
-npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # Adventure movement and enemy clock
-npm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
-npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
-npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300 --trace '[{"at":40,"command":"look","yaw":1.57,"pitch":0.25}]'
-npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
-npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
-npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
-npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
-npm run mcp        # Start stdio MCP server
+pnpm run cli -- --seed abyss-0 --commands "e,e,wait"
+pnpm run experiment:clock -- --scenario practice_02 --class pyromancer --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
+pnpm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # Adventure movement and enemy clock
+pnpm run experiment:clock -- --scenario deep_gauntlet --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
+pnpm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
+pnpm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300 --trace '[{"at":40,"command":"look","yaw":1.57,"pitch":0.25}]'
+pnpm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
+pnpm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
+pnpm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
+pnpm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
+pnpm run mcp        # Start stdio MCP server
 node --import tsx tools/scenarioAudit.ts --stdio  # Replay all 18 adventures through the engine, CLI and MCP
 node --import tsx tools/chronicleAudit.ts --stdio  # Replay 50 clears through MCP, check CLI and compare optional rewards
-npm run playtest   # Run paired-seed policy balance simulation
+pnpm run playtest   # Run paired-seed policy balance simulation
 ```
 
 See [all 18 adventures and six Classic scenarios](docs/audit/scenario-coverage.md) for controls and ground routes. New adventures use ruleset 83. To compare earlier runs, follow the [capture and restore procedure](docs/audit/remaster-compat.md). Use `scenarioAudit.ts capture` and `check` to compare the original inputs and final random state. To [check saves during combat](docs/audit/combat-resume.md), use `pushes` for knockbacks and `intervals` for a sample between each pair of inputs. M and Tab while aiming open maps in the browser. The CLI and MCP use public observations for navigation.
@@ -56,7 +56,7 @@ In [Hell Stroll](docs/hell-stroll/README.md), choose any of the five classes. Ol
 
 The [ten-stage comparison](docs/audit/ten-fields.md) covers direct routes, equipment detours, browser performance and older saves. Run `node --import tsx tools/strollBalance.ts campaign field-1` to compare the five classes and three legacy races on one seed. Use `practice` in place of `campaign` for individual stages.
 
-Try `npm run experiment:clock -- --scenario practice_02 --class warrior --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
+Try `pnpm run experiment:clock -- --scenario practice_02 --class warrior --seed court-1 --advance 0`. In MCP, use `new_run` with `mode` set to `adventure` and pass the IDs as `scenarioId` and `classId`. The public build keeps [test pack](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준) scenes and saves separate.
 
 [Adventure design](docs/v2/README.md) · [Chronicle clears by class and save compatibility](docs/audit/chronicle.md) · [Release checks and limits](docs/audit/v2-release.md) · [Browser captures and performance](docs/audit/v2-gui.md) · [Policy results](docs/audit/v2-clock.md) · [Continuous space checks](docs/audit/adventure-space.md) (Korean)
 
@@ -77,7 +77,7 @@ The linked directory guides are in Korean. Follow the source links to the implem
 |[public](public/)|Static assets and [license information](docs/ASSET_PROVENANCE.md)|
 
 - [index.html](index.html) provides the mount point and module entry. [vite.config.ts](vite.config.ts) configures React and static build paths.
-- [package.json](package.json) defines commands and dependencies. [package-lock.json](package-lock.json) pins installed versions.
+- [package.json](package.json) defines commands and dependencies. [pnpm-lock.yaml](pnpm-lock.yaml) pins installed versions.
 - [tsconfig.json](tsconfig.json) sets the type checking scope. [vitest.config.ts](vitest.config.ts) selects Node tests. [playwright.config.ts](playwright.config.ts) configures the browser and test server.
 - [.editorconfig](.editorconfig) sets indentation and line endings. [.gitignore](.gitignore) excludes build outputs and caches.
 

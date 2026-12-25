@@ -29,7 +29,7 @@ function checkReferences(file: string, body: string, scripts: ReadonlySet<string
         .replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-'));
     if (!ids.includes(decodeURIComponent(anchor))) throw new Error(`${file}: missing heading ${target}`);
   }
-  for (const [, script] of body.matchAll(/\bnpm run ([\w:.-]+)/g)) {
+  for (const [, script] of body.matchAll(/\bp?npm run ([\w:.-]+)/g)) {
     if (script && !scripts.has(script)) throw new Error(`${file}: unknown npm script ${script}`);
   }
 }

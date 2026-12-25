@@ -10,7 +10,7 @@
 
 |명령|검사 범위|
 |---|---|
-|`.agents/check.sh docs`|작업 트리·인덱스 공백, 로컬 링크, npm 예시와 [스킬 등록·지침 참조](../tools/check-agents.ts)|
+|`.agents/check.sh docs`|작업 트리·인덱스 공백, 로컬 링크, pnpm 예시와 [스킬 등록·지침 참조](../tools/check-agents.ts)|
 |`.agents/check.sh replay classic`|같은 인자로 클래식 CLI를 두 번 실행해 출력 비교|
 |`.agents/check.sh replay adventure`|같은 인자로 모험 시계 CLI를 두 번 실행해 출력 비교|
 |`.agents/check.sh browser e2e/atlas.spec.ts`|빌드 뒤 새 서버에서 지정한 Playwright 검사 실행|
