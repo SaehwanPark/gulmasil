@@ -73,7 +73,7 @@ function main(): void {
 
   const content = getNodeContentPack();
   if (!supportsMode(content.scenarios.get(scenarioId), 'classic')) {
-    process.stderr.write('지원하지 않는 클래식 시나리오입니다. 모험은 npm run experiment:clock을 사용하세요.\n');
+    process.stderr.write('지원하지 않는 클래식 시나리오입니다. 모험은 pnpm run experiment:clock을 사용하세요.\n');
     process.exitCode = 1;
     return;
   }

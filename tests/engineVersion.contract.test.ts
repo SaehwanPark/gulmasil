@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseAllDocuments } from 'yaml';
 import { getNodeContentPack } from '../src/content/nodePack.ts';
 import { createNewRun, ENGINE_VERSION } from '../src/engine/index.ts';
 
@@ -17,12 +18,9 @@ describe('런타임 버전 계약', /** 배포 메타데이터와 실제 탐험 
       );
 
       const manifest: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-      const lockfile: unknown = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
+      const lockfile: unknown = parseAllDocuments(readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8'))[0]?.toJSON();
       expect(manifest).toMatchObject({ version: ENGINE_VERSION });
-      expect(lockfile).toMatchObject({
-        version: ENGINE_VERSION,
-        packages: { '': { version: ENGINE_VERSION } },
-      });
+      expect(lockfile).toMatchObject({ lockfileVersion: expect.any(String) });
       expect(run.version).toBe(ENGINE_VERSION);
     });
 });

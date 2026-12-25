@@ -37,7 +37,7 @@ for (let index = 0; index < args.length; index += 2) {
   const key = args[index];
   const value = args[index + 1];
   if (!key || !value || !['--scenario', '--rules', '--class', '--trace', '--seed', '--advance', '--move', '--target', '--before', '--claim'].includes(key)) {
-    throw new Error('사용법: npm run experiment:clock -- [--seed SEED] [--scenario ID] [--rules N] [--class ID] [--trace JSON] [--advance MS] [--before MS] [--move DIR | --target ID] [--claim INDEX]');
+    throw new Error('사용법: pnpm run experiment:clock -- [--seed SEED] [--scenario ID] [--rules N] [--class ID] [--trace JSON] [--advance MS] [--before MS] [--move DIR | --target ID] [--claim INDEX]');
   }
   raw[key.slice(2)] = value;
 }

@@ -4,40 +4,40 @@
 
 ## 실행 및 테스트
 
-저장소 루트에서 실행하세요. CI는 Node.js 22와 npm ci를 씁니다.
+저장소 루트에서 실행하세요. CI는 Node.js 22와 pnpm install --frozen-lockfile을 씁니다.
 
 ```bash
-npm install
-npm run dev        # 브라우저 개발 서버 실행 (Vite)
-npm run typecheck  # TypeScript 엄격 타입 검사
-npm run quality    # 타입 우회와 안전하지 않은 흐름 검사
-npm test           # Vitest 계약 테스트 실행
-npx playwright install chromium
-npm run build      # 프로덕션 정적 빌드 (dist/)
-npm run test:e2e   # Playwright 브라우저 스모크 테스트 실행
+pnpm install
+pnpm run dev        # 브라우저 개발 서버 실행 (Vite)
+pnpm run typecheck  # TypeScript 엄격 타입 검사
+pnpm run quality    # 타입 우회와 안전하지 않은 흐름 검사
+pnpm test           # Vitest 계약 테스트 실행
+pnpm exec playwright install chromium
+pnpm run build      # 프로덕션 정적 빌드 (dist/)
+pnpm run test:e2e   # Playwright 브라우저 스모크 테스트 실행
 ```
 
 ### CLI와 MCP로 플레이 재현
 
 ```bash
-npm run cli -- --seed abyss-0 --commands "e,e,wait"
-npm run experiment:clock -- --scenario practice_02 --class pyromancer --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
-npm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # 모험 이동·독립 적 시계
-npm run experiment:clock -- --scenario deep_gauntlet --rules 82 --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
-npm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
-npm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300 --trace '[{"at":40,"command":"look","yaw":1.57,"pitch":0.25}]'
-npm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
-npm run experiment:clock -- --scenario crypt_relic --seed travel-1 --advance 22000 --trace - < tests/fixtures/clock-relic.json
-npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 8900 --trace - < tests/fixtures/clock-gauntlet.json
-npm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 13400 --trace - < tests/fixtures/clock-bypass.json
-npm run experiment:clock -- --scenario deep_gauntlet --rules 82 --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
-npm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
-npm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
-npm run mcp        # stdio MCP 서버 실행
+pnpm run cli -- --seed abyss-0 --commands "e,e,wait"
+pnpm run experiment:clock -- --scenario practice_02 --class pyromancer --seed court-1 --advance 1800 --trace '[{"at":0,"command":"primary","down":true}]'
+pnpm run experiment:clock -- --seed v2-clock-cli --move e --advance 1200  # 모험 이동·독립 적 시계
+pnpm run experiment:clock -- --scenario deep_gauntlet --rules 82 --class pyromancer --seed crypt-1728 --advance 380 --trace '[{"at":0,"command":"steer","yaw":1.5707963267948966},{"at":80,"command":"steer","yaw":null},{"at":80,"command":"submit","intent":{"kind":"aim","attack":"skill","skillId":"firebolt","yaw":0}}]'
+pnpm run experiment:clock -- --seed v2-clock-cli --advance 400 --trace '[{"at":0,"command":"submit","intent":{"kind":"move","dir":"e"}},{"at":160,"command":"queue","intent":{"kind":"move","dir":"w"}}]'
+pnpm run experiment:clock -- --scenario mist_march --class warrior --seed survey-3 --advance 300 --trace '[{"at":40,"command":"look","yaw":1.57,"pitch":0.25}]'
+pnpm run experiment:clock -- --scenario crypt_relic --class warrior --seed v2-clock-cli --advance 1200
+pnpm run experiment:clock -- --scenario crypt_relic --seed travel-1 --advance 22000 --trace - < tests/fixtures/clock-relic.json
+pnpm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 8900 --trace - < tests/fixtures/clock-gauntlet.json
+pnpm run experiment:clock -- --scenario deep_gauntlet --seed travel-1 --advance 13400 --trace - < tests/fixtures/clock-bypass.json
+pnpm run experiment:clock -- --scenario deep_gauntlet --rules 82 --seed travel-1 --advance 26000 --trace - < tests/fixtures/clock-travel.json
+pnpm run audit:clock -- --scenario deep_campaign --hero warrior --policy aggressive --seed audit-0 --delay 0
+pnpm run audit:clock -- --scenario crypt_relic --hero pyromancer --policy defensive --seed audit-0 --delay 0 --pace sneak
+pnpm run mcp        # stdio MCP 서버 실행
 node --import tsx tools/scenarioAudit.ts --stdio  # 모험 18종을 엔진과 CLI·MCP에서 재생
 node --import tsx tools/chronicleAudit.ts --stdio  # 연대기 50개 완주와 생략·장비 비교, CLI·MCP 재생
-npm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
-npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
+pnpm run qa:loot -- --include-l0-content # 보상/재련 평가 비교
+pnpm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레이션
 ```
 
 [모험 18종과 클래식 6종](docs/audit/scenario-coverage.md)의 조작과 지상 완주를 확인했습니다. 새 모험은 규칙 83입니다. 이전 입력을 검증할 때는 [원본 생성과 복원](docs/audit/remaster-compat.md)을 따라 `scenarioAudit.ts capture`와 `check`로 같은 입력과 난수 상태를 대조하세요. [교전 도중 저장](docs/audit/combat-resume.md)은 같은 기록에서 `pushes`로 밀침 순간을, `intervals`로 각 입력 사이를 검사합니다. M과 조준 중 Tab은 브라우저에서 지도를 여는 키입니다. CLI·MCP는 공개 관찰로 경로를 고릅니다.
@@ -62,7 +62,7 @@ npm run playtest   # 시드 기반 4종 정책 헤드리스 밸런스 시뮬레�
 
 [열 전장 비교 결과](docs/audit/ten-fields.md)에서 직행과 장비 탐험의 시간, 브라우저 성능과 이전 저장 검사를 확인하세요. 같은 시드로 다섯 직업과 이전 세 종족을 비교하려면 `node --import tsx tools/strollBalance.ts campaign field-1`을 실행하고, 독립 연습은 `campaign`을 `practice`로 바꾸세요. [리마스터 검증](docs/audit/remaster-routes.md)에서 기본 경로와 고정 조향의 실패, 시드 뒤에 `guarded`를 붙인 귀환 보정 결과를 비교할 수 있습니다.
 
-CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class warrior --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
+CLI 예시는 `pnpm run experiment:clock -- --scenario practice_02 --class warrior --seed court-1 --advance 0`입니다. MCP의 `new_run`에는 `mode`를 `adventure`로, `scenarioId`와 `classId`를 위 ID로 지정합니다. [개발용 검증 팩](docs/hell-stroll/VALIDATION.md#최소-장면의-격리-기준)의 추가 장면과 저장은 정식 팩에서 열리지 않습니다.
 
 [모험 설계](docs/v2/README.md) · [연대기 전 직업 완주와 이전 저장 검증](docs/audit/chronicle.md) · [출시 검증과 한계](docs/audit/v2-release.md) · [실제 화면과 성능](docs/audit/v2-gui.md) · [시드별 정책 비교](docs/audit/v2-clock.md) · [연속 공간 검증](docs/audit/adventure-space.md)
 
@@ -81,7 +81,7 @@ CLI 예시는 `npm run experiment:clock -- --scenario practice_02 --class warrio
 |[public](public/)|정적 애셋과 [출처·라이선스](docs/ASSET_PROVENANCE.md)|
 
 - [index.html](index.html)은 앱을 마운트할 요소와 모듈 진입점을 제공한다. [vite.config.ts](vite.config.ts)는 React 플러그인과 정적 빌드 경로를 설정한다.
-- [package.json](package.json)은 실행 명령과 의존성을 선언하고 [package-lock.json](package-lock.json)은 설치 버전을 고정한다.
+- [package.json](package.json)은 실행 명령과 의존성을 선언하고 [pnpm-lock.yaml](pnpm-lock.yaml)은 설치 버전을 고정한다.
 - [tsconfig.json](tsconfig.json)은 타입 검사 범위와 옵션, [vitest.config.ts](vitest.config.ts)는 Node 계약 검사, [playwright.config.ts](playwright.config.ts)는 브라우저와 테스트 서버를 설정한다.
 - [.editorconfig](.editorconfig)는 들여쓰기와 줄바꿈을 맞추고 [.gitignore](.gitignore)는 생성물·캐시를 추적 대상에서 제외한다.
 
